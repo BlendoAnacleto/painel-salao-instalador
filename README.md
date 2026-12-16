@@ -1,6 +1,6 @@
 # Instalador do Painel do Salão
 
-Versão: 2026.12.16.1758
+Versão: 2026.12.16.1804
 
 [Baixar o instalador](https://github.com/BlendoAnacleto/painel-salao-instalador/raw/main/Instalador-Painel-do-Salao.zip)
 
