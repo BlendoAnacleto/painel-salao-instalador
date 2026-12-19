@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.19.1548'
+$script:painelVersao = '2026.12.19.1739'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -4046,6 +4046,160 @@ function Initialize-PainelAtualizacao {
     $script:atuTimer.add_Tick({ $script:atuTimer.Interval=1800000; try{ [void](Update-AtuEstado) }catch{} })
     $script:atuTimer.Start()
     $form.add_FormClosed({ try{ $script:atuTimer.Stop() }catch{} })
+}
+
+'@
+$script:painelPacote['aurora-painel.ps1'] = @'
+# =====================================================================================
+# Aurora Oceano - vidro claro (18/12/2026): visual premium do painel GESTAO (o Painel de Atendimento nao usa).
+# Carregado depois do Minimal Tech e por cima dele:
+# - moldura sempre em vidro fosco claro (cabecalho, faixa Esperando, cartoes, acoes rapidas)
+#   (18/12 20:24: a 1a versao escura foi trocada por esta, a pedido: "mais sutil, com blur")
+# - destaque azul sutil com brilho (aba escolhida, borda de cima dos cartoes, pontinhos do Esperando)
+# - o botao sol/lua passa a mudar so a Huggy/Zelo/WhatsApp (claro ou escuro); a moldura fica Aurora
+# Desligar: VISUAL_AURORA=nao no config.txt (volta ao Minimal Tech).
+# Erros vao para registros\elegance-erro.txt.
+# =====================================================================================
+
+# ---------- cores (mesmos nomes dos tokens; claro e escuro iguais: a moldura e sempre Aurora clara) ----------
+$script:auroraCores=@{
+    fundo=[Drawing.Color]::FromArgb(238,243,249); superficie=[Drawing.Color]::White
+    borda=[Drawing.Color]::FromArgb(222,229,239); texto=[Drawing.Color]::FromArgb(20,33,58)
+    suave=[Drawing.Color]::FromArgb(93,107,133); ameixa=[Drawing.Color]::FromArgb(2,132,199)
+    ameixaSuave=[Drawing.Color]::FromArgb(232,244,253); sobreAmeixa=[Drawing.Color]::White
+    sucesso=[Drawing.Color]::FromArgb(22,163,74); sucessoSuave=[Drawing.Color]::FromArgb(236,247,240)
+    atencao=[Drawing.Color]::FromArgb(217,119,6); atencaoSuave=[Drawing.Color]::FromArgb(253,245,233)
+    critico=[Drawing.Color]::FromArgb(225,29,72); criticoSuave=[Drawing.Color]::FromArgb(253,236,240)
+    trilho=[Drawing.Color]::FromArgb(236,241,248)
+    gelo=[Drawing.Color]::FromArgb(56,189,248); indigo=[Drawing.Color]::FromArgb(99,102,241)
+}
+$script:elTokens.claro=$script:auroraCores.Clone()
+$script:elTokens.escuro=$script:auroraCores.Clone()
+$script:elTokens.raio=@{ botao=8; cartao=12; flutuante=16 }
+
+function New-AuroraGradiente([Drawing.Rectangle]$r,[int]$a1,[int]$a2){
+    $rr=[Drawing.Rectangle]::new($r.X,$r.Y,[Math]::Max(2,$r.Width),[Math]::Max(2,$r.Height))
+    return New-Object Drawing.Drawing2D.LinearGradientBrush($rr,[Drawing.Color]::FromArgb($a1,$script:auroraCores.gelo),[Drawing.Color]::FromArgb($a2,$script:auroraCores.indigo),[single]0)
+}
+# Brilho: algumas bordas arredondadas cada vez maiores e mais transparentes em volta do retangulo.
+function Draw-AuroraBrilho($g,[Drawing.Rectangle]$r,[int]$raio,[double]$forca){
+    if($forca -le 0.01){ return }
+    for($i=3;$i -ge 1;$i--){
+        $rr=[Drawing.Rectangle]::new(($r.X-$i),($r.Y-$i),($r.Width+2*$i),($r.Height+2*$i))
+        $p=New-Painel2RoundPath $rr ($raio+$i)
+        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb([int]((40-10*$i)*$forca),$script:auroraCores.gelo),[single]2)
+        try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose(); $p.Dispose() }
+    }
+}
+
+# ---------- aba escolhida: pilula de vidro com degrade gelo->indigo e brilho ----------
+function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
+    $r=$it.Rect
+    $pr=[Drawing.Rectangle]::new($r.X,$r.Y,($r.Width-1),($r.Height-1))
+    if($sk -gt 0.01){
+        Draw-AuroraBrilho $g $pr $script:elTokens.raio.botao $sk
+        $pp=New-Painel2RoundPath $pr $script:elTokens.raio.botao
+        $base=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](255*[Math]::Min(1.0,$sk)),255,255,255))
+        $fb=New-AuroraGradiente $pr ([int](14*$sk)) ([int](10*$sk))
+        $lb=New-AuroraGradiente $pr ([int](150*$sk)) ([int](110*$sk))
+        $pen=New-Object Drawing.Pen($lb,[single]1)
+        try{ $g.FillPath($base,$pp); $g.FillPath($fb,$pp); $g.DrawPath($pen,$pp) }finally{ $base.Dispose(); $fb.Dispose(); $pen.Dispose(); $lb.Dispose(); $pp.Dispose() }
+    } elseif($h -gt 0.01){
+        $pp=New-Painel2RoundPath $pr $script:elTokens.raio.botao
+        $fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](170*$h),255,255,255))
+        try{ $g.FillPath($fb,$pp) }finally{ $fb.Dispose(); $pp.Dispose() }
+    }
+}
+
+# ---------- faixa "Esperando": pontinho com brilho ----------
+function Draw-Painel2WaitChip($g,$d,[int]$x0,[int]$y0,[int]$h){
+    $f=$script:waitChipFonts
+    $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
+    $dot=switch([int]$d.Band){ 2 { Get-ElCor 'critico' } 1 { Get-ElCor 'atencao' } default { Get-ElCor 'sucesso' } }
+    $tc=if([int]$d.Band -eq 2){ Get-ElCor 'critico' }else{ Get-ElCor 'suave' }
+    $hover=($script:elWaitHover -and $script:elWaitHover -eq $d)
+    $g.SmoothingMode='AntiAlias'
+    if($hover){
+        $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($x0,($y0+3),([int]$d.W-1),($h-7))) $script:elTokens.raio.botao
+        $b=New-Object Drawing.SolidBrush((Get-ElCor 'trilho'))
+        try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+    }
+    $x=$x0+10; $cy=$y0+[int]($h/2)
+    $hb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(40,$dot))
+    try{ $g.FillEllipse($hb,[single]($x-3),[single]($cy-6.5),[single]13,[single]13) }finally{ $hb.Dispose() }
+    $bb=New-Object Drawing.SolidBrush($dot);try{$g.FillEllipse($bb,[single]$x,[single]($cy-3.5),[single]7,[single]7)}finally{$bb.Dispose()}
+    $x+=15
+    [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Nome,$f.Name,[Drawing.Rectangle]::new($x,$y0,([int]$d.NameW+4),$h),(Get-ElCor 'texto'),$flags); $x+=[int]$d.NameW+4
+    [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Tempo,$f.Time,[Drawing.Rectangle]::new($x,$y0,([int]$d.TimeW+4),$h),$tc,$flags)
+}
+
+# ---------- cartoes Huggy/Zelo: borda com brilho gelo->indigo em cima ----------
+function Initialize-AuroraCartoes {
+    if(!$split){ return }
+    foreach($pane in @($split.Panel1,$split.Panel2)){
+        # Roda depois do desenho do Minimal (mesmo cartao), so reforca a borda.
+        $pane.add_Paint({param($s,$e)
+            try{
+                $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
+                $w=$s.ClientSize.Width; $h=$s.ClientSize.Height
+                if($w -lt 40 -or $h -lt 40){ return }
+                $rc=[Drawing.Rectangle]::new(0,0,($w-1),($h-1))
+                $p=New-Painel2RoundPath $rc $script:elTokens.raio.cartao
+                $gb=New-Object Drawing.Drawing2D.LinearGradientBrush([Drawing.Rectangle]::new(0,0,$w,$h),[Drawing.Color]::FromArgb(130,$script:auroraCores.gelo),[Drawing.Color]::FromArgb(0,$script:auroraCores.indigo),[single]70)
+                $pen=New-Object Drawing.Pen($gb,[single]1)
+                try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose(); $gb.Dispose(); $p.Dispose() }
+            }catch{ Write-EleganceErro 'aurora cartao' $_ }
+        })
+        $pane.Invalidate()
+    }
+}
+
+# ---------- tema: moldura sempre clara; sol/lua so muda os sites ----------
+$script:auroraWebEscuro=[bool]$script:painelDark
+$script:auroraWebTemaOriginal=${function:Set-PainelWebTheme}
+function Set-PainelWebTheme($web){
+    $antes=$script:painelDark
+    $script:painelDark=[bool]$script:auroraWebEscuro
+    try{ & $script:auroraWebTemaOriginal $web }finally{ $script:painelDark=$antes }
+}
+$script:auroraSetTemaOriginal=${function:Set-PainelTheme}
+function Set-PainelTheme([bool]$dark,[switch]$remember) {
+    # O clique no sol/lua chama Set-PainelTheme (!painelDark) -remember; com a Aurora painelDark e sempre
+    # falso (moldura clara), entao o clique vira "trocar o tema dos sites".
+    if($remember){ $dark=-not [bool]$script:auroraWebEscuro }
+    $script:auroraWebEscuro=$dark
+    & $script:auroraSetTemaOriginal $false
+    if ($remember -and !$env:PAINEL_TESTE) {
+        try { [IO.File]::WriteAllText((Join-Path $dataDir 'tema.txt'),$(if($dark){'escuro'}else{'claro'})) } catch { }
+    }
+    try{ Update-AuroraDetalhes }catch{ Write-EleganceErro 'aurora tema' $_ }
+}
+function Update-AuroraDetalhes {
+    if($script:g2Name){ $script:g2Name.ForeColor=$script:auroraCores.ameixa }
+    if($btnTheme){
+        $btnTheme.Glyph=if($script:auroraWebEscuro){[string][char]0xE706}else{[string][char]0xE708}
+        $btnTheme.AccessibleName=if($script:auroraWebEscuro){'Huggy e Zelo em modo claro'}else{'Huggy e Zelo em modo escuro'}
+        if($tipBar){ $tipBar.SetToolTip($btnTheme,$btnTheme.AccessibleName) }
+        $btnTheme.Invalidate()
+    }
+}
+function Initialize-PainelAurora {
+    foreach($passo in @(
+        @{N='cartoes';F={ Initialize-AuroraCartoes }},
+        @{N='sites escuros';F={
+            # O painel so reaplica o tema dos sites ao navegar quando a moldura e escura; com a moldura
+            # sempre clara, a Huggy/Zelo perderiam o modo escuro ao trocar de pagina.
+            foreach($w in @($script:wvHuggy,$script:wvZelo)){
+                if($w){ $w.add_NavigationCompleted({param($s,$ev) try{ if($ev.IsSuccess -and $script:auroraWebEscuro){ Set-PainelWebTheme $s } }catch{} }) }
+            }
+        }}
+    )){
+        try{ & $passo.F }catch{ Write-EleganceErro ('aurora '+$passo.N) $_ }
+    }
+    $script:waitChipFonts=$null
+    $script:alertWaitSignature=$null
+    Set-PainelTheme ([bool]$script:auroraWebEscuro)
+    try{ $form.Invalidate($true) }catch{}
 }
 
 '@
@@ -18914,6 +19068,314 @@ root.__painelFinalizar={open:openPanel,runShortcut,openClosureDialogShortcut};
 })(typeof window==='undefined'?null:window);
 
 '@
+$script:painelPacote['historico-huggy.js'] = @'
+/* HISTORICO DA CLIENTE - lado da Huggy (19/12/2026). Botao "🕘 Histórico" na etiqueta do telefone (#painelFone),
+   ao lado do "✓ Zelo". Pede ao painel o historico da cliente na Zelo (historico-zelo.js) e mostra um quadro
+   sobre a Huggy: visitas, ultima visita, gasto total, quem mais atende, faltas/cancelamentos, filtros, lista
+   por mes com valor e botao "Comanda do dia". So leitura. HISTORICO_HUGGY=nao no config.txt desliga. */
+(function(root){
+'use strict';
+if(root.__painelHistorico)return;
+var doc=root.document;
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function digits(s){return String(s||'').replace(/\D/g,'');}
+function brl(v){return 'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function brlCurto(v){return 'R$ '+Number(v).toLocaleString('pt-BR',{maximumFractionDigits:0});}
+var MESES=['JANEIRO','FEVEREIRO','MARÇO','ABRIL','MAIO','JUNHO','JULHO','AGOSTO','SETEMBRO','OUTUBRO','NOVEMBRO','DEZEMBRO'];
+var SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+function dt(dia){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dia||'');return m?new Date(+m[1],+m[2]-1,+m[3],12):null;}
+function br(dia){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dia||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
+var TAG={feito:['Feito','#e6f4ea','#1e7b3c'],agendado:['Agendado','#e7f0fd','#1d5fbf'],cancelado:['Cancelou','#fdeaea','#c0392b'],faltou:['Faltou','#fff1e0','#a65a00']};
+
+var pedido=0,atual=null,filtro='tudo',servicoSel='',cache={},pedTel={},carregando={},CACHE_MS=300000;
+function telefoneAtual(){try{var t=root.__painelClientPhone&&root.__painelClientPhone();var d=digits(t);if((d.length===12||d.length===13)&&d.indexOf('55')===0)d=d.slice(2);return d.length>=10?d:'';}catch(_){return '';}}
+function nomeAtual(){try{var c=root.__painelHuggyContext&&root.__painelHuggyContext();return c&&c.name||'';}catch(_){return '';}}
+
+/* ---------- estilo ---------- */
+function css(){if(doc.getElementById('painelHistCss'))return;var s=doc.createElement('style');s.id='painelHistCss';s.textContent=
+'#painelHist{position:fixed;right:16px;top:70px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 86px);display:flex;flex-direction:column;z-index:2147483646;background:#fff;border-radius:16px;border:1px solid #eadbe3;box-shadow:0 18px 50px rgba(40,10,30,.25);font:13px/1.35 "Segoe UI",Arial,sans-serif;color:#2e2230;overflow:hidden}'+
+'#painelHist .ph{background:linear-gradient(135deg,#72243e,#9b3a63);color:#fff;padding:13px 16px;flex:none}#painelHist .ph b{font-size:15px;display:block;padding-right:28px}#painelHist .ph small{opacity:.85;font-size:12px}'+
+'#painelHist .x{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer;opacity:.85}'+
+'#painelHist .kp{display:flex;gap:7px;padding:11px 13px;border-bottom:1px solid #f0e6eb;flex:none}#painelHist .k{flex:1;min-width:0;text-align:center;background:#faf5f8;border-radius:10px;padding:7px 3px}#painelHist .k b{display:block;color:#72243e;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .k span{font-size:10.5px;color:#777}'+
+'#painelHist .f{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px 4px;flex:none}#painelHist .ch{font:12px "Segoe UI";border:1px solid #e3d3dc;border-radius:12px;padding:3px 10px;color:#555;background:#fff;cursor:pointer}#painelHist .ch.on{background:#72243e;color:#fff;border-color:#72243e}#painelHist select.ch{padding:2px 6px;max-width:170px}'+
+'#painelHist .ls{padding:4px 13px 8px;overflow:auto;flex:1}#painelHist .mo{font-size:10.5px;font-weight:700;color:#999;letter-spacing:.5px;margin:10px 0 4px}'+
+'#painelHist .it{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;border:1px solid #f0e8ec;margin-bottom:6px}#painelHist .dt{min-width:46px;text-align:center;font-size:11px;color:#72243e;font-weight:700;line-height:1.15}#painelHist .dt i{display:block;font-style:normal;font-weight:400;color:#999;font-size:10px}'+
+'#painelHist .sv{flex:1;min-width:0}#painelHist .sv b{font-weight:600}#painelHist .sv div{font-size:11.5px;color:#777;margin-top:2px}#painelHist .rt{display:flex;flex-direction:column;align-items:flex-end;gap:3px}'+
+'#painelHist .tg{font-size:10px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap}#painelHist .vl{font-size:12.5px;font-weight:700}#painelHist .cm{font:600 10.5px "Segoe UI";color:#72243e;border:1px solid #e3d3dc;border-radius:8px;padding:2px 7px;background:#fff;cursor:pointer;white-space:nowrap}#painelHist .cm:hover{background:#faf0f5}'+
+'#painelHist .ft{display:flex;gap:8px;padding:10px 13px;border-top:1px solid #f0e6eb;background:#fcf9fb;flex:none}#painelHist .bt{flex:1;border:1px solid #e3d3dc;background:#fff;border-radius:9px;padding:7px;font:600 12px "Segoe UI";color:#72243e;cursor:pointer}'+
+'#painelHist .msg{padding:26px 18px;text-align:center;color:#6b4b5b}#painelHist .av{margin:8px 13px 0;padding:7px 10px;border-radius:8px;background:#fff8e1;color:#7a5b00;font-size:12px}'+
+'#painelHist .spin{display:inline-block;width:16px;height:16px;border:2px solid #e3d3dc;border-top-color:#72243e;border-radius:50%;animation:phs 0.8s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes phs{to{transform:rotate(360deg)}}'+
+'[data-painel-historico]{font:700 11px "Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#72243e;background:#fff;box-shadow:inset 0 0 0 1px #d4537e}';
+(doc.head||doc.documentElement).appendChild(s);}
+
+/* ---------- botao na etiqueta do telefone ---------- */
+function botao(){var bar=doc.getElementById('painelFone');if(!bar||bar.querySelector('[data-painel-historico]'))return;
+  var b=doc.createElement('button');b.type='button';b.dataset.painelHistorico='true';b.textContent='🕘 Histórico';b.title='Ver todos os serviços desta cliente na Zelo (com valores)';
+  b.addEventListener('pointerdown',function(e){e.stopPropagation();});
+  b.addEventListener('dblclick',function(e){e.stopPropagation();});
+  b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(!e.isTrusted)return;abrir();});
+  bar.appendChild(b);}
+
+/* ---------- quadro ---------- */
+function caixa(){css();var el=doc.getElementById('painelHist');if(el)return el;el=doc.createElement('div');el.id='painelHist';el.setAttribute('role','dialog');el.setAttribute('aria-label','Histórico de serviços');
+  el.addEventListener('click',onClick);el.addEventListener('change',function(e){if(e.target&&e.target.dataset.sel==='servico'){servicoSel=e.target.value;desenhar();}});
+  doc.body.appendChild(el);return el;}
+function fechar(){var el=doc.getElementById('painelHist');if(el)el.remove();atual=null;}
+function cab(titulo,sub){return '<div class="ph"><b>'+esc(titulo)+'</b><small>'+esc(sub)+'</small></div><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕</button>';}
+function abrir(){var tel=telefoneAtual(),nome=nomeAtual();
+  if(!tel){var e0=caixa();e0.innerHTML=cab('Histórico de serviços','')+'<div class="msg">Não achei o telefone desta conversa.</div>';return;}
+  filtro='tudo';servicoSel='';
+  var c=cache[tel];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__nome=nome;desenhar();return;}
+  atual={__carregando:true,__tel:tel,__nome:nome};var meu=atual;
+  var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
+  pedir(tel,nome);
+  setTimeout(function(){if(atual===meu&&atual.__carregando){var e=doc.getElementById('painelHist');if(e)e.innerHTML=cab('Histórico de serviços','')+'<div class="msg">A Zelo não respondeu a tempo. Confira se a Zelo está aberta no painel e tente de novo.<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button></div>';atual=null;}},45000);}
+// Um pedido por telefone de cada vez (cliques repetidos nao enfileiram consultas na Zelo).
+function pedir(tel,nome){if(carregando[tel]&&Date.now()-carregando[tel]<60000)return;carregando[tel]=Date.now();
+  pedido++;pedTel[pedido]=tel;post({type:'historico-cliente',pedido:pedido,telefone:tel,nome:nome||''});}
+function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}
+  var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
+  if(!r.erro)cache[tel]={t:Date.now(),r:r};
+  if(!atual||!atual.__carregando||atual.__tel!==tel)return;
+  r.__tel=tel;r.__nome=atual.__nome;atual=r;desenhar();}
+
+function resumo(itens){var feitos=itens.filter(function(x){return x.situacao==='feito';}),dias={},prof={},total=0,temV=false;
+  feitos.forEach(function(x){dias[x.dia]=1;if(x.profissional)prof[x.profissional]=(prof[x.profissional]||0)+1;if(x.valor!=null){total+=x.valor;temV=true;}});
+  var ds=Object.keys(dias).sort(),ult=ds[ds.length-1],hoje=new Date();hoje.setHours(12,0,0,0);
+  var desde=ult?Math.round((hoje-dt(ult))/86400000):null,top=Object.keys(prof).sort(function(a,b){return prof[b]-prof[a];})[0]||'';
+  return {visitas:ds.length,ultima:ult,desde:desde,total:temV?total:null,top:top,faltas:itens.filter(function(x){return x.situacao==='cancelado'||x.situacao==='faltou';}).length,primeiro:ds[0]};}
+function nomeCurto(s){s=String(s||'').replace(/\(.*?\)/g,'').trim();var p=s.split(/\s+/);return p.length>2?p[0]+' '+p[p.length-1]:s;}
+function desenhar(){var el=caixa(),r=atual;if(!r)return;
+  var nome=(r.clientes&&r.clientes[0]&&r.clientes[0].nome)||r.__nome||'';
+  if(r.erro){el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'')+'<div class="msg">'+esc(r.erro)+'<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button></div>';return;}
+  var itens=r.itens||[],s=resumo(itens),hoje=new Date().toISOString().slice(0,10);
+  var desdeTxt=s.desde==null?'—':s.desde===0?'hoje':s.desde===1?'ontem':s.desde+' dias';
+  var kp='<div class="kp"><div class="k"><b>'+s.visitas+'</b><span>visitas</span></div><div class="k"><b>'+esc(desdeTxt)+'</b><span>última visita</span></div>'+
+    (s.total!=null?'<div class="k" title="'+esc(brl(s.total))+'"><b>'+esc(brlCurto(s.total))+'</b><span>gasto total</span></div>':'')+
+    '<div class="k" title="'+esc(s.top)+'"><b>'+esc(nomeCurto(s.top)||'—')+'</b><span>mais atende</span></div><div class="k"><b>'+s.faltas+'</b><span>faltas/cancel.</span></div></div>';
+  var servs={};itens.forEach(function(x){servs[x.servico]=(servs[x.servico]||0)+1;});
+  var opts='<option value="">Por serviço ▾</option>'+Object.keys(servs).sort().map(function(k){return '<option value="'+esc(k)+'"'+(k===servicoSel?' selected':'')+'>'+esc(k)+' ('+servs[k]+')</option>';}).join('');
+  var f='<div class="f">'+[['tudo','Tudo'],['feito','Feitos'],['agendado','Próximos'],['cancelado','Cancelados']].map(function(p){return '<button type="button" class="ch'+(filtro===p[0]?' on':'')+'" data-f="'+p[0]+'">'+p[1]+'</button>';}).join('')+'<select class="ch'+(servicoSel?' on':'')+'" data-sel="servico">'+opts+'</select></div>';
+  var vis=itens.filter(function(x){if(servicoSel&&x.servico!==servicoSel)return false;if(filtro==='tudo')return true;if(filtro==='cancelado')return x.situacao==='cancelado'||x.situacao==='faltou';return x.situacao===filtro;});
+  var prox=vis.filter(function(x){return x.situacao==='agendado';}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);}),resto=vis.filter(function(x){return x.situacao!=='agendado';});
+  var html='',mesAtual='';
+  if(prox.length){html+='<div class="mo">PRÓXIMOS</div>'+prox.map(linha).join('');}
+  resto.forEach(function(x){var d=dt(x.dia),m=d?MESES[d.getMonth()]+' '+d.getFullYear():'SEM DATA';if(m!==mesAtual){mesAtual=m;html+='<div class="mo">'+m+'</div>';}html+=linha(x);});
+  if(!vis.length)html='<div class="msg">'+(itens.length?'Nada neste filtro.':'Nenhum serviço encontrado na Zelo para esta cliente.')+'</div>';
+  var sub='Puxado da Zelo agora'+(s.primeiro?' · cliente desde '+br(s.primeiro).slice(3):'')+(r.clientes&&r.clientes.length>1?' · '+r.clientes.length+' cadastros com este telefone':'');
+  el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),sub)+kp+(r.aviso?'<div class="av">'+esc(r.aviso)+'</div>':'')+(!r.temValor&&itens.length?'<div class="av">A Zelo não mandou os valores nesta consulta.</div>':'')+f+'<div class="ls">'+html+'</div>'+
+    '<div class="ft"><button class="bt" type="button" data-a="copiar">📋 Copiar resumo</button><button class="bt" type="button" data-a="ficha">↗ Abrir na Zelo</button></div>';
+  function linha(x){var d=dt(x.dia),t=TAG[x.situacao]||[x.status||'—','#f2f2f2','#555'],i=itens.indexOf(x);
+    return '<div class="it"><div class="dt">'+esc(x.dia?x.dia.slice(8,10)+'/'+x.dia.slice(5,7):'—')+'<i>'+esc((d?SEM[d.getDay()]:'')+' '+(x.hora||''))+'</i></div>'+
+      '<div class="sv"><b>'+esc(x.servico)+'</b><div>'+esc(x.profissional||'')+'</div></div>'+
+      '<div class="rt"><span class="tg" style="background:'+t[1]+';color:'+t[2]+'" title="'+esc(x.status)+'">'+esc(t[0])+'</span>'+
+      (x.situacao==='cancelado'?'':'<span class="vl">'+(x.valor!=null?esc(brl(x.valor)):'')+'</span>')+
+      (x.situacao==='feito'&&x.dia&&x.dia<=hoje?'<button class="cm" type="button" data-a="comanda" data-i="'+i+'">🧾 Comanda do dia</button>':'')+'</div></div>';}
+}
+function texto(){var r=atual;if(!r||!r.itens)return '';var s=resumo(r.itens),nome=(r.clientes&&r.clientes[0]&&r.clientes[0].nome)||r.__nome||'';
+  var l=['Histórico de '+nome,s.visitas+' visita(s)'+(s.ultima?' · última em '+br(s.ultima):'')+(s.total!=null?' · total '+brl(s.total):'')+(s.top?' · mais atende: '+s.top:'')];
+  r.itens.slice(0,25).forEach(function(x){l.push('• '+br(x.dia)+(x.hora?' '+x.hora:'')+' · '+x.servico+(x.profissional?' com '+x.profissional:'')+' · '+((TAG[x.situacao]||[x.status])[0])+(x.valor!=null&&x.situacao!=='cancelado'?' · '+brl(x.valor):''));});
+  return l.join('\n');}
+function onClick(e){var b=e.target&&e.target.closest&&e.target.closest('[data-a],[data-f]');if(!b||!e.isTrusted)return;e.stopPropagation();
+  if(b.dataset.f){filtro=b.dataset.f;desenhar();return;}
+  var a=b.dataset.a;
+  if(a==='fechar')return fechar();
+  if(a==='tentar'){if(atual&&atual.__tel){delete cache[atual.__tel];delete carregando[atual.__tel];}fechar();return abrir();}
+  if(a==='copiar'){try{root.navigator.clipboard.writeText(texto());b.textContent='✓ Copiado';setTimeout(function(){b.textContent='📋 Copiar resumo';},1600);}catch(_){}return;}
+  if(!atual||!atual.itens)return;
+  var nome=(atual.clientes&&atual.clientes[0]&&atual.clientes[0].nome)||atual.__nome||'';
+  if(a==='ficha'){post({type:'historico-zelo-abrir',acao:'cliente',clienteId:atual.clientes&&atual.clientes[0]&&atual.clientes[0].id,nome:nome});return;}
+  if(a==='comanda'){var x=atual.itens[+b.dataset.i];if(!x)return;post({type:'historico-zelo-abrir',acao:'comanda',comanda:x.comanda||'',clienteId:x.clienteId,dia:x.dia,nome:nome});}
+}
+function aviso(t){try{var o=doc.getElementById('painelHistAviso');if(o)o.remove();var el=doc.createElement('div');el.id='painelHistAviso';el.setAttribute('role','status');
+  el.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#72243e;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px Segoe UI;box-shadow:0 4px 14px #0003;max-width:90vw';
+  el.textContent=String(t||'');doc.body.appendChild(el);setTimeout(function(){if(el.isConnected)el.remove();},6000);}catch(_){}}
+
+root.__painelHistorico={resposta:resposta,aviso:aviso,abrir:abrir};
+doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&doc.getElementById('painelHist'))fechar();},true);
+// fecha ao trocar de conversa (o telefone mudou)
+var preTel='',preDesde=0;
+function preCarregar(){var t=telefoneAtual();if(!t||doc.hidden)return;if(t!==preTel){preTel=t;preDesde=Date.now();return;}
+  if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;pedir(t,nomeAtual());}
+setInterval(function(){try{preCarregar();}catch(_){}try{botao();if(atual&&atual.__tel&&doc.getElementById('painelHist')){var t=telefoneAtual();if(t&&t!==atual.__tel)fechar();}}catch(_){}},1500);
+})(window);
+
+'@
+$script:painelPacote['historico-zelo.js'] = @'
+/* HISTORICO DA CLIENTE - lado da Zelo (19/12/2026). O PowerShell roda este arquivo na Zelo quando o botao
+   "Historico" da Huggy pede. So LE pela API da propria Zelo (mesma sessao logada), nunca altera nada.
+   acao 'buscar': cliente pelo telefone -> todos os horarios dela (passado e futuro) -> devolve a lista pela
+                  mensagem 'historico-cliente-resposta' {json}.
+   acao 'comanda': abre na Zelo a tela de Comandas da cliente/dia (melhor esforco: $state da Zelo).
+   acao 'cliente': abre a ficha da cliente na Zelo.
+   Diagnostico sem dados pessoais no ponte-log ("Historico Zelo: ..."): campos que a Zelo devolveu,
+   telas (states) de comanda/cliente e enderecos de API usados pela ficha da cliente (aba Servicos). */
+(function(root){
+'use strict';
+var doc=root.document;
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function log(m){post({type:'log',msg:'Historico Zelo: '+m});}
+function injDe(w){try{var d=w.document;if(!w.angular)return null;var i=w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector();if(i)return i;
+  var els=d.querySelectorAll('[ng-app],[data-ng-app],[ng-controller],[data-ng-controller],.ng-scope');for(var k=0;k<els.length&&k<40;k++){i=w.angular.element(els[k]).injector();if(i)return i;}}catch(_){}return null;}
+function injector(){var i=injDe(root);if(i)return i;var fs=doc.querySelectorAll('iframe');for(var k=0;k<fs.length;k++){try{var w=fs[k].contentWindow;i=w&&injDe(w);if(i)return i;}catch(_){}}return null;}
+function pad(n){return String(n).padStart(2,'0');}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function digits(s){return String(s||'').replace(/\D/g,'');}
+function phone(s){var d=digits(s);if((d.length===12||d.length===13)&&d.startsWith('55'))d=d.slice(2);return d.length===10||d.length===11?d:'';}
+function phoneOf(c){var p=phone(c&&c.celular);if(p)return p;var d=digits(c&&c.nomeTelefone);for(var n=11;n>=10;n--){if(d.length>=n){var x=phone(d.slice(-n));if(x)return x;}}return '';}
+function samePhone(c,t){var p=phoneOf(c);if(!p||!t)return false;return p===t||p.slice(-8)===t.slice(-8)&&(p.length<11||t.length<11||p.slice(0,2)===t.slice(0,2));}
+function lista(data){var c=data&&data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(data)?data:[];}
+function get(o,path){return String(path).split('.').reduce(function(a,k){return a==null?a:a[k];},o);}
+function pick(o,paths){for(var i=0;i<paths.length;i++){var v=get(o,paths[i]);if(v!=null&&String(v).trim()!=='')return v;}return '';}
+function num(v){if(v==null||v==='')return null;if(typeof v==='number')return isFinite(v)?v:null;var s=String(v).replace(/[^\d,.-]/g,'');if(!s)return null;
+  if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');var n=parseFloat(s);return isFinite(n)?n:null;}
+var CAMPOS_VALOR=['valor','valorServico','valorCobrado','valorTotal','valorFinal','valorLiquido','preco','precoServico','valorVenda','servico.valor','servico.preco','servico.valorVenda','servico.precoVenda'];
+var CAMPOS_COMANDA=['comanda.id','comandaId','idComanda','comanda','codigoComanda'];
+function valorDe(r){for(var i=0;i<CAMPOS_VALOR.length;i++){var v=get(r,CAMPOS_VALOR[i]);if(v!=null&&typeof v!=='object'){var n=num(v);if(n!=null)return {v:n,campo:CAMPOS_VALOR[i]};}}return null;}
+function comandaDe(r){for(var i=0;i<CAMPOS_COMANDA.length;i++){var v=get(r,CAMPOS_COMANDA[i]);if(v!=null&&typeof v!=='object'&&String(v).trim())return String(v);}return '';}
+function dataDe(r){var v=r.dataHora||r.dataHoraFormatado||r.data||'';var s=String(v),m;
+  if((m=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(s)))return {dia:m[1]+'-'+m[2]+'-'+m[3],hora:m[4]+':'+m[5]};
+  if((m=/^(\d{2})\/(\d{2})\/(\d{4})\s*(\d{1,2}:\d{2})?/.exec(s)))return {dia:m[3]+'-'+m[2]+'-'+m[1],hora:(m[4]||'').padStart(5,'0')};
+  if(typeof v==='number'){var d=new Date(v);return {dia:iso(d),hora:pad(d.getHours())+':'+pad(d.getMinutes())};}
+  return {dia:'',hora:''};}
+function situacao(r,dia,hoje){var s=(String(r.status||'')+' '+String(r.descricaoStatus||'')).toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  if(/CANCEL|EXCLU|DESMARC/.test(s))return 'cancelado';
+  if(/FALT|NAO.?COMPARE|NO.?SHOW|AUSENT/.test(s))return 'faltou';
+  if(/FINALIZ|ATENDID|CONCLU|PAGO|FECHAD|REALIZAD/.test(s))return 'feito';
+  if(dia&&dia>=hoje)return 'agendado';
+  return 'feito';}
+// $http so anda com digest: cutuca o $rootScope enquanto espera (mesma tecnica do Placar).
+function pedidor(inj){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+  function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
+  return function(url,params,ms){var pz=http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
+    var tk=setInterval(function(){if(fim)return;cutuca();},150);
+    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});};}
+
+// Diagnostico (uma vez por abertura da Zelo): enderecos de API chamados enquanto a ficha da cliente ou as
+// comandas estao abertas (so o caminho, numeros trocados por #). Serve para achar a aba "Servicos".
+function instalarEspia(){if(root.__painelHistEspia)return;root.__painelHistEspia=1;var vistos={},n=0;
+  try{var X=root.XMLHttpRequest&&root.XMLHttpRequest.prototype,orig=X&&X.open;if(!orig)return;
+    X.open=function(m,u){try{var h=String(root.location.hash||'');if(n<40&&/client|comand/i.test(h)){var p=String(u||'').split('?')[0].replace(/^https?:\/\/[^/]+/,'').replace(/\d+/g,'#');
+      if(/\/api\//.test(p)&&!vistos[p]){vistos[p]=1;n++;log('API usada em '+h.replace(/\d+/g,'#').slice(0,60)+': '+String(m||'GET')+' '+p.slice(0,120));}}}catch(_){}
+      return orig.apply(this,arguments);};}catch(_){}}
+
+function memCli(){try{return JSON.parse(root.localStorage.getItem('painelHistCli')||'{}')||{};}catch(_){return {};}}
+async function clientes(req,ped){var alvo=phone(req.telefone),achados=new Map();if(!alvo)return [];
+  var mem=memCli()[alvo];if(mem&&mem.length)return mem;
+  var tent=[alvo,alvo.slice(2),alvo.slice(-8)];
+  for(var i=0;i<tent.length;i++){var rows=[];
+    try{rows=lista(await ped('/api/clientes',{q:tent[i],fields:'id,nome,nomeTelefone,celular',tipoBuscaCodigo:'T',checkPacotes:false,page:1},20000));}
+    catch(e){try{rows=lista(await ped('/api/clientes',{q:tent[i],fields:'id,nome,nomeTelefone',tipoBuscaCodigo:'T',checkPacotes:false,page:1},20000));}catch(e2){if(i===tent.length-1&&!achados.size)throw e2;continue;}}
+    rows.forEach(function(c){if(c&&c.id!=null&&samePhone(c,alvo))achados.set(String(c.id),c);});
+    if(achados.size)break;}
+  var r=Array.from(achados.values()).slice(0,4).map(function(c){return {id:c.id,nome:c.nome||''};});
+  if(r.length){try{var m=memCli(),ks=Object.keys(m);if(ks.length>800)ks.slice(0,200).forEach(function(k){delete m[k];});m[alvo]=r;root.localStorage.setItem('painelHistCli',JSON.stringify(m));}catch(_){}}
+  return r;}
+
+var FIELDS_VALOR='id,dataHora,dataHoraFormatado,status,descricaoStatus,valor,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)';
+var FIELDS_BASE='id,dataHora,dataHoraFormatado,status,descricaoStatus,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)';
+async function horariosDe(cli,ped,estado){
+  var hoje=new Date(),fimD=new Date();fimD.setFullYear(fimD.getFullYear()+1);
+  var out=[],faixas=[['2010-01-01',iso(fimD)]];
+  for(var f=0;f<faixas.length;f++){
+    for(var pg=1;pg<=20;pg++){
+      var params={clienteId:cli.id,data:faixas[f][0]+'T00:00:00',dataFinal:faixas[f][1]+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:100},data;
+      if(estado.fields)params.fields=estado.fields;
+      try{data=await ped('/api/agendamentos/horarios',params,30000);}
+      catch(e){
+        var st=e&&e.status;
+        // 1) sem "fields" a Zelo pode recusar ou demorar: tenta com os campos de valor, depois so os basicos.
+        if(st!=='demorou'&&estado.fields===null){estado.fields=FIELDS_VALOR;log('consulta completa recusada ('+st+'); tentando com campos');pg--;continue;}
+        if(st!=='demorou'&&estado.fields===FIELDS_VALOR){estado.fields=FIELDS_BASE;log('campo valor recusado ('+st+'); sem valores');pg--;continue;}
+        // 2) periodo longo demais: divide em anos (ultimos 6 anos + proximo).
+        if(st==='demorou'&&faixas.length===1&&pg===1){faixas=[];var a=hoje.getFullYear()+1;for(var y=a;y>=a-6;y--)faixas.push([y+'-01-01',y+'-12-31']);f=-1;log('periodo inteiro demorou; lendo ano a ano');break;}
+        estado.falhas++;estado.erro=String(st);break;}
+      var l=lista(data).filter(function(r){return r&&r.id!=null&&(!r.cliente||r.cliente.id==null||String(r.cliente.id)===String(cli.id));});
+      out=out.concat(l);if(lista(data).length<params.rpp)break;
+    }
+  }
+  return out;}
+
+var emAndamento={};
+root.__painelHistoricoZelo=async function(o){
+  o=o||{};var acao=String(o.acao||'buscar');
+  instalarEspia();
+  var inj=injector();
+  if(acao!=='buscar')return abrir(o,inj);
+  var chave=digits(o.telefone);
+  if(emAndamento[chave]){var r0=await emAndamento[chave];r0=JSON.parse(r0);r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
+  var fimP,pr=new Promise(function(ok){fimP=ok;});emAndamento[chave]=pr;
+  try{var js0=await buscar(o,inj);fimP(js0);post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
+  finally{delete emAndamento[chave];}
+};
+async function buscar(o,inj){
+  var res={pedido:o.pedido,telefone:digits(o.telefone).slice(-4),clientes:[],itens:[],erro:'',temValor:false,lidoEm:new Date().toISOString()};
+  try{
+    if(!inj)throw Error('A Zelo ainda não carregou no painel. Abra a Zelo uma vez e tente de novo.');
+    var ped=pedidor(inj),t0=Date.now();
+    var cls=await clientes(o,ped);
+    if(!cls.length){res.erro='Não achei cliente com este telefone na Zelo.';throw null;}
+    res.clientes=cls.map(function(c){return {id:c.id,nome:c.nome||''};});
+    var estado={fields:null,falhas:0,erro:''},hoje=iso(new Date()),vistos={},campoValor='',primeiro=null;
+    for(var i=0;i<cls.length;i++){
+      var rows=await horariosDe(cls[i],ped,estado);
+      rows.forEach(function(r){if(vistos[r.id])return;vistos[r.id]=1;if(!primeiro)primeiro=r;
+        var d=dataDe(r),vl=valorDe(r);if(vl&&!campoValor)campoValor=vl.campo;
+        res.itens.push({id:r.id,clienteId:cls[i].id,dia:d.dia,hora:d.hora,
+          servico:String(pick(r,['servico.nome','servico.descricao','procedimento.nome','descricaoServicos'])||'Serviço'),
+          profissional:String(pick(r,['profissional.nomeAgenda','profissional.nome','funcionario.nomeAgenda','funcionario.nome'])||''),
+          situacao:situacao(r,d.dia,hoje),status:String(r.descricaoStatus||r.status||''),
+          valor:vl?vl.v:null,comanda:comandaDe(r)});});
+    }
+    res.itens.sort(function(a,b){return (b.dia+b.hora).localeCompare(a.dia+a.hora);});
+    res.temValor=res.itens.some(function(x){return x.valor!=null;});
+    if(estado.falhas)res.aviso='Parte do histórico não carregou (a Zelo demorou). Tente de novo.';
+    if(!root.__painelHistLogou&&primeiro){root.__painelHistLogou=1;
+      var sv=primeiro.servico&&typeof primeiro.servico==='object'?' · servico{'+Object.keys(primeiro.servico).join(',')+'}':'';
+      var kv=[];(function varre(o,pre,n){if(!o||typeof o!=='object'||n>2)return;Object.keys(o).forEach(function(k){var v=o[k];if(/valor|preco|price|total|comanda/i.test(k))kv.push(pre+k+'='+(v&&typeof v==='object'?'{'+Object.keys(v).slice(0,8).join(',')+'}':typeof v));if(v&&typeof v==='object'&&!Array.isArray(v))varre(v,pre+k+'.',n+1);});})(primeiro,'',0);
+      log('valor='+(campoValor||'nenhum')+' · campos de valor/comanda: '+(kv.join(' ')||'nenhum').slice(0,300));
+      log('campos do horario: '+Object.keys(primeiro).join(',').slice(0,350)+sv);}
+    var cont={};res.itens.forEach(function(x){cont[x.status]=(cont[x.status]||0)+1;});
+    log(res.clientes.length+' cadastro(s), '+res.itens.length+' horario(s) em '+Math.round((Date.now()-t0)/1000)+' s; status: '+JSON.stringify(cont).slice(0,300)+(estado.falhas?'; '+estado.falhas+' falha(s) '+estado.erro:''));
+  }catch(e){var em=e&&(e.message||(e.status!=null?'Zelo respondeu '+e.status:''))||'';if(e&&!res.erro)res.erro=e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':String(em||'Falha na consulta');if(e)log('erro: '+String(em||JSON.stringify(e)).slice(0,200));}
+  var js=JSON.stringify(res);if(js.length>280000){res.itens=res.itens.slice(0,800);js=JSON.stringify(res);}
+  return js;
+}
+
+// ---------- abrir comanda / ficha na Zelo (melhor esforco) ----------
+function estados(inj){try{return inj.get('$state').get().filter(function(s){return s&&s.name;});}catch(_){return [];}}
+function temParamId(s){var u=String(s.url||'');return /[:{](id|\w*Id)\b/i.test(u)||(s.params&&Object.keys(s.params).some(function(k){return /^(id|\w*Id)$/i.test(k);}));}
+function nomeParamId(s){var u=String(s.url||''),m=/[:{]((?:id|\w*Id))\b/i.exec(u);if(m)return m[1];var ks=s.params?Object.keys(s.params):[];for(var i=0;i<ks.length;i++)if(/^(id|\w*Id)$/i.test(ks[i]))return ks[i];return 'id';}
+function waitFor(fn,ms){return new Promise(function(ok){var t0=Date.now(),h=setInterval(function(){var r=null;try{r=fn();}catch(_){}if(r||Date.now()-t0>(ms||8000)){clearInterval(h);ok(r||null);}},250);});}
+function setVal(inp,val){inp.focus();try{Object.getOwnPropertyDescriptor(root.HTMLInputElement.prototype,'value').set.call(inp,val);}catch(_){inp.value=val;}inp.dispatchEvent(new Event('input',{bubbles:true}));inp.dispatchEvent(new Event('change',{bubbles:true}));}
+async function abrir(o,inj){
+  var acao=String(o.acao),aviso=function(t){post({type:'historico-zelo-aviso',texto:t});};
+  try{
+    if(!inj)throw Error('A Zelo ainda não carregou.');
+    var $st=null;try{$st=inj.get('$state');}catch(_){}
+    var ss=$st?estados(inj):[],re=acao==='comanda'?/comand/i:/client/i;
+    var cand=ss.filter(function(s){return re.test(s.name)||re.test(String(s.url||''));});
+    if(!root['__painelHistEstados'+acao]){root['__painelHistEstados'+acao]=1;log('$state='+(!!$st)+' total '+ss.length+' telas; de '+acao+': '+cand.map(function(s){return s.name+'='+String(s.url||'').replace(/\d+/g,'#');}).join(' | ').slice(0,700));}
+    var id=acao==='comanda'?String(o.comanda||''):String(o.clienteId||'');
+    var comId=cand.filter(function(s){return temParamId(s)&&!/novo|nova|create|cadastr/i.test(s.name);});
+    if(id&&comId.length){var s=comId.sort(function(a,b){return a.name.length-b.name.length;})[0],p={};p[nomeParamId(s)]=id;
+      await $st.go(s.name,p);log('abri '+acao+' por '+s.name);return;}
+    // Sem id: abre a lista (Comandas / Clientes) e busca pelo nome da cliente.
+    var lista=cand.filter(function(s){return !temParamId(s)&&!s.abstract&&!/novo|nova|create|cadastr/i.test(s.name);}).sort(function(a,b){
+      var pa=/main\.touch\.comandas$|clientes$/i.test(a.name)?0:1,pb=/main\.touch\.comandas$|clientes$/i.test(b.name)?0:1;return pa-pb||a.name.length-b.name.length;})[0];
+    if(lista&&$st){await $st.go(lista.name);log('abri a lista '+lista.name);}
+    else{root.location.hash=acao==='comanda'?'#/comandas':'#/clientes';try{var rs=inj.get('$rootScope');if(!rs.$$phase)rs.$digest();}catch(_){}log('abri pelo endereco '+root.location.hash);}
+    var nome=String(o.nome||'').trim();
+    if(nome){var inp=await waitFor(function(){return Array.from(doc.querySelectorAll('input[type=search],input[type=text],md-autocomplete input')).filter(function(x){var r=x.getBoundingClientRect();return r.width>40&&r.height>0&&!x.disabled&&!x.readOnly&&/busc|pesq|nome|client|search|filtr/i.test((x.getAttribute('placeholder')||'')+' '+(x.getAttribute('aria-label')||'')+' '+(x.getAttribute('ng-model')||'')+' '+(x.name||''));})[0];},6000);
+      if(inp){setVal(inp,nome);['keydown','keyup'].forEach(function(t){inp.dispatchEvent(new KeyboardEvent(t,{key:'Enter',keyCode:13,bubbles:true}));});log('busca preenchida na lista');}
+      else log('campo de busca da lista nao encontrado');}
+    if(acao==='comanda')aviso('Abri as Comandas na Zelo'+(o.dia?' · procure a do dia '+o.dia.split('-').reverse().join('/'):''));
+  }catch(e){log('abrir '+acao+': '+String(e&&e.message||e).slice(0,200));aviso('Não consegui abrir na Zelo: '+String(e&&e.message||e));}
+}
+})(window);
+
+'@
 $script:painelPacote['idioma-painel.ps1'] = @'
 # English/Portuguese localization for the native panel chrome and built-in alerts.
 # Padrao PORTUGUES: a usuaria e brasileira e o salao atende em pt-BR. O ingles fica
@@ -24159,206 +24621,6 @@ function Initialize-PainelQuadro {
 }
 
 '@
-$script:painelPacote['quem-agendou-painel.js'] = @'
-/* QUEM AGENDOU (aba da tela Gestao agenda, 01/12/2026). Somente o lider ve (senha de lider
-   pedida pelo Painel). Le os dias do periodo como as outras abas, busca "Agendado em ... por ..."
-   de cada agendamento com window.__painelQuemAgendou (relatorios-zelo.js: cache + busca em lote)
-   e mostra: Atendentes (quantos cada uma marcou) e Clientes (quantas vezes cada cliente agendou,
-   com quem e quem marcou). Saidas: Excel (pelo Painel) e resumo para copiar. Somente leitura. */
-(function(root){
-'use strict';
-if(!root||!root.document||root.__painelQuemAgendouAba)return;
-var doc=root.document,api={},MAX_DIAS=62;
-root.__painelQuemAgendouAba=api;
-var liberado=false,aoLiberar=[];
-root.__painelQuemAgendouLiberado=function(ok){liberado=!!ok;var l=aoLiberar.slice();aoLiberar=[];l.forEach(function(f){try{f(liberado);}catch(_){}});};
-function norm(v){return String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();}
-function pad(n){return String(n).padStart(2,'0');}
-function parseDia(s){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s||'').trim());if(!m)return null;var d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));return d.getUTCDate()===+m[1]&&d.getUTCMonth()===+m[2]-1?d:null;}
-function fmtDia(d){return pad(d.getUTCDate())+'/'+pad(d.getUTCMonth()+1)+'/'+d.getUTCFullYear();}
-function periodo(de,ate){var a=parseDia(de),b=parseDia(ate);if(!a||!b)throw Error('Informe as datas no formato dd/mm/aaaa.');if(b<a){var t=a;a=b;b=t;}var n=Math.round((b-a)/86400000)+1;if(n>MAX_DIAS)throw Error('Escolha no máximo '+MAX_DIAS+' dias por vez.');var o=[];for(var i=0;i<n;i++)o.push(fmtDia(new Date(a.getTime()+i*86400000)));return o;}
-function hoje(){return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date());}
-function quando(x){var s=String(x.dataHora||''),m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(s);if(m&&/(Z|[+-]\d{2}:?\d{2})$/.test(s)){var d=new Date(s);if(!isNaN(d.getTime()))return {dia:pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear(),hora:pad(d.getHours())+':'+pad(d.getMinutes())};}if(m)return {dia:m[3]+'/'+m[2]+'/'+m[1],hora:m[4]+':'+m[5]};var f=/^(\d{2}\/\d{2}\/\d{4}) (\d{2}:\d{2})/.exec(String(x.dataHoraFormatado||''));return f?{dia:f[1],hora:f[2]}:null;}
-function nomeDe(o){return typeof o==='string'?o.trim():o&&typeof o==='object'?String(o.nome||o.nomeCompleto||o.descricao||'').trim():'';}
-function soDig(v){var d=String(v||'').replace(/\D/g,'');if((d.length===12||d.length===13)&&d.indexOf('55')===0)d=d.slice(2);return d;}
-function telBonito(v){var d=soDig(v);if(d.length<10)return '';return '('+d.slice(0,2)+') '+(d.length===11?d.slice(2,7)+'-'+d.slice(7):d.slice(2,6)+'-'+d.slice(6));}
-function cancelado(x){return /cancelad|exclu[ií]d|desmarcad/i.test(String(x.status||''))||x.cancelado===true;}
-function setorDe(prof){var m=/\(([^)]+)\)\s*$/.exec(prof||'');var s=norm(m?m[1]:'');if(/manic|pedic|unha(?!.*gel)/.test(s))return 'Manicure';if(/gel/.test(s))return 'Gel';if(/cabel|escov|corte|color|hair/.test(s))return 'Cabelo';if(/sobranc|cilio|design/.test(s))return 'Sobrancelha';if(/estet|depil|massag|limpeza/.test(s))return 'Estética';return 'Outros';}
-var SETORES=[['Manicure','#b0446f'],['Cabelo','#6b4aa0'],['Gel','#00968a'],['Sobrancelha','#c08526'],['Estética','#3f78c0'],['Outros','#8c7d86']];
-function corSetor(s){for(var i=0;i<SETORES.length;i++)if(SETORES[i][0]===s)return SETORES[i][1];return '#8c7d86';}
-function semProf(n){return String(n||'').replace(/\s*\([^)]*\)\s*$/,'').trim();}
-function iniciais(n){return String(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(function(p){return p[0];}).join('').toUpperCase();}
-function fmtQuando(q){var m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(q||'');return m?m[3]+'/'+m[2]+' '+m[4]+':'+m[5]:'';}
-var APP='Cliente pelo app',PROPRIA='Pela própria profissional',SEM='Sem identificação';
-/* dados: Map(dia -> rows[{key,name,items}]) -> lista de agendamentos com autor. */
-function juntar(dados){
-  var out=[],vistos=new Set(),qa=root.__painelQuemAgendou;
-  dados.forEach(function(rows){(rows||[]).forEach(function(p){(p.items||[]).forEach(function(x){
-    if(!x||!x.cliente||!(x.servico||x.servicos))return;var k=x.id!=null?String(x.id):JSON.stringify([p.key,x.dataHora,nomeDe(x.cliente)]);if(vistos.has(k))return;vistos.add(k);
-    var w=quando(x)||{dia:'',hora:''},a=qa&&x.id!=null?qa.autor(x.id):null,quem=a&&a.nome?a.nome:'',grupo='at';
-    if(!quem&&x.agendamentoMobile===true){quem=APP;grupo='app';}
-    else if(quem&&norm(quem).split(' ')[0]===norm(semProf(p.name)).split(' ')[0]){grupo='propria';}
-    else if(!quem){quem=SEM;grupo='sem';}
-    out.push({id:k,dia:w.dia,hora:w.hora,cliente:nomeDe(x.cliente)||'(sem nome)',tel:soDig(x.cliente&&(x.cliente.celular||x.cliente.telefone)),cid:x.cliente&&x.cliente.id!=null?'id:'+x.cliente.id:'n:'+norm(nomeDe(x.cliente)),servico:nomeDe(x.servico)||'',prof:semProf(p.name),setor:setorDe(p.name),status:String(x.status||''),canc:cancelado(x),quem:quem,grupo:grupo,em:a?a.quando:''});
-  });});});
-  out.sort(function(a,b){return (a.dia.split('/').reverse().join('')+a.hora).localeCompare(b.dia.split('/').reverse().join('')+b.hora);});
-  return out;
-}
-function porAtendente(L){
-  var m=new Map();L.forEach(function(r){var k=r.grupo==='propria'?PROPRIA:r.quem;var g=m.get(k);if(!g){g={nome:k,grupo:r.grupo==='propria'?'propria':r.grupo,n:0,canc:0,cli:new Set(),set:{},lista:[]};m.set(k,g);}g.n++;if(r.canc)g.canc++;g.cli.add(r.cid);g.set[r.setor]=(g.set[r.setor]||0)+1;g.lista.push(r);});
-  var at=[],extra=[];m.forEach(function(g){(g.grupo==='at'?at:extra).push(g);});
-  at.sort(function(a,b){return b.n-a.n||a.nome.localeCompare(b.nome,'pt-BR');});extra.sort(function(a,b){return b.n-a.n;});
-  return {at:at,extra:extra};
-}
-function porCliente(L){
-  var m=new Map();L.forEach(function(r){var g=m.get(r.cid);if(!g){g={cid:r.cid,nome:r.cliente,tel:r.tel,n:0,canc:0,quem:{},lista:[]};m.set(r.cid,g);}g.n++;if(r.canc)g.canc++;g.quem[r.quem]=(g.quem[r.quem]||0)+1;g.lista.push(r);if(!g.tel&&r.tel)g.tel=r.tel;});
-  return Array.from(m.values()).sort(function(a,b){return b.n-a.n||a.nome.localeCompare(b.nome,'pt-BR');});
-}
-var CSS=
-'.qa-lock{display:grid;place-items:center;text-align:center;padding:60px 20px;gap:12px}.qa-lock .ic{width:64px;height:64px;border-radius:20px;background:#72243e;display:grid;place-items:center;margin:0 auto}.qa-lock h3{margin:6px 0 0;font:600 20px Segoe UI;color:#3a1d2c}.qa-lock p{max-width:420px}'+
-'.qa-f{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:2px 0 12px}.qa-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#75626d}.qa-f input{width:120px}.qa-f button{margin:0}'+
-'.qa-sum{padding:10px 14px;background:#fbf6f8;border-radius:10px;color:#6b4b5b;font-size:13px;white-space:pre-line;line-height:1.5;margin-bottom:12px}'+
-'.qa-seg{display:grid;width:max-content;grid-template-columns:1fr 1fr;gap:4px;background:#f3e9ef;border-radius:12px;padding:4px;margin:0 0 14px}.qa-seg button{margin:0;padding:8px 20px;border-radius:9px;background:transparent;color:#75626d}.qa-seg button[aria-pressed=true]{background:#fff;color:#72243e;box-shadow:0 1px 4px #4b304330}'+
-'.qa-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}.qa-kpi div{background:#fff;border:1px solid #efe3ea;border-radius:14px;padding:12px 14px}.qa-kpi b{display:block;font:700 24px Segoe UI;color:#72243e}.qa-kpi span{font-size:12px;color:#75626d}'+
-'.qa-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.qa-card{all:unset;box-sizing:border-box;cursor:pointer;background:#fff;border:1px solid #efe3ea;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:10px;transition:box-shadow .15s,border-color .15s}.qa-card:hover{border-color:#d6b4c6;box-shadow:0 6px 18px #4b304318}.qa-card[aria-pressed=true]{border-color:#72243e;box-shadow:0 0 0 2px #72243e33}.qa-card:focus-visible{outline:2px solid #72243e;outline-offset:2px}'+
-'.qa-top{display:flex;align-items:center;gap:10px}.qa-av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 14px Segoe UI;background:#f3e1ea;color:#72243e;flex:none}.qa-av.p1{background:#72243e;color:#f4dec8;box-shadow:0 0 0 3px #c9a06a}.qa-av.p2{background:#eef1f5;color:#4d5868;box-shadow:0 0 0 3px #c3cad4}.qa-av.p3{background:#fbf1e8;color:#7a4b26;box-shadow:0 0 0 3px #d2a47c}'+
-'.qa-nm{flex:1;min-width:0}.qa-nm b{display:block;font:600 14px Segoe UI;color:#30252b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.qa-nm small{font-size:11.5px;color:#75626d}.qa-big{font:700 30px Segoe UI;color:#72243e;line-height:1}'+
-'.qa-bar{display:flex;height:7px;border-radius:4px;overflow:hidden;background:#f3e9ef}.qa-mini{display:flex;gap:12px;font-size:12px;color:#5a4a54}.qa-mini b{color:#30252b}'+
-'.qa-leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:#5a4a54;margin:12px 0 4px}.qa-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}'+
-'.qa-ex{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.qa-ex span{padding:6px 12px;border-radius:999px;background:#faf6f8;border:1px solid #efe3ea;font-size:12.5px;color:#5a4a54}.qa-ex b{color:#30252b}'+
-'.qa-h{font:600 15px Segoe UI;color:#3a1d2c;margin:18px 0 6px}'+
-'.qa-t{width:100%;border-collapse:collapse;margin:6px 0}.qa-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #ead7e2;color:#72243e}.qa-t td{font-size:13px}.qa-t td.n{white-space:nowrap;font-variant-numeric:tabular-nums}.qa-t tr.c td{color:#a3402a}.qa-t tr.cl{cursor:pointer}.qa-t tr.cl:hover td{background:#fdf6f9}.qa-t tr.on td{background:#f9f1f6}'+
-'.qa-chip{display:inline-block;padding:2px 9px;border-radius:999px;background:#f7f0f4;border:1px solid #efdbe6;color:#72243e;font-size:12px;margin:1px 3px 1px 0;white-space:nowrap}'+
-'.qa-busca{display:block;box-sizing:border-box;width:100%!important;max-width:420px;font-size:14px!important;margin-bottom:8px}.qa-hist{background:#fff;border:1px solid #efe3ea;border-radius:14px;padding:12px 14px;margin:4px 0 10px}';
-api.montar=function(box,dia0,aoFechar,rodape){
-  var st=doc.createElement('style');st.textContent=CSS;box.appendChild(st);
-  var corpo=doc.createElement('div');box.appendChild(corpo);
-  var act=rodape||doc.createElement('div');if(!rodape)box.appendChild(act);
-  var cont=doc.createElement('span');cont.className='cont';act.appendChild(cont);
-  function botao(t,cls){var b=doc.createElement('button');b.type='button';b.textContent=t;if(cls)b.className=cls;b.disabled=true;act.appendChild(b);return b;}
-  var bCopiar=botao('💬 Copiar resumo','primary'),bXls=botao('📊 Excel');
-  var controller=null,L=[],vista='at',escolhida='',clienteAberto='',buscaTxt='',lendo=false;
-  function trancado(){
-    corpo.replaceChildren();var w=doc.createElement('div');w.className='qa-lock';
-    w.innerHTML='<div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f4dec8" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></div><h3>Quem agendou</h3><p>Quantos agendamentos cada atendente fez e quantas vezes cada cliente agendou. Só o líder vê esta aba.</p>';
-    var b=doc.createElement('button');b.type='button';b.className='primary';b.textContent='Desbloquear com senha de líder';w.appendChild(b);var msg=doc.createElement('p');w.appendChild(msg);
-    b.onclick=function(){
-      if(!(root.chrome&&root.chrome.webview)){msg.textContent='Abra pelo Painel do Salão.';return;}
-      b.disabled=true;msg.textContent='Digite a senha de líder na janela do Painel…';
-      aoLiberar.push(function(ok){b.disabled=false;if(ok)montarTela();else msg.textContent='Senha não confirmada.';});
-      root.chrome.webview.postMessage(JSON.stringify({type:'quem-agendou-liberar'}));
-    };
-    corpo.appendChild(w);
-  }
-  var de,ate,sum,area;
-  function montarTela(){
-    corpo.replaceChildren();
-    var f=doc.createElement('div');f.className='qa-f';corpo.appendChild(f);
-    function campo(t,v){var l=doc.createElement('label');l.textContent=t;var i=doc.createElement('input');i.placeholder='dd/mm/aaaa';i.maxLength=10;i.value=v;l.appendChild(i);f.appendChild(l);if(root.__painelCampoData)root.__painelCampoData(i);i.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();buscar();}});return i;}
-    var d0=dia0||hoje(),ini='01/'+d0.slice(3);
-    de=campo('De',ini);ate=campo('Até',d0);
-    var b=doc.createElement('button');b.type='button';b.className='primary';b.textContent='Buscar';b.onclick=buscar;f.appendChild(b);
-    [['Hoje',function(){var h=hoje();de.value=h;ate.value=h;}],['Este mês',function(){var h=hoje();de.value='01/'+h.slice(3);ate.value=h;}]].forEach(function(x){var q=doc.createElement('button');q.type='button';q.textContent=x[0];q.onclick=function(){x[1]();buscar();};f.appendChild(q);});
-    sum=doc.createElement('div');sum.className='qa-sum';sum.setAttribute('role','status');sum.textContent='Escolha o período e clique em Buscar. Conta os agendamentos com data dentro do período.';corpo.appendChild(sum);
-    area=doc.createElement('div');corpo.appendChild(area);
-    pendente();
-  }
-  // Busca vinda do campo da Zelo: 30 dias para tras e 30 para frente, ja na visao Clientes.
-  function pendente(){
-    var q=root.__painelQuemBuscaPendente;if(!q||!de)return;root.__painelQuemBuscaPendente='';
-    var h=parseDia(hoje());de.value=fmtDia(new Date(h.getTime()-30*86400000));ate.value=fmtDia(new Date(h.getTime()+30*86400000));
-    vista='cl';buscaTxt=q;clienteAberto='';buscar();
-  }
-  async function buscar(){
-    var dias;try{dias=periodo(de.value,ate.value);}catch(e){sum.textContent=e.message;return;}
-    var disp=root.__painelDisponibilidade;if(!disp||!disp.readReportDays){sum.textContent='Abra a agenda da Zelo e aguarde carregar.';return;}
-    if(controller)controller.abort();var req=new AbortController();controller=req;lendo=true;bCopiar.disabled=bXls.disabled=true;
-    var dados=new Map(),lidos=0;sum.textContent='Lendo a agenda de '+dias[0]+' a '+dias[dias.length-1]+'…';
-    try{var ler=disp.readReportDaysRapido||disp.readReportDays;await ler(dias,function(dia,rows){if(req.signal.aborted)return;dados.set(dia,rows);lidos++;sum.textContent='Lendo '+lidos+' de '+dias.length+' dias…';},req.signal,function(){});}catch(e){sum.textContent='Leitura parcial: '+(e&&e.message||e);}
-    if(req.signal.aborted)return;
-    var ids=[];dados.forEach(function(rows){(rows||[]).forEach(function(p){(p.items||[]).forEach(function(x){if(x&&x.cliente&&x.id!=null)ids.push(String(x.id));});});});
-    var qa=root.__painelQuemAgendou,r={};
-    if(qa){r=await qa.buscar(ids,function(f,t){if(controller===req)sum.textContent=lidos+' dia(s) lido(s) · Buscando quem agendou: '+f+' de '+t+'…';},req.signal);}
-    if(req.signal.aborted||controller!==req)return;
-    lendo=false;L=juntar(dados);
-    var semId=L.filter(function(x){return x.grupo==='sem';}).length;
-    sum.textContent=lidos+' de '+dias.length+' dia(s) lido(s) · '+L.length+' agendamento(s)'+(semId?' · '+semId+' sem identificação':'');
-    if(r.semModelo)sum.textContent+='\nPara buscar os nomes que faltam: na agenda da Zelo, clique em 1 agendamento até aparecer "Agendado em … por …" e clique em Buscar de novo.';
-    else if(r.resto>0)sum.textContent+='\nAinda faltam '+r.resto+' para buscar: clique em Buscar de novo.';
-    if(r.erro)sum.textContent+='\n'+r.erro;
-    bCopiar.disabled=bXls.disabled=!L.length;desenhar();
-  }
-  function el(t,c,txt){var e=doc.createElement(t);if(c)e.className=c;if(txt!=null)e.textContent=txt;return e;}
-  function tabela(cols,linhas,opc){
-    var t=el('table','qa-t'),hr=el('tr');cols.forEach(function(c){hr.appendChild(el('th',null,c));});t.appendChild(hr);
-    linhas.forEach(function(l){var tr=el('tr',l.cls||'');l.cells.forEach(function(c){var td=el('td',c&&c.n?'n':null);if(c&&c.node)td.appendChild(c.node);else td.textContent=c&&c.t!=null?c.t:c;tr.appendChild(td);});if(l.onclick){tr.onclick=l.onclick;tr.tabIndex=0;tr.onkeydown=function(e){if(e.key==='Enter')l.onclick();};}t.appendChild(tr);if(l.depois)l.depois(t);});
-    return t;
-  }
-  function linhasAg(lista,comQuem){return lista.map(function(r){return {cls:r.canc?'c':'',cells:[{t:r.dia.slice(0,5),n:1},{t:r.hora,n:1},r.cliente,r.servico,r.prof].concat(comQuem?[r.quem]:[]).concat([{t:fmtQuando(r.em)||'—',n:1},r.canc?'Cancelado':'']) };});}
-  function desenhar(){
-    area.replaceChildren();if(!L.length){area.appendChild(el('p',null,'Nenhum agendamento no período.'));return;}
-    var seg=el('div','qa-seg');[['at','Atendentes'],['cl','Clientes']].forEach(function(x){var b=el('button',null,x[1]);b.type='button';b.setAttribute('aria-pressed',String(vista===x[0]));b.onclick=function(){vista=x[0];desenhar();};seg.appendChild(b);});area.appendChild(seg);
-    if(vista==='at')desenharAtendentes();else desenharClientes();
-  }
-  function desenharAtendentes(){
-    var A=porAtendente(L),tot=L.length,app=L.filter(function(r){return r.grupo==='app';}).length,sem=L.filter(function(r){return r.grupo==='sem';}).length;
-    var k=el('div','qa-kpi');[[tot,'agendamentos no período'],[A.at.length,'atendentes'],[app,'pela cliente no app'],[sem,'sem identificação']].forEach(function(x){var d=el('div');d.appendChild(el('b',null,String(x[0])));d.appendChild(el('span',null,x[1]));k.appendChild(d);});area.appendChild(k);
-    var cards=el('div','qa-cards');
-    A.at.forEach(function(g,i){
-      var c=el('button','qa-card');c.type='button';c.setAttribute('aria-pressed',String(escolhida===g.nome));c.onclick=function(){escolhida=escolhida===g.nome?'':g.nome;desenhar();};
-      var top=el('div','qa-top'),av=el('div','qa-av'+(i<3?' p'+(i+1):''),iniciais(g.nome)),nm=el('div','qa-nm');nm.appendChild(el('b',null,g.nome));nm.appendChild(el('small',null,(i+1)+'º no período · '+(g.n?Math.round((g.n-g.canc)/g.n*100):0)+'% mantidos'));top.append(av,nm,el('div','qa-big',String(g.n)));c.appendChild(top);
-      var bar=el('div','qa-bar');SETORES.forEach(function(s){var n=g.set[s[0]]||0;if(!n)return;var p=el('div');p.style.cssText='width:'+(n/g.n*100)+'%;background:'+s[1];p.title=s[0]+': '+n;bar.appendChild(p);});c.appendChild(bar);
-      var mini=el('div','qa-mini');mini.innerHTML='<span><b>'+g.cli.size+'</b> clientes</span><span><b>'+g.canc+'</b> cancelados</span>';c.appendChild(mini);
-      cards.appendChild(c);
-    });
-    area.appendChild(cards);
-    var leg=el('div','qa-leg');SETORES.filter(function(s){return L.some(function(r){return r.setor===s[0];});}).forEach(function(s){var sp=el('span');var i=el('i');i.style.background=s[1];sp.append(i,doc.createTextNode(s[0]));leg.appendChild(sp);});area.appendChild(leg);
-    if(A.extra.length){var ex=el('div','qa-ex');A.extra.forEach(function(g){var sp=el('span');sp.innerHTML='';sp.appendChild(doc.createTextNode(g.nome+': '));sp.appendChild(el('b',null,String(g.n)));sp.style.cursor='pointer';sp.onclick=function(){escolhida=escolhida===g.nome?'':g.nome;desenhar();};ex.appendChild(sp);});area.appendChild(ex);}
-    if(escolhida){
-      var g=A.at.concat(A.extra).find(function(x){return x.nome===escolhida;});
-      if(g){area.appendChild(el('div','qa-h','Agendamentos marcados por '+g.nome+' ('+g.n+')'));area.appendChild(tabela(['Dia','Hora','Cliente','Serviço','Profissional','Agendado em',''],linhasAg(g.lista,false)));}
-    }else area.appendChild(el('p',null,'Clique numa atendente para ver os agendamentos que ela marcou.'));
-    cont.textContent=escolhida?'Filtrado: '+escolhida:'';
-  }
-  function desenharClientes(){
-    var C=porCliente(L),inp=el('input','qa-busca');inp.type='search';inp.placeholder='Buscar cliente por nome ou telefone…';inp.value=buscaTxt;area.appendChild(inp);
-    var lista=el('div');area.appendChild(lista);
-    function pinta(){
-      lista.replaceChildren();var q=norm(buscaTxt),qd=buscaTxt.replace(/\D/g,'');
-      var V=C.filter(function(c){return !q||norm(c.nome).indexOf(q)>=0||(qd.length>=4&&c.tel.indexOf(qd)>=0);});
-      lista.appendChild(el('div','qa-h',q?V.length+' cliente(s) encontrada(s)':'Clientes que mais agendaram'));
-      if(q&&V.length===1&&!clienteAberto)clienteAberto=V[0].cid;
-      var linhas=V.slice(0,q?200:30).map(function(c){
-        var quem=el('span');Object.keys(c.quem).sort(function(a,b){return c.quem[b]-c.quem[a];}).forEach(function(n){quem.appendChild(el('span','qa-chip',n+' · '+c.quem[n]));});
-        return {cls:'cl'+(clienteAberto===c.cid?' on':''),cells:[c.nome,{t:telBonito(c.tel)||'—',n:1},{t:String(c.n),n:1},{t:String(c.canc),n:1},{node:quem}],onclick:function(){clienteAberto=clienteAberto===c.cid?'':c.cid;pinta();},
-          depois:clienteAberto===c.cid?function(t){var tr=el('tr'),td=el('td');td.colSpan=5;var h=el('div','qa-hist');h.appendChild(tabela(['Dia','Hora','Cliente','Serviço','Profissional','Quem marcou','Agendado em',''],linhasAg(c.lista,true)));td.appendChild(h);tr.appendChild(td);t.appendChild(tr);}:null};
-      });
-      lista.appendChild(tabela(['Cliente','Telefone','Agendou','Cancelou','Quem marcou'],linhas));
-    }
-    inp.oninput=function(){buscaTxt=inp.value;pinta();};pinta();
-    cont.textContent='';
-  }
-  function resumo(){
-    var A=porAtendente(L),C=porCliente(L),T=['*Quem agendou* · '+de.value+' a '+ate.value,''];
-    A.at.forEach(function(g,i){T.push((i+1)+'. '+g.nome+': '+g.n+(g.canc?' ('+g.canc+' cancelados)':''));});
-    A.extra.forEach(function(g){T.push(g.nome+': '+g.n);});
-    T.push('','*Clientes que mais agendaram*');C.slice(0,10).forEach(function(c,i){T.push((i+1)+'. '+c.nome+': '+c.n);});
-    return T.join('\n');
-  }
-  bCopiar.onclick=function(){var t=resumo();try{root.navigator.clipboard.writeText(t).then(function(){cont.textContent='✓ Resumo copiado.';},function(){cont.textContent='Não consegui copiar.';});}catch(_){cont.textContent='Não consegui copiar.';}};
-  bXls.onclick=function(){
-    if(!(root.chrome&&root.chrome.webview))return;
-    var linhas=L.map(function(r){return [r.dia,r.hora,r.cliente,telBonito(r.tel),r.servico,r.prof,r.status,r.quem,fmtQuando(r.em)];});
-    root.chrome.webview.postMessage(JSON.stringify({type:'exportar-tabela',retorno:'',titulo:'Painel ABUSER  ·  Quem agendou',sub:de.value+' a '+ate.value+'  ·  '+L.length+' agendamento(s)',colunas:['Dia','Hora','Cliente','Telefone','Serviço','Profissional','Status','Quem marcou','Agendado em'],larguras:[12,8,30,17,28,22,16,22,14],linhas:linhas,arquivo:'Quem-agendou_'+(de.value+'_'+ate.value).replace(/[^\d]+/g,'-')}));
-    cont.textContent='Escolha onde salvar o Excel…';
-  };
-  if(liberado)montarTela();else trancado();
-  return {parar:function(){if(controller)controller.abort();},mostrar:function(){if(liberado&&!de)montarTela();else if(liberado)pendente();}};
-};
-api._teste={juntar:juntar,porAtendente:porAtendente,porCliente:porCliente};
-})(typeof window==='undefined'?null:window);
-
-'@
 $script:painelPacote['relatorios-zelo.js'] = @'
 (function(root){
 'use strict';
@@ -24379,7 +24641,7 @@ function belongsToDay(dataHora,isoDay){
 }
 function authorOf(item){
   const author=item.usuarioCreate||item.criadoPor||item.usuarioCriacao||item.createdBy;
-  const name=String(item.nomeUsuarioCriacao||(typeof author==='string'?author:author&&(author.nome||author.nomeCompleto||author.name||author.fullName))||'').trim();
+  const name=String(item.nomeUsuarioCriacao||(typeof author==='string'?author:author&&(author.nome||author.nomeCompleto||author.name||author.fullName||author.apelido||author.login))||'').trim();
   return {name:/^\d+$/.test(name)?'':name,role:normalize(author&&(author.cargo||author.role||author.tipo)),professionalId:author?.profissionalId};
 }
 function summarize(days,learned=new Map()){
@@ -24671,11 +24933,79 @@ function qaInstalar(){
   return true;
 }
 (function qaTentar(n){if(qaInstalar()||n>60)return;setTimeout(function(){qaTentar(n+1);},2000);})(0);
+// 19/12: o balao "Agendado em ... por NOME" mostra s.usuarioCreate, mas a Zelo nao faz um pedido separado
+// para ele (por isso o "modelo" nunca era aprendido). Caminho novo: a mesma consulta que a Confirmacao ja usa
+// com sucesso (/api/agendamentos/horarios POR CLIENTE, rapida), pedindo tambem o campo usuarioCreate.
+// Cada resposta traz todos os agendamentos daquela cliente no periodo, entao 1 pedido resolve varios ids.
+const QA_CAMPOS_BASE='id,dataHora,status,agendamentoMobile,cliente(id,nome)';
+const QA_CAMPOS=[QA_CAMPOS_BASE+',usuarioCreate(id,nome),dataCreate',QA_CAMPOS_BASE+',usuarioCreate,dataCreate',QA_CAMPOS_BASE+',usuarioCreate',''];
+function qaInjector(){
+  const tenta=function(w){try{if(!w.angular)return null;const d=w.document;return w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector()||null;}catch(_){return null;}};
+  let i=tenta(root);if(i)return i;
+  try{const fs=doc.querySelectorAll('iframe');for(let k=0;k<fs.length;k++){i=tenta(fs[k].contentWindow);if(i)return i;}}catch(_){}
+  return null;
+}
+function qaGet(inj,url,params,ms){
+  const http=inj.get('$http');let rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+  let fim=false;const tk=setInterval(function(){if(fim)return;try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}},300);
+  return Promise.race([http.get(url,{params:params}),new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||20000);})])
+    .then(function(r){fim=true;clearInterval(tk);return r;},function(e){fim=true;clearInterval(tk);throw e;});
+}
+function qaLista(r){const c=r&&r.data&&r.data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(r&&r.data)?r.data:[];}
+// info: {id:{c:clienteId,d:'aaaa-mm-dd'}} vindo da agenda lida (Gestao > Quem agendou).
+async function qaPorCliente(falta,info,onProgresso,signal){
+  const inj=qaInjector();if(!inj)return {buscados:0,achados:0,erro:'A Zelo ainda não carregou (abra a agenda e tente de novo).'};
+  const grupos=new Map();
+  falta.forEach(function(id){const x=info[id];if(!x||x.c==null||x.c==='')return;const k=String(x.c);let g=grupos.get(k);if(!g){g={c:k,ids:[],de:x.d,ate:x.d};grupos.set(k,g);}g.ids.push(id);if(x.d&&(!g.de||x.d<g.de))g.de=x.d;if(x.d&&(!g.ate||x.d>g.ate))g.ate=x.d;});
+  const fila=Array.from(grupos.values()),total=fila.length;
+  let feitos=0,achados=0,errosSeguidos=0,parou='',variante=+(qaLer('painelQuemAgendouCampos')||0),logou=false;
+  if(!(variante>=0&&variante<QA_CAMPOS.length))variante=0;
+  const params=function(g){const p={clienteId:g.c,data:(g.de||'2000-01-01')+'T00:00:00',dataFinal:(g.ate||g.de)+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:false,ocultarHorarios:false,page:1,rpp:100};if(QA_CAMPOS[variante])p.fields=QA_CAMPOS[variante];return p;};
+  root.__painelQuemAgendouRepetindo=true;
+  try{
+    // 1o pedido sozinho: descobre quais campos a Zelo aceita e se o nome vem junto.
+    const um=async function(g){
+      while(true){
+        let r;
+        try{r=await qaGet(inj,'/api/agendamentos/horarios',params(g));}
+        catch(e){
+          if(e&&e.status!=='demorou'&&e.status!==-1&&variante<QA_CAMPOS.length-1&&!logou){qaLog('Zelo recusou os campos #'+variante+' ('+(e&&e.status)+'); tentando outro formato');variante++;continue;}
+          throw e;
+        }
+        const lst=qaLista(r);
+        if(!logou&&lst.length){
+          const a0=lst.find(function(x){return x&&x.usuarioCreate;})||lst[0];
+          qaLog('consulta por cliente: campos '+Object.keys(lst[0]).join(',')+(a0.usuarioCreate?' · usuarioCreate='+(typeof a0.usuarioCreate==='object'?'{'+Object.keys(a0.usuarioCreate).join(',')+'}':typeof a0.usuarioCreate):' · SEM usuarioCreate')+' · formato #'+variante);
+          if(!a0.usuarioCreate&&variante<QA_CAMPOS.length-1){variante++;continue;}
+          logou=true;qaGravar('painelQuemAgendouCampos',variante);
+        }
+        const ach=qaColher(lst),tem=new Set(ach.map(function(a){return a.id;}));
+        // sem autor (ex.: cliente pelo app): nao repergunta por 6 h
+        g.ids.forEach(function(id){if(tem.has(id))achados++;else if(!(qaCache[id]&&qaCache[id].n))qaCache[id]={n:'',q:'',pid:'',vazio:Date.now()};});
+        return;
+      }
+    };
+    const rodar=async function(){
+      while(fila.length&&!(signal&&signal.aborted)&&!parou){
+        const g=fila.shift();
+        try{await um(g);errosSeguidos=0;}
+        catch(e){if(++errosSeguidos>=6)parou='a Zelo não respondeu '+errosSeguidos+' consultas seguidas ('+(e&&e.status||'?')+')';}
+        feitos++;if(onProgresso)onProgresso(feitos,total);
+        await new Promise(function(r){setTimeout(r,60);});
+      }
+    };
+    if(fila.length){const g=fila.shift();try{await um(g);}catch(e){qaLog('1a consulta falhou: '+(e&&e.status||e&&e.message||e));errosSeguidos=1;}feitos++;if(onProgresso)onProgresso(feitos,total);}
+    await Promise.all([0,1,2,3,4].map(rodar));
+  }finally{root.__painelQuemAgendouRepetindo=false;qaSalvar();}
+  qaLog('busca por cliente: '+achados+' de '+falta.length+' agendamento(s) identificados em '+feitos+' consulta(s)'+(parou?' · parou: '+parou:''));
+  return {buscados:feitos,achados:achados,erro:parou?'A Zelo parou de responder no meio. Clique em Buscar de novo para continuar.':'',resto:fila.length};
+}
 // Busca o autor dos ids que faltam. onProgresso(feitos,total). Devolve {buscados,achados,semModelo,erro}.
-async function qaBuscar(ids,onProgresso,signal){
-  const falta=Array.from(new Set(ids.map(String))).filter(function(id){return id&&!qaCache[id]&&!/[^0-9]/.test(id);});
-  const modelo=qaLer(QA_MODELO);
+async function qaBuscar(ids,onProgresso,signal,info){
+  const falta=Array.from(new Set(ids.map(String))).filter(function(id){const c=qaCache[id];return id&&!(c&&(c.n||c.vazio>1&&Date.now()-c.vazio<21600000))&&!/[^0-9]/.test(id);});
   if(!falta.length)return {buscados:0,achados:0};
+  if(info)return qaPorCliente(falta,info,onProgresso,signal);
+  const modelo=qaLer(QA_MODELO);
   if(!modelo)return {buscados:0,achados:0,semModelo:true,falta:falta.length};
   let http;try{const inj=root.angular.element(doc.body).injector()||root.angular.element(doc.documentElement).injector();http=inj.get('$http');}catch(_){}
   if(!http)return {buscados:0,achados:0,erro:'sem acesso a Zelo'};
@@ -25003,7 +25333,7 @@ function open(){
         if(!report.professionals.length&&!analysis.professionals.length){tables.append('Nenhum agendamento ou profissional encontrado para esse dia.');return;}
         const visible=report.professionals.filter(r=>passa(r.name));
         if(visible.length)table('Por profissional',['Setor','Profissional','Agendamentos','Clientes','Cancelados','Confirmados','Em atendimento','Finalizados','Pelo profissional','Recepção','Outros autores','Sem autor'],visible.map(r=>[sectorOfProfessional(r.name),professionalLabel(r.name),r.scheduled,r.clients,r.canceled,r.confirmed,r.attending,r.finished,r.self,r.reception,r.other,r.unknown]),[7]);
-        table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
+        if(!window.__painelSemQuemAgendou)table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
         table('Status encontrados (conferência)',['Status','Vezes'],report.statuses);
         return;
       }
@@ -25019,7 +25349,7 @@ function open(){
       }
       const porDia=analysis.daily.filter(d=>activeSet.has(d.day)).sort((a,b)=>a.day.split('/').reverse().join('').localeCompare(b.day.split('/').reverse().join('')));
       table('Quantidade de agendamentos por dia',['Dia','Agendamentos','Clientes','Menor agenda (até 3)','Maior agenda'],porDia.map(d=>{const low=d.lowest.map(p=>p.name+' ('+p.count+')').join(' · ')||'—',high=d.highest.map(p=>p.name+' ('+p.count+')').join(' · ')||'—';return [WD_LONGO[weekdayNum(d.day)]+' · '+d.day,d.scheduled,d.clients,low,high];}));
-      table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
+      if(!window.__painelSemQuemAgendou)table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
     }
     rerender=render;
     let error='';
@@ -25032,7 +25362,7 @@ function open(){
     if(fromGrade)status.textContent+=' Os dados da grade aberta seguem os filtros ativos.';
     render();
     // Quem agendou: busca o autor dos agendamentos que ainda nao estao no cache.
-    try{
+    if(!window.__painelSemQuemAgendou)try{
       const ids=[];loaded.forEach(rows=>rows.forEach(p=>(p.items||[]).forEach(it=>{if(it&&it.cliente&&it.id!=null)ids.push(String(it.id));})));
       const base=status.textContent;
       const r=await qaBuscar(ids,(f,t)=>{if(controller===request)status.textContent=base+' · Buscando quem agendou: '+f+' de '+t;},request.signal);
@@ -28376,7 +28706,8 @@ function Update-Painel2Header {
         # Logo e nome do produto na esquerda.
         # So a logo: o texto "Painel do Salao" e a divisoria sairam do cabecalho.
         if($productTitle.Visible){ $productTitle.Visible=$false }
-        $brandArea.SetBounds(16,12,156,40)
+        $__brandW=156; if($script:brandAssinatura -and $script:brandAssinaturaLigada){ $__brandW=[Math]::Max(156,$script:brandAssinatura.Right+2) }
+        $brandArea.SetBounds(16,12,$__brandW,42)
         $tabsW=Measure-Painel2Tabs
         $left=$brandArea.Right+18
         # Pilula "Arquivos" (gaveta) fica logo depois das abas: reserva o espaco dela (27/11, antes cobria a ultima aba).
@@ -28867,6 +29198,10 @@ function Layout-Acoes {
 }
 
 # ---------- resumo do dia em cima do Zelo (somente leitura da agenda aberta) ----------
+# 19/12: os numeros viraram BOTOES. "confirmados" (ao vivo, conforme a Zelo atualiza) e "cancelamentos"
+# (historico) abrem uma lista elegante. Confirmado = agendamentoConfirmado da Zelo (antes contava 0 sempre).
+# Cancelamento = agendamento que sumiu da agenda aberta (2 leituras seguidas) ou ficou com status cancelado.
+# Historico em registros\zelo-agenda-historico.json (45 dias). config.txt: RESUMO_ZELO_SEGUNDOS=8 (intervalo).
 $script:zeloResumoJs=@'
 (function(ABRE,FECHA){try{
  // Mesma leitura do "Verificar e exportar o dia": registros com dataHora + cliente + servico,
@@ -28879,13 +29214,15 @@ $script:zeloResumoJs=@'
  var date='';
  try{var cal=d.querySelector('.datetimepicker'),box=cal&&(cal.closest('md-card')||cal.parentElement),vals=[];Array.from((box||d).querySelectorAll('input')).forEach(function(el){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec((el.value||'').trim());if(m&&el.getBoundingClientRect().width>0){var v=m[3]+'-'+m[2]+'-'+m[1];if(vals.indexOf(v)<0)vals.push(v);}});if(vals.length===1)date=vals[0];}catch(_){}
  if(!date){try{var c2=d.querySelector('.datetimepicker td.day.active');if(c2){var o=w.angular.element(c2).scope().dateObject;if(o&&o.utcDateValue)date=new Date(o.utcDateValue).toISOString().slice(0,10);}}catch(_){}}
- var keys=new Set(),walked=new Set(),visited=0,total=0,conf=0,clientes=new Set(),statuses={},profBusy=new Map(),profHas=new Set();
+ var keys=new Set(),walked=new Set(),visited=0,total=0,conf=0,clientes=new Set(),statuses={},profBusy=new Map(),profHas=new Set(),items=[],canc=[];
  function prof(v){var p=v&&(v.profissional||v.funcionario||v.colaborador);return p?String(p.id||p.nome||p.nomeAgenda||''):'';}
+ function profNome(v){var p=v&&(v.profissional||v.funcionario||v.colaborador);var n=p&&(p.nomeAgenda||p.nome||p.apelido);return typeof n==='string'?n.trim():'';}
  function truthy(x){return x===true||x===1||/^(s|sim|true|1)$/i.test(String(x==null?'':x));}
- function walk(v,depth,owner){
+ function walk(v,depth,owner,ownerNome){
   if(!v||typeof v!=='object'||walked.has(v)||depth>18||++visited>100000)return;walked.add(v);
-  if(Array.isArray(v)){v.forEach(function(x){walk(x,depth+1,owner);});return;}
-  if(v.profissional&&Array.isArray(v.agendamentos))owner=String(v.profissional.id||v.profissional.nome||'');
+  if(Array.isArray(v)){v.forEach(function(x){walk(x,depth+1,owner,ownerNome);});return;}
+  if(v.profissional&&Array.isArray(v.agendamentos)){owner=String(v.profissional.id||v.profissional.nome||'');ownerNome=profNome(v)||ownerNome;}
+  else if(typeof v.nomeAgenda==='string'&&!Object.prototype.hasOwnProperty.call(v,'dataHora'))ownerNome=v.nomeAgenda.trim()||ownerNome;
   if(Object.prototype.hasOwnProperty.call(v,'dataHora')&&Object.prototype.hasOwnProperty.call(v,'cliente')&&Object.prototype.hasOwnProperty.call(v,'servico')){
    var stamp=String(v.dataHora||''),iso=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(stamp);if(!iso)return;
    var day=iso[1]+'-'+iso[2]+'-'+iso[3];if(date&&day!==date)return;if(!date)date=day;
@@ -28894,21 +29231,24 @@ $script:zeloResumoJs=@'
    var st=String(v.status||''),desc=String(v.descricaoStatus||'');statuses[st+(desc?' / '+desc:'')]=(statuses[st+(desc?' / '+desc:'')]||0)+1;
    var who=prof(v)||owner||'';
    var start=+iso[4]*60+(+iso[5]),fim=/T(\d{2}):(\d{2})/.exec(String(v.dataHoraFinal||v.dataHoraFim||'')),end=fim?+fim[1]*60+(+fim[2]):start+30;if(end<=start)end=start+30;
-   if(/cancelad|exclu/i.test(st+' '+desc))return;
+   var nome=typeof cli.nome==='string'?cli.nome.trim():'',proc=typeof svc.nome==='string'?svc.nome.trim():'';
+   var id=v.id!=null?String(v.id)+'|'+String(svc.id||proc):nome.toLowerCase()+'|'+stamp+'|'+proc;
+   var it={i:id,n:nome,h:iso[4]+':'+iso[5],p:profNome(v)||ownerNome||'',s:proc,k:cli.id?String(cli.id):nome.toLowerCase()};
+   if(/cancelad|exclu/i.test(st+' '+desc)){if(nome&&proc)canc.push(it);return;}
    if(who){profHas.add(who);var bl=profBusy.get(who)||[];bl.push([start,end]);profBusy.set(who,bl);}
    if(/bloqueio/i.test(st+' '+desc))return;
-   var nome=typeof cli.nome==='string'?cli.nome.trim():'',proc=typeof svc.nome==='string'?svc.nome.trim():'';
    if(!nome||!proc)return;
-   total++;clientes.add(cli.id?String(cli.id):nome.toLowerCase());
-   if(/confirm/i.test(st+' '+desc)||truthy(v.confirmado)||truthy(v.confirmadoCanceladoPorCliente))conf++;
+   total++;clientes.add(it.k);
+   var c=v.agendamentoConfirmado===true||/^CONFIRMADO/i.test(String(v.statusConfirmacao||''))||truthy(v.confirmado);
+   if(c)conf++;it.c=c?1:0;items.push(it);
    return;
   }
-  Object.keys(v).forEach(function(k){if(k[0]!=='$')walk(v[k],depth+1,owner);});
+  Object.keys(v).forEach(function(k){if(k[0]!=='$')walk(v[k],depth+1,owner,ownerNome);});
  }
- walk(roots,0,'');
+ walk(roots,0,'','');
  // Horarios livres: blocos de 30 min no horario do salao, so das profissionais com agenda nesse dia.
  var free=0;profHas.forEach(function(who){var busy=profBusy.get(who)||[];for(var t=ABRE;t+30<=FECHA;t+=30){if(!busy.some(function(r){return r[0]<t+30&&r[1]>t;}))free++;}});
- return JSON.stringify({ok:true,date:date,total:total,clients:clientes.size,confirmed:conf,free:free,profs:profHas.size,statuses:statuses});
+ return JSON.stringify({ok:true,date:date,total:total,clients:clientes.size,confirmed:conf,free:free,profs:profHas.size,statuses:statuses,items:items,canc:canc});
 }catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e)});}})(__ABRE__,__FECHA__)
 #PAINEL#'@
 
@@ -28922,6 +29262,128 @@ function Get-Painel2HorarioSalao {
     $b=[int]$m.Groups[3].Value*60+[int]('0'+$m.Groups[4].Value)
     if($b -le $a){ return @(540,1140) }
     return @($a,$b)
+}
+
+# ----- historico de confirmados/cancelamentos (registros\zelo-agenda-historico.json) -----
+function Get-Painel2ZrArquivo {
+    if(Get-Command Get-PainelRegistro -ErrorAction SilentlyContinue){ return (Get-PainelRegistro 'zelo-agenda-historico.json') }
+    return (Join-Path $appDir 'zelo-agenda-historico.json')
+}
+function Write-Painel2ZrErro([string]$onde){
+    try{ $f=if(Get-Command Get-PainelRegistro -ErrorAction SilentlyContinue){Get-PainelRegistro 'zelo-resumo-erro.txt'}else{Join-Path $appDir 'zelo-resumo-erro.txt'}; Add-Content -LiteralPath $f -Value ((Get-Date).ToString('s')+' '+$onde) -Encoding UTF8 }catch{}
+}
+function Get-Painel2ZrSer {
+    if(!$script:zrSer){ Add-Type -AssemblyName System.Web.Extensions; $script:zrSer=New-Object Web.Script.Serialization.JavaScriptSerializer; $script:zrSer.MaxJsonLength=[int]::MaxValue }
+    return $script:zrSer
+}
+function ConvertTo-Painel2ZrHash($o){
+    if($o -is [Collections.IDictionary]){ $h=@{}; foreach($k in @($o.Keys)){ $h[[string]$k]=ConvertTo-Painel2ZrHash $o[$k] }; return $h }
+    if($o -is [Collections.IEnumerable] -and -not ($o -is [string])){ $l=New-Object Collections.ArrayList; foreach($x in $o){ [void]$l.Add((ConvertTo-Painel2ZrHash $x)) }; return ,$l }
+    return $o
+}
+function Initialize-Painel2ZrHistorico {
+    $script:zr=@{conf=@{};canc=(New-Object Collections.ArrayList);snap=@{}}
+    try{
+        $f=Get-Painel2ZrArquivo
+        if([IO.File]::Exists($f)){
+            $o=ConvertTo-Painel2ZrHash ((Get-Painel2ZrSer).DeserializeObject([IO.File]::ReadAllText($f)))
+            if($o -is [hashtable]){
+                if($o.conf -is [hashtable]){ $script:zr.conf=$o.conf }
+                if($o.canc -is [Collections.ArrayList]){ $script:zr.canc=$o.canc }
+                if($o.snap -is [hashtable]){ $script:zr.snap=$o.snap }
+            }
+        }
+    }catch{ Write-Painel2ZrErro ('ler historico: '+$_.Exception.Message) }
+    # Limpeza: cancelamentos 45 dias, confirmados 7 dias, fotos da agenda 3 dias.
+    $lim45=[datetime]::Today.AddDays(-45).ToString('yyyy-MM-dd'); $lim7=[datetime]::Today.AddDays(-7).ToString('yyyy-MM-dd'); $lim3=[datetime]::Today.AddDays(-3).ToString('yyyy-MM-dd')
+    $keep=New-Object Collections.ArrayList
+    foreach($c in $script:zr.canc){ if($c -is [hashtable] -and [string]$c.q -ge $lim45){ [void]$keep.Add($c) } }
+    $script:zr.canc=$keep
+    foreach($k in @($script:zr.conf.Keys)){ if($k.Substring(0,[Math]::Min(10,$k.Length)) -lt $lim7){ $script:zr.conf.Remove($k) } }
+    foreach($k in @($script:zr.snap.Keys)){ if($k -lt $lim3 -and $k -lt [datetime]::Today.ToString('yyyy-MM-dd')){ $script:zr.snap.Remove($k) } }
+    $script:zrPend=@{}
+    $script:zrSujo=$false; $script:zrSalvoEm=[datetime]::MinValue
+}
+function Save-Painel2ZrHistorico([switch]$Agora){
+    if(!$script:zrSujo){ return }
+    if(!$Agora -and ([datetime]::Now-$script:zrSalvoEm).TotalSeconds -lt 30){ return }
+    try{
+        $txt=(Get-Painel2ZrSer).Serialize($script:zr)
+        $f=Get-Painel2ZrArquivo; $tmp=$f+'.tmp'
+        [IO.File]::WriteAllText($tmp,$txt,(New-Object Text.UTF8Encoding $false))
+        if([IO.File]::Exists($f)){ [IO.File]::Delete($f) }; [IO.File]::Move($tmp,$f)
+        $script:zrSujo=$false; $script:zrSalvoEm=[datetime]::Now
+    }catch{ Write-Painel2ZrErro ('salvar historico: '+$_.Exception.Message) }
+}
+function Update-Painel2ZrHistorico($data){
+    # Compara a leitura atual da agenda com a anterior do MESMO dia: novas confirmacoes e cancelamentos.
+    if(!$script:zr){ Initialize-Painel2ZrHistorico }
+    $dia=[string]$data.date; if(!$dia){ return }
+    $agora=[datetime]::Now; $hhmm=$agora.ToString('HH:mm'); $q=$agora.ToString('yyyy-MM-ddTHH:mm:ss')
+    $cur=@{}; $porCli=@{}
+    foreach($it in @($data.items)){
+        if(!$it -or !$it.i){ continue }
+        $h=@{n=[string]$it.n;h=[string]$it.h;p=[string]$it.p;s=[string]$it.s;k=[string]$it.k;c=[int]$it.c}
+        $cur[[string]$it.i]=$h
+        if(!$porCli.ContainsKey($h.k)){ $porCli[$h.k]=New-Object Collections.ArrayList }; [void]$porCli[$h.k].Add(@{i=[string]$it.i;h=$h})
+    }
+    $prev=$script:zr.snap[$dia]; $novoDia=-not ($prev -is [hashtable])
+    # As 3 primeiras leituras de um dia nesta sessao sao "base" (a Zelo pode ainda estar carregando a agenda).
+    if(!$script:zrLeituras){ $script:zrLeituras=@{} }; $script:zrLeituras[$dia]=[int]$script:zrLeituras[$dia]+1; $base=($script:zrLeituras[$dia] -le 3)
+    $mudou=$false
+    # 1) confirmados: hora em que o painel viu a confirmacao (antes de abrir o painel = '').
+    foreach($id in @($cur.Keys)){
+        $h=$cur[$id]; $ck=$dia+'|'+$id
+        if($h.c -eq 1 -and -not $script:zr.conf.ContainsKey($ck)){
+            $antes=(!$novoDia -and $prev.ContainsKey($id) -and [int]$prev[$id].c -eq 0) -or (!$novoDia -and !$base -and -not $prev.ContainsKey($id))
+            $script:zr.conf[$ck]=$(if($antes){$hhmm}else{''}); $mudou=$true
+            if($antes){ $script:zrConfNovoAte=$agora.AddMinutes(3); $script:zrConfUltimo=$h.n }
+        }
+    }
+    # 2) cancelados que a Zelo ainda mostra com status cancelado
+    foreach($it in @($data.canc)){
+        if(!$it -or !$it.i){ continue }
+        $ja=$false; foreach($c in $script:zr.canc){ if([string]$c.d -eq $dia -and [string]$c.i -eq [string]$it.i){ $ja=$true; break } }
+        if(!$ja){ [void]$script:zr.canc.Add(@{d=$dia;i=[string]$it.i;n=[string]$it.n;h=[string]$it.h;p=[string]$it.p;s=[string]$it.s;t='cancelado';nova='';q=$q}); $mudou=$true; $script:zrCancNovoAte=$agora.AddMinutes(3) }
+    }
+    if(!$novoDia){
+        # 3) sumiram da agenda (confirmado em 2 leituras seguidas, para nao contar agenda carregando)
+        $faltam=@($prev.Keys | Where-Object { -not $cur.ContainsKey($_) })
+        $mudancaDeVisao=($faltam.Count -gt 8 -and $faltam.Count -gt (0.25*$prev.Count))
+        if(!$mudancaDeVisao){
+            foreach($id in $faltam){
+                $pk=$dia+'|'+$id; $script:zrPend[$pk]=[int]$script:zrPend[$pk]+1
+                if($script:zrPend[$pk] -lt 2){ continue }
+                $script:zrPend.Remove($pk)
+                $o=$prev[$id]; $tipo='cancelado'; $nova=''
+                $mesmo=if($o.k -and $porCli.ContainsKey([string]$o.k)){ @($porCli[[string]$o.k]) }else{ @() }
+                # mesma cliente ainda no dia: em outro horario = remarcado; no mesmo horario = so tirou um servico
+                $novoId=@($mesmo | Where-Object { $_.i -ne $id -and [string]$_.h.h -ne [string]$o.h } | Select-Object -First 1)
+                if($novoId.Count){ $tipo='remarcado'; $nova=[string]$novoId[0].h.h+$(if($novoId[0].h.p){' · '+[string]$novoId[0].h.p}else{''}) }
+                elseif($mesmo.Count){ $tipo='servico' }
+                [void]$script:zr.canc.Add(@{d=$dia;i=$id;n=[string]$o.n;h=[string]$o.h;p=[string]$o.p;s=[string]$o.s;t=$tipo;nova=$nova;q=$q})
+                if($tipo -eq 'cancelado'){ $script:zrCancNovoAte=$agora.AddMinutes(3) }
+                $prev.Remove($id); $mudou=$true
+            }
+            foreach($pk in @($script:zrPend.Keys)){ $id=$pk.Substring($dia.Length+1); if($pk.StartsWith($dia+'|') -and $cur.ContainsKey($id)){ $script:zrPend.Remove($pk) } }
+        }
+        # 4) mesmo agendamento mudou de horario na Zelo = remarcado
+        foreach($id in @($cur.Keys)){
+            if($prev.ContainsKey($id) -and [string]$prev[$id].h -and [string]$prev[$id].h -ne $cur[$id].h){
+                $o=$prev[$id]
+                [void]$script:zr.canc.Add(@{d=$dia;i=$id;n=[string]$o.n;h=[string]$o.h;p=[string]$o.p;s=[string]$o.s;t='remarcado';nova=([string]$cur[$id].h+$(if($cur[$id].p){' · '+[string]$cur[$id].p}else{''}));q=$q})
+                $mudou=$true
+            }
+        }
+        foreach($id in @($cur.Keys)){ $prev[$id]=$cur[$id] }
+    } else {
+        $script:zr.snap[$dia]=$cur
+    }
+    $script:zrSujo=$true
+    Save-Painel2ZrHistorico -Agora:$mudou
+}
+function Get-Painel2ZrCancHoje([string]$dia){
+    $n=0; foreach($c in $script:zr.canc){ if([string]$c.d -eq $dia -and [string]$c.t -eq 'cancelado'){ $n++ } }; return $n
 }
 
 function Set-Painel2ZeloResumo($raw) {
@@ -28938,13 +29400,20 @@ function Set-Painel2ZeloResumo($raw) {
         $script:zeloResumoFalhas=0
         try{
             $diag=(ConvertTo-Json -InputObject $data.statuses -Compress)
-            if($diag -ne $script:zeloResumoDiag){ $script:zeloResumoDiag=$diag; [IO.File]::WriteAllText((Get-PainelRegistro 'zelo-resumo-diag.txt'),((Get-Date).ToString('s')+' '+[string]$data.date+' status: '+$diag),(New-Object Text.UTF8Encoding $false)) }
+            if($diag -ne $script:zeloResumoDiag){ $script:zeloResumoDiag=$diag; [IO.File]::WriteAllText((Get-PainelRegistro 'zelo-resumo-diag.txt'),((Get-Date).ToString('s')+' '+[string]$data.date+' status: '+$diag+' confirmados: '+[int]$data.confirmed),(New-Object Text.UTF8Encoding $false)) }
         }catch{}
+        try{ Update-Painel2ZrHistorico $data }catch{ Write-Painel2ZrErro ('historico: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) }
+        $script:zrDia=[string]$data.date
+        $script:zrItens=@($data.items)
+        $script:zrLidoEm=[datetime]::Now
+        $nc=0; try{ $nc=Get-Painel2ZrCancHoje ([string]$data.date) }catch{}
         $script:zeloResumo=@{Titulo=$titulo;Aviso='';Itens=@(
-            @{N=[string][int]$data.total;T=$(if([int]$data.total -eq 1){'agendamento'}else{'agendamentos'})},
-            @{N=[string][int]$data.confirmed;T=$(if([int]$data.confirmed -eq 1){'confirmado'}else{'confirmados'})},
-            @{N=[string][int]$data.free;T=$(if([int]$data.free -eq 1){'horário livre'}else{'horários livres'})}
+            @{K='total';N=[string][int]$data.total;T=$(if([int]$data.total -eq 1){'agendamento'}else{'agendamentos'})},
+            @{K='conf';N=[string][int]$data.confirmed;T=$(if([int]$data.confirmed -eq 1){'confirmado'}else{'confirmados'})},
+            @{K='canc';N=[string]$nc;T=$(if($nc -eq 1){'cancelamento'}else{'cancelamentos'})},
+            @{K='free';N=[string][int]$data.free;T=$(if([int]$data.free -eq 1){'horário livre'}else{'horários livres'})}
         )}
+        if($script:zrPop -and !$script:zrPop.IsDisposed){ try{ Update-Painel2ZrPopupLinhas; $script:zrPop.Invalidate($true) }catch{} }
     } else {
         $script:zeloResumoFalhas=[int]$script:zeloResumoFalhas+1
         # Mantem os ultimos numeros por algumas leituras (evita piscar); depois mostra o aviso.
@@ -28953,20 +29422,190 @@ function Set-Painel2ZeloResumo($raw) {
         }
     }
     # So redesenha quando algum numero ou texto muda (evita piscar a cada leitura).
-    $zsig=[string]$script:zeloResumo.Titulo+'|'+[string]$script:zeloResumo.Aviso+'|'+((@($script:zeloResumo.Itens) | ForEach-Object { [string]$_.N+' '+[string]$_.T }) -join '|')
+    $zsig=[string]$script:zeloResumo.Titulo+'|'+[string]$script:zeloResumo.Aviso+'|'+((@($script:zeloResumo.Itens) | ForEach-Object { [string]$_.N+' '+[string]$_.T }) -join '|')+'|'+[string]($script:zrConfNovoAte -gt [datetime]::Now)+[string]($script:zrCancNovoAte -gt [datetime]::Now)
     if($zsig -ne $script:zeloResumoSig){ $script:zeloResumoSig=$zsig; $panel.Invalidate() }
+}
+
+# ----- lista (popup) dos botoes Confirmados / Cancelamentos -----
+function Get-Painel2ZrDiaTexto([string]$iso){
+    $ci=[Globalization.CultureInfo]::GetCultureInfo('pt-BR')
+    try{ $d=[datetime]::ParseExact($iso,'yyyy-MM-dd',$ci) }catch{ return $iso }
+    if($d -eq [datetime]::Today){ return 'Hoje · '+$d.ToString('dd/MM',$ci) }
+    if($d -eq [datetime]::Today.AddDays(-1)){ return 'Ontem · '+$d.ToString('dd/MM',$ci) }
+    if($d -eq [datetime]::Today.AddDays(1)){ return 'Amanhã · '+$d.ToString('dd/MM',$ci) }
+    $t=$d.ToString("dddd, dd/MM",$ci); return $t.Substring(0,1).ToUpper($ci)+$t.Substring(1)
+}
+function Update-Painel2ZrPopupLinhas {
+    $k=$script:zrPopK; $rows=New-Object Collections.ArrayList
+    $dia=[string]$script:zrDia
+    if($k -eq 'conf'){
+        # Uma linha por cliente (varios servicos juntos), mais recentes primeiro.
+        $g=[ordered]@{}
+        foreach($it in @($script:zrItens)){
+            if(!$it -or [int]$it.c -ne 1){ continue }
+            $ck=$dia+'|'+[string]$it.i; $quando=if($script:zr.conf.ContainsKey($ck)){[string]$script:zr.conf[$ck]}else{''}
+            $gk=[string]$it.k
+            if(!$g.Contains($gk)){ $g[$gk]=@{Nome=[string]$it.n;Hora=[string]$it.h;Serv=(New-Object Collections.ArrayList);Prof=(New-Object Collections.ArrayList);Quando=$quando} }
+            $r=$g[$gk]
+            if([string]$it.h -lt $r.Hora){ $r.Hora=[string]$it.h }
+            if($it.s -and -not $r.Serv.Contains([string]$it.s)){ [void]$r.Serv.Add([string]$it.s) }
+            if($it.p -and -not $r.Prof.Contains([string]$it.p)){ [void]$r.Prof.Add([string]$it.p) }
+            if($quando -gt $r.Quando){ $r.Quando=$quando }
+        }
+        $lst=@($g.Values | Sort-Object @{E={[string]$_.Quando};Descending=$true},@{E={[string]$_.Hora}})
+        $agora=[datetime]::Now.ToString('HH:mm'); $cinco=[datetime]::Now.AddMinutes(-5).ToString('HH:mm')
+        foreach($r in $lst){
+            $sub=(@($r.Serv) -join ', '); if($r.Prof.Count){ $sub+=' · '+(@($r.Prof) -join ', ') }
+            $novo=($r.Quando -and $r.Quando -ge $cinco -and $r.Quando -le $agora)
+            [void]$rows.Add(@{Chip=$r.Hora;Nome=$r.Nome;Sub=$sub;Badge=$(if($novo){'novo'}else{''});Tom='verde';Dir=$(if($r.Quando){'✓ '+$r.Quando}else{'✓ antes'})})
+        }
+        $script:zrPopTitulo='Confirmados'
+        $script:zrPopSub=$(Get-Painel2ZrDiaTexto $dia)+' · '+$lst.Count+$(if($lst.Count -eq 1){' cliente'}else{' clientes'})
+        $script:zrPopVazio='Nenhuma cliente confirmada neste dia ainda.'
+        $script:zrPopRodape='Ao vivo: segue a agenda da Zelo · lido às '+$(if($script:zrLidoEm){$script:zrLidoEm.ToString('HH:mm:ss')}else{'--'})
+    } else {
+        $lst=@($script:zr.canc | Sort-Object @{E={[string]$_.d};Descending=$true},@{E={[string]$_.q};Descending=$true})
+        $ult=''; $nCanc=0
+        foreach($c in $lst){
+            if([string]$c.d -ne $ult){ $ult=[string]$c.d; [void]$rows.Add(@{Hdr=(Get-Painel2ZrDiaTexto $ult)}) }
+            $sub=[string]$c.s; if($c.p){ $sub+=' · '+[string]$c.p }
+            $quando=''; try{ $quando=([datetime]::Parse([string]$c.q)).ToString('HH:mm') }catch{}
+            $b=switch([string]$c.t){ 'remarcado'{'remarcado'} 'servico'{'serviço retirado'} default{'cancelado'} }
+            if([string]$c.t -eq 'cancelado'){ $nCanc++ }
+            $tom=if([string]$c.t -eq 'cancelado'){'vermelho'}else{'ambar'}
+            if($c.t -eq 'remarcado' -and $c.nova){ $sub='→ '+[string]$c.nova+'  ·  '+[string]$c.s }
+            [void]$rows.Add(@{Chip=[string]$c.h;Nome=[string]$c.n;Sub=$sub;Badge=$b;Tom=$tom;Dir=$(if($quando){'às '+$quando}else{''})})
+        }
+        $script:zrPopTitulo='Histórico de cancelamentos'
+        $script:zrPopSub=''+$nCanc+$(if($nCanc -eq 1){' cancelamento'}else{' cancelamentos'})+' nos últimos 45 dias'
+        $script:zrPopVazio='Nenhum cancelamento visto na agenda ainda.'
+        $script:zrPopRodape='Visto na agenda da Zelo aberta no painel · "às" = quando o painel percebeu'
+    }
+    $script:zrPopRows=$rows
+}
+function Show-Painel2ZrPopup([string]$k,[Drawing.Rectangle]$pill){
+    try{
+        if($script:zrPop -and !$script:zrPop.IsDisposed){
+            $mesmo=($script:zrPopK -eq $k); $script:zrPop.Close(); if($mesmo){ return }
+        }
+        if($script:zrPopFechouK -eq $k -and ([datetime]::Now-$script:zrPopFechouEm).TotalMilliseconds -lt 350){ return }
+        if(!$script:zr){ Initialize-Painel2ZrHistorico }
+        $script:zrPopK=$k; $script:zrPopScroll=0
+        if($k -eq 'conf'){ $script:zrConfNovoAte=[datetime]::MinValue }else{ $script:zrCancNovoAte=[datetime]::MinValue }
+        $script:zeloResumoSig=''; $script:zeloResumoPanel.Invalidate()
+        Update-Painel2ZrPopupLinhas
+        $f=New-Object Windows.Forms.Form
+        $f.FormBorderStyle='None'; $f.ShowInTaskbar=$false; $f.StartPosition='Manual'; $f.KeyPreview=$true
+        $f.TopMost=[bool]$form.TopMost; $f.Owner=$form
+        Set-Painel2DoubleBuffer $f
+        $W=420; $hdrH=70; $rowH=54; $footH=32
+        $nLin=0; foreach($r in $script:zrPopRows){ if($r.Hdr){ $nLin+=0.6 }else{ $nLin+=1 } }
+        $H=[int][Math]::Min(520,[Math]::Max(190,$hdrH+$footH+12+$nLin*$rowH))
+        $pt=$script:zeloResumoPanel.PointToScreen([Drawing.Point]::new($pill.Right,$script:zeloResumoPanel.Height))
+        $wa=[Windows.Forms.Screen]::FromPoint($pt).WorkingArea
+        $x=[Math]::Max($wa.Left+8,[Math]::Min($pt.X-$W,$wa.Right-$W-8)); $y=[Math]::Min($pt.Y+4,$wa.Bottom-$H-8)
+        $f.Bounds=[Drawing.Rectangle]::new($x,$y,$W,$H)
+        $rp=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,$W,$H)) 14; $f.Region=New-Object Drawing.Region($rp); $rp.Dispose()
+        $script:zrPopFonts=@{T=(New-Object Drawing.Font('Segoe UI Semibold',12.5));S=(New-Object Drawing.Font('Segoe UI',9));N=(New-Object Drawing.Font('Segoe UI Semibold',10));C=(New-Object Drawing.Font('Segoe UI Semibold',9));B=(New-Object Drawing.Font('Segoe UI Semibold',8));H=(New-Object Drawing.Font('Segoe UI Semibold',8.5))}
+        $f.add_Paint({param($s,$e)
+            try{
+            $g=$e.Graphics;$g.SmoothingMode='AntiAlias';$g.TextRenderingHint='ClearTypeGridFit'
+            $dark=[PainelTheme]::Dark; $fo=$script:zrPopFonts
+            $bg=if($dark){[Drawing.Color]::FromArgb(34,30,40)}else{[Drawing.Color]::FromArgb(255,255,255)}
+            $ink=if($dark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(45,36,48)}
+            $soft=if($dark){[Drawing.Color]::FromArgb(176,166,180)}else{[Drawing.Color]::FromArgb(118,108,120)}
+            $line=if($dark){[Drawing.Color]::FromArgb(58,52,64)}else{[Drawing.Color]::FromArgb(236,232,238)}
+            $acc=if($script:zrPopK -eq 'conf'){[Drawing.Color]::FromArgb(31,140,88)}else{[Drawing.Color]::FromArgb(200,62,78)}
+            $g.Clear($bg)
+            $W=$s.ClientSize.Width; $H=$s.ClientSize.Height; $hdrH=70; $rowH=54; $footH=32
+            $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter,EndEllipsis'
+            # faixa de cor no topo + titulo
+            $ab=New-Object Drawing.SolidBrush($acc); try{ $g.FillRectangle($ab,0,0,$W,4) }finally{ $ab.Dispose() }
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$script:zrPopTitulo,$fo.T,[Drawing.Rectangle]::new(20,12,($W-80),28),$ink,$flags)
+            $sx=20
+            if($script:zrPopK -eq 'conf'){
+                $pulse=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(60,$acc)); $dot=New-Object Drawing.SolidBrush($acc)
+                try{ $g.FillEllipse($pulse,19,45,12,12); $g.FillEllipse($dot,22,48,6,6) }finally{ $pulse.Dispose(); $dot.Dispose() }
+                [Windows.Forms.TextRenderer]::DrawText($g,'AO VIVO',$fo.B,[Drawing.Rectangle]::new(35,40,60,22),$acc,$flags)
+                $sx=92
+            }
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$script:zrPopSub,$fo.S,[Drawing.Rectangle]::new($sx,40,($W-$sx-20),22),$soft,$flags)
+            # X fechar
+            [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0x2715,$fo.N,[Drawing.Rectangle]::new(($W-42),12,28,28),$soft,([Windows.Forms.TextFormatFlags]'NoPrefix,HorizontalCenter,VerticalCenter'))
+            $lp=New-Object Drawing.Pen($line); try{ $g.DrawLine($lp,0,$hdrH-1,$W,$hdrH-1); $g.DrawLine($lp,0,$H-$footH,$W,$H-$footH) }finally{ $lp.Dispose() }
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$script:zrPopRodape,$fo.S,[Drawing.Rectangle]::new(20,($H-$footH),($W-40),$footH),$soft,$flags)
+            $rows=@($script:zrPopRows)
+            if(!$rows.Count){
+                [Windows.Forms.TextRenderer]::DrawText($g,[string]$script:zrPopVazio,$fo.S,[Drawing.Rectangle]::new(20,$hdrH,($W-40),($H-$hdrH-$footH)),$soft,([Windows.Forms.TextFormatFlags]'NoPrefix,HorizontalCenter,VerticalCenter,WordBreak'))
+                return
+            }
+            $g.SetClip([Drawing.Rectangle]::new(0,$hdrH,$W,($H-$hdrH-$footH)))
+            $y=$hdrH+6-[int]$script:zrPopScroll
+            foreach($r in $rows){
+                if($r.Hdr){
+                    $hh=[int]($rowH*0.6)
+                    if($y+$hh -gt $hdrH -and $y -lt $H){ [Windows.Forms.TextRenderer]::DrawText($g,([string]$r.Hdr).ToUpper(),$fo.H,[Drawing.Rectangle]::new(20,$y,($W-40),$hh),$soft,$flags) }
+                    $y+=$hh; continue
+                }
+                if($y+$rowH -gt $hdrH -and $y -lt $H){
+                    $tom=switch([string]$r.Tom){ 'verde'{[Drawing.Color]::FromArgb(31,140,88)} 'vermelho'{[Drawing.Color]::FromArgb(200,62,78)} default{[Drawing.Color]::FromArgb(196,128,24)} }
+                    # chip da hora
+                    $cr=[Drawing.Rectangle]::new(16,($y+11),56,30)
+                    $cp=New-Painel2RoundPath $cr 9
+                    $cb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb($(if($dark){60}else{24}),$tom))
+                    try{ $g.FillPath($cb,$cp) }finally{ $cb.Dispose(); $cp.Dispose() }
+                    [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Chip,$fo.C,$cr,$tom,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
+                    # direita: hora da confirmacao / do cancelamento
+                    $dw=0
+                    if($r.Dir){ $dw=[Windows.Forms.TextRenderer]::MeasureText([string]$r.Dir,$fo.S).Width+4; [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Dir,$fo.S,[Drawing.Rectangle]::new(($W-18-$dw),($y+8),$dw,20),$soft,$flags) }
+                    # selo (novo / cancelado / remarcado)
+                    $bw=0
+                    if($r.Badge){
+                        $bw=[Windows.Forms.TextRenderer]::MeasureText([string]$r.Badge,$fo.B).Width+12
+                        $br=[Drawing.Rectangle]::new(($W-18-$bw),($y+29),$bw,18); $bp=New-Painel2RoundPath $br 9
+                        $bb=New-Object Drawing.SolidBrush($tom); try{ $g.FillPath($bb,$bp) }finally{ $bb.Dispose(); $bp.Dispose() }
+                        [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Badge,$fo.B,$br,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
+                    }
+                    $tx=84; $tw=$W-$tx-26-[Math]::Max($dw,$bw)
+                    [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Nome,$fo.N,[Drawing.Rectangle]::new($tx,($y+7),$tw,22),$ink,$flags)
+                    [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Sub,$fo.S,[Drawing.Rectangle]::new($tx,($y+27),$tw,20),$soft,$flags)
+                    $sp=New-Object Drawing.Pen($line); try{ $g.DrawLine($sp,$tx,($y+$rowH-1),($W-18),($y+$rowH-1)) }finally{ $sp.Dispose() }
+                }
+                $y+=$rowH
+            }
+            $script:zrPopAltura=$y+[int]$script:zrPopScroll-$hdrH
+            $g.ResetClip()
+            $ep=New-Object Drawing.Pen($line); try{ $p2=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($W-1),($H-1))) 14; $g.DrawPath($ep,$p2); $p2.Dispose() }finally{ $ep.Dispose() }
+            }catch{ Write-Painel2ZrErro ('popup paint: '+$_.Exception.Message) }
+        })
+        $f.add_MouseWheel({param($s,$e)
+            $max=[Math]::Max(0,[int]$script:zrPopAltura-($s.ClientSize.Height-70-32)+12)
+            $script:zrPopScroll=[Math]::Max(0,[Math]::Min($max,[int]$script:zrPopScroll-[int]($e.Delta/120*54)))
+            $s.Invalidate()
+        })
+        $f.add_MouseClick({param($s,$e) if($e.X -gt $s.ClientSize.Width-46 -and $e.Y -lt 44){ $s.Close() } })
+        $f.add_KeyDown({param($s,$e) if($e.KeyCode -eq 'Escape'){ $s.Close() } })
+        $f.add_Deactivate({param($s,$e) try{ $s.Close() }catch{} })
+        $f.add_FormClosed({param($s,$e) $script:zrPopFechouK=$script:zrPopK; $script:zrPopFechouEm=[datetime]::Now; $script:zrPop=$null; try{ $s.Region.Dispose() }catch{} })
+        $script:zrPop=$f
+        $f.Show($form)
+        $f.Activate()
+    }catch{ Write-Painel2ZrErro ('popup: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) }
 }
 
 function Initialize-Painel2ZeloResumo {
     if(!$zeloPane -or !$script:wvZelo){ return }
     $h=Get-Painel2HorarioSalao
     $script:zeloResumoJsPronto=$script:zeloResumoJs.Replace('__ABRE__',[string]$h[0]).Replace('__FECHA__',[string]$h[1])
+    try{ Initialize-Painel2ZrHistorico }catch{ Write-Painel2ZrErro ('iniciar historico: '+$_.Exception.Message) }
+    $script:zrSeg=8; try{ $script:zrSeg=[Math]::Max(3,[int](Cfg 'RESUMO_ZELO_SEGUNDOS' '8')) }catch{ $script:zrSeg=8 }
+    $script:zrHits=@(); $script:zrHover=''
     $panel=New-Object Windows.Forms.Panel
     $panel.Dock='Top'; $panel.Height=46
     $panel.BackColor=[Drawing.Color]::White
     Set-Painel2DoubleBuffer $panel
     $script:zeloResumoPanel=$panel
-    $script:zeloResumoFonts=@{Title=(New-Object Drawing.Font('Segoe UI Semibold',12));Num=(New-Object Drawing.Font('Segoe UI Semibold',10));Txt=(New-Object Drawing.Font('Segoe UI',10))}
+    $script:zeloResumoFonts=@{Title=(New-Object Drawing.Font('Segoe UI Semibold',12));Num=(New-Object Drawing.Font('Segoe UI Semibold',10));Txt=(New-Object Drawing.Font('Segoe UI',10));Ico=(New-Object Drawing.Font('Segoe UI Semibold',8.5))}
     $ci=[Globalization.CultureInfo]::GetCultureInfo('pt-BR')
     $t0=[datetime]::Today.ToString("dddd, d 'de' MMMM",$ci)
     $script:zeloResumo=@{Titulo=($t0.Substring(0,1).ToUpper($ci)+$t0.Substring(1));Aviso='Lendo a agenda do Zelo…';Itens=@()}
@@ -28983,26 +29622,73 @@ function Initialize-Painel2ZeloResumo {
         $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
         [Windows.Forms.TextRenderer]::DrawText($g,$r.Titulo,$f.Title,[Drawing.Rectangle]::new(16,0,($s.Width-32),$s.Height),$ink,$flags)
         $x=$s.Width-14
+        $hits=New-Object Collections.ArrayList
         if($r.Aviso){
             $aw=[Windows.Forms.TextRenderer]::MeasureText([string]$r.Aviso,$f.Txt).Width
             [Windows.Forms.TextRenderer]::DrawText($g,[string]$r.Aviso,$f.Txt,[Drawing.Rectangle]::new(($x-$aw),0,($aw+4),$s.Height),$soft,$flags)
-            return
+            $script:zrHits=@(); return
         }
+        $agora=[datetime]::Now
         $itens=@($r.Itens);[array]::Reverse($itens)
         foreach($it in $itens){
+            $k=[string]$it.K; $botao=($k -eq 'conf' -or $k -eq 'canc')
+            $tom=switch($k){ 'conf'{[Drawing.Color]::FromArgb(31,140,88)} 'canc'{[Drawing.Color]::FromArgb(200,62,78)} default{$null} }
+            $novo=(($k -eq 'conf' -and $script:zrConfNovoAte -gt $agora) -or ($k -eq 'canc' -and $script:zrCancNovoAte -gt $agora))
+            $ico=switch($k){ 'conf'{[string][char]0x2713} 'canc'{[string][char]0x2715} default{''} }
             $nw=[Windows.Forms.TextRenderer]::MeasureText([string]$it.N,$f.Num).Width
             $tw=[Windows.Forms.TextRenderer]::MeasureText([string]$it.T,$f.Txt).Width
-            $w=12+$nw+$tw+8
+            $iw=if($ico){20}else{0}
+            $sw=if($botao){14}else{0}
+            $w=12+$iw+$nw+$tw+8+$sw
             $x-=$w
             $box=[Drawing.Rectangle]::new($x,8,$w,($s.Height-17))
             $p=New-Painel2RoundPath $box 9
-            $b=New-Object Drawing.SolidBrush($(if($dark){[Drawing.Color]::FromArgb(52,45,58)}else{[Drawing.Color]::FromArgb(250,248,249)}))
+            $hover=($botao -and $script:zrHover -eq $k)
+            $aberto=($botao -and $script:zrPop -and $script:zrPopK -eq $k)
+            if($tom){
+                $alpha=if($hover -or $aberto){$(if($dark){80}else{42})}else{$(if($dark){46}else{20})}
+                $bg=[Drawing.Color]::FromArgb($alpha,$tom)
+                $pc=[Drawing.Color]::FromArgb($(if($hover -or $aberto){170}else{90}),$tom)
+            } else {
+                $bg=if($dark){[Drawing.Color]::FromArgb(52,45,58)}else{[Drawing.Color]::FromArgb(250,248,249)}
+                $pc=[PainelTheme]::Edge
+            }
+            $b=New-Object Drawing.SolidBrush($bg)
             try{$g.FillPath($b,$p)}finally{$b.Dispose()}
-            $pen=New-Object Drawing.Pen([PainelTheme]::Edge);try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
-            [Windows.Forms.TextRenderer]::DrawText($g,[string]$it.N,$f.Num,[Drawing.Rectangle]::new(($x+8),$box.Y,($nw+2),$box.Height),$ink,$flags)
-            [Windows.Forms.TextRenderer]::DrawText($g,[string]$it.T,$f.Txt,[Drawing.Rectangle]::new(($x+6+$nw),$box.Y,($tw+4),$box.Height),$soft,$flags)
+            $pen=New-Object Drawing.Pen($pc);try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
+            $cx=$x+8
+            if($ico){
+                $cr=[Drawing.Rectangle]::new($cx,($box.Y+[int](($box.Height-16)/2)),16,16)
+                $cb=New-Object Drawing.SolidBrush($tom); try{ $g.FillEllipse($cb,$cr) }finally{ $cb.Dispose() }
+                [Windows.Forms.TextRenderer]::DrawText($g,$ico,$f.Ico,$cr,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
+                if($novo){
+                    $hb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(70,$tom)); try{ $g.FillEllipse($hb,($cr.X-3),($cr.Y-3),22,22) }finally{ $hb.Dispose() }
+                    $cb2=New-Object Drawing.SolidBrush($tom); try{ $g.FillEllipse($cb2,$cr) }finally{ $cb2.Dispose() }
+                    [Windows.Forms.TextRenderer]::DrawText($g,$ico,$f.Ico,$cr,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
+                }
+                $cx+=$iw
+            }
+            $numCor=if($tom){$tom}else{$ink}
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$it.N,$f.Num,[Drawing.Rectangle]::new($cx,$box.Y,($nw+2),$box.Height),$numCor,$flags)
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$it.T,$f.Txt,[Drawing.Rectangle]::new(($cx-2+$nw),$box.Y,($tw+4),$box.Height),$soft,$flags)
+            if($botao){
+                # setinha de "abre lista"
+                $ax=$cx+$nw+$tw+4; $ay=$box.Y+[int]($box.Height/2)
+                $ap=New-Object Drawing.Pen($(if($tom){$tom}else{$soft}),1.6); try{ $g.DrawLines($ap,[Drawing.Point[]]@([Drawing.Point]::new($ax,($ay-2)),[Drawing.Point]::new(($ax+4),($ay+2)),[Drawing.Point]::new(($ax+8),($ay-2)))) }finally{ $ap.Dispose() }
+                [void]$hits.Add(@{K=$k;R=$box})
+            }
             $x-=8
         }
+        $script:zrHits=@($hits)
+    })
+    $panel.add_MouseMove({param($s,$e)
+        $k=''; foreach($h in @($script:zrHits)){ if($h.R.Contains($e.Location)){ $k=[string]$h.K; break } }
+        if($k -ne $script:zrHover){ $script:zrHover=$k; $s.Cursor=$(if($k){[Windows.Forms.Cursors]::Hand}else{[Windows.Forms.Cursors]::Default}); $s.Invalidate() }
+    })
+    $panel.add_MouseLeave({param($s,$e) if($script:zrHover){ $script:zrHover=''; $s.Cursor=[Windows.Forms.Cursors]::Default; $s.Invalidate() } })
+    $panel.add_MouseClick({param($s,$e)
+        if($e.Button -ne 'Left'){ return }
+        foreach($h in @($script:zrHits)){ if($h.R.Contains($e.Location)){ Show-Painel2ZrPopup ([string]$h.K) $h.R; $s.Invalidate(); break } }
     })
     $panel.add_Resize({param($s,$e)$s.Invalidate()})
     $zeloPane.Controls.Add($panel)
@@ -29011,6 +29697,9 @@ function Initialize-Painel2ZeloResumo {
     $t=New-Object Windows.Forms.Timer; $t.Interval=2000
     $t.add_Tick({
         try{
+            # selo "novo" some sozinho depois de 3 min
+            $nv=[string]($script:zrConfNovoAte -gt [datetime]::Now)+[string]($script:zrCancNovoAte -gt [datetime]::Now)
+            if($nv -ne $script:zrNovoSig){ $script:zrNovoSig=$nv; try{ $script:zeloResumoPanel.Invalidate() }catch{} }
             $wv=$script:wvZelo
             if(!$wv -or !$wv.CoreWebView2){ return }
             $job=$script:zeloResumoJob
@@ -29019,8 +29708,8 @@ function Initialize-Painel2ZeloResumo {
                 $script:zeloResumoJob=$null
                 $raw=$null; try{ $raw=$job.GetAwaiter().GetResult() }catch{}
                 Set-Painel2ZeloResumo $raw
-                # Resumo do dia a cada 15 s (antes 5 s): a leitura percorre a agenda inteira.
-                $script:zeloResumoNext=[datetime]::Now.AddSeconds(15)
+                # 19/12: a cada RESUMO_ZELO_SEGUNDOS (8 s) para os confirmados acompanharem a Zelo quase ao vivo.
+                $script:zeloResumoNext=[datetime]::Now.AddSeconds([int]$script:zrSeg)
                 return
             }
             if([datetime]::Now -lt $script:zeloResumoNext){ return }
@@ -29030,7 +29719,7 @@ function Initialize-Painel2ZeloResumo {
     })
     $script:zeloResumoTimer=$t
     $t.Start()
-    $form.add_FormClosed({ try{ $script:zeloResumoTimer.Stop() }catch{} })
+    $form.add_FormClosed({ try{ $script:zeloResumoTimer.Stop() }catch{}; try{ Save-Painel2ZrHistorico -Agora }catch{} })
 }
 
 function Initialize-Painel2Visual {
@@ -29560,19 +30249,21 @@ public static class PainelTheme {
     public static bool Elegance;
     // Minimal Tech (18/12, VISUAL_MINIMAL=nao desliga): tons neutros de grafite; ameixa so no que esta escolhido.
     public static bool Minimal;
+    // Aurora Oceano vidro claro (18/12, so no painel gestao; VISUAL_AURORA=nao desliga): vidro fosco claro com brilho azul sutil.
+    public static bool Aurora;
     public static string IconFont="Segoe MDL2 Assets";
-    public static Color Surface { get {if(Minimal)return Dark?Color.FromArgb(14,14,16):Color.FromArgb(246,246,247);return Elegance?(Dark?Color.FromArgb(23,21,27):Color.FromArgb(247,244,246)):(Dark?Color.FromArgb(29,27,35):Color.FromArgb(252,248,245));} }
-    public static Color Ink { get {if(Minimal)return Dark?Color.FromArgb(244,244,245):Color.FromArgb(17,17,20);return Elegance?(Dark?Color.FromArgb(242,236,241):Color.FromArgb(42,32,40)):(Dark?Color.FromArgb(241,231,240):Color.FromArgb(57,40,53));} }
-    public static Color Edge { get {if(Minimal)return Dark?Color.FromArgb(40,40,46):Color.FromArgb(230,230,234);return Elegance?(Dark?Color.FromArgb(50,44,56):Color.FromArgb(236,230,235)):(Dark?Color.FromArgb(67,60,74):Color.FromArgb(230,222,230));} }
-    public static Color Soft { get {if(Minimal)return Dark?Color.FromArgb(48,32,42):Color.FromArgb(245,238,242);return Dark?Color.FromArgb(58,38,50):Color.FromArgb(244,232,238);} }
-    public static Color Accent { get {return Elegance?(Dark?Color.FromArgb(229,155,192):Color.FromArgb(142,58,98)):(Dark?Color.FromArgb(239,153,194):Color.FromArgb(148,57,104));} }
+    public static Color Surface { get {if(Aurora)return Color.FromArgb(238,243,249);if(Minimal)return Dark?Color.FromArgb(14,14,16):Color.FromArgb(246,246,247);return Elegance?(Dark?Color.FromArgb(23,21,27):Color.FromArgb(247,244,246)):(Dark?Color.FromArgb(29,27,35):Color.FromArgb(252,248,245));} }
+    public static Color Ink { get {if(Aurora)return Color.FromArgb(20,33,58);if(Minimal)return Dark?Color.FromArgb(244,244,245):Color.FromArgb(17,17,20);return Elegance?(Dark?Color.FromArgb(242,236,241):Color.FromArgb(42,32,40)):(Dark?Color.FromArgb(241,231,240):Color.FromArgb(57,40,53));} }
+    public static Color Edge { get {if(Aurora)return Color.FromArgb(222,229,239);if(Minimal)return Dark?Color.FromArgb(40,40,46):Color.FromArgb(230,230,234);return Elegance?(Dark?Color.FromArgb(50,44,56):Color.FromArgb(236,230,235)):(Dark?Color.FromArgb(67,60,74):Color.FromArgb(230,222,230));} }
+    public static Color Soft { get {if(Aurora)return Color.FromArgb(232,244,253);if(Minimal)return Dark?Color.FromArgb(48,32,42):Color.FromArgb(245,238,242);return Dark?Color.FromArgb(58,38,50):Color.FromArgb(244,232,238);} }
+    public static Color Accent { get {if(Aurora)return Color.FromArgb(2,132,199);return Elegance?(Dark?Color.FromArgb(229,155,192):Color.FromArgb(142,58,98)):(Dark?Color.FromArgb(239,153,194):Color.FromArgb(148,57,104));} }
     public static void Apply(Control c){
         if(c.GetType().Name=="WebView2")return;
         Colors light=original.GetValue(c,key=>new Colors(key));
         if(Dark){
             bool accent=light.Back.GetSaturation()>.27f&&light.Back.GetBrightness()<.82f&&light.Fore.GetBrightness()>.78f;
             bool raised=c is ButtonBase||c is TextBoxBase||c is ComboBox||c is ListBox||light.Back.ToArgb()==Color.White.ToArgb();
-            c.BackColor=light.Back.A==0?Color.Transparent:accent?Color.FromArgb(132,60,104):raised?(Minimal?Color.FromArgb(30,30,34):Color.FromArgb(46,40,53)):Surface;
+            c.BackColor=light.Back.A==0?Color.Transparent:accent?(Aurora?Color.FromArgb(30,90,140):Color.FromArgb(132,60,104)):raised?(Aurora?Color.FromArgb(20,27,42):(Minimal?Color.FromArgb(30,30,34):Color.FromArgb(46,40,53))):Surface;
             c.ForeColor=accent?Color.White:Ink;
             if(c is LinkLabel)((LinkLabel)c).LinkColor=Accent;
         }else{
@@ -29835,6 +30526,11 @@ function Add-FrostedSurface($control) {
                 $surface=if([PainelTheme]::Dark){[Drawing.Color]::FromArgb(246,22,22,26)}else{[Drawing.Color]::FromArgb(250,252,252,252)}
                 $tint=if([PainelTheme]::Dark){[Drawing.Color]::FromArgb(246,17,17,20)}else{[Drawing.Color]::FromArgb(250,247,247,248)}
             }
+            if([PainelTheme]::Aurora){
+                # Aurora Oceano vidro claro: vidro fosco quase branco que puxa para um azul bem leve na direita.
+                $surface=[Drawing.Color]::FromArgb(236,252,253,255)
+                $tint=[Drawing.Color]::FromArgb(236,218,236,255)
+            }
         }
         $glass=[Drawing.Drawing2D.LinearGradientBrush]::new($s.ClientRectangle,$surface,$tint,[single]18)
         try{$e.Graphics.FillRectangle($glass,$s.ClientRectangle)}finally{$glass.Dispose()}
@@ -29872,6 +30568,7 @@ function Set-PainelTheme([bool]$dark,[switch]$remember) {
         if($tipBar){$tipBar.SetToolTip($btnTheme,$btnTheme.AccessibleName)}
     }
     if ($brandLogo) { $brandLogo.Invalidate() }
+    if ($script:brandAssinatura) { $script:brandAssinatura.Invalidate() }
     foreach($web in @($script:wvHuggy,$script:wvZelo,$script:googleBrowser.Web)+@($script:socialViews.Values)){
         Set-PainelWebTheme $web
     }
@@ -30444,6 +31141,693 @@ agendar(1500);
 })(window);
 
 '@
+$script:painelPacote['chatgpt-painel.ps1'] = @'
+# ChatGPT no cantinho (19/12/2026): bolinha flutuante tipo AssistiveTouch que abre o ChatGPT oficial, SEM LOGIN.
+#  - bolinha redonda encostada na borda da tela; parada fica quase transparente, acende com o mouse
+#  - arrastar = muda de lugar (gruda na borda esquerda ou direita mais perto); clique = abre/fecha o chat
+#  - chat = chatgpt.com numa janelinha do painel, sem conta (manda foto e cola print; criar imagem o site so libera com conta)
+#  - abas Conversa (ChatGPT) | Criar imagem (raphael.app, gratis e sem cadastro)
+#  - Ctrl+Shift+G abre/fecha o chat; fechar so esconde (a conversa continua la)
+#  - sem conta o ChatGPT esquece a conversa: chatgpt-historico.js manda cada conversa para ca e ela fica guardada
+#    em %LOCALAPPDATA%\PainelDoSalao\chatgpt-historico (botao Historico na barra; continuar/copiar/apagar)
+# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=35 (0-100, transparencia da bolinha parada).
+# Erros: registros\chatgpt-erro.txt
+
+$script:gemArqBola = Join-Path $dataDir 'chatgpt-bolinha.txt'
+$script:gemArqJan  = Join-Path $dataDir 'chatgpt-janela.txt'
+$script:gemUrl     = 'https://chatgpt.com/'
+# 19/12: aba "Criar imagem" = Raphael AI (gratis, sem cadastro; fila ~1 min; a imagem some ao recarregar sem baixar).
+$script:gemUrlImg  = 'https://raphael.app/'
+$script:gemBola    = $null
+$script:gemChat    = $null
+$script:gemHistDir = Join-Path $dataDir 'chatgpt-historico'
+$script:gemHistMax = 400
+
+Add-PainelTipoRapido -Tipo 'PainelChatGptNativo' -Codigo @'
+using System;
+using System.Runtime.InteropServices;
+public static class PainelChatGptNativo {
+    [DllImport("user32.dll")] public static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] public static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    public static void Arrastar(IntPtr h, int alvo){ ReleaseCapture(); SendMessage(h, 0xA1, (IntPtr)alvo, IntPtr.Zero); }
+}
+#PAINEL#'@
+
+function Write-GemErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+function Test-GemLigado { return ((Cfg 'CHATGPT' 'sim') -match '^(?i)s') }
+function Get-GemOpacidade {
+    $v=35; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '35') }catch{}
+    return ([Math]::Max(10,[Math]::Min(100,$v))/100.0)
+}
+
+# ---------- posicoes ----------
+function Get-GemTelaDe([Drawing.Point]$p){
+    foreach($s in [Windows.Forms.Screen]::AllScreens){ if($s.WorkingArea.Contains($p)){ return $s.WorkingArea } }
+    try{ return [Windows.Forms.Screen]::FromControl($form).WorkingArea }catch{ return [Windows.Forms.Screen]::PrimaryScreen.WorkingArea }
+}
+function Get-GemPosBola {
+    $tam=58
+    try{
+        if(Test-Path -LiteralPath $script:gemArqBola){
+            $v=([IO.File]::ReadAllText($script:gemArqBola)).Trim() -split ','
+            if($v.Count -ge 2){
+                $p=[Drawing.Point]::new([int]$v[0],[int]$v[1])
+                $wa=Get-GemTelaDe ([Drawing.Point]::new($p.X+29,$p.Y+29))
+                if($wa.Contains([Drawing.Point]::new($p.X+29,$p.Y+29))){ return $p }
+            }
+        }
+    }catch{}
+    $wa=[Windows.Forms.Screen]::FromControl($form).WorkingArea
+    return [Drawing.Point]::new(($wa.Right-$tam-4),($wa.Top+[int]($wa.Height*0.62)))
+}
+# 19/12: bolinha recolhida na lateral. Parada fica quase toda escondida para fora da borda da tela
+# (so aparece um pedacinho de 16 px); com o mouse em cima ela sai inteira. CHATGPT_RECOLHER=nao desliga.
+function Test-GemRecolher { return ((Cfg 'CHATGPT_RECOLHER' 'sim') -notmatch '^(?i)(nao|não|n|0|false|desligado)$') }
+function Set-GemBolaRecolhida([bool]$recolher){
+    try{
+        $b=$script:gemBola
+        if(!$b -or $b.IsDisposed){ return }
+        if($recolher -and !(Test-GemRecolher)){ return }
+        $base=if($script:gemBolaBase){$script:gemBolaBase}else{$b.Location}
+        $cx=$base.X+29; $cy=$base.Y+29
+        $wa=Get-GemTelaDe ([Drawing.Point]::new($cx,$cy))
+        $direita=($cx -gt ($wa.Left+$wa.Width/2))
+        $x=$base.X
+        if($recolher){
+            $x=if($direita){ $wa.Right-16 }else{ $wa.Left-$b.Width+16 }
+            # Se houver outro monitor do lado, o pedaco escondido apareceria nele: nao recolhe.
+            $fora=if($direita){[Drawing.Point]::new(($wa.Right+20),$cy)}else{[Drawing.Point]::new(($wa.Left-20),$cy)}
+            foreach($sc in [Windows.Forms.Screen]::AllScreens){ if($sc.Bounds.Contains($fora)){ return } }
+        }
+        $script:gemBolaRecolhida=$recolher
+        if($b.Left -ne $x){ $b.Location=[Drawing.Point]::new($x,$base.Y) }
+    }catch{ Write-GemErro 'recolher' $_ }
+}
+function Save-GemPosBola {
+    try{ $b=$script:gemBola; $script:gemBolaBase=$b.Location; [IO.File]::WriteAllText($script:gemArqBola,('{0},{1}' -f $b.Left,$b.Top)) }catch{}
+}
+function Get-GemTamJanela {
+    $t=[Drawing.Size]::new(460,680)
+    try{
+        if(Test-Path -LiteralPath $script:gemArqJan){
+            $v=([IO.File]::ReadAllText($script:gemArqJan)).Trim() -split ','
+            if($v.Count -ge 2){ $t=[Drawing.Size]::new([Math]::Max(430,[int]$v[0]),[Math]::Max(380,[int]$v[1])) }
+        }
+    }catch{}
+    return $t
+}
+function Save-GemTamJanela {
+    try{ $f=$script:gemChat.Form; if($f.WindowState -eq 'Normal'){ [IO.File]::WriteAllText($script:gemArqJan,('{0},{1}' -f $f.Width,$f.Height)) } }catch{}
+}
+
+# ---------- historico (conversas guardadas no computador) ----------
+function Get-GemHistArquivo([string]$id){
+    if($id -notmatch '^[a-z0-9]{4,16}-[a-z0-9]{2,10}$'){ return $null }
+    return (Join-Path $script:gemHistDir ($id+'.json'))
+}
+function Send-GemPagina($core,[string]$json){ try{ $core.PostWebMessageAsJson($json) }catch{ Write-GemErro 'enviar' $_ } }
+function Send-GemLista($core){
+    $itens=New-Object Collections.ArrayList
+    try{
+        if(Test-Path -LiteralPath $script:gemHistDir){
+            $arqs=@(Get-ChildItem -LiteralPath $script:gemHistDir -Filter '*.json' -File | Sort-Object LastWriteTime -Descending)
+            # guarda no maximo 400 conversas (apaga as mais antigas)
+            if($arqs.Count -gt $script:gemHistMax){ $arqs[$script:gemHistMax..($arqs.Count-1)] | Remove-Item -Force -ErrorAction SilentlyContinue; $arqs=$arqs[0..($script:gemHistMax-1)] }
+            foreach($a in $arqs){
+                try{
+                    $c=[IO.File]::ReadAllText($a.FullName,[Text.Encoding]::UTF8) | ConvertFrom-Json
+                    $txt=(@($c.msgs) | ForEach-Object { [string]$_.q } ) -join ' '
+                    if($txt.Length -gt 1500){ $txt=$txt.Substring(0,1500) }
+                    [void]$itens.Add(@{id=[string]$c.id;titulo=[string]$c.titulo;quando=$a.LastWriteTime.ToString('s');n=@($c.msgs).Count;texto=$txt})
+                }catch{}
+            }
+        }
+    }catch{ Write-GemErro 'lista' $_ }
+    Send-GemPagina $core (ConvertTo-Json @{painelGemini='lista';itens=@($itens.ToArray())} -Depth 4 -Compress)
+}
+function Invoke-GemMensagem($core,$ev){
+    try{
+        if(!([string]$ev.Source).StartsWith('https://chatgpt.com/')){ return }
+        $raw=$ev.WebMessageAsJson
+        if(!$raw -or $raw.Length -gt 1500000){ return }
+        $m=$raw | ConvertFrom-Json
+        $tipo=[string]$m.painelGemini
+        if($tipo -eq 'salvar'){
+            $f=Get-GemHistArquivo ([string]$m.id); if(!$f){ return }
+            if(!(Test-Path -LiteralPath $script:gemHistDir)){ [void](New-Item -ItemType Directory -Path $script:gemHistDir -Force) }
+            $c=[ordered]@{id=[string]$m.id;titulo=[string]$m.titulo;criado=[string]$m.criado;msgs=@(@($m.msgs) | ForEach-Object { [ordered]@{q=[string]$_.q;r=[string]$_.r} })}
+            [IO.File]::WriteAllText($f,(ConvertTo-Json $c -Depth 5 -Compress),(New-Object Text.UTF8Encoding $false))
+        } elseif($tipo -eq 'listar'){
+            Send-GemLista $core
+        } elseif($tipo -eq 'abrir'){
+            $f=Get-GemHistArquivo ([string]$m.id)
+            if($f -and (Test-Path -LiteralPath $f)){ Send-GemPagina $core ('{"painelGemini":"conversa","conv":'+[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)+'}') }
+        } elseif($tipo -eq 'apagar'){
+            $f=Get-GemHistArquivo ([string]$m.id)
+            if($f -and (Test-Path -LiteralPath $f)){ Remove-Item -LiteralPath $f -Force }
+            Send-GemLista $core
+        }
+    }catch{ Write-GemErro 'mensagem' $_ }
+}
+function Show-GemHistorico {
+    try{
+        Show-GemChat
+        Switch-GemAba 'chat'
+        [void]$script:gemChat.WebChat.CoreWebView2.ExecuteScriptAsync('window.__painelGemHist&&window.__painelGemHist.abrir()')
+    }catch{ Write-GemErro 'historico' $_ }
+}
+
+# ---------- bolinha ----------
+function New-GemBolinha {
+    $tam=58
+    $b=New-Object Windows.Forms.Form
+    $b.FormBorderStyle='None'; $b.StartPosition='Manual'; $b.ShowInTaskbar=$false
+    $b.Size=[Drawing.Size]::new($tam,$tam); $b.BackColor=[Drawing.Color]::FromArgb(236,240,246)
+    $b.Text='ChatGPT'; $b.Cursor='Hand'
+    try{ $b.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($b,$true,$null) }catch{}
+    $gp=New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0,0,$tam,$tam)
+    $b.Region=New-Object Drawing.Region($gp)
+    $b.Opacity=Get-GemOpacidade
+    $b.Location=Get-GemPosBola
+    $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Hover=$false}
+    $b.add_Paint({param($s,$pe)
+        try{
+            $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $w=$s.Width
+            # anel de vidro
+            $anel=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(250,252,255)); try{ $g.FillEllipse($anel,0,0,$w,$w) }finally{ $anel.Dispose() }
+            # miolo grafite com balaozinho de conversa branco
+            $m=7; $r=[Drawing.Rectangle]::new($m,$m,($w-2*$m),($w-2*$m))
+            $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(52,52,56),[Drawing.Color]::FromArgb(14,14,16),60.0)
+            try{ $g.FillEllipse($lg,$r) }finally{ $lg.Dispose() }
+            $bx=[single]($w/2-11); $by=[single]($w/2-9)
+            $bal=New-Object Drawing.Drawing2D.GraphicsPath
+            $bal.AddArc($bx,$by,8,8,180,90); $bal.AddArc(($bx+14),$by,8,8,270,90); $bal.AddArc(($bx+14),($by+8),8,8,0,90)
+            $bal.AddLine(($bx+9),($by+16),($bx+4),($by+20)); $bal.AddLine(($bx+4),($by+20),($bx+5),($by+16))
+            $bal.AddArc($bx,($by+8),8,8,90,90); $bal.CloseFigure()
+            $wb=New-Object Drawing.SolidBrush([Drawing.Color]::White); try{ $g.FillPath($wb,$bal) }finally{ $wb.Dispose(); $bal.Dispose() }
+            $vb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(16,163,127))
+            try{ foreach($k in 0..2){ $g.FillEllipse($vb,($bx+5+$k*5),($by+6),3.4,3.4) } }finally{ $vb.Dispose() }
+            # borda suave
+            $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(70,40,60,90),1.2); try{ $g.DrawEllipse($pn,0.8,0.8,($w-2.6),($w-2.6)) }finally{ $pn.Dispose() }
+        }catch{}
+    })
+    $b.add_MouseEnter({param($s,$ev) try{ $script:gemFade.Stop(); $s.Opacity=1.0; if($script:gemBolaRecolhida -and !$s.Tag.Down){ Set-GemBolaRecolhida $false } }catch{} })
+    $b.add_MouseLeave({param($s,$ev) try{ $script:gemFade.Stop(); $script:gemFade.Start() }catch{} })
+    $b.add_MouseDown({param($s,$ev)
+        if($ev.Button -ne 'Left'){ return }
+        $s.Tag.Down=$true; $s.Tag.Arrastou=$false
+        $s.Tag.Ini=[Windows.Forms.Cursor]::Position; $s.Tag.Org=$s.Location
+    })
+    $b.add_MouseMove({param($s,$ev)
+        if(!$s.Tag.Down){ return }
+        $p=[Windows.Forms.Cursor]::Position
+        $dx=$p.X-$s.Tag.Ini.X; $dy=$p.Y-$s.Tag.Ini.Y
+        if(!$s.Tag.Arrastou -and ([Math]::Abs($dx)+[Math]::Abs($dy)) -lt 6){ return }
+        $s.Tag.Arrastou=$true
+        $s.Location=[Drawing.Point]::new(($s.Tag.Org.X+$dx),($s.Tag.Org.Y+$dy))
+    })
+    $b.add_MouseUp({param($s,$ev)
+        if($ev.Button -ne 'Left' -or !$s.Tag.Down){ return }
+        $s.Tag.Down=$false
+        if($s.Tag.Arrastou){ Set-GemBolinhaNaBorda; return }
+        Switch-GemChat
+    })
+    $b.add_MouseClick({param($s,$ev) if($ev.Button -eq 'Right'){ Show-GemMenuBolinha } })
+    return $b
+}
+# Gruda na borda esquerda ou direita mais perto (como o AssistiveTouch).
+function Set-GemBolinhaNaBorda {
+    try{
+        $b=$script:gemBola
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+29),($b.Top+29)))
+        $y=[Math]::Max($wa.Top+4,[Math]::Min($b.Top,$wa.Bottom-$b.Height-4))
+        $meio=$b.Left+$b.Width/2
+        $x=if($meio -lt ($wa.Left+$wa.Width/2)){ $wa.Left+4 }else{ $wa.Right-$b.Width-4 }
+        $b.Location=[Drawing.Point]::new($x,$y)
+        Save-GemPosBola
+        if($script:gemChat -and $script:gemChat.Form.Visible){ Set-GemPosChat }
+    }catch{ Write-GemErro 'borda' $_ }
+}
+function Show-GemMenuBolinha {
+    try{
+        $m=New-Object Windows.Forms.ContextMenuStrip
+        $i1=$m.Items.Add('Abrir / fechar o chat (Ctrl+Shift+G)'); $i1.add_Click({ Switch-GemChat })
+        $iH=$m.Items.Add('Histórico das conversas'); $iH.add_Click({ Show-GemHistorico })
+        $iI=$m.Items.Add('Criar imagem'); $iI.add_Click({ Show-GemChat; Switch-GemAba 'img' })
+        $i2=$m.Items.Add('Nova conversa'); $i2.add_Click({ Show-GemChat; Switch-GemAba 'chat'; try{ $script:gemChat.WebChat.Source=[uri]$script:gemUrl }catch{} })
+        $i3=$m.Items.Add('Esconder a bolinha até reabrir o painel'); $i3.add_Click({ try{ Hide-GemChat; $script:gemBola.Hide() }catch{} })
+        $m.Show([Windows.Forms.Cursor]::Position)
+    }catch{ Write-GemErro 'menu' $_ }
+}
+
+# ---------- janela do chat ----------
+function New-GemBotao([string]$glyph,[string]$dica){
+    $l=New-Object Windows.Forms.Label
+    $l.AutoSize=$false; $l.Size=[Drawing.Size]::new(30,28); $l.Cursor='Hand'; $l.Text=''
+    $l.BackColor=[Drawing.Color]::Transparent
+    $l.Tag=@{Glyph=$glyph;Hover=$false;On=$false}
+    $l.add_Paint({param($s,$pe)
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'
+        if($s.Tag.Hover -or $s.Tag.On){
+            $a=if($s.Tag.On){110}else{55}
+            $br=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb($a,255,255,255)); try{ $g.FillEllipse($br,1,0,($s.Width-3),($s.Height-2)) }finally{ $br.Dispose() }
+        }
+        [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Tag.Glyph,$script:gemGlyphFont,[Drawing.Rectangle]::new(0,0,$s.Width,$s.Height),[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))
+    })
+    $l.add_MouseEnter({param($s,$ev) $s.Tag.Hover=$true; $s.Invalidate() })
+    $l.add_MouseLeave({param($s,$ev) $s.Tag.Hover=$false; $s.Invalidate() })
+    try{ $script:gemTip.SetToolTip($l,$dica) }catch{}
+    $l.AccessibleName=$dica
+    return $l
+}
+function Get-GemAlvoBorda($f,[int]$x,[int]$y){
+    $m=6; $w=$f.ClientSize.Width; $h=$f.ClientSize.Height
+    $l=$x -lt $m; $r=$x -ge $w-$m; $t=$y -lt $m; $b=$y -ge $h-$m
+    if($t -and $l){return 13}; if($t -and $r){return 14}; if($b -and $l){return 16}; if($b -and $r){return 17}
+    if($l){return 10}; if($r){return 11}; if($t){return 12}; if($b){return 15}
+    return 0
+}
+function New-GemChat {
+    if(!$script:gemGlyphFont){ $script:gemGlyphFont=New-Object Drawing.Font('Segoe MDL2 Assets',9.5) }
+    if(!$script:gemTituloFont){ $script:gemTituloFont=New-Object Drawing.Font('Segoe UI Semibold',10.5) }
+    if(!$script:gemTip){ $script:gemTip=New-Object Windows.Forms.ToolTip }
+    $f=New-Object Windows.Forms.Form
+    $f.FormBorderStyle='None'; $f.StartPosition='Manual'; $f.ShowInTaskbar=$false
+    $f.Size=Get-GemTamJanela; $f.MinimumSize=[Drawing.Size]::new(430,380)
+    $f.BackColor=[Drawing.Color]::FromArgb(47,47,52); $f.Padding=New-Object Windows.Forms.Padding(4)
+    $f.Text='ChatGPT'
+    try{ if($form.Icon){ $f.Icon=$form.Icon } }catch{}
+    $c=@{Form=$f}
+    $f.Tag=$c
+    # bordas = redimensionar
+    $f.add_MouseMove({param($s,$ev)
+        $a=Get-GemAlvoBorda $s $ev.X $ev.Y
+        $s.Cursor=switch($a){ {$_ -in 10,11}{'SizeWE'} {$_ -in 12,15}{'SizeNS'} {$_ -in 13,17}{'SizeNWSE'} {$_ -in 14,16}{'SizeNESW'} default{'Default'} }
+    })
+    $f.add_MouseDown({param($s,$ev) if($ev.Button -eq 'Left'){ $a=Get-GemAlvoBorda $s $ev.X $ev.Y; if($a -gt 0){ [PainelChatGptNativo]::Arrastar($s.Handle,$a); Save-GemTamJanela } } })
+    $f.add_ResizeEnd({param($s,$ev) Save-GemTamJanela })
+    $f.add_FormClosing({param($s,$ev) if($ev.CloseReason -eq 'UserClosing'){ $ev.Cancel=$true; Hide-GemChat } })
+
+    $barra=New-Object Windows.Forms.Panel
+    $barra.Dock='Top'; $barra.Height=42
+    try{ $barra.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($barra,$true,$null) }catch{}
+    $barra.add_Paint({param($s,$pe)
+        $r=$s.ClientRectangle; if($r.Width -lt 2){ return }
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'
+        $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(24,24,27),[Drawing.Color]::FromArgb(52,52,58),0.0)
+        try{ $g.FillRectangle($lg,$r) }finally{ $lg.Dispose() }
+    })
+    $barra.add_MouseDown({param($s,$ev) if($ev.Button -eq 'Left'){ [PainelChatGptNativo]::Arrastar($s.FindForm().Handle,2) } })
+    $c.BtNova  = New-GemBotao ([string][char]0xE710) 'Nova conversa / nova imagem'
+    $c.BtHist  = New-GemBotao ([string][char]0xE81C) 'Histórico das conversas (ficam salvas no computador)'
+    $c.BtFora  = New-GemBotao ([string][char]0xE8A7) 'Abrir no navegador do computador'
+    $c.BtFixar = New-GemBotao ([string][char]0xE718) 'Sempre por cima de tudo (até de outros programas)'
+    $c.BtMin   = New-GemBotao ([string][char]0xE921) 'Minimizar (volta para a bolinha)'
+    $c.BtFechar= New-GemBotao ([string][char]0xE711) 'Fechar (a conversa fica guardada)'
+    $c.BtNova.add_Click({ try{ $cc=$script:gemChat; if($cc.Aba -eq 'img'){ $cc.WebImg.Source=[uri]$script:gemUrlImg } else { $cc.WebChat.Source=[uri]$script:gemUrl } }catch{ Write-GemErro 'nova' $_ } })
+    $c.BtHist.add_Click({ Show-GemHistorico })
+    $c.BtFora.add_Click({ try{ $u=[string]$script:gemChat.Web.CoreWebView2.Source; if($u -notmatch '^https://'){ $u=$(if($script:gemChat.Aba -eq 'img'){$script:gemUrlImg}else{$script:gemUrl}) }; Start-Process $u }catch{ Write-GemErro 'fora' $_ } })
+    $c.BtFixar.add_Click({param($s,$ev) try{ $fm=$script:gemChat.Form; $fm.TopMost=!$fm.TopMost; $s.Tag.On=$fm.TopMost; $s.Invalidate(); if($script:gemBola){ $script:gemBola.TopMost=$fm.TopMost } }catch{} })
+    $c.BtMin.add_Click({ Hide-GemChat })
+    $c.BtFechar.add_Click({ Hide-GemChat })
+    $botoes=@($c.BtFechar,$c.BtMin,$c.BtFixar,$c.BtFora,$c.BtHist,$c.BtNova)
+    foreach($bt in $botoes){ $barra.Controls.Add($bt) }
+    $barra.add_Resize({param($s,$ev) $x=$s.ClientSize.Width-8; foreach($bt in @($script:gemChat.BtFechar,$script:gemChat.BtMin,$script:gemChat.BtFixar,$script:gemChat.BtFora,$script:gemChat.BtHist,$script:gemChat.BtNova)){ if($bt){ $x-=30; $bt.Location=[Drawing.Point]::new($x,7) } } })
+
+    $wv=New-GemWebView 'chat'
+    $c.Web=$wv; $c.WebChat=$wv; $c.WebImg=$null; $c.Aba='chat'
+    $f.Controls.Add($wv)
+    $f.Controls.Add($barra)
+    $c.Barra=$barra
+    # abas Conversa | Criar imagem
+    $c.AbaChat=New-GemAba 'Conversa' 'chat'
+    $c.AbaImg =New-GemAba 'Criar imagem' 'img'
+    $c.AbaChat.Location=[Drawing.Point]::new(10,7); $c.AbaImg.Location=[Drawing.Point]::new(($c.AbaChat.Right+4),7)
+    $barra.Controls.Add($c.AbaChat); $barra.Controls.Add($c.AbaImg)
+    $script:gemChat=$c
+    try{ $f.Owner=$form }catch{}
+    $wv.Source=[uri]$script:gemUrl
+    return $c
+}
+# Navegador da janelinha (as duas abas usam o mesmo perfil e os mesmos argumentos do painel).
+function New-GemWebView([string]$tipo){
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
+    $wv.Dock='Fill'; $wv.Tag=$tipo
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado
+    try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp
+    $wv.add_CoreWebView2InitializationCompleted({param($s,$ev)
+        if(!$ev.IsSuccess){ try{ Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' navegador nao abriu ('+[string]$s.Tag+'): '+[string]$ev.InitializationException.Message) -Encoding UTF8 }catch{}; return }
+        try{ $cfg=$s.CoreWebView2.Settings; $cfg.IsPasswordAutosaveEnabled=$true; $cfg.IsGeneralAutofillEnabled=$true }catch{}
+        try{ Set-SegWebView $s.CoreWebView2 }catch{}
+        if([string]$s.Tag -eq 'chat'){
+            try{
+                if(!$script:gemHistJs){ $script:gemHistJs=[IO.File]::ReadAllText((Get-PainelArquivo 'chatgpt-historico.js'),[Text.Encoding]::UTF8) }
+                [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreated($script:gemHistJs)
+                [void]$s.CoreWebView2.ExecuteScriptAsync($script:gemHistJs)
+                $s.CoreWebView2.add_WebMessageReceived({param($core,$ev) Invoke-GemMensagem $core $ev })
+            }catch{ Write-GemErro 'historico-ligar' $_ }
+        }
+        try{
+            # Paginas do proprio site ficam aqui; outros links abrem no navegador do computador.
+            $s.CoreWebView2.add_NewWindowRequested({param($core,$req)
+                $req.Handled=$true
+                try{
+                    $t=[uri]$req.Uri
+                    if(!$t.IsAbsoluteUri -or $t.Scheme -notin @('https','http')){ return }
+                    if($t.Host -match '(^|\.)(chatgpt\.com|openai\.com|raphael\.app)$'){ $core.Navigate($t.AbsoluteUri) } else { Start-Process $t.AbsoluteUri }
+                }catch{}
+            })
+        }catch{ Write-GemErro 'ligar' $_ }
+    })
+    return $wv
+}
+function New-GemAba([string]$texto,[string]$qual){
+    if(!$script:gemAbaFont){ $script:gemAbaFont=New-Object Drawing.Font('Segoe UI Semibold',9.5) }
+    $l=New-Object Windows.Forms.Label
+    $l.AutoSize=$false; $l.Cursor='Hand'; $l.Text=''; $l.BackColor=[Drawing.Color]::Transparent
+    $w=[Windows.Forms.TextRenderer]::MeasureText($texto,$script:gemAbaFont).Width+24
+    $l.Size=[Drawing.Size]::new($w,28)
+    $l.Tag=@{Texto=$texto;Qual=$qual;Hover=$false}
+    $l.add_Paint({param($s,$pe)
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'
+        $on=($script:gemChat -and $script:gemChat.Aba -eq $s.Tag.Qual)
+        $cor=if($on){[Drawing.Color]::White}elseif($s.Tag.Hover){[Drawing.Color]::FromArgb(60,255,255,255)}else{[Drawing.Color]::FromArgb(28,255,255,255)}
+        $gp=New-Object Drawing.Drawing2D.GraphicsPath
+        $h=$s.Height-1; $w=$s.Width-1
+        $gp.AddArc(0,0,$h,$h,90,180); $gp.AddArc(($w-$h),0,$h,$h,270,180); $gp.CloseFigure()
+        $br=New-Object Drawing.SolidBrush($cor); try{ $g.FillPath($br,$gp) }finally{ $br.Dispose(); $gp.Dispose() }
+        $tc=if($on){[Drawing.Color]::FromArgb(24,24,27)}else{[Drawing.Color]::White}
+        [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Tag.Texto,$script:gemAbaFont,[Drawing.Rectangle]::new(0,0,$s.Width,$s.Height),$tc,([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))
+    })
+    $l.add_MouseEnter({param($s,$ev) $s.Tag.Hover=$true; $s.Invalidate() })
+    $l.add_MouseLeave({param($s,$ev) $s.Tag.Hover=$false; $s.Invalidate() })
+    $l.add_Click({param($s,$ev) Switch-GemAba ([string]$s.Tag.Qual) })
+    return $l
+}
+# Troca entre Conversa e Criar imagem (a aba de imagem so abre o site na primeira vez que e usada).
+function Switch-GemAba([string]$qual){
+    try{
+        $c=$script:gemChat; if(!$c){ return }
+        if($qual -eq 'img'){
+            if(!$c.WebImg){
+                $c.WebImg=New-GemWebView 'img'
+                $c.Form.Controls.Add($c.WebImg); $c.WebImg.BringToFront()
+                $c.WebImg.Source=[uri]$script:gemUrlImg
+            }
+            $c.WebImg.Visible=$true; $c.WebChat.Visible=$false; $c.Web=$c.WebImg
+            try{ $c.BtHist.Visible=$false }catch{}
+        } else {
+            $c.WebChat.Visible=$true; if($c.WebImg){ $c.WebImg.Visible=$false }; $c.Web=$c.WebChat
+            try{ $c.BtHist.Visible=$true }catch{}
+        }
+        $c.Aba=$qual
+        $c.AbaChat.Invalidate(); $c.AbaImg.Invalidate()
+        try{ [void]$c.Web.Focus() }catch{}
+    }catch{ Write-GemErro 'aba' $_ }
+}
+# Chat ao lado da bolinha: se a bolinha esta na direita, abre para a esquerda (e vice-versa).
+function Set-GemPosChat {
+    try{
+        $f=$script:gemChat.Form; $b=$script:gemBola
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+29),($b.Top+29)))
+        $w=[Math]::Min($f.Width,$wa.Width-20); $h=[Math]::Min($f.Height,$wa.Height-20)
+        $x=if(($b.Left+29) -gt ($wa.Left+$wa.Width/2)){ $b.Left-$w-10 }else{ $b.Right+10 }
+        $y=$b.Bottom-$h
+        $x=[Math]::Max($wa.Left+6,[Math]::Min($x,$wa.Right-$w-6))
+        $y=[Math]::Max($wa.Top+6,[Math]::Min($y,$wa.Bottom-$h-6))
+        $f.Bounds=[Drawing.Rectangle]::new($x,$y,$w,$h)
+    }catch{ Write-GemErro 'posicao' $_ }
+}
+function Show-GemChat {
+    try{
+        if(!$script:gemChat -or $script:gemChat.Form.IsDisposed){ [void](New-GemChat) }
+        if($script:gemBola -and !$script:gemBola.Visible){ $script:gemBola.Show() }
+        Set-GemBolaRecolhida $false
+        Set-GemPosChat
+        $f=$script:gemChat.Form
+        if(!$f.Visible){ $f.Show() }
+        $f.Activate()
+        try{ [void]$script:gemChat.Web.Focus() }catch{}
+        if($script:gemBola){ $script:gemFade.Stop(); $script:gemBola.Opacity=1.0 }
+    }catch{ Write-GemErro 'abrir' $_ }
+}
+function Hide-GemChat {
+    try{ if($script:gemChat -and !$script:gemChat.Form.IsDisposed){ Save-GemTamJanela; $script:gemChat.Form.Hide() } }catch{}
+    try{ $script:gemFade.Stop(); $script:gemFade.Start() }catch{}
+    try{ $form.Activate() }catch{}
+}
+function Switch-GemChat {
+    if($script:gemChat -and !$script:gemChat.Form.IsDisposed -and $script:gemChat.Form.Visible){ Hide-GemChat } else { Show-GemChat }
+}
+
+# ---------- iniciar ----------
+function Initialize-PainelChatGPT {
+    if(!(Test-GemLigado)){ return }
+    # Volta a ficar transparente 1,5 s depois que o mouse sai (se o chat estiver fechado).
+    $script:gemFade=New-Object Windows.Forms.Timer
+    $script:gemFade.Interval=1500
+    $script:gemFade.add_Tick({
+        $script:gemFade.Stop()
+        try{
+            if(!$script:gemBola -or $script:gemBola.IsDisposed){ return }
+            $aberto=($script:gemChat -and !$script:gemChat.Form.IsDisposed -and $script:gemChat.Form.Visible)
+            if(!$aberto -and !$script:gemBola.Bounds.Contains([Windows.Forms.Cursor]::Position) -and !$script:gemBola.Tag.Down){ $script:gemBola.Opacity=Get-GemOpacidade; Set-GemBolaRecolhida $true }
+        }catch{}
+    })
+    # Ctrl+Shift+G pelo menu invisivel de atalhos (KeyDown nao chega quando o foco esta num site).
+    try{
+        $item=New-Object Windows.Forms.ToolStripMenuItem('ChatGPT')
+        $item.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Shift -bor [Windows.Forms.Keys]::G); $item.ShowShortcutKeys=$false
+        $item.add_Click({ Switch-GemChat })
+        if($script:navAtalhos -and $script:navAtalhos.Items.Count -gt 0){
+            [void]$script:navAtalhos.Items[0].DropDownItems.Add($item)
+        } else {
+            $ms=New-Object Windows.Forms.MenuStrip
+            $ms.Visible=$true; $ms.Dock='None'; $ms.AutoSize=$false; $ms.Size=[Drawing.Size]::new(0,0); $ms.Location=[Drawing.Point]::new(-20,-20); $ms.TabStop=$false
+            $root=New-Object Windows.Forms.ToolStripMenuItem('Atalhos chatgpt')
+            [void]$root.DropDownItems.Add($item); [void]$ms.Items.Add($root)
+            $form.Controls.Add($ms)
+        }
+    }catch{ Write-GemErro 'atalho' $_ }
+    # A bolinha aparece 2 s depois que a janela do painel abre (nao atrasa a abertura).
+    $script:gemInicio=New-Object Windows.Forms.Timer
+    $script:gemInicio.Interval=2000
+    $script:gemInicio.add_Tick({
+        $script:gemInicio.Stop()
+        try{
+            $script:gemBola=New-GemBolinha
+            $script:gemBola.Owner=$form
+            $script:gemBolaBase=$script:gemBola.Location
+            $script:gemBola.Show()
+            Set-GemBolaRecolhida $true
+        }catch{ Write-GemErro 'bolinha' $_ }
+    })
+    $form.add_Shown({ try{ $script:gemInicio.Start() }catch{} })
+}
+'@
+$script:painelPacote['chatgpt-historico.js'] = @'
+// Historico das conversas do ChatGPT sem conta (19/12/2026).
+// Sem login o ChatGPT nao guarda a conversa; aqui cada conversa e enviada ao painel, que guarda no computador
+// (%LOCALAPPDATA%\PainelDoSalao\chatgpt-historico). O botao "Historico" da janela abre a lista.
+// A pagina exige TrustedHTML: nada de innerHTML, so createElement/textContent.
+(function(){
+  if (window.__painelGemHist) return;
+  if (!/(^|\.)chatgpt\.com$/.test(location.hostname)) return;
+  var W = window.chrome && window.chrome.webview;
+  if (!W) return;
+  var MARCA = '[Contexto de conversa anterior]';
+  var conv = null, ultimo = '', host = null, raiz = null, lista = [], filtro = '';
+
+  function novoId(){ return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8); }
+  // 19/12: lista ol[data-conversation-transcript] > li[data-message-role=user|assistant]
+  // (versao antiga do site: [data-message-author-role]).
+  function texto(e){ return e ? (e.innerText || e.textContent || '').trim() : ''; }
+  function coletar(){
+    var out = [];
+    var itens = document.querySelectorAll('li[data-message-role], [data-message-author-role]');
+    [].forEach.call(itens, function(e){
+      var papel = e.getAttribute('data-message-role') || e.getAttribute('data-message-author-role');
+      if (papel === 'user') {
+        out.push({ q: texto(e.querySelector('[data-user-message-bubble]') || e), r: '' });
+      } else if (papel === 'assistant') {
+        var md = e.querySelectorAll('[data-assistant-markdown-root], .markdown');
+        var t = md.length ? [].map.call(md, texto).join('\n\n').trim() : texto(e);
+        if (out.length && !out[out.length - 1].r) out[out.length - 1].r = t; else out.push({ q: '', r: t });
+      }
+    });
+    return out.filter(function(x){ return x.q || x.r; });
+  }
+  function tick(){
+    try {
+      var msgs = coletar();
+      if (!msgs.length) { conv = null; ultimo = ''; return; }
+      if (!conv || msgs[0].q !== conv.base) {
+        var cont = null;
+        try { cont = JSON.parse(sessionStorage.getItem('__pgContinuando') || 'null'); } catch(_){}
+        if (cont && msgs[0].q.indexOf(MARCA) === 0) conv = { id: cont.id, criado: cont.criado, antigas: cont.msgs || [], titulo: cont.titulo };
+        else conv = { id: novoId(), criado: new Date().toISOString(), antigas: [] };
+        conv.base = msgs[0].q;
+      }
+      var atuais = msgs;
+      if (conv.antigas.length && atuais.length && atuais[0].q.indexOf(MARCA) === 0) {
+        var pedido = atuais[0].q.split('Minha nova mensagem:').pop().trim();
+        atuais = [{ q: pedido, r: atuais[0].r }].concat(atuais.slice(1));
+      }
+      var todas = conv.antigas.concat(atuais);
+      var s = JSON.stringify(todas);
+      if (s === ultimo) return;
+      ultimo = s;
+      var titulo = conv.titulo || (todas[0].q || 'Conversa').replace(/\s+/g, ' ').slice(0, 80);
+      W.postMessage({ painelGemini: 'salvar', id: conv.id, criado: conv.criado, titulo: titulo, msgs: todas });
+    } catch(_){}
+  }
+  setInterval(tick, 2000);
+
+  // ---------- tela do historico ----------
+  function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  var CSS = [
+    ':host{all:initial}',
+    '.fundo{position:fixed;inset:0;z-index:2147483647;background:#f6f8fbf2;backdrop-filter:blur(6px);font-family:"Segoe UI",system-ui,sans-serif;color:#1f2d3a;display:flex;flex-direction:column}',
+    '.topo{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e3e8ee;background:#fff}',
+    '.topo b{flex:1;font-size:15px}',
+    '.bt{border:0;background:#eef2f7;color:#1f2d3a;border-radius:16px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit}',
+    '.bt:hover{background:#dde6f0}.bt.azul{background:#1a73e8;color:#fff}.bt.azul:hover{background:#1765cc}',
+    '.busca{margin:10px 14px 4px;padding:8px 12px;border:1px solid #d8dee6;border-radius:18px;font-size:13px;outline:none;font-family:inherit}',
+    '.busca:focus{border-color:#1a73e8}',
+    '.lista{flex:1;overflow:auto;padding:6px 10px 14px}',
+    '.item{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:4px 0;border-radius:12px;background:#fff;border:1px solid #e7ebf0;cursor:pointer}',
+    '.item:hover{border-color:#1a73e8}',
+    '.item .t{flex:1;min-width:0}.item .t div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}',
+    '.item .t small{color:#7b8896;font-size:11.5px}',
+    '.x{border:0;background:transparent;color:#9aa6b2;font-size:15px;cursor:pointer;border-radius:50%;width:26px;height:26px}.x:hover{background:#fde7e9;color:#c5221f}',
+    '.vazio{color:#7b8896;font-size:13px;text-align:center;margin-top:40px;line-height:1.5}',
+    '.conv{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}',
+    '.m{max-width:85%;padding:9px 12px;border-radius:14px;font-size:13px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}',
+    '.u{align-self:flex-end;background:#d3e3fd;color:#0b2a4a;border-bottom-right-radius:4px}',
+    '.g{align-self:flex-start;background:#fff;border:1px solid #e7ebf0;border-bottom-left-radius:4px}',
+    '.rodape{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #e3e8ee;background:#fff}'
+  ].join('\n');
+  function montar(){
+    if (host && document.documentElement.contains(host)) return;
+    host = el('div'); host.id = 'painel-chatgpt-historico';
+    raiz = host.attachShadow({ mode: 'open' });
+    var st = el('style'); st.textContent = CSS; raiz.appendChild(st);
+    document.documentElement.appendChild(host);
+  }
+  function fechar(){ if (host) { host.remove(); host = null; } }
+  function quando(iso){
+    try { var d = new Date(iso); return d.toLocaleDateString('pt-BR') + ' ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch(_){ return ''; }
+  }
+  function telaLista(){
+    montar();
+    while (raiz.childNodes.length > 1) raiz.removeChild(raiz.lastChild);
+    var f = el('div', 'fundo');
+    var topo = el('div', 'topo'); topo.appendChild(el('b', null, 'Histórico de conversas'));
+    var fx = el('button', 'bt', 'Fechar'); fx.onclick = fechar; topo.appendChild(fx);
+    f.appendChild(topo);
+    var busca = el('input', 'busca'); busca.placeholder = 'Procurar nas conversas…'; busca.value = filtro;
+    f.appendChild(busca);
+    var box = el('div', 'lista'); f.appendChild(box);
+    function desenhar(){
+      while (box.firstChild) box.removeChild(box.firstChild);
+      var q = filtro.toLowerCase();
+      var itens = lista.filter(function(i){ return !q || (i.titulo + ' ' + (i.texto || '')).toLowerCase().indexOf(q) >= 0; });
+      if (!itens.length) { box.appendChild(el('div', 'vazio', lista.length ? 'Nada encontrado.' : 'Nenhuma conversa guardada ainda.\nAs conversas ficam salvas aqui sozinhas.')); return; }
+      itens.forEach(function(i){
+        var it = el('div', 'item');
+        var t = el('div', 't'); t.appendChild(el('div', null, i.titulo || 'Conversa'));
+        t.appendChild(el('small', null, quando(i.quando) + ' · ' + i.n + (i.n === 1 ? ' pergunta' : ' perguntas')));
+        it.appendChild(t);
+        var x = el('button', 'x', '✕'); x.title = 'Apagar esta conversa';
+        x.onclick = function(ev){ ev.stopPropagation(); if (confirm('Apagar esta conversa do histórico?')) W.postMessage({ painelGemini: 'apagar', id: i.id }); };
+        it.appendChild(x);
+        it.onclick = function(){ W.postMessage({ painelGemini: 'abrir', id: i.id }); };
+        box.appendChild(it);
+      });
+    }
+    busca.oninput = function(){ filtro = busca.value; desenhar(); };
+    desenhar();
+    raiz.appendChild(f);
+    setTimeout(function(){ try { busca.focus(); } catch(_){} }, 50);
+  }
+  function telaConversa(c){
+    montar();
+    while (raiz.childNodes.length > 1) raiz.removeChild(raiz.lastChild);
+    var f = el('div', 'fundo');
+    var topo = el('div', 'topo');
+    var volta = el('button', 'bt', '← Voltar'); volta.onclick = function(){ telaLista(); W.postMessage({ painelGemini: 'listar' }); };
+    topo.appendChild(volta);
+    topo.appendChild(el('b', null, c.titulo || 'Conversa'));
+    var fx = el('button', 'bt', 'Fechar'); fx.onclick = fechar; topo.appendChild(fx);
+    f.appendChild(topo);
+    var box = el('div', 'conv');
+    (c.msgs || []).forEach(function(m){ if (m.q) box.appendChild(el('div', 'm u', m.q)); if (m.r) box.appendChild(el('div', 'm g', m.r)); });
+    f.appendChild(box);
+    var rod = el('div', 'rodape');
+    var cont = el('button', 'bt azul', 'Continuar esta conversa'); cont.onclick = function(){ continuar(c); };
+    var cop = el('button', 'bt', 'Copiar tudo'); cop.onclick = function(){
+      var t = (c.msgs || []).map(function(m){ return (m.q ? 'Eu: ' + m.q + '\n' : '') + (m.r ? 'ChatGPT: ' + m.r : ''); }).join('\n\n');
+      try { navigator.clipboard.writeText(t); cop.textContent = 'Copiado ✓'; } catch(_){}
+    };
+    rod.appendChild(cont); rod.appendChild(cop);
+    f.appendChild(rod);
+    raiz.appendChild(f);
+  }
+  // Sem conta o ChatGPT nao lembra a conversa antiga: manda o resumo dela junto da nova pergunta.
+  function textoContexto(c){
+    var partes = (c.msgs || []).map(function(m){ return (m.q ? 'Eu: ' + m.q + '\n' : '') + (m.r ? 'ChatGPT: ' + m.r : ''); });
+    var t = partes.join('\n\n');
+    if (t.length > 12000) t = '…' + t.slice(t.length - 12000);
+    return MARCA + '\n' + t + '\n\nContinue a partir daqui. Minha nova mensagem: ';
+  }
+  function colocarNoCampo(texto){
+    var tent = 0;
+    (function tenta(){
+      var ed = document.querySelector('#prompt-textarea, textarea#mobile-composer-prompt, form textarea, main [contenteditable=true]');
+      if (!ed) { if (++tent < 40) setTimeout(tenta, 250); return; }
+      ed.focus();
+      try {
+        if (ed.tagName === 'TEXTAREA') { ed.select(); } else { document.execCommand('selectAll', false, null); }
+        if (!document.execCommand('insertText', false, texto)) throw 0;
+      } catch(_){
+        if (ed.tagName === 'TEXTAREA') { var set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ed, texto); ed.dispatchEvent(new Event('input', { bubbles: true })); }
+        else ed.textContent = texto;
+      }
+      try { if (ed.tagName === 'TEXTAREA') { ed.selectionStart = ed.selectionEnd = ed.value.length; ed.scrollTop = ed.scrollHeight; } } catch(_){}
+    })();
+  }
+  function continuar(c){
+    try { sessionStorage.setItem('__pgContinuando', JSON.stringify({ id: c.id, criado: c.criado, titulo: c.titulo, msgs: c.msgs || [] })); } catch(_){}
+    fechar();
+    if (coletar().length) {
+      try { sessionStorage.setItem('__pgColar', textoContexto(c)); } catch(_){}
+      location.href = 'https://chatgpt.com/';
+      return;
+    }
+    conv = null; ultimo = '';
+    colocarNoCampo(textoContexto(c));
+  }
+  try {
+    var pend = sessionStorage.getItem('__pgColar');
+    if (pend) { sessionStorage.removeItem('__pgColar'); var go = function(){ colocarNoCampo(pend); }; if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); }
+  } catch(_){}
+
+  W.addEventListener('message', function(ev){
+    var d = ev.data; if (!d || !d.painelGemini) return;
+    if (d.painelGemini === 'lista') { lista = d.itens || []; if (host) telaLista(); }
+    else if (d.painelGemini === 'conversa' && d.conv) { telaConversa(d.conv); }
+  });
+  window.__painelGemHist = {
+    abrir: function(){ if (host) { fechar(); return; } lista = lista || []; telaLista(); W.postMessage({ painelGemini: 'listar' }); },
+    fechar: fechar
+  };
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && host) { e.stopPropagation(); fechar(); } }, true);
+})();
+'@
 function Get-PainelArquivo([string]$nome){
     if(!$script:painelPacote.ContainsKey($nome)){ return (Join-Path $appDir $nome) }
     if(!$script:painelPacoteDir){
@@ -30804,6 +32188,8 @@ if (-not $env:PAINEL_TESTE -and -not $script:painelMutex.WaitOne(0)) {
 try { [PainelTheme]::Elegance = (([string](Cfg 'VISUAL' 'elegance')).Trim() -notmatch '^(?i)(classico|antigo)$'); if([PainelTheme]::Elegance){ $elIfc=New-Object Drawing.Text.InstalledFontCollection; if(@($elIfc.Families | Where-Object { $_.Name -eq 'Segoe Fluent Icons' }).Count){ [PainelTheme]::IconFont='Segoe Fluent Icons' }; $elIfc.Dispose() } } catch { [PainelTheme]::Elegance=$false }
 # Minimal Tech (18/12): visual neutro e moderno por cima do Elegance. VISUAL_MINIMAL=nao no config.txt volta ao Elegance.
 try { $script:elMinimal = [PainelTheme]::Elegance -and (([string](Cfg 'VISUAL_MINIMAL' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Minimal = [bool]$script:elMinimal } catch { $script:elMinimal=$false }
+# Aurora Oceano (18/12): vidro escuro azul-noite com brilho azul-gelo, so no painel gestao. VISUAL_AURORA=nao volta ao Minimal Tech.
+try { $script:elAurora = $script:elMinimal -and -not $script:painelAtendimento -and (([string](Cfg 'VISUAL_AURORA' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Aurora = [bool]$script:elAurora } catch { $script:elAurora=$false }
 # ---------- cores ----------
 $pink     = [Drawing.Color]::FromArgb(164, 112, 130)
 $pinkHover= [Drawing.Color]::FromArgb(239, 231, 235)
@@ -30862,7 +32248,7 @@ $brandArea.SetBounds(16, 10, 360, 40)
 $bar.Controls.Add($brandArea)
 
 $brandLogo = New-Object Windows.Forms.PictureBox
-$brandLogo.SetBounds(0,5,150,30)
+$brandLogo.SetBounds(0,0,150,30)
 $brandLogo.BackColor = [Drawing.Color]::Transparent
 $brandLogo.AccessibleName = 'Aline Bianca'
 $brandArea.Controls.Add($brandLogo)
@@ -30894,6 +32280,23 @@ $brandLogo.add_Paint({
     $event.Graphics.DrawImage($asset.Image,$sender.ClientRectangle,$asset.Bounds,[Drawing.GraphicsUnit]::Pixel)
 })
 $form.add_FormClosed({foreach($asset in $script:brandImages.Values){$asset.Image.Dispose()}})
+# Assinatura embaixo da logo (19/12): "Painel criado por Blendo Anacleto". ASSINATURA=nao desliga.
+$script:brandAssinatura = New-Object Windows.Forms.PictureBox
+$script:brandAssinatura.BackColor = [Drawing.Color]::Transparent
+$script:brandAssinaturaTexto = 'Painel criado por Blendo Anacleto'
+$script:brandAssinaturaFonte = New-Object Drawing.Font('Segoe UI',7.5)
+$script:brandAssinatura.AccessibleName = $script:brandAssinaturaTexto
+$__assW = [Windows.Forms.TextRenderer]::MeasureText($script:brandAssinaturaTexto,$script:brandAssinaturaFonte,[Drawing.Size]::new(1000,30),([Windows.Forms.TextFormatFlags]'NoPadding,NoPrefix,SingleLine')).Width + 2
+$script:brandAssinatura.SetBounds(1,29,$__assW,13)
+$__assCfg = [string](Cfg 'ASSINATURA' 'sim')
+$script:brandAssinaturaLigada = ($__assCfg -notmatch '^(?i)\s*n')
+$script:brandAssinatura.Visible = $script:brandAssinaturaLigada
+$brandArea.Controls.Add($script:brandAssinatura)
+$script:brandAssinatura.add_Paint({
+    param($sender,$event)
+    $cor = if($script:painelDark){[Drawing.Color]::FromArgb(170,176,186)}else{[Drawing.Color]::FromArgb(112,112,122)}
+    [Windows.Forms.TextRenderer]::DrawText($event.Graphics,$script:brandAssinaturaTexto,$script:brandAssinaturaFonte,$sender.ClientRectangle,$cor,([Windows.Forms.TextFormatFlags]'NoPadding,NoPrefix,SingleLine,Left,VerticalCenter'))
+})
 $productTitle = New-Object Windows.Forms.Label
 $productTitle.Text = $script:painelNomeApp
 $productTitle.Font = New-Object Drawing.Font('Segoe UI Light',12)
@@ -32346,6 +33749,42 @@ function Handle-WebMessage($we, $ws) {
             'placar-agendamentos-resposta' {
                 try { $jp = [string]$o.json; if ($jp.Length -gt 300000) { $jp = '{"erro":"resposta grande demais"}' }; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $jp -Compress) + ')') } catch { PLog ('Placar: resposta ' + $_.Exception.Message) }
             }
+            # 19/12: Historico da cliente (historico-huggy.js na Huggy pede; historico-zelo.js responde da Zelo).
+            'historico-cliente' {
+                try {
+                    if (-not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
+                    $argH = @{ acao = 'buscar'; pedido = [int]$o.pedido; telefone = ([string]$o.telefone -replace '\D','') } | ConvertTo-Json -Compress
+                    if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
+                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
+                    $dh = [string]$o.telefone -replace '\D',''; PLog ('Historico: pedido para tel***' + $(if ($dh.Length -ge 2) { $dh.Substring($dh.Length - 2) } else { '' }))
+                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argH);")
+                } catch {
+                    PLog ('Historico: ' + $_.Exception.Message)
+                    try { $er = (@{ pedido = [int]$o.pedido; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
+                }
+            }
+            'historico-cliente-resposta' {
+                try {
+                    if (-not ($script:wvZelo -and [object]::ReferenceEquals($ws, $script:wvZelo.CoreWebView2))) { return }
+                    $jh = [string]$o.json; if ($jh.Length -gt 300000) { $jh = '{"erro":"Histórico grande demais"}' }
+                    [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $jh -Compress) + ')')
+                } catch { PLog ('Historico: resposta ' + $_.Exception.Message) }
+            }
+            'historico-zelo-abrir' {
+                try {
+                    if (-not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
+                    $acH = if ([string]$o.acao -eq 'comanda') { 'comanda' } else { 'cliente' }
+                    $argA = @{ acao = $acH; comanda = ([string]$o.comanda -replace '[^0-9A-Za-z-]',''); clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); dia = ([string]$o.dia -replace '[^0-9-]',''); nome = ([string]$o.nome).Substring(0, [Math]::Min(80, ([string]$o.nome).Length)) } | ConvertTo-Json -Compress
+                    # Mostra a Zelo se estiver escondida (Só Huggy / modo simples).
+                    try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { }
+                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
+                    PLog ('Historico: abrir ' + $acH + ' na Zelo')
+                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
+                } catch { PLog ('Historico: abrir ' + $_.Exception.Message) }
+            }
+            'historico-zelo-aviso' {
+                try { if ($script:wvZelo -and [object]::ReferenceEquals($ws, $script:wvZelo.CoreWebView2)) { $jt = @{ t = ([string]$o.texto).Substring(0, [Math]::Min(200, ([string]$o.texto).Length)) } | ConvertTo-Json -Compress; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelHistorico&&window.__painelHistorico.aviso((' + $jt + ').t)') } } catch { }
+            }
             'captura'   { Save-Captura $o }
             'palavra-portugues' { Reply-PortugueseSuggestion $o }
             'ortografia-verificar' { Receive-OrtografiaMensagem $o $ws }
@@ -32401,7 +33840,7 @@ try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'e
 # Verificar agenda (erros e inconsistencias num periodo). Aba da tela Gestao agenda.
 try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'verificar-agenda.js'), [Text.Encoding]::UTF8) } catch { }
 # Quem agendou (aba da Gestao agenda, so lider) + busca de cliente na Zelo.
-try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quem-agendou-painel.js'), [Text.Encoding]::UTF8) } catch { }
+if (-not $script:painelAtendimento) { try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quem-agendou-painel.js'), [Text.Encoding]::UTF8) } catch { } } else { $script:dayExportJs = "window.__painelSemQuemAgendou=true;`n" + $script:dayExportJs }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
     $marcaLogo = Join-Path $appDir 'assets\aline-bianca-professional-black.png'; $marcaAb = Join-Path $appDir 'assets\entrada-ab.png'
@@ -32499,6 +33938,11 @@ if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
 # por agente (senha de lider). Guarda so horarios/lado/agente, nunca o texto. PLACAR_AGENTES=nao desliga.
 if ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'placar-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Placar: nao carregou ' + $_.Exception.Message) } catch { } }
+}
+# Historico da cliente (19/12/2026): botao "🕘 Histórico" na etiqueta do telefone da Huggy mostra todos os
+# servicos da cliente puxados da Zelo (historico-zelo.js roda na Zelo sob pedido). HISTORICO_HUGGY=nao desliga.
+if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
+    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Consulta de precos no atendimento: mostra o valor do servico quando a cliente pergunta (PRECOS_ATENDIMENTO).
 # Os valores vem do arquivo editavel "precos.txt" (uma linha por servico: Nome = R$ valor).
@@ -33156,6 +34600,8 @@ try { . (Get-PainelArquivo 'catalogo-painel.ps1'); Initialize-PainelCatalogo } c
 try { . (Get-PainelArquivo 'documentos-painel.ps1'); Initialize-PainelDocumentos } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'documentos-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Quadro: rascunho por cima da tela (botao ao lado do nome e Ctrl+Shift+D).
 try { . (Get-PainelArquivo 'quadro-painel.ps1'); Initialize-PainelQuadro } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'quadro-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+# ChatGPT no cantinho (19/12): bolinha transparente tipo AssistiveTouch com abas Conversa (ChatGPT sem login, historico salvo no PC) e Criar imagem (raphael.app, sem cadastro); Ctrl+Shift+G (CHATGPT=nao desliga).
+try { . (Get-PainelArquivo 'chatgpt-painel.ps1'); Initialize-PainelChatGPT } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Zoom automatico da agenda do Zelo (cabe na altura, barra de rolagem de baixo visivel).
 try { . (Get-PainelArquivo 'zoom-zelo-painel.ps1'); Initialize-ZeloZoomAuto } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'zoom-zelo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Zoom da Huggy (09/12): Ctrl+rodinha / Ctrl + - 0 com balaozinho; o zoom escolhido fica guardado.
@@ -33165,7 +34611,7 @@ try { . (Get-PainelArquivo 'seguranca-painel.ps1'); Initialize-PainelSeguranca }
 # Atualizacao: botao Atualizar no cabecalho; pacote assinado vindo da pasta do Google Drive.
 try { . (Get-PainelArquivo 'atualizacao-painel.ps1'); Initialize-PainelAtualizacao } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'atualizacao-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Projeto Elegance (F1): moldura com o novo visual (abas, faixa Esperando, acoes rapidas, botoes).
-if([PainelTheme]::Elegance){ try { . (Get-PainelArquivo 'elegance-painel.ps1'); if($script:elMinimal){ try { . (Get-PainelArquivo 'minimal-painel.ps1') } catch { $script:elMinimal=$false; [PainelTheme]::Minimal=$false; try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal carregar: '+$_.Exception.Message) -Encoding UTF8 } catch { } } }; Initialize-PainelElegance; if($script:elMinimal){ try { Initialize-PainelMinimal } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } } } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
+if([PainelTheme]::Elegance){ try { . (Get-PainelArquivo 'elegance-painel.ps1'); if($script:elMinimal){ try { . (Get-PainelArquivo 'minimal-painel.ps1') } catch { $script:elMinimal=$false; [PainelTheme]::Minimal=$false; try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal carregar: '+$_.Exception.Message) -Encoding UTF8 } catch { } } }; Initialize-PainelElegance; if($script:elMinimal){ try { Initialize-PainelMinimal } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }; if($script:elMinimal -and $script:elAurora){ try { . (Get-PainelArquivo 'aurora-painel.ps1'); Initialize-PainelAurora } catch { $script:elAurora=$false; [PainelTheme]::Aurora=$false; try { Set-PainelTheme ([bool]$script:painelDark) } catch { }; try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' aurora: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } } } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
 [void](Open-PainelDestino 'Atendimento')
 Set-PainelLanguage $script:panelLanguage $false
 if(Get-Command Open-PinnedFavorites -ErrorAction SilentlyContinue){ Open-PinnedFavorites }
