@@ -1,6 +1,6 @@
 # Instalador do Painel do Salão
 
-Versão: 2026.12.19.1531
+Versão: 2026.12.19.1548
 
 [Baixar o instalador](https://github.com/BlendoAnacleto/painel-salao-instalador/raw/main/Instalador-Painel-do-Salao.zip)
 
@@ -9,7 +9,7 @@ Extraia o .zip e rode `Instalar Painel do Salao.exe`. Se o Windows mostrar o Sma
 
 # Painel de Atendimento AB (versão da equipe)
 
-Versão: 2026.12.18.1512
+Versão: 2026.12.19.1548
 
 [Baixar o instalador do Painel de Atendimento AB](https://github.com/BlendoAnacleto/painel-salao-instalador/raw/main/Instalador-Painel-de-Atendimento-AB.zip)
 

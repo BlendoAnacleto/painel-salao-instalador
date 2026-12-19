@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.18.1512'
+$script:painelVersao = '2026.12.19.1548'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -32484,7 +32484,8 @@ $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapi
 # Assistente da conversa (16/12/2026): robozinho no canto da Huggy que le a conversa aberta e o que
 # esta sendo digitado e mostra humor, assunto, cuidados e sugestoes (regras locais, nada sai do PC).
 # ASSISTENTE_HUGGY=nao no config.txt desliga. Palavras extras: assistente-huggy.txt ("irritada: aff, mds").
-if ((Cfg 'ASSISTENTE_HUGGY' 'sim') -match '^(?i)s') {
+# 19/12/2026: desligado a pedido (gestao e atendimento). ASSISTENTE_HUGGY=sim no config.txt liga de novo.
+if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
     try {
         $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'assistente-huggy.js'),[Text.Encoding]::UTF8)
         $assistArq = Join-Path $appDir 'assistente-huggy.txt'
