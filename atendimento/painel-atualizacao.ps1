@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.21.1112'
+$script:painelVersao = '2026.12.21.1321'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12461,6 +12461,13 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
+  /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
+  if(!w.__painelApiHook){w.__painelApiHook=1;try{
+    var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
+    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+  }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
@@ -12487,8 +12494,9 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
     return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
   }
-  setInterval(function(){if(!tot&&!fila.length)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
-    log(tot+' consulta(s) no ultimo minuto ('+p+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez');cont={};tot=0;},60000);
+  setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
+    var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
   w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
 })(window);
 /* Ponte de confirmacao: pesquisa, verifica telefone e age apenas no resultado unico. */
@@ -12933,6 +12941,13 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
+  /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
+  if(!w.__painelApiHook){w.__painelApiHook=1;try{
+    var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
+    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+  }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
@@ -12959,8 +12974,9 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
     return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
   }
-  setInterval(function(){if(!tot&&!fila.length)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
-    log(tot+' consulta(s) no ultimo minuto ('+p+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez');cont={};tot=0;},60000);
+  setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
+    var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
   w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
 })(window);
 /* Consulta somente de leitura: agenda nativa isolada, sem inferir expediente. */
@@ -19433,7 +19449,8 @@ function pedir(tel,nome){if(carregando[tel]&&Date.now()-carregando[tel]<60000)re
 function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}
   if(r&&r.procura){if(procuras[r.pedido]==null)return;r.q=procuras[r.pedido];delete procuras[r.pedido];if(atual&&atual.__procurando&&atual.__q===r.q)listaProcura(r);return;}
   var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
-  if(!r.erro)cache[tel]={t:Date.now(),r:r};
+  if(!r.erro){cache[tel]={t:Date.now(),r:r};delete falhas[tel];}
+  else{var fx=falhas[tel]||{n:0};fx.n++;fx.t=Date.now();falhas[tel]=fx;}
   if(!atual||!atual.__carregando||atual.__tel!==tel)return;
   r.__tel=tel;r.__nome=atual.__nome;r.__auto=atual.__auto;atual=r;desenhar();}
 
@@ -19540,9 +19557,9 @@ function aviso(t){try{var o=doc.getElementById('painelHistAviso');if(o)o.remove(
 root.__painelHistorico={resposta:resposta,aviso:aviso,abrir:abrir,acaoResposta:acaoResposta};
 doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&doc.getElementById('painelHist'))fechar();},true);
 // fecha ao trocar de conversa (o telefone mudou)
-var preTel='',preDesde=0;
+var preTel='',preDesde=0,falhas={},autoFeito={};
 function preCarregar(){var t=telefoneAtual();if(!t||doc.hidden)return;if(t!==preTel){preTel=t;preDesde=Date.now();return;}
-  if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;pedir(t,nomeAtual());}
+  if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;var fx=falhas[t];if(fx&&Date.now()-fx.t<Math.min(1800000,60000*Math.pow(2,fx.n-1)))return;if(autoFeito[t]&&Date.now()-autoFeito[t]<CACHE_MS)return;autoFeito[t]=Date.now();pedir(t,nomeAtual());}
 setInterval(function(){try{preCarregar();}catch(_){}try{botao();if(atual&&atual.__tel&&doc.getElementById('painelHist')){var t=telefoneAtual();if(t&&atual.__auto&&t!==atual.__tel)fechar();}}catch(_){}},1500);
 })(window);
 
@@ -19553,6 +19570,13 @@ $script:painelPacote['historico-zelo.js'] = @'
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
+  /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
+  if(!w.__painelApiHook){w.__painelApiHook=1;try{
+    var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
+    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+  }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
@@ -19579,8 +19603,9 @@ $script:painelPacote['historico-zelo.js'] = @'
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
     return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
   }
-  setInterval(function(){if(!tot&&!fila.length)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
-    log(tot+' consulta(s) no ultimo minuto ('+p+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez');cont={};tot=0;},60000);
+  setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
+    var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
   w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
 })(window);
 /* HISTORICO DA CLIENTE - lado da Zelo (19/12/2026). O PowerShell roda este arquivo na Zelo quando o botao
@@ -32516,36 +32541,42 @@ function resposta(v,r){var e=r.entendi,h=horaFala(e.hora),d=diaFala(e.dia),ped=v
 function desenhar(){try{desenhar0();}catch(e){plog('erro ao desenhar: '+String(e&&e.message||e).slice(0,160));if(painel)painel.cx.innerHTML='<div class="msg">Não consegui montar a prévia ('+esc(e&&e.message||e)+').<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button> <button class="bt" type="button" data-a="fechar">Fechar</button></div>';}}
 function css(){return ':host{all:initial}*{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif}button{font-family:inherit}'+
  '.cx{position:fixed;top:56px;right:14px;width:min(1150px,calc(100vw - 28px));max-height:calc(100vh - 70px);display:flex;flex-direction:column;background:#fff;border:1px solid #ecd9e3;border-radius:20px;box-shadow:0 18px 50px #4a1b3055;color:#3a1d2c;font-size:13px;z-index:2147483646;overflow:hidden}'+
- '.hd{background:linear-gradient(120deg,#72243e,#a4436b);color:#fff;padding:12px 16px 10px;cursor:move;flex:none}.t1{display:flex;align-items:center;gap:8px}.t1 b{font-size:16.5px}.x{margin-left:auto;background:#ffffff26;border:0;border-radius:8px;padding:4px 10px;color:#fff;cursor:pointer;font-size:12px}'+
- '.ped{margin-top:8px;background:#ffffff1f;border-radius:12px;padding:6px 10px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ped .c{background:#fff;color:#72243e;border-radius:99px;padding:2px 9px;font-weight:600}.ped .w{background:#ffd98a;color:#6b4a00;border-radius:99px;padding:2px 9px;font-weight:600}'+
+ '.hd{background:linear-gradient(120deg,#72243e,#a4436b);color:#fff;padding:9px 14px;cursor:move;flex:none}.t1{display:flex;align-items:center;gap:8px}.t1 b{font-size:16.5px}.x{margin-left:6px;flex:none;background:#ffffff26;border:0;border-radius:8px;padding:4px 10px;color:#fff;cursor:pointer;font-size:12px}'+
+ '.ped{flex:1;min-width:0;margin:0 0 0 8px;background:#ffffff1f;border-radius:12px;padding:6px 10px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ped .c{background:#fff;color:#72243e;border-radius:99px;padding:2px 9px;font-weight:600}.ped .w{background:#ffd98a;color:#6b4a00;border-radius:99px;padding:2px 9px;font-weight:600}'+
  '.ped .ed0{margin-left:auto;background:#ffffff26;border:0;color:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font-size:12px}'+
  '.ed{display:none;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}.ed.on{display:flex}.ed input{border:0;border-radius:7px;padding:5px 7px;font-size:12px;width:96px}.ed .ok2{background:#fff;color:#72243e;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer}'+
- '.bar{display:flex;gap:8px;padding:10px 16px 6px;align-items:center;flex-wrap:wrap;position:relative;flex:none}'+
+ '.bar{display:flex;gap:8px;padding:8px 14px 4px;align-items:center;flex-wrap:wrap;position:relative;flex:none}'+
  '.s{flex:1;min-width:150px;border:1.5px solid #e2c8d6;border-radius:12px;padding:8px 11px;color:#3a1d2c;background:#fdf8fb;font-size:13px;outline:none}.s:focus{border-color:#a4436b;background:#fff}'+
  '.sel{border:1.5px solid #e2c8d6;border-radius:12px;padding:7px 9px;font-weight:600;color:#72243e;background:#fff;font-size:12.5px;max-width:170px}'+
  '.seg{display:flex;background:#f7eef3;border-radius:10px;padding:3px}.seg button{border:0;background:none;cursor:pointer;padding:5px 10px;border-radius:8px;color:#8a5a70;font-weight:600;font-size:12px}.seg .on{background:#fff;color:#72243e;box-shadow:0 1px 3px #0002}'+
  '.add{border:1.5px dashed #c98aa7;border-radius:10px;padding:5px 10px;font-weight:600;color:#72243e;background:#fff;cursor:pointer;font-size:12px}'+
  '.dd{position:absolute;right:16px;top:48px;width:340px;max-height:320px;overflow:auto;background:#fff;border:1px solid #ecd0de;border-radius:12px;box-shadow:0 12px 30px #0003;padding:8px;z-index:3}.dd input[type=search]{width:100%;border:1px solid #e3c9d6;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12px}'+
  '.dd label{display:flex;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer}.dd label:hover{background:#f6e6ee}.dd small{color:#8a6f7e;white-space:nowrap}.dd label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
- '.days{display:flex;gap:6px;padding:4px 16px 10px;border-bottom:1px solid #f1e3ea;flex:none;overflow-x:auto}.d{border:0;border-radius:12px;padding:5px 11px;background:#f7eef3;color:#72243e;font-weight:600;text-align:center;line-height:1.15;cursor:pointer;font-size:12.5px;flex:none}.d small{display:block;font-weight:400;font-size:10.5px;color:#9b7486}.d.on{background:#72243e;color:#fff}.d.on small{color:#f3d6e3}.d.nv{padding:5px 9px}'+
+ '.days{display:flex;gap:6px;padding:2px 14px 8px;border-bottom:1px solid #f1e3ea;flex:none;overflow-x:auto}.d{border:0;border-radius:12px;padding:5px 11px;background:#f7eef3;color:#72243e;font-weight:600;text-align:center;line-height:1.15;cursor:pointer;font-size:12.5px;flex:none}.d small{display:block;font-weight:400;font-size:10.5px;color:#9b7486}.d.on{background:#72243e;color:#fff}.d.on small{color:#f3d6e3}.d.nv{padding:5px 9px}'+
  '.body{display:flex;flex:1;min-height:240px;overflow:hidden;position:relative}'+
  '.gw{flex:1;overflow:auto;position:relative;background:#fff}.gg{display:flex;position:relative;align-items:flex-start}'+
- '.gt{width:54px;flex:none;position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid #f1e3ea}.gh0{height:46px;position:sticky;top:0;background:#fff;z-index:5;border-bottom:1px solid #ecd9e3}.hh{border-top:1px solid #f4e8ee;font-size:10.5px;color:#9b7486;font-weight:600;text-align:right;padding:2px 6px 0 0}'+
+ '.gt{width:54px;flex:none;position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid #f1e3ea}.gh0{height:58px;position:sticky;top:0;background:#fff;z-index:5;border-bottom:1px solid #ecd9e3}.hh{border-top:1px solid #f4e8ee;font-size:10.5px;color:#b59aa8;text-align:right;padding:2px 6px 0 0}.hh.cheia{border-top-color:#e8d3de;color:#5a3346;font-weight:700;font-size:12px}'+
  '.gc{flex:1 0 150px;min-width:150px;border-right:1px solid #f1e3ea}.gc.pd{background:#fff8fb}'+
- '.gh{height:46px;position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #ecd9e3;display:flex;align-items:center;gap:6px;padding:0 6px}.gc.pd .gh{background:#fbeef4;box-shadow:inset 0 -3px 0 #a4436b}.gh .av{width:26px;height:26px;font-size:10.5px}'+
- '.ghn{flex:1;min-width:0;line-height:1.15}.ghn b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghn small{font-size:10px;color:#9b7486;white-space:nowrap}'+
+ '.gh{height:58px;position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #ecd9e3;display:flex;align-items:center;gap:6px;padding:0 6px}.gc.pd .gh{background:#fbeef4;box-shadow:inset 0 -3px 0 #a4436b}.gh .av{width:26px;height:26px;font-size:10.5px}'+
+ '.ghn{flex:1;min-width:0;line-height:1.15}.ghn b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghn small{display:block;font-size:10px;color:#9b7486;white-space:nowrap}.ghn em{font-style:normal;font-size:9.5px;background:#a4436b;color:#fff;border-radius:99px;padding:1px 6px;vertical-align:1px}'+
+ '.cs{display:inline-block;margin:2px 0 1px;font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap}.cs.ok{background:#e3effc;color:#1d4f7c}.cs.no{background:#fde4ea;color:#b0294f}.cs.cz{background:#f1ecef;color:#7b6370}'+
+ '.gc.pisca .gh{animation:pi 1.3s}@keyframes pi{0%,60%{background:#e3effc}}'+
+ '.rs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 14px;background:#f7fbff;border-top:1px solid #e3eef9;border-bottom:1px solid #e3eef9;font-size:12.5px;flex:none}.rs>b{color:#1d4f7c;margin-right:4px}.rs .rh{color:#7d8a99;font-size:12px}'+
+ '.rp{font-weight:700;border-radius:99px;padding:3px 10px}.rp.ok{background:#1d6fb8;color:#fff}.rp.no{background:#b0294f;color:#fff}.rl{font-weight:700;color:#1d4f7c;margin-left:4px}.ro{font-weight:700;color:#b0294f;margin-left:8px}'+
+ '.rn{border:1px solid #b9d6f0;background:#fff;color:#1d4f7c;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;cursor:pointer}.rn:hover{background:#e3effc}'+
  '.gi{border:0;background:#f7eef3;color:#72243e;border-radius:7px;width:22px;height:22px;cursor:pointer;font-size:12px;flex:none;padding:0}.gi:hover{background:#ecd0de}'+
  '.gbody{position:relative;cursor:copy;background:repeating-linear-gradient(#fff 0,#fff 43px,#f4e8ee 43px,#f4e8ee 44px)}'+
  '.gb{position:absolute;left:3px;right:3px;border:0;border-left:4px solid #c45b84;background:#fbe4ee;border-radius:7px;padding:2px 6px;text-align:left;color:#4a1b30;cursor:pointer;overflow:hidden;font-size:11.5px;line-height:1.25;z-index:1;display:block}'+
- '.gb b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;padding-right:12px}.gb span{display:block;color:#8a5a70;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gb i{position:absolute;right:5px;top:2px;font-style:normal;color:#22784a;font-weight:700}'+
- '.gb:hover{filter:brightness(.97);box-shadow:0 2px 8px #4a1b3022}.gb.conf{border-left-color:#2f9e63;background:#dff3e7}.gb.bl{border-left-color:#bdb3b9;background:#efebee;color:#7b6370;cursor:default}.gb.canc{opacity:.45;text-decoration:line-through}.gb.on{outline:2px solid #72243e;z-index:2}'+
+ '.gb b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;padding-right:12px}.gb span{display:block;color:#8a5a70;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gb i{position:absolute;right:4px;top:3px;font-style:normal;color:#fff;background:#2f9e63;border-radius:50%;width:15px;height:15px;font-size:10px;display:grid;place-items:center;font-weight:700}'+
+ '.gb:hover{filter:brightness(.97);box-shadow:0 2px 8px #4a1b3022}.gb.conf{border-left-color:#2f9e63;background:#dff3e7}.gb.bl{border-left-color:#bdb3b9;background:repeating-linear-gradient(135deg,#f1edf0 0,#f1edf0 6px,#e8e2e6 6px,#e8e2e6 12px);color:#6b5862;cursor:default}.gb.canc{opacity:.45;text-decoration:line-through}.gb.on{outline:2px solid #72243e;z-index:2}'+
  '.gb i.sp{width:10px;height:10px;border:2px solid #e3c9d6;border-top-color:#8d3b60;border-radius:50%;animation:g 1s linear infinite}'+
- '.gf{position:absolute;left:3px;right:3px;border:1.5px dashed #2f9e63;background:#effaf3;color:#22784a;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;z-index:1}.gf:hover{background:#dff3e7}'+
+ '.gf{position:absolute;left:3px;right:3px;border:1.5px dashed #5b8fd6;background:#f1f7fe;color:#1d4f7c;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;z-index:1;line-height:1.2}.gf small{display:block;font-weight:500;font-size:10px;color:#5b7fa6}.gf:hover{background:#e3effc;border-style:solid}'+
+ '.gbody:hover{background:repeating-linear-gradient(#fcfdff 0,#fcfdff 43px,#f4e8ee 43px,#f4e8ee 44px)}'+
  '.gp{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(135deg,#f6f1f400 0,#f6f1f400 6px,#ece3e888 6px,#ece3e888 8px);pointer-events:none;z-index:0}'+
  '.gn{position:absolute;left:54px;right:0;height:0;border-top:2px solid #e0335f;z-index:2;pointer-events:none}.gn span{position:absolute;left:4px;top:-9px;background:#e0335f;color:#fff;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700}'+
  '.pop{position:absolute;left:4px;width:250px;background:#fff;border:1px solid #e2c8d6;border-radius:12px;box-shadow:0 12px 28px #4a1b3040;padding:9px 10px;z-index:6;cursor:default;font-size:12px}.px{position:absolute;right:6px;top:5px;border:0;background:none;color:#9b7486;cursor:pointer;font-size:12px}'+
  '.ps{color:#8a5a70;font-size:11.5px;margin:3px 0 7px}.pa{display:flex;gap:5px;flex-wrap:wrap;align-items:center}'+
- '.lg{display:flex;gap:14px;align-items:center;padding:6px 16px;border-top:1px solid #f1e3ea;font-size:11px;color:#8a6f7e;flex:none;flex-wrap:wrap}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}.l1{background:#fbe4ee;border-left:3px solid #c45b84}.l2{background:#dff3e7;border-left:3px solid #2f9e63}.l3{background:#effaf3;border:1.5px dashed #2f9e63}'+
+ '.lg{display:flex;gap:14px;align-items:center;padding:6px 16px;border-top:1px solid #f1e3ea;font-size:11px;color:#8a6f7e;flex:none;flex-wrap:wrap}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}.l1{background:#fbe4ee;border-left:3px solid #c45b84}.l2{background:#dff3e7;border-left:3px solid #2f9e63}.l3{background:#f1f7fe;border:1.5px dashed #5b8fd6}.l4{background:repeating-linear-gradient(135deg,#f1edf0 0,#f1edf0 3px,#ddd5da 3px,#ddd5da 5px)}.l5{height:2px!important;background:#e0335f;border-radius:0!important}.lg .nota{margin-left:auto;width:auto;font-size:10.5px}'+
  '.mdl{position:absolute;inset:0;background:#3a1d2c55;display:grid;place-items:center;z-index:8;border-radius:20px}.mdc{width:min(520px,92%);display:flex}'+
  '.list{width:270px;flex:none;border-right:1px solid #f1e3ea;padding:10px;background:#fdf9fb;overflow:auto}'+
  '.pf{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:14px;margin-bottom:6px;background:#fff;border:1px solid #f0e2ea;cursor:pointer;width:100%;text-align:left;color:inherit}.pf:hover{border-color:#d9a9bf}'+
@@ -32569,7 +32600,7 @@ function css(){return ':host{all:initial}*{box-sizing:border-box;font-family:Seg
  '.form{flex:1;min-width:0;border-radius:14px;border:1.5px solid #2f9e63;background:#fff;box-shadow:0 8px 24px #22784a22;padding:10px 12px}.form .ft2{font-weight:700;color:#22784a;margin-bottom:8px}'+
  '.gr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{display:block;font-size:11px;color:#9b7486;margin-bottom:2px}.f input,.f select{width:100%;border:1.5px solid #e2c8d6;border-radius:10px;padding:6px 8px;font-weight:600;font-size:12.5px;color:#3a1d2c;background:#fff;outline:none}.f input:focus,.f select:focus{border-color:#2f9e63}'+
  '.fo{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}.fo small{color:#9b7486;font-size:11px;flex:1;min-width:160px}'+
- '.okb{margin:0 0 8px 52px;background:#eef8f2;border:1px solid #9fd8b6;border-radius:12px;padding:8px 10px;color:#22784a;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}'+
+ '.okb{margin:0 14px 6px;padding:5px 10px!important;font-size:12.5px;flex:none;background:#eef8f2;border:1px solid #9fd8b6;border-radius:12px;padding:8px 10px;color:#22784a;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}'+
  '.vz{color:#8a6f7e;padding:16px 4px;line-height:1.6}'+
  '.resp{margin:0;border-top:1px solid #f1e3ea;background:#fdf6f9;padding:9px 16px;display:flex;gap:10px;align-items:center;flex:none;flex-wrap:wrap}.resp p{margin:0;flex:1;min-width:240px;font-size:12.5px;line-height:1.45}'+
  '.nota{font-size:10.5px;color:#9a8592;width:100%}'+
@@ -32629,8 +32660,7 @@ function desenhar0(){
   var chips=(e0.pedidaNome?'<span class="c">'+esc(curto(e0.pedidaNome))+'</span>':est.nomes[0]?'<span class="w" title="Não achei essa profissional na agenda deste dia">“'+esc(e0.naoAchou||est.nomes[0])+'”'+(r&&r.ok?' não está na agenda':'')+'</span>':'')+
     (e0.servico?'<span class="c">'+esc(e0.servico)+(e0.dur?' · '+e0.dur+' min':'')+'</span>':'')+'<span class="c">'+esc(SEM3[dd.getDay()]+' '+est.dia.slice(0,5))+(est.hora?' · '+est.hora:'')+'</span>'+
     (est.semanaDiferente&&deBr(est.dia)?'<span class="w" title="Confira com a cliente">ela disse '+esc(est.semanaDiferente)+', mas '+esc(est.dia.slice(0,5))+' é '+esc(SEM[dd.getDay()])+'</span>':'');
-  var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div>'+
-    '<div class="ped">'+(est.texto?'Pedido da cliente:':'Agenda:')+' '+chips+'<button class="ed0" type="button" data-a="editar">corrigir ✎</button></div>'+
+  var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><div class="ped">'+(est.texto?'Pedido da cliente:':'Agenda:')+' '+chips+'<button class="ed0" type="button" data-a="editar">corrigir ✎</button></div><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div>'+
     '<div class="ed'+(est.editar?' on':'')+'">Dia <input data-i="dia" value="'+esc(est.dia)+'" placeholder="dd/mm/aaaa"> Hora <input data-i="hora" value="'+esc(est.hora)+'" placeholder="hh:mm" style="width:64px"> Profissional <input data-i="nome" value="'+esc(e0.pedidaNome?primeiroNome(e0.pedidaNome):(est.nomes[0]||''))+'" style="width:120px"><button class="ok2" type="button" data-a="aplicar">Ver</button></div></div>';
   var h0=hojeMeio(),dias='<button class="d nv" type="button" data-a="dia" data-d="-1" title="Dia anterior">‹</button>';
   for(var i=0;i<7;i++){var di=new Date(h0);di.setDate(di.getDate()+i);var ds=ddmmaaaa(di);dias+='<button class="d'+(ds===est.dia?' on':'')+'" type="button" data-a="diaSet" data-v="'+ds+'">'+(i===0?'Hoje':i===1?'Amanhã':SEM3[di.getDay()])+'<small>'+(i<2?SEM3[di.getDay()]+' ':'')+ds.slice(0,5)+'</small></button>';}
@@ -32652,37 +32682,55 @@ function desenhar0(){
   var lista=v.lista;if(est.modo==='livres'&&!e.hora&&!est.buscaProf)lista=lista.filter(function(x){return x.key===e.pedida||x.perto.length||x.livres&&x.livres.length;});
   est.__ordem=[];
   var PH=44,abre=min(r.abre),fecha=min(r.fecha),altura=Math.round((fecha-abre)/30*PH),Y=function(m){return Math.round((m-abre)/30*PH);};
-  var horas='';for(var t=abre;t<fecha;t+=30)horas+='<div class="hh" style="height:'+PH+'px"><span>'+hhmm(t)+'</span></div>';
+  var horas='';for(var t=abre;t<fecha;t+=30)horas+='<div class="hh'+(t%60?'':' cheia')+'" style="height:'+PH+'px"><span>'+hhmm(t)+'</span></div>';
   var corte=ehHoje(est.dia)?agoraMin():-1;
+  var GH=58;
   var cols=lista.map(function(x){var main=x.key===e.pedida,its=x.itens.slice(),blk='';
     its.forEach(function(it){var a=min(it.de),b=min(it.ate);if(!Number.isFinite(a))return;if(!Number.isFinite(b)||b<=a)b=a+30;a=Math.max(a,abre);b=Math.min(b,fecha);if(b<=a)return;
       var ac=acoesPend[it.id]||{},conf=it.confirmado&&!ac.cancelado,can=!!ac.cancelado,h=Math.max(18,Y(b)-Y(a)-3);
-      if(it.bloqueio){blk+='<div class="gb bl" style="top:'+(Y(a)+1)+'px;height:'+h+'px" title="Bloqueio '+esc(it.de+'–'+it.ate)+'"><span>Bloqueio</span></div>';return;}
-      blk+='<button type="button" class="gb'+(conf?' conf':'')+(can?' canc':'')+(est.pop===it.id?' on':'')+'" data-a="blk" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'" style="top:'+(Y(a)+1)+'px;height:'+h+'px" title="'+esc(it.cliente+' · '+it.de+'–'+it.ate+(it.servico?' · '+it.servico:''))+'"><b>'+esc(it.cliente||'Cliente')+'</b>'+(h>30?'<span>'+esc(it.de+'–'+it.ate+(it.servico?' · '+it.servico:''))+'</span>':'')+(conf?'<i>✓</i>':'')+(ac.lendo?'<i class="sp"></i>':'')+'</button>';
+      if(it.bloqueio){blk+='<div class="gb bl" style="top:'+(Y(a)+1)+'px;height:'+h+'px" title="Bloqueio '+esc(it.de+'–'+it.ate)+'"><span>🔒 Bloqueio '+esc(it.de+'–'+it.ate)+'</span></div>';return;}
+      blk+='<button type="button" class="gb'+(conf?' conf':'')+(can?' canc':'')+(est.pop===it.id?' on':'')+'" data-a="blk" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'" style="top:'+(Y(a)+1)+'px;height:'+h+'px" title="'+esc(it.cliente+' · '+it.de+'–'+it.ate+(it.servico?' · '+it.servico:''))+'"><b>'+esc(tc(it.cliente)||'Cliente')+'</b>'+(h>30?'<span>'+esc(it.de+'–'+it.ate+(it.servico?' · '+tc(it.servico):''))+'</span>':'')+(conf?'<i title="Confirmada">✓</i>':'')+(ac.lendo?'<i class="sp"></i>':'')+'</button>';
       if(est.pop===it.id)blk+=popCliente(it,x,Y(b)+4);});
-    if(Number.isFinite(hm)&&(x.status==='livre'||x.status==='vazia')){var d=x.dur||30;blk+='<button type="button" class="gf" data-a="vago" data-k="'+esc(x.key)+'" data-m="'+hm+'" style="top:'+(Y(hm)+2)+'px;height:'+Math.max(22,Y(hm+d)-Y(hm)-4)+'px">＋ Agendar '+esc(e.hora)+'</button>';}
+    if(Number.isFinite(hm)&&(x.status==='livre'||x.status==='vazia')){var d=x.dur||30;var gq=blocos(x,r).find(function(o){return o.tipo==='livre'&&hm>=o.ini&&hm<min(o.ate);}),hh2=Math.max(22,Y(hm+d)-Y(hm)-4);blk+='<button type="button" class="gf" data-a="vago" data-k="'+esc(x.key)+'" data-m="'+hm+'" title="Livre: clique para agendar" style="top:'+(Y(hm)+2)+'px;height:'+hh2+'px">＋ Agendar '+esc(e.hora)+(gq&&hh2>34?'<small>livre até '+esc(gq.ate)+'</small>':'')+'</button>';}
     if(corte>abre)blk+='<div class="gp" style="height:'+Math.max(0,Y(Math.min(corte,fecha)))+'px"></div>';
-    return '<div class="gc'+(main?' pd':'')+'"><div class="gh" title="'+esc(x.name+' · '+x.setor)+'">'+avatar(x)+'<div class="ghn"><b>'+esc(primeiroNome(x.name))+'</b><small>'+(main?'pedida · ':'')+x.clientes+' cliente'+(x.clientes===1?'':'s')+'</small></div><button type="button" class="gi" data-a="ir" data-k="'+esc(x.key)+'" title="Abrir a agenda dela na Zelo">↗</button></div>'+
+    return '<div class="gc'+(main?' pd':'')+'" data-k="'+esc(x.key)+'"><div class="gh" title="'+esc(x.name+' · '+x.setor)+'">'+avatar(x)+'<div class="ghn"><b>'+esc(primeiroNome(x.name))+(main?' <em>pedida</em>':'')+'</b>'+stCol(x,e)+'<small>'+x.clientes+' cliente'+(x.clientes===1?'':'s')+' no dia</small></div><button type="button" class="gi" data-a="ir" data-k="'+esc(x.key)+'" title="Abrir a agenda dela na Zelo">↗</button></div>'+
       '<div class="gbody" data-a="col" data-k="'+esc(x.key)+'" style="height:'+altura+'px">'+blk+'</div></div>';}).join('');
-  var linha=Number.isFinite(hm)&&hm>=abre&&hm<=fecha?'<div class="gn" style="top:'+(46+Y(hm))+'px"><span>'+esc(e.hora)+' pedido</span></div>':'';
+  var linha=Number.isFinite(hm)&&hm>=abre&&hm<=fecha?'<div class="gn" style="top:'+(GH+Y(hm))+'px"><span>'+esc(e.hora)+' pedido</span></div>':'';
   var grade=lista.length?'<div class="gw"><div class="gg" style="min-width:'+(54+lista.length*150)+'px"><div class="gt"><div class="gh0"></div>'+horas+'</div>'+cols+linha+'</div></div>':
     '<div class="vz" style="padding:24px">'+(est.buscaProf?'Nenhuma profissional com “'+esc(est.buscaProf)+'” neste dia.':est.modo==='livres'&&e.hora?'Ninguém livre às '+esc(e.hora)+(setAtual?' em '+esc(setAtual):'')+'. <button class="b" type="button" data-a="modo" data-m="setor">Ver todas</button>':'Ninguém para mostrar. Use a busca ou ＋ Agenda.')+'</div>';
-  var leg='<div class="lg"><span><i class="l1"></i>agendado</span><span><i class="l2"></i>confirmado</span><span><i class="l3"></i>livre no horário pedido</span><span style="margin-left:auto">Clique numa cliente para Confirmar / Tirar confirmação / Cancelar · clique num espaço vazio para Agendar</span></div>';
+  var rs=resumoTopo(lista,e);
+  var leg0='<div class="lg"><span><i class="l1"></i>agendado</span><span><i class="l2"></i>confirmado</span><span><i class="l3"></i>livre no horário pedido</span></div>';
   var okb=est.agendado?'<div class="okb">✓ '+esc(est.agendado.texto||'Pronto')+' <button class="b" type="button" data-a="ag-imagem">📷 Mandar imagem</button><button class="b" type="button" data-a="ag-copiar">Copiar confirmação</button><button class="b" type="button" data-a="ag-ok">OK</button></div>':'';
   var modal='';if(est.agendando){var mx=r.profs.find(function(y){return y.key===est.agendando;}),lv=mx?blocos(mx,r).filter(function(o){return o.tipo==='livre';}):[],mo=lv.find(function(o){return o.ini===est.agIni;})||lv[0];
     if(mx&&mo)modal='<div class="mdl"><div class="mdc">'+formAgendar(mx,Object.assign({},e,{hora:est.agHora||e.hora}),mo)+'</div></div>';else est.agendando='';}
   var txt=resposta(v,r);
   var nota=(r.velho?'⟳ Mostrando o que já estava lido há '+Math.max(1,Math.round((Date.now()-r.lidoEm)/60000))+' min; atualizando…':r.origem==='cache'?'Lido da Zelo há '+Math.max(1,Math.round((Date.now()-r.lidoEm)/60000))+' min':'Lido da Zelo agora')+' · livres como na agenda da Zelo';
   var gw0=painel.sh.querySelector('.gw'),sT=gw0?gw0.scrollTop:null,sL=gw0?gw0.scrollLeft:0,chave=est.dia+'|'+(r.entendi&&r.entendi.hora);
-  cx.innerHTML=hd+bar+dias+okb+'<div class="body">'+grade+'</div>'+leg+
+  var leg='<div class="lg"><span class="lx"><i class="l1"></i>Agendada</span><span class="lx"><i class="l2"></i>✓ Confirmada</span><span class="lx"><i class="l3"></i>Livre (clique para agendar)</span><span class="lx"><i class="l4"></i>Bloqueio</span>'+(Number.isFinite(hm)?'<span class="lx"><i class="l5"></i>Horário pedido</span>':'')+'<span class="nota">'+esc(nota)+'</span></div>';
+  cx.innerHTML=hd+bar+dias+okb+rs+'<div class="body">'+grade+'</div>'+leg+
     '<div class="resp">'+(txt?'<p><b>Resposta pronta:</b> <span data-r>'+esc(txt)+'</span></p><button class="b p" type="button" data-a="copiar">Copiar</button>':'')+
-    '<button class="b" type="button" data-a="atualizar" title="Ler a Zelo de novo">↻</button><div class="nota">'+esc(nota)+'</div></div>'+modal+
+    '<button class="b" type="button" data-a="atualizar" title="Ler a Zelo de novo">↻</button></div>'+modal+
     (est.toast?'<div class="toast'+(est.toast.erro?' e':'')+'">'+esc(est.toast.t)+'</div>':'');
   var gw=painel.sh.querySelector('.gw');if(gw){if(sT!=null&&est.__rolou===chave){gw.scrollTop=sT;gw.scrollLeft=sL;}else{est.__rolou=chave;var alvo=Number.isFinite(hm)?hm-60:(corte>abre?corte-30:8*60);gw.scrollTop=Math.max(0,Y(alvo));}}
   if(est.focoBusca){var bp=painel.sh.querySelector('[data-i=buscaProf]');if(bp){bp.focus();try{bp.setSelectionRange(bp.value.length,bp.value.length);}catch(_){}}}
   var bi=painel.sh.querySelector('[data-i=busca]');if(bi&&est.dd){bi.focus();try{bi.setSelectionRange(bi.value.length,bi.value.length);}catch(_){}}
   if(est.agendando){var fn=painel.sh.querySelector('[data-f=nome]');if(fn&&!est.__focoForm){est.__focoForm=1;fn.focus();}}
 }
+function tc(t){t=String(t||'').trim();if(!t||t!==t.toUpperCase())return t;return t.toLowerCase().replace(/(^|[\s\-\/(])([a-zà-ú])/g,function(m,a,b){return a+b.toUpperCase();}).replace(/\b(De|Da|Do|Das|Dos|E|Em|A|O)\b/g,function(w){return w.toLowerCase();});}
+function stCol(x,e){if(!e.hora)return x.status==='vazia'?'<span class="cs cz">Sem cliente no dia</span>':'';
+  if(x.status==='livre')return '<span class="cs ok">✓ Livre às '+esc(e.hora)+'</span>';
+  if(x.status==='vazia')return '<span class="cs ok">✓ Livre (dia vazio)</span>';
+  if(x.status==='ocupada')return '<span class="cs no">✕ Ocupada às '+esc(e.hora)+'</span>';
+  if(x.status==='passou')return '<span class="cs cz">Horário já passou</span>';
+  if(x.status==='fora')return '<span class="cs cz">Fora do expediente</span>';
+  return '<span class="cs cz">Conferir na Zelo</span>';}
+function resumoTopo(lista,e){var dd=deBr(est.dia)||hojeMeio(),dtx=(ehHoje(est.dia)?'Hoje':SEM3[dd.getDay()].charAt(0).toUpperCase()+SEM3[dd.getDay()].slice(1))+' '+est.dia.slice(0,5);
+  if(!e.hora)return '<div class="rs"><b>📅 '+esc(dtx)+'</b><span>'+lista.length+' agenda'+(lista.length===1?'':'s')+' na tela.</span><span class="rh">Para ver quem pode atender, escolha um horário em <b>⏰ Livres às</b>.</span></div>';
+  var liv=lista.filter(function(x){return x.status==='livre'||x.status==='vazia';}),oc=lista.filter(function(x){return x.status==='ocupada';}),ped=lista.find(function(x){return x.key===e.pedida;}),h='';
+  if(ped)h+='<span class="rp '+(ped.status==='livre'||ped.status==='vazia'?'ok':'no')+'">'+esc(primeiroNome(ped.name))+(ped.status==='livre'||ped.status==='vazia'?' está livre ✓':ped.status==='ocupada'?' está ocupada ✕':' · '+stTxt(ped)[0])+'</span>';
+  h+='<span class="rl">'+liv.length+' livre'+(liv.length===1?'':'s')+'</span>'+liv.filter(function(x){return x!==ped;}).slice(0,8).map(function(x){return '<button type="button" class="rn" data-a="foco" data-k="'+esc(x.key)+'" title="Ir até a coluna dela">'+esc(primeiroNome(x.name))+'</button>';}).join('')+(liv.length>9?'<span class="rh">+'+(liv.length-9)+'</span>':'');
+  if(oc.length)h+='<span class="ro">'+oc.length+' ocupada'+(oc.length===1?'':'s')+'</span>';
+  return '<div class="rs"><b>⏰ '+esc(dtx)+' às '+esc(e.hora)+'</b>'+h+'</div>';}
 function popCliente(it,x,top){var ac=acoesPend[it.id]||{},conf=it.confirmado&&!ac.cancelado,can=!!ac.cancelado,acs='';
   if(it.id&&!ac.lendo&&!can){if(est.cancelando===it.id)acs='<div class="confm">Cancelar mesmo?</div><button class="b" type="button" data-a="canc-nao">Não</button><button class="b rr" type="button" data-a="canc-sim" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">Sim, cancelar</button>';
     else acs=(conf?'<button class="b" type="button" data-a="desconf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">↺ Tirar confirmação</button>':'<button class="b g" type="button" data-a="conf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">✓ Confirmar</button>')+
@@ -32751,6 +32799,7 @@ function onClick(e){if(!e.isTrusted||!est)return;var b=e.target.closest('[data-a
     if(!gv){toast('Horário ocupado na agenda da '+primeiroNome(xv.name)+'.',true);return;}
     var hsv=gv.hs.filter(function(h){return min(h)<=mm;});est.agHora=a==='vago'&&gv.hs.indexOf(hhmm(mm))>=0?hhmm(mm):(hsv[hsv.length-1]||gv.hs[0]);
     est.agendando=xv.key;est.agIni=gv.ini;est.form={};est.__focoForm=0;return desenhar();}
+  if(a==='foco'){e.stopPropagation();var gw=painel.sh.querySelector('.gw'),cl=painel.sh.querySelector('.gc[data-k="'+(root.CSS&&CSS.escape?CSS.escape(b.dataset.k):b.dataset.k)+'"]');if(gw&&cl){gw.scrollTo({left:Math.max(0,cl.offsetLeft-60),behavior:'smooth'});cl.classList.add('pisca');setTimeout(function(){cl.classList.remove('pisca');},1400);}return;}
   if(a==='img1'){e.stopPropagation();var ii=null;(r&&r.ok?r.profs:[]).forEach(function(x){x.itens.forEach(function(y){if(y.id===b.dataset.id)ii=y;});});if(!ii)return;
     post({type:'historico-acao',acao:'imagem',id:'prever-img',itens:[{nome:ii.cliente||'Cliente',procedimento:ii.servico||'',data:est.dia,hora:ii.de,status:ii.confirmado?'Confirmado':'Agendado'}]});toast('Abrindo a câmera da Zelo…');return;}
   if(a==='agendar-ir'){e.stopPropagation();var px=r.profs.find(function(y){return y.key===b.dataset.k;});if(!px)return;var f=function(n){var q=painel.sh.querySelector('[data-f='+n+']');return q?q.value.trim():'';};
@@ -33126,7 +33175,7 @@ function Start-TrTimer {
 # "TRANSCREVER|<id>|<wav em base64>" (vem cru, sem JSON, porque e grande)
 function Receive-TranscreverWav([string]$raw, $ws) {
     if (-not (Test-TrOrigem $ws)) { return }
-    $p = $raw.Split('|', 3); if ($p.Count -ne 3) { return }
+    $p = $raw.Split([char[]]@('|'), 3); if ($p.Count -ne 3) { return }
     $id = $p[1]; if ($id -notmatch '^a[a-z0-9]{1,30}$') { return }
     try {
         if ($p[2].Length -gt 40MB) { Send-TrResposta $id '' 'Áudio grande demais.'; return }
@@ -33253,7 +33302,7 @@ function Step-Transcrever {
     if ($script:trFila.Count -and -not $script:trAtual -and -not (Test-TrPronto)) {
         if (-not $script:trInst) { Start-TrInstalacao }
         $txt = ''; try { $txt = [IO.File]::ReadAllText((Join-Path $script:trDir 'status.txt'), [Text.Encoding]::UTF8) } catch { }
-        $pt = $txt.Split('|', 3)
+        $pt = $txt.Split([char[]]@('|'), 3)
         if ($pt.Count -eq 3 -and $pt[0] -eq 'erro') {
             foreach ($f in @($script:trFila)) { Send-TrResposta $f.id '' $pt[2]; try { Remove-Item -LiteralPath $f.wav -Force } catch { } }
             $script:trFila.Clear(); $script:trInst = $null; PLog ('Transcrever: ' + $pt[2])
@@ -35510,8 +35559,8 @@ if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Transcrever audios + sem ruido ao gravar (21/12/2026): botao "Transcrever" embaixo dos audios (Whisper local)
-# e filtro de ruido no microfone da Huggy. TRANSCREVER_AUDIOS=nao / REMOVER_RUIDO=nao desligam cada parte.
-$trOn = (Cfg 'TRANSCREVER_AUDIOS' 'sim') -match '^(?i)s'; $rdOn = (Cfg 'REMOVER_RUIDO' 'sim') -match '^(?i)s'
+# e filtro de ruido no microfone da Huggy. 21/12: Transcrever DESLIGADO a pedido (TRANSCREVER_AUDIOS=sim religa); REMOVER_RUIDO=nao desliga o filtro.
+$trOn = (Cfg 'TRANSCREVER_AUDIOS' 'nao') -match '^(?i)s'; $rdOn = (Cfg 'REMOVER_RUIDO' 'sim') -match '^(?i)s'
 if ($trOn -or $rdOn) {
     try { $script:summaryJs += "`nwindow.__painelTranscreverCfg={transcrever:" + $(if ($trOn) { 'true' } else { 'false' }) + ",ruido:" + $(if ($rdOn) { 'true' } else { 'false' }) + "};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'transcrever-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Transcrever: nao carregou ' + $_.Exception.Message) } catch { } }
 }
