@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1329'
+$script:painelVersao = '2026.12.22.1340'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -32092,14 +32092,14 @@ agendar(1500);
 '@
 $script:painelPacote['chatgpt-painel.ps1'] = @'
 # ChatGPT no cantinho (19/12/2026): bolinha flutuante tipo AssistiveTouch que abre o ChatGPT oficial, SEM LOGIN.
-#  - bolinha azul com um robozinho, encostada na borda da tela; fica sempre inteira a mostra (22/12)
-#  - arrastar = muda de lugar (gruda na borda esquerda ou direita mais perto); clique = abre/fecha o chat
+#  - bolinha azul com um robozinho, encostada na borda da tela; fica sempre inteira a mostra; 5 s sem uso = meio transparente (22/12)
+#  - arrastar = muda de lugar (encaixa no canto ou na borda mais perto e lembra a posicao); clique = abre/fecha o chat
 #  - chat = chatgpt.com numa janelinha do painel, sem conta (manda foto e cola print; criar imagem o site so libera com conta)
 #  - abas Conversa (ChatGPT) | Criar imagem (raphael.app, gratis e sem cadastro)
 #  - Ctrl+Shift+G abre/fecha o chat; fechar so esconde (a conversa continua la)
 #  - sem conta o ChatGPT esquece a conversa: chatgpt-historico.js manda cada conversa para ca e ela fica guardada
 #    em %LOCALAPPDATA%\PainelDoSalao\chatgpt-historico (botao Historico na barra; continuar/copiar/apagar)
-# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=100 (10-100, transparencia da bolinha parada).
+# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=60 (30-100, transparencia da bolinha parada); CHATGPT_TRANSPARENTE_SEG=5 (segundos sem uso).
 # Erros: registros\chatgpt-erro.txt
 
 $script:gemArqBola = Join-Path $dataDir 'chatgpt-bolinha.txt'
@@ -32172,8 +32172,8 @@ function Write-GemErro([string]$onde,$err){
 }
 function Test-GemLigado { return ((Cfg 'CHATGPT' 'sim') -match '^(?i)s') }
 function Get-GemOpacidade {
-    $v=100; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '100') }catch{}
-    return ([Math]::Max(10,[Math]::Min(100,$v))/100.0)
+    $v=60; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '60') }catch{}
+    return ([Math]::Max(30,[Math]::Min(100,$v))/100.0)
 }
 
 # ---------- posicoes ----------
@@ -32308,7 +32308,7 @@ function New-GemBolinha {
     try{ $b.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($b,$true,$null) }catch{}
     $gp=New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0,0,$tam,$tam)
     $b.Region=New-Object Drawing.Region($gp)
-    $b.Opacity=Get-GemOpacidade
+    $b.Opacity=1.0; $b.MaximizeBox=$false; $b.MinimizeBox=$false
     $b.Location=Get-GemPosBola
     $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Hover=$false}
     $b.add_Paint({param($s,$pe)
@@ -32329,27 +32329,37 @@ function New-GemBolinha {
         $p=[Windows.Forms.Cursor]::Position
         $dx=$p.X-$s.Tag.Ini.X; $dy=$p.Y-$s.Tag.Ini.Y
         if(!$s.Tag.Arrastou -and ([Math]::Abs($dx)+[Math]::Abs($dy)) -lt 6){ return }
+        # 22/12: quem arrasta e o proprio Windows (igual a barra do chat): segue o mouse sem engasgar.
+        # A chamada so volta quando o botao e solto; ai encaixa no canto/borda e grava a posicao.
         $s.Tag.Arrastou=$true
-        $s.Location=[Drawing.Point]::new(($s.Tag.Org.X+$dx),($s.Tag.Org.Y+$dy))
+        try{ $script:gemFade.Stop(); $s.Opacity=1.0; [PainelChatGptNativo]::Arrastar($s.Handle,2) }catch{ Write-GemErro 'arrastar' $_ }
+        $s.Tag.Down=$false
+        Set-GemBolinhaNaBorda
+        try{ $script:gemFade.Stop(); $script:gemFade.Start() }catch{}
     })
     $b.add_MouseUp({param($s,$ev)
         if($ev.Button -ne 'Left' -or !$s.Tag.Down){ return }
         $s.Tag.Down=$false
-        if($s.Tag.Arrastou){ Set-GemBolinhaNaBorda; return }
+        if($s.Tag.Arrastou){ return }
         Switch-GemChat
     })
     $b.add_MouseClick({param($s,$ev) if($ev.Button -eq 'Right'){ Show-GemMenuBolinha } })
     return $b
 }
-# Gruda na borda esquerda ou direita mais perto (como o AssistiveTouch).
+# Encaixe: gruda na borda esquerda ou direita mais perto; perto do alto ou do pe da tela, vai para o canto.
+function Get-GemEncaixe([int]$x,[int]$y,[int]$tam,[int]$esq,[int]$topo,[int]$dir,[int]$pe){
+    $nx=if(($x+$tam/2) -lt (($esq+$dir)/2)){ $esq+4 }else{ $dir-$tam-4 }
+    $yMin=$topo+4; $yMax=$pe-$tam-4; $ima=$tam*1.5
+    $ny=[Math]::Max($yMin,[Math]::Min($y,$yMax))
+    if(($ny-$yMin) -le $ima){ $ny=$yMin } elseif(($yMax-$ny) -le $ima){ $ny=$yMax }
+    return @([int]$nx,[int]$ny)
+}
 function Set-GemBolinhaNaBorda {
     try{
         $b=$script:gemBola
         $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
-        $y=[Math]::Max($wa.Top+4,[Math]::Min($b.Top,$wa.Bottom-$b.Height-4))
-        $meio=$b.Left+$b.Width/2
-        $x=if($meio -lt ($wa.Left+$wa.Width/2)){ $wa.Left+4 }else{ $wa.Right-$b.Width-4 }
-        $b.Location=[Drawing.Point]::new($x,$y)
+        $e=Get-GemEncaixe $b.Left $b.Top $b.Width $wa.Left $wa.Top $wa.Right $wa.Bottom
+        $b.Location=[Drawing.Point]::new($e[0],$e[1])
         Save-GemPosBola
         if($script:gemChat -and $script:gemChat.Form.Visible){ Set-GemPosChat }
     }catch{ Write-GemErro 'borda' $_ }
@@ -32571,9 +32581,10 @@ function Switch-GemChat {
 # ---------- iniciar ----------
 function Initialize-PainelChatGPT {
     if(!(Test-GemLigado)){ return }
-    # Volta a ficar transparente 1,5 s depois que o mouse sai (se o chat estiver fechado).
+    # Fica meio transparente depois de 5 s sem uso (chat fechado e mouse fora dela); o mouse em cima acende de novo.
     $script:gemFade=New-Object Windows.Forms.Timer
-    $script:gemFade.Interval=1500
+    $seg=5; try{ $seg=[int](Cfg 'CHATGPT_TRANSPARENTE_SEG' '5') }catch{}
+    $script:gemFade.Interval=1000*[Math]::Max(1,[Math]::Min(600,$seg))
     $script:gemFade.add_Tick({
         $script:gemFade.Stop()
         try{
@@ -32608,6 +32619,7 @@ function Initialize-PainelChatGPT {
             $script:gemBolaBase=$script:gemBola.Location
             $script:gemBola.Show()
             Set-GemBolaRecolhida $true
+            $script:gemFade.Start()
         }catch{ Write-GemErro 'bolinha' $_ }
     })
     $form.add_Shown({ try{ $script:gemInicio.Start() }catch{} })
@@ -34266,7 +34278,7 @@ function Initialize-DestaqueCabecalho {
     $mb.Glyph=[string][char]0xE700
     $mb.Font=New-Object Drawing.Font('Segoe UI',10)
     $mb.AccessibleName='Mais opções do painel'
-    if($tipBar){ $tipBar.SetToolTip($mb,$(if($script:painelAtendimento){'Mais opções: clima, idioma, quadro e ações rápidas'}else{'Mais opções: clima, idioma, quadro, ações rápidas e Placar'})) }
+    if($tipBar){ $tipBar.SetToolTip($mb,$(if(Test-DqPlacar){'Mais opções: clima, idioma, quadro, ações rápidas e Placar'}else{'Mais opções: clima, idioma, quadro e ações rápidas'})) }
     $mb.add_Click({ try{ Show-DqMenu }catch{ Write-DestaqueErro 'menu' $_ } })
     $script:dqMenuBtn=$mb
     # Ao abrir uma aba que esta no "Mais", ela aparece no cabecalho (e a anterior volta ao "Mais").
@@ -36328,7 +36340,7 @@ try { [PainelTheme]::Elegance = (([string](Cfg 'VISUAL' 'elegance')).Trim() -not
 # Minimal Tech (18/12): visual neutro e moderno por cima do Elegance. VISUAL_MINIMAL=nao no config.txt volta ao Elegance.
 try { $script:elMinimal = [PainelTheme]::Elegance -and (([string](Cfg 'VISUAL_MINIMAL' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Minimal = [bool]$script:elMinimal } catch { $script:elMinimal=$false }
 # Aurora Oceano (18/12): vidro escuro azul-noite com brilho azul-gelo, so no painel gestao. VISUAL_AURORA=nao volta ao Minimal Tech.
-try { $script:elAurora = $script:elMinimal -and -not $script:painelAtendimento -and (([string](Cfg 'VISUAL_AURORA' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Aurora = [bool]$script:elAurora } catch { $script:elAurora=$false }
+try { $script:elAurora = $script:elMinimal -and (([string](Cfg 'VISUAL_AURORA' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Aurora = [bool]$script:elAurora } catch { $script:elAurora=$false }
 # Versao premium (22/12): azul profundo, letra e menu novos (tema-premium.ps1). VISUAL_PREMIUM=nao volta ao visual Aurora.
 try { $script:tpLigado = [bool]$script:elAurora -and (([string](Cfg 'VISUAL_DESTAQUE' 'sim')).Trim() -match '^(?i)s') -and (([string](Cfg 'VISUAL_PREMIUM' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$') } catch { $script:tpLigado=$false }
 $script:tpCabEscuro = $script:tpLigado
