@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1346'
+$script:painelVersao = '2026.12.22.1545'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12678,16 +12678,22 @@ var CAMPOS_HORARIOS='id,dataHoraFormatado,dataHora,status,descricaoStatus,confir
 function injector(){try{return root.angular&&(root.angular.element(doc.body).injector()||root.angular.element(doc.documentElement).injector()||root.angular.element(doc).injector());}catch(_){return null;}}
 function http(){var inj=injector();if(!inj)throw Error('A Zelo ainda não terminou de carregar (entre na agenda e tente de novo).');return inj.get('$http');}
 /* 22/12: p 0 = passa na frente; g = leitura que pode ser repetida. So a busca da cliente fica guardada (10 min): os horarios sao sempre lidos de novo. */
-function apiGet(url,params){var P=window.__painelPorteiro,c={p:0,g:1};if(P&&P.chave&&url==='/api/clientes'){var ch=P.chave(url,params);c.k=ch.k;c.f=ch.f;c.ttl=600000;c.vale=function(d){return lista(d).length>0;};}return (P?P.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);},c);}
+var prioLote=0;
+/* 22/12 tarde: no "Confirmar todos" as consultas vao com p 1 (sobra vaga para os cliques); confirmacao clicada segue p 0. */
+function apiGet(url,params){var P=window.__painelPorteiro,c={p:prioLote,g:1};if(P&&P.chave&&url==='/api/clientes'){var ch=P.chave(url,params);c.k=ch.k;c.f=ch.f;c.ttl=600000;c.vale=function(d){return lista(d).length>0;};}return (P?P.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);},c);}
 function apiGet0(url,params){return new Promise(function(ok,fail){http().get(url,{params:params}).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a consulta ('+(r&&r.status)+' em '+url+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
-function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);},{p:0});}
+function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);},{p:prioLote});}
 function apiPost0(url){return new Promise(function(ok,fail){http().post(url).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a confirmação ('+(r&&r.status)+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
 function lista(data){var c=data&&data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:[];}
 function digits(s){return String(s||'').replace(/\D/g,'');}
 function phoneOf(c){var p=phone(c&&c.celular);if(p)return p;var d=digits(c&&c.nomeTelefone);for(var n=11;n>=10;n--){if(d.length>=n){var x=phone(d.slice(-n));if(x)return x;}}return '';}
 function samePhone(c,target){var p=phoneOf(c);if(!p||!target)return false;return p===target||p.slice(-8)===target.slice(-8)&&(p.length<11||target.length<11||p.slice(0,2)===target.slice(0,2));}
+/* 22/12 tarde: reaproveita o cadastro que o Historico ja achou por este telefone (localStorage painelHistCli, conferido pelo telefone quando gravado). */
+function memCli(t){try{var m=JSON.parse(root.localStorage.getItem('painelHistCli')||'{}')||{},a=m[t];return Array.isArray(a)?a.filter(function(c){return c&&c.id!=null;}).slice(0,4).map(function(c){return {id:c.id,nome:c.nome||'',celular:t};}):[];}catch(_){return [];}}
 async function clientes(request){var target=phone(request.phone),found=new Map();
- var tries=target?[{q:target,tipoBuscaCodigo:'T'},{q:target.slice(2),tipoBuscaCodigo:'T'},{q:target.slice(-8),tipoBuscaCodigo:'T'}]:[{q:String(request.name).trim(),tipoBuscaCodigo:'CT'}];
+ if(target){var mc=memCli(target);if(mc.length){log('Busca cliente tel***'+target.slice(-2)+': cadastro ja conhecido ('+mc.length+'), sem consultar.');return mc;}}
+ /* 22/12 tarde: o telefone sem DDD acha na 1a consulta (com DDD sempre voltava 0). */
+ var tries=target?[{q:target.slice(2),tipoBuscaCodigo:'T'},{q:target,tipoBuscaCodigo:'T'},{q:target.slice(-8),tipoBuscaCodigo:'T'}]:[{q:String(request.name).trim(),tipoBuscaCodigo:'CT'}];
  for(var i=0;i<tries.length;i++){var t=tries[i],params={q:t.q,fields:'id,nome,nomeTelefone',tipoBuscaCodigo:t.tipoBuscaCodigo,checkPacotes:false,page:1},rowsC=[];
   try{rowsC=lista(await apiGet('/api/clientes',params));}catch(e){if(i===tries.length-1&&!found.size)throw e;continue;}
   rowsC.forEach(function(c){if(!c||c.id==null)return;var ok=target?samePhone(c,target):nameMatch(c.nome,request.name);if(ok)found.set(String(c.id),c);});
@@ -12697,21 +12703,26 @@ async function clientes(request){var target=phone(request.phone),found=new Map()
 function isoDia(br){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br||'');return m?m[3]+'-'+m[2]+'-'+m[1]:'';}
 async function horarios(cliente,request){var dia=isoDia(request.date),inicio=dia||todayIso();
  var params={clienteId:cliente.id,data:inicio+'T00:00:00',dataFinal:dia?dia+'T23:59:59':'',servicoId:0,profissionalId:0,fields:CAMPOS_HORARIOS,statusList:'AGENDADO,AGUARDANDO,',statusConfirmacaoList:'CONFIRMADO,NAO_CONFIRMADO,CONFIRMADO_CLIENTE,NAO_CONFIRMADO_CLIENTE',ocultarFilaEspera:true,ocultarHorarios:false,page:1,rpp:50};
- var list=lista(await apiGet('/api/agendamentos/horarios',params));
- return list.filter(function(r){return r&&r.id!=null&&String(r.cliente&&r.cliente.id)===String(cliente.id);}).map(function(r){var t=phone(request.phone);r.cliente.celular=t&&samePhone(cliente,t)?t:(r.cliente.celular||cliente.celular||phoneOf(cliente));r.confirmado=r.agendamentoConfirmado===true;return r;});}
+ var list=lista(await apiGet('/api/agendamentos/horarios',params)),lidoEm=Date.now();
+ return list.filter(function(r){return r&&r.id!=null&&String(r.cliente&&r.cliente.id)===String(cliente.id);}).map(function(r){var t=phone(request.phone);r.cliente.celular=t&&samePhone(cliente,t)?t:(r.cliente.celular||cliente.celular||phoneOf(cliente));r.confirmado=r.agendamentoConfirmado===true;r.__lido=lidoEm;return r;});}
 async function releitura(cliente,id,request){var list=await horarios(cliente,{date:'',phone:request.phone});return list.find(function(r){return String(r.id)===String(id);})||null;}
 /* Atualiza o simbolo de confirmado na grade aberta sem recarregar a pagina (so visual, melhor esforco). */
 function marcarNaGrade(id){if(!root.angular)return;var n=0;try{Array.from(doc.querySelectorAll('[ng-repeat]')).slice(0,4000).forEach(function(el){var sc=root.angular.element(el).scope();if(!sc)return;Object.keys(sc).forEach(function(k){var v=sc[k];if(k[0]!=='$'&&v&&typeof v==='object'&&String(v.id)===String(id)&&'agendamentoConfirmado' in v&&v.agendamentoConfirmado!==true){v.agendamentoConfirmado=true;n++;}});});if(n){var rs=root.angular.element(doc.body).injector().get('$rootScope');if(!rs.$$phase)rs.$apply();}}catch(_){}}
+var ultimaGravacao=0,ultimaLista=null;
 async function confirmarUm(selected,cs,request,target){
  var key=(target||norm(request.name))+'|'+selected.id;if(completed.has(key)){notice('Este agendamento já foi confirmado agora há pouco.');return false;}
  var cli=cs.find(function(c){return String(c.id)===String(selected.cliente.id);})||cs[0];
- var atual=await releitura(cli,selected.id,request);
+ /* 22/12 tarde: se a lista acabou de ser lida (ate 4 s) e nada foi gravado desde entao, ela vale como a conferencia antes do POST.
+    Senao le de novo. A conferencia DEPOIS do POST continua sempre. */
+ var mudouEm=0;try{mudouEm=+root.localStorage.getItem('painelZeloMudou')||0;}catch(_){mudouEm=Date.now();}
+ var fresco=selected.__lido&&Date.now()-selected.__lido<4000&&selected.__lido>ultimaGravacao&&selected.__lido>mudouEm; /* painelZeloMudou = ultima gravacao deste PC em qualquer janela (central) */
+ var atual=fresco?selected:await releitura(cli,selected.id,request);
  if(!atual)throw Error('O agendamento não está mais na lista da Zelo (cancelado ou mudou de dia).');
  if(atual.dataHora!==selected.dataHora)throw Error('O horário mudou na Zelo agora há pouco. Confira antes de confirmar.');
  if(atual.agendamentoConfirmado===true){log('Ja estava confirmado: '+selected.id);return false;}
- completed.add(key);
+ completed.add(key);ultimaGravacao=Date.now();
  await apiPost('/api/agendamentos/confirmaragendamento/'+selected.id);
- var depois=await releitura(cli,selected.id,request);
+ var dl=await horarios(cli,{date:'',phone:request.phone});ultimaLista=dl;var depois=dl.find(function(r){return String(r.id)===String(selected.id);})||null;
  if(!depois||depois.agendamentoConfirmado!==true){log('Aviso: depois do POST agendamentoConfirmado='+(depois&&depois.agendamentoConfirmado));throw Error('A Zelo não mostrou o agendamento como confirmado. Confira na tela.');}
  log('Confirmado via API: agendamento '+selected.id);marcarNaGrade(selected.id);return true;}
 function linhaAg(r){var d=recordDay(r),svc=pick(r,['servico.nome']),pro=pick(r,['profissional.nomeAgenda']);return '<b style="color:#315d88">'+esc(weekday(d.iso))+', '+esc(d.date.slice(0,5))+' às '+esc(d.hour)+'</b>'+(svc?' · '+esc(svc):'')+(pro?' · '+esc(pro):'')+(r.agendamentoConfirmado?' <span style="color:#2e7d4f">✓</span>':'');}
@@ -12788,7 +12799,8 @@ async function run(request){
  var autoOk=request.auto===true&&!!target&&doDia.length>0&&doDia.length<=4&&doDia.every(function(r){return samePhone(r.cliente,target);});
  var chosen;
  if(autoOk){log('Automatico: '+doDia.length+' horario(s) em aberto em '+recordDay(doDia[0]).date+', confirmando sem quadro.');var feitos=[];
-  for(var k=0;k<doDia.length;k++){var okR=await confirmarUm(doDia[k],cs,request,target);if(okR)feitos.push(doDia[k]);}
+  /* 22/12 tarde: confirmar um horario pode marcar os outros do dia; a releitura do depois ja diz quais ainda faltam. */
+  for(var k=0;k<doDia.length;k++){if(doDia[k].__ok){log('Ja estava confirmado: '+doDia[k].id);continue;}var okR=await confirmarUm(doDia[k],cs,request,target);if(okR){feitos.push(doDia[k]);(ultimaLista||[]).forEach(function(x){doDia.forEach(function(y){if(String(y.id)===String(x.id)&&x.agendamentoConfirmado===true)y.__ok=true;});});}}
   if(!feitos.length)return;var d0=recordDay(feitos[0]);
   var info0={nome:feitos[0].cliente.nome||'',dia:weekday(d0.iso)+', '+d0.date.slice(0,5)+' às '+feitos.map(function(r){return recordDay(r).hour;}).join(' e '),servico:feitos.map(function(r){return pick(r,['servico.nome']);}).filter(Boolean).join(' + '),pro:Array.from(new Set(feitos.map(function(r){return pick(r,['profissional.nomeAgenda']);}).filter(Boolean))).join(', '),tel:fmtPhone(feitos[0].cliente.celular)};
   doneCard(info0,request,true);
@@ -12812,7 +12824,7 @@ function doneCard(info,request,auto){ultimo.estado='confirmado';ultimo.msg=Strin
  doc.body.appendChild(box);box.querySelector('button').addEventListener('click',function(){box.remove();});setTimeout(function(){if(box.isConnected)box.remove();},10000);}
 /* 17/12: o "Confirmar todos" da Huggy espera o resultado de cada cliente antes de abrir a proxima. */
 function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!root.chrome.webview)return;try{root.chrome.webview.postMessage(JSON.stringify({type:'lote-resultado',loteId:String(request.loteId),modo:request.modo||'confirmar',ok:!!r.ok,pendente:!!r.pendente,estado:r.estado||'',msg:String(r.msg||'').slice(0,200)}));}catch(_){}}
-async function runLote(request){ultimo={msg:'',estado:''};try{var v=await run(request);if(v==='pendente'){resultadoLote(request,{pendente:true,msg:'Zelo carregando'});return;}resultadoLote(request,{ok:true,estado:ultimo.estado,msg:ultimo.msg});}catch(e){resultadoLote(request,{ok:false,msg:e.message});throw e;}}
+async function runLote(request){ultimo={msg:'',estado:''};prioLote=request&&request.loteId?1:0;try{var v=await run(request);if(v==='pendente'){resultadoLote(request,{pendente:true,msg:'Zelo carregando'});return;}resultadoLote(request,{ok:true,estado:ultimo.estado,msg:ultimo.msg});}catch(e){resultadoLote(request,{ok:false,msg:e.message});throw e;}}
 api.run=function(request){
  /* 16/12: "Nao poderei ir" espera o clique do agente (ate 5 min); roda fora da fila para nao travar as confirmacoes. */
  if(request&&request.modo&&request.modo!=='confirmar'){return (async function(){try{await runLote(request);}catch(e){notice('Zelo: '+e.message);}})();}
@@ -19601,11 +19613,16 @@ function pedir(tel,nome,auto){var c=carregando[tel];if(c&&Date.now()-c<60000&&(a
   pedido++;pedTel[pedido]=tel;post({type:'historico-cliente',pedido:pedido,telefone:tel,nome:nome||'',antecipado:!!auto});}
 function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}
   if(r&&r.procura){if(procuras[r.pedido]==null)return;r.q=procuras[r.pedido];delete procuras[r.pedido];if(atual&&atual.__procurando&&atual.__q===r.q)listaProcura(r);return;}
+  if(r&&r.guardado){var tg=pedTel[r.pedido];if(!tg||!atual||!atual.__carregando||atual.__tel!==tg||!r.itens)return;
+    var dg=new Date(r.guardado),h2=function(n){return String(n).padStart(2,'0');};r.aviso='Lido em '+h2(dg.getDate())+'/'+h2(dg.getMonth()+1)+' às '+h2(dg.getHours())+':'+h2(dg.getMinutes())+'. Atualizando com a Zelo…';
+    r.__tel=tg;r.__nome=atual.__nome;r.__auto=atual.__auto;atual=r;desenhar();return;}
+  if(r&&r.descartado){var td=pedTel[r.pedido];delete pedTel[r.pedido];if(td&&!(atual&&atual.__tel===td)){delete carregando[td];delete autoFeito[td];}return;}
   var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
   if(!r.erro){cache[tel]={t:Date.now(),r:r};delete falhas[tel];}
   else{var fx=falhas[tel]||{n:0};fx.n++;fx.t=Date.now();fx.erro=r.erro;falhas[tel]=fx;}
   avisar({tipo:'historico',tel:tel});
-  if(!atual||!atual.__carregando||atual.__tel!==tel)return;
+  if(!atual||!(atual.__carregando||atual.guardado)||atual.__tel!==tel)return;
+  if(r.erro&&atual.guardado){atual.aviso=atual.aviso.replace(' Atualizando com a Zelo…',' Não consegui atualizar agora: '+r.erro);desenhar();return;}
   r.__tel=tel;r.__nome=atual.__nome;r.__auto=atual.__auto;atual=r;desenhar();}
 
 function resumo(itens){var feitos=itens.filter(function(x){return x.situacao==='feito';}),dias={},prof={},total=0,temV=false;
@@ -19632,7 +19649,7 @@ function desenhar(){var el=caixa(),r=atual;if(!r)return;
   if(prox.length){html+='<div class="mo">PRÓXIMOS</div>'+prox.map(linha).join('');}
   resto.forEach(function(x){var d=dt(x.dia),m=d?MESES[d.getMonth()]+' '+d.getFullYear():'SEM DATA';if(m!==mesAtual){mesAtual=m;html+='<div class="mo">'+m+'</div>';}html+=linha(x);});
   if(!vis.length)html='<div class="msg">'+(itens.length?'Nada neste filtro.':'Nenhum serviço encontrado na Zelo para esta cliente.')+'</div>';
-  var sub='Puxado da Zelo agora'+(s.primeiro?' · cliente desde '+br(s.primeiro).slice(3):'')+(r.clientes&&r.clientes.length>1?' · '+r.clientes.length+' cadastros com este telefone':'');
+  var sub=(r.guardado?'Última leitura':'Puxado da Zelo agora')+(s.primeiro?' · cliente desde '+br(s.primeiro).slice(3):'')+(r.clientes&&r.clientes.length>1?' · '+r.clientes.length+' cadastros com este telefone':'');
   var LT=root.__painelLinhaTempo,abas=LT?'<div class="lt-v" role="group" aria-label="Como ver">'+[['lista','Lista'],['linha','Linha do tempo']].map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(vista===v[0]?'on':'')+'" aria-pressed="'+(vista===v[0])+'">'+v[1]+'</button>';}).join('')+'</div>':'';
   if(LT&&vista==='linha'){f='';if(!r.__conv)r.__conv=conversasHuggy();html=LT.html({itens:itens,conversas:r.__conv,filtro:ltFiltro,abertos:ltAbertos,max:ltMax});}
   kp+=abas;var ls0=el.querySelector('.ls'),sobe=ls0&&el.__vista===vista?ls0.scrollTop:0;el.__vista=vista;
@@ -19727,7 +19744,7 @@ root.__painelHistorico={resposta:resposta,aviso:aviso,abrir:function(){vista='li
 doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&doc.getElementById('painelHist'))fechar();},true);
 // fecha ao trocar de conversa (o telefone mudou)
 var preTel='',preDesde=0,falhas={},autoFeito={};
-function preCarregar(){var t=telefoneAtual();if(!t||doc.hidden)return;if(t!==preTel){preTel=t;preDesde=Date.now();return;}
+function preCarregar(){var t=telefoneAtual();if(!t||doc.hidden||root.__painelLoteAtivo)return;if(t!==preTel){preTel=t;preDesde=Date.now();return;}
   if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;var fx=falhas[t];if(fx&&Date.now()-fx.t<Math.min(1800000,60000*Math.pow(2,fx.n-1)))return;if(autoFeito[t]&&Date.now()-autoFeito[t]<CACHE_MS)return;autoFeito[t]=Date.now();pedir(t,nomeAtual(),true);}
 setInterval(function(){try{preCarregar();}catch(_){}try{botao();if(atual&&atual.__tel&&doc.getElementById('painelHist')){var t=telefoneAtual();if(t&&atual.__auto&&t!==atual.__tel)fechar();}}catch(_){}},1500);
 })(window);
@@ -19856,10 +19873,11 @@ function instalarEspia(){if(root.__painelHistEspia)return;root.__painelHistEspia
 function memCli(){try{return JSON.parse(root.localStorage.getItem('painelHistCli')||'{}')||{};}catch(_){return {};}}
 async function clientes(req,ped){var alvo=phone(req.telefone),achados=new Map();if(!alvo)return [];
   var mem=memCli()[alvo];if(mem&&mem.length)return mem;
-  var tent=[alvo,alvo.slice(2),alvo.slice(-8)];
+  // 22/12: a Zelo acha pelo numero sem o DDD; com o DDD junto ela devolvia 0 e gastava uma consulta a toa (o DDD e conferido em samePhone).
+  var tent=[alvo.slice(2),alvo,alvo.slice(-8)];
   for(var i=0;i<tent.length;i++){var rows=[];
     try{rows=lista(await ped('/api/clientes',{q:tent[i],fields:'id,nome,nomeTelefone,celular',tipoBuscaCodigo:'T',checkPacotes:false,page:1},20000));}
-    catch(e){try{rows=lista(await ped('/api/clientes',{q:tent[i],fields:'id,nome,nomeTelefone',tipoBuscaCodigo:'T',checkPacotes:false,page:1},20000));}catch(e2){if(i===tent.length-1&&!achados.size)throw e2;continue;}}
+    catch(e){if(e&&e.status==='descartado')throw e;try{rows=lista(await ped('/api/clientes',{q:tent[i],fields:'id,nome,nomeTelefone',tipoBuscaCodigo:'T',checkPacotes:false,page:1},20000));}catch(e2){if(e2&&e2.status==='descartado'||i===tent.length-1&&!achados.size)throw e2;continue;}}
     rows.forEach(function(c){if(c&&c.id!=null&&samePhone(c,alvo))achados.set(String(c.id),c);});
     if(achados.size)break;}
   var r=Array.from(achados.values()).slice(0,4).map(function(c){return {id:c.id,nome:c.nome||''};});
@@ -19877,7 +19895,7 @@ async function horariosDe(cli,ped,estado){
       if(estado.fields)params.fields=estado.fields;
       try{data=await ped('/api/agendamentos/horarios',params,30000);}
       catch(e){
-        var st=e&&e.status;
+        var st=e&&e.status;if(st==='descartado')throw e;
         // 1) sem "fields" a Zelo pode recusar ou demorar: tenta com os campos de valor, depois so os basicos.
         if(st!=='demorou'&&estado.fields===null){estado.fields=FIELDS_VALOR;log('consulta completa recusada ('+st+'); tentando com campos');pg--;continue;}
         if(st!=='demorou'&&estado.fields===FIELDS_VALOR){estado.fields=FIELDS_BASE;log('campo valor recusado ('+st+'); sem valores');pg--;continue;}
@@ -19892,6 +19910,13 @@ async function horariosDe(cli,ped,estado){
 
 // Este arquivo roda de novo a cada pedido: o que esta em andamento fica na janela, senao a mesma cliente era lida 2 vezes.
 var emAndamento=root.__painelHistAndamento||(root.__painelHistAndamento={});
+// 22/12: ultima leitura de cada cliente guardada NESTE computador (IndexedDB da Zelo), para o quadro abrir na hora enquanto le de novo.
+var GUARDA_DIAS=30,GUARDA_MAX=300;
+function banco(){return root.__painelHistBanco||(root.__painelHistBanco=new Promise(function(ok){try{var r=root.indexedDB.open('painelHistorico',1);
+  r.onupgradeneeded=function(){r.result.createObjectStore('h',{keyPath:'k'}).createIndex('t','t');};r.onsuccess=function(){ok(r.result);};r.onerror=r.onblocked=function(){ok(null);};}catch(_){ok(null);}}));}
+async function lerGuardado(k){var b=await banco();if(!b)return null;return new Promise(function(ok){try{var q=b.transaction('h').objectStore('h').get(k);q.onsuccess=function(){var x=q.result;ok(x&&Date.now()-x.t<GUARDA_DIAS*864e5?x:null);};q.onerror=function(){ok(null);};}catch(_){ok(null);}});}
+async function guardarLido(k,js){var b=await banco();if(!b)return;try{var st=b.transaction('h','readwrite').objectStore('h');st.put({k:k,t:Date.now(),js:js});
+  var n=st.count();n.onsuccess=function(){var sobra=n.result-GUARDA_MAX,corte=Date.now()-GUARDA_DIAS*864e5,c=st.index('t').openCursor();c.onsuccess=function(){var x=c.result;if(x&&(sobra>0||x.value.t<corte)){sobra--;x.delete();x.continue();}};};}catch(_){}}
 root.__painelHistoricoZelo=async function(o){
   o=o||{};var acao=String(o.acao||'buscar');
   instalarEspia();
@@ -19901,9 +19926,12 @@ root.__painelHistoricoZelo=async function(o){
   if(acao!=='buscar')return abrir(o,inj);
   if(o.busca==='nome'){var rp=await procurar(o,inj);post({type:'historico-cliente-resposta',json:JSON.stringify(rp)});return;}
   var chave=o.clienteId?'id:'+o.clienteId:digits(o.telefone);
-  if(emAndamento[chave]){var an=emAndamento[chave];if(!o.antecipado&&an.ctx.p>0){an.ctx.p=0;try{root.__painelPorteiro&&root.__painelPorteiro.acorda&&root.__painelPorteiro.acorda();}catch(_){}}var r0=await an.pr;r0=JSON.parse(r0);r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
-  var fimP,pr=new Promise(function(ok){fimP=ok;});var ctx={p:o.antecipado?2:0};emAndamento[chave]={pr:pr,ctx:ctx};
-  try{var js0=await buscar(o,inj,ctx);fimP(js0);post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
+  // So a conversa que esta na tela tem leitura antecipada: a das conversas que ja passaram sai da fila.
+  if(o.antecipado)root.__painelHistUltAuto=chave;
+  var chegou=false;if(!o.antecipado)lerGuardado(chave).then(function(g){if(!g||chegou)return;try{var x=JSON.parse(g.js);x.pedido=o.pedido;x.guardado=g.t;post({type:'historico-cliente-resposta',json:JSON.stringify(x)});}catch(_){}});
+  if(emAndamento[chave]){var an=emAndamento[chave];if(!o.antecipado&&an.ctx.p>0){an.ctx.p=0;try{root.__painelPorteiro&&root.__painelPorteiro.acorda&&root.__painelPorteiro.acorda();}catch(_){}}var r0=JSON.parse(await an.pr);if(r0.descartado&&!o.antecipado){delete emAndamento[chave];return root.__painelHistoricoZelo(o);}chegou=true;r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
+  var fimP,pr=new Promise(function(ok){fimP=ok;});var ctx={p:o.antecipado?2:0,vivo:function(){return ctx.p===0||root.__painelHistUltAuto===chave;}};emAndamento[chave]={pr:pr,ctx:ctx};
+  try{var js0=await buscar(o,inj,ctx);chegou=true;fimP(js0);try{var o0=JSON.parse(js0);if(!o0.erro&&!o0.aviso&&o0.itens)guardarLido(chave,js0);}catch(_){}post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
   finally{delete emAndamento[chave];}
 };
 // 21/12: procurar clientes pelo nome (busca da propria Zelo, tipo CT), para o Historico sem telefone (Instagram).
@@ -19946,7 +19974,7 @@ async function buscar(o,inj,ctx){
       log('campos do horario: '+Object.keys(primeiro).join(',').slice(0,350)+sv);}
     var cont={};res.itens.forEach(function(x){cont[x.status]=(cont[x.status]||0)+1;});
     log(res.clientes.length+' cadastro(s), '+res.itens.length+' horario(s) em '+Math.round((Date.now()-t0)/1000)+' s; status: '+JSON.stringify(cont).slice(0,300)+(estado.falhas?'; '+estado.falhas+' falha(s) '+estado.erro:''));
-  }catch(e){var em=e&&(e.message||(e.status!=null?'Zelo respondeu '+e.status:''))||'';if(e&&!res.erro)res.erro=e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':String(em||'Falha na consulta');if(e)log('erro: '+String(em||JSON.stringify(e)).slice(0,200));}
+  }catch(e){if(e&&e.status==='descartado')return JSON.stringify({pedido:o.pedido,descartado:true});var em=e&&(e.message||(e.status!=null?'Zelo respondeu '+e.status:''))||'';if(e&&!res.erro)res.erro=e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':String(em||'Falha na consulta');if(e)log('erro: '+String(em||JSON.stringify(e)).slice(0,200));}
   var js=JSON.stringify(res);if(js.length>280000){res.itens=res.itens.slice(0,800);js=JSON.stringify(res);}
   return js;
 }
@@ -34549,6 +34577,8 @@ $script:painelPacote['central-zelo.js'] = @'
      e um clique esperava ate 1 minuto. A soma com a propria Zelo ainda para no ZELO_LIMITE_POR_MINUTO inteiro;
    - prioridade (ctx.p): 0 clique ou confirmacao, 1 normal, 2 leitura em segundo plano. A 2 usa ate 60% do limite e a
      1 ate 80%, e a 2 nunca ocupa todas as vagas: sempre sobra lugar para o clique. Quem espera mais de 60 s na 2 sobe para 1;
+   - acao em lote (Confirmar todos) entra como 1: usa ate 80% e deixa sempre lugar para quem clica;
+   - ctx.vivo (funcao): leitura antecipada que ninguem mais espera sai da fila sem gastar consulta (erro 'descartado');
    - ZELO_SIMULTANEAS vale para o computador todo, nao por janela;
    - erro ou demora: pausa que dobra (4 a 60 s), respeita o Retry-After da Zelo e, depois de 3 erros seguidos, testa com
      uma consulta por vez ate voltar;
@@ -34577,7 +34607,7 @@ $script:painelPacote['central-zelo.js'] = @'
   var K_MARCAS='painelZeloApiStamps',K_MINHAS='painelZeloApiMinhas',K_ATIVAS='painelZeloAtivas',K_PAUSA='painelZeloPausa',K_MUDOU='painelZeloMudou';
   var TETO=[LIM,Math.max(3,Math.floor(LIM*.8)),Math.max(2,Math.floor(LIM*.6))],eu=Math.random().toString(36).slice(2,10);
   var fila=[],ativos=0,ativos2=0,aguardadas=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,erros=0,timer=null,avisouOff=false;
-  var cont={},tot=0,med={n:0,s:0,x:0,f:0,e:0},eco={g:0,j:0,r:0};
+  var cont={},tot=0,med={n:0,s:0,x:0,f:0,e:0,c:0},eco={g:0,j:0,r:0,d:0};
   var mem=new Map(),memTam=0,MEM_MAX=4000000,juntas=new Map();
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
 
@@ -34619,8 +34649,11 @@ $script:painelPacote['central-zelo.js'] = @'
     if(t0<freioAte||Date.now()<freioAte)return;
     freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
   function retryAfter(e){try{var v=e&&typeof e.headers==='function'&&e.headers('Retry-After');if(!v)return 0;var n=/^\s*\d+\s*$/.test(v)?+v*1000:Date.parse(v)-Date.now();return n>0?Math.min(600000,n):0;}catch(_){return 0;}}
-  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-j.t;if(f>med.f)med.f=f;}
+  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-j.t;if(f>med.f)med.f=f;if(prio(j)===0&&f>med.c)med.c=f;}
+  // Tira da fila a leitura antecipada que ninguem mais espera. Clique ou pedido junto (pj) segura.
+  function limpa(){for(var i=fila.length-1;i>=0;i--){var j=fila[i],v=j.ctx&&j.ctx.vivo;if(typeof v!=='function'||j.pj!=null)continue;var ok=true;try{ok=!!v();}catch(_){}if(!ok){fila.splice(i,1);eco.d++;j.no({status:'descartado',message:'Leitura antecipada dispensada.'});}}}
   function tick(){
+    limpa();
     while(fila.length){
       var now=Date.now(),k=proximo(),p=prio(fila[k]),par=erros>=3?1:PAR;
       if(ativos>=par)return;
@@ -34663,10 +34696,10 @@ $script:painelPacote['central-zelo.js'] = @'
     if(!tot&&!fila.length&&!T.n&&!eco.g&&!eco.j)return;
     var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', '),top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
     log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
-    if(eco.g||eco.j||eco.r)log('central: '+eco.g+' resposta(s) da memoria, '+eco.j+' pedido(s) juntado(s), '+eco.r+' repetido(s) por erro');eco={g:0,j:0,r:0};
+    if(eco.g||eco.j||eco.r||eco.d)log('central: '+eco.g+' resposta(s) da memoria, '+eco.j+' pedido(s) juntado(s), '+eco.r+' repetido(s) por erro, '+eco.d+' antecipada(s) dispensada(s)');eco={g:0,j:0,r:0,d:0};
     if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
-      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms, erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
-      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0};}
+      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms (de clique '+med.c+' ms), erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
+      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0,c:0};}
   },60000);
   w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM,central:true,vista:vista,mudou:mudou,chave:chave,cobre:cobre,estado:estado};
 })(window);
@@ -37449,7 +37482,7 @@ $huggyTpl = @'
       var folhas=Array.prototype.filter.call(row.querySelectorAll('*'),function(el){return !el.children.length&&!(prev&&(el===prev||prev.contains(el)));}).map(function(el){return (el.textContent||'').trim();}).filter(Boolean);
       var resto=norm(folhas.join(' '));
       if(/\bontem\b|\b\d{1,2}\/\d{1,2}\b|\b(segunda|terca|quarta|quinta|sexta|sabado|domingo|seg|ter|qua|qui|sex|sab|dom)\b/.test(resto))return;
-      var nome=String((row.querySelector('[data-test="contact-name"],[data-contact-name],._456YUK')||{}).textContent||'').trim()||folhas.filter(function(t){return !/^\d{1,2}:\d{2}$|^\d+\s*(min|h|d)|^\d+$/i.test(t)&&t.length>1;})[0]||'';
+      var nome=String((row.querySelector('[data-test="contact-name"],[data-contact-name],._456YUK')||{}).textContent||'').trim()||folhas.filter(function(t){return !/^\d{1,2}:\d{2}$|^\d+\s*(min|s|m|h|d)\b|^\d+$/i.test(t)&&t.length>1;})[0]||'';
       var estavel=folhas.filter(function(t){return !/^\d+$/.test(t);}).join('|');
       out.push({row:row,previa:loteModo(txt),nome:nome.slice(0,60),texto:nomeSimples(folhas.join(' ')),chave:row.getAttribute('data-chat-id')||(nome?'n|'+nomeSimples(nome):norm(estavel).slice(0,160))});
     });return out;}
@@ -37496,10 +37529,12 @@ $huggyTpl = @'
       var t0=Date.now(),aberta=0;
       while(Date.now()-t0<7000&&!(lote&&lote.parar)){await loteEspera(150);
         var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'',ts=nomeSimples(topo),q=lerQuadroContato();
-        var pelaLinha=function(n){var t=nomeSimples(n);return t.length>=3&&((x.nome&&mesmoNome(n,x.nome))||(' '+x.texto+' ').indexOf(' '+t+' ')>=0||(' '+x.texto+' ').indexOf(' '+t.split(' ').slice(0,2).join(' ')+' ')>=0);};
+        var pelaLinha=function(n){var t=nomeSimples(n);if(/^\d/.test(t)||!/[a-z]{2}/i.test(t))return false; /* 22/12: "42m" (tempo de espera) nao e nome */ return t.length>=3&&((x.nome&&mesmoNome(n,x.nome))||(' '+x.texto+' ').indexOf(' '+t+' ')>=0||(' '+x.texto+' ').indexOf(' '+t.split(' ').slice(0,2).join(' ')+' ')>=0);};
         r.nomeOk=pelaLinha(topo)||!!(q&&q.nome&&pelaLinha(q.nome));
+        /* 22/12 tarde: o topo as vezes mostra so o tempo ("42m"). Depois de 2,5 s aceita o nome da linha se o telefone do topo ja trocou. */
+        var porTempo=false;if(!r.nomeOk&&/^\d{1,3}\s*[smhd]/i.test(topo)&&!(q&&q.nome)&&Date.now()-t0>2500){var clT=digits(clientLocal());if(validNum(clT)&&clT!==foneAntes){r.nomeOk=true;porTempo=true;}}
         if(!r.nomeOk)continue;
-        r.topo=pelaLinha(topo)?topo:q.nome;
+        r.topo=porTempo?x.nome:pelaLinha(topo)?topo:q.nome;
         var lista=document.querySelector('#chatPanelMessagesList');if(!lista||!lista.childElementCount)continue;
         var sig=String(lista.textContent||'').slice(-300);
         if(!aberta)aberta=Date.now();
@@ -37507,6 +37542,7 @@ $huggyTpl = @'
         r.p=window.__painelConfirmarZelo.reply(lista);r.num='';r.fonte='';
         if(q&&q.num&&q.nome&&pelaLinha(q.nome)){r.num=digits(q.num);r.fonte='contato';}
         else if(!q||!q.nome){var cl=digits(clientLocal());if(validNum(cl)&&(cl!==foneAntes||mesmoNome(topoAntes,r.topo))){r.num=cl;r.fonte='topo';}}
+        window.__painelUltAberta={nome:r.topo,fone:digits(clientLocal())};
         if(r.p&&r.p.found&&validNum(r.num))break;
         if(Date.now()-aberta>2200&&!(r.p&&r.p.found))break; // carregou e nao tem resposta do lembrete
         if(r.p&&r.p.found&&Date.now()-aberta>4500)break; // telefone nao trocou: nao arrisca o da conversa anterior
@@ -37514,8 +37550,15 @@ $huggyTpl = @'
     }
     return r;
   }
+  /* 22/12 tarde: marca window.__painelLoteAtivo enquanto o lote roda (o Historico nao faz leitura antecipada nesse tempo). */
   async function loteRodar(soFila){
     if(lote&&lote.ativo)return;
+    window.__painelLoteAtivo=true;
+    try{await loteRodar0(soFila);}
+    catch(e){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: erro '+String(e&&e.message||e).slice(0,80)}));}catch(_){}}
+    finally{window.__painelLoteAtivo=false;if(lote&&lote.ativo){lote.ativo=false;lote.atual='';loteDesenha();}}
+  }
+  async function loteRodar0(soFila){
     lote={ativo:true,parar:false,total:0,feitos:0,atual:'',confirmados:[],jaConfirmados:[],cancelados:[],mantidos:[],pausados:[],falhas:[],semLembrete:0,vistos:new Set(),fones:new Set(),pausaNaoVai:''};loteDesenha();
     chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: iniciado'+(soFila?' (Fila de espera)':'')}));
     if(soFila){lote.atual='abrindo a Fila de espera…';loteDesenha();if(!(await loteAbrirFila())){lote.falhas.push('Fila de espera: não consegui abrir');lote.ativo=false;loteDesenha();return;}}
@@ -37544,14 +37587,14 @@ $huggyTpl = @'
           log(p.modo+' -> '+String(nomeC).slice(0,30)+' tel***'+a.num.slice(-2)+' ('+a.fonte+') data='+(ap.date||'-'));
           if(p.modo==='nao-vai'){
             lote.pausaNaoVai=nomeC;loteDesenha();
-            chrome.webview.postMessage(JSON.stringify(pedido));
+            window.__painelEnvioAndamento=null;chrome.webview.postMessage(JSON.stringify(pedido));
             var rn=await loteAguarda(id,330000);lote.pausaNaoVai='';
             if(rn.ok&&/cancelado na zelo/i.test(rn.msg||'')){lote.cancelados.push(nomeC);lote.atual='Enviando mensagem para '+nomeC+'…';loteDesenha();await loteEsperaEnvio();}
             else if(rn.ok)lote.mantidos.push(nomeC+(/nenhum agendamento|nada foi alterado/i.test(rn.msg||'')?'':''));
             else lote.falhas.push(nomeC+' ('+(rn.msg||'erro')+')');
           }else{
             lote.atual='Confirmando '+nomeC+' na Zelo…';loteDesenha();
-            chrome.webview.postMessage(JSON.stringify(pedido));
+            window.__painelEnvioAndamento=null;chrome.webview.postMessage(JSON.stringify(pedido));
             var rc=await loteAguarda(id,45000);
             if(rc.ok&&rc.estado==='confirmado'){lote.confirmados.push(nomeC+(rc.msg?' · '+rc.msg:''));lote.atual='Enviando mensagem para '+nomeC+'…';loteDesenha();await loteEsperaEnvio();}
             else if(rc.ok&&/j[aá] (estava|est[aã]o) confirmad/i.test(rc.msg||'')){lote.jaConfirmados.push(nomeC);lote.atual='Enviando mensagem para '+nomeC+'…';loteDesenha();await loteEsperaEnvio();}
@@ -37648,7 +37691,9 @@ $huggyTpl = @'
     if(!nome||!o.texto){envioLog('sem nome ou sem texto');return false;}
     var feitos=envioFeitos(),chave=nomeSimples(nome)+'|'+modo;if(feitos.k.indexOf(chave)>=0){envioLog('ja enviada hoje para '+nome.slice(0,30));return false;}
     var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'';
-    if(!mesmoNome(topo,nome)){
+    /* 22/12 tarde: topo so com o tempo ("42m"): vale a conversa que o painel acabou de abrir, se o telefone do topo nao mudou. */
+    var aqui=function(){var hx=headerNameEl(),tx=hx?(hx.innerText||hx.textContent||'').trim():'';if(mesmoNome(tx,nome))return true;var u=window.__painelUltAberta;return /^\d{1,3}\s*[smhd]/i.test(tx)&&!!u&&mesmoNome(u.nome,nome)&&!!u.fone&&digits(clientLocal())===u.fone;};
+    if(!aqui()){
       // Esta em outra conversa: so troca se nao houver rascunho sendo digitado.
       var campo=document.querySelector('#chatPanel textarea,#chatPanel [contenteditable="true"]');
       if(!(lote&&lote.ativo)&&campo&&String(campo.value||campo.textContent||'').trim()){envioLog('nao troquei de conversa: havia rascunho em '+topo.slice(0,30));envioAviso('Não enviei "'+(o.acao||'')+'" para '+nome+': você estava digitando em outra conversa.','#b07a00');return false;}
@@ -37663,7 +37708,7 @@ $huggyTpl = @'
     var depois=envioDepois(list,p);if(depois){envioLog(nome.slice(0,30)+': ha outra mensagem depois da resposta ("'+depois+'"), nao enviei');envioAviso('Não enviei "'+(o.acao||'')+'" para '+nome+': tem outra mensagem na conversa. Responda você.','#b07a00');return false;}
     if(!window.__painelQuickAction){envioLog('acoes rapidas nao carregadas');return false;}
     await loteEspera(500); // 17/12: da tempo da conversa assentar antes de escrever
-    var hh=headerNameEl(),tt=hh?(hh.innerText||hh.textContent||'').trim():'';if(!mesmoNome(tt,nome)){envioLog(nome.slice(0,30)+': a conversa mudou antes de enviar ('+tt.slice(0,30)+')');return false;}
+    var hh=headerNameEl(),tt=hh?(hh.innerText||hh.textContent||'').trim():'';if(!aqui()){envioLog(nome.slice(0,30)+': a conversa mudou antes de enviar ('+tt.slice(0,30)+')');return false;}
     // 17/12 v3: preenche e aperta Enter DE VERDADE (o Enter simulado pela pagina a Huggy ignora): o PowerShell manda a tecla pelo DevTools.
     var ok=await window.__painelQuickAction.run({text:String(o.texto),autoSend:false});
     if(ok){var ed=document.activeElement,cheio=function(){return ed&&ed.isConnected&&String(ed.value!=null?ed.value:ed.textContent||'').trim().length>0;};
@@ -37676,7 +37721,8 @@ $huggyTpl = @'
     return !!ok;
   }
   window.__painelEnviarResposta=function(o){var pr=enviarResposta(o).catch(function(e){envioLog('erro '+String(e&&e.message||e).slice(0,80));return false;});window.__painelEnvioAndamento=pr;return pr;};
-  async function loteEsperaEnvio(){await loteEspera(250);var pr=window.__painelEnvioAndamento;if(!pr)return;await Promise.race([pr,loteEspera(25000)]);window.__painelEnvioAndamento=null;}
+  /* 22/12 tarde: espera o pedido de envio chegar do PowerShell (ate 3 s) antes de abrir a proxima conversa; com 250 ms fixos a proxima abria antes e a mensagem nao ia ("a conversa mudou antes de enviar"). */
+  async function loteEsperaEnvio(){var t0=Date.now();while(!window.__painelEnvioAndamento&&Date.now()-t0<3000&&envioLigado())await loteEspera(100);var pr=window.__painelEnvioAndamento;if(!pr)return;await Promise.race([pr,loteEspera(25000)]);window.__painelEnvioAndamento=null;}
   // Selo verde na Huggy quando a Zelo confirmou (vem do PowerShell).
   // 16/12: pop-up de confirmado na Huggy (nome, dia/horario, servico), visivel mesmo com a Zelo escondida.
   window.__painelSeloConfirmado=function(o){
