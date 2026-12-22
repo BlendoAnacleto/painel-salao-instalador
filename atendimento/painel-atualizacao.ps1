@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1648'
+$script:painelVersao = '2026.12.22.1650'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12682,9 +12682,9 @@ function http(){var inj=injector();if(!inj)throw Error('A Zelo ainda não termin
 /* 22/12: p 0 = passa na frente; g = leitura que pode ser repetida. So a busca da cliente fica guardada (10 min): os horarios sao sempre lidos de novo. */
 var prioLote=0,usadas=0;
 /* 22/12 tarde: no "Confirmar todos" as consultas vao com p 1 (sobra vaga para os cliques); confirmacao clicada segue p 0. */
-function apiGet(url,params){var P=window.__painelPorteiro,c={p:prioLote,g:1,meio:prioLote===1&&usadas>0};usadas++;if(P&&P.chave&&url==='/api/clientes'){var ch=P.chave(url,params);c.k=ch.k;c.f=ch.f;c.ttl=600000;c.vale=function(d){return lista(d).length>0;};}return (P?P.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);},c);}
+function apiGet(url,params){var P=window.__painelPorteiro,c={p:prioLote,g:1,lote:prioLote===1,meio:prioLote===1&&usadas>0};usadas++;if(P&&P.chave&&url==='/api/clientes'){var ch=P.chave(url,params);c.k=ch.k;c.f=ch.f;c.ttl=600000;c.vale=function(d){return lista(d).length>0;};}return (P?P.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);},c);}
 function apiGet0(url,params){return new Promise(function(ok,fail){http().get(url,{params:params}).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a consulta ('+(r&&r.status)+' em '+url+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
-function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);},{p:prioLote,meio:prioLote===1&&usadas>0});}
+function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);},{p:prioLote,lote:prioLote===1,meio:prioLote===1&&usadas>0});}
 function apiPost0(url){return new Promise(function(ok,fail){http().post(url).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a confirmação ('+(r&&r.status)+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
 function lista(data){var c=data&&data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:[];}
 function digits(s){return String(s||'').replace(/\D/g,'');}
@@ -12880,10 +12880,10 @@ function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!r
    As consultas seguintes da mesma cliente vao com meio:true. */
 async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=((request.modo||'confirmar')==='confirmar'?3:2)+(t&&memCli(t).length?0:1), /* 22/12 noite: + a busca do cadastro, senao parava no meio (Juliana 39 s) */iso0=isoDia(request.date),dc=diaCache[iso0];
  /* 22/12 noite: a leitura do dia (ate 8 paginas) espera a vez dela antes, para nao parar no meio da cliente. */
- if(DIA_LIGADO&&t&&iso0&&(request.modo||'confirmar')==='confirmar'&&!(dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list))){var tA=Date.now();while(Date.now()-tA<60000){var m0=0;try{m0=+P.folga(1,1)||0;}catch(_){}if(m0<=0)break;await new Promise(function(r){setTimeout(r,Math.min(m0,1000));});}try{await agendaDia(iso0);}catch(_){}usadas=0;dc=diaCache[iso0];}
+ if(DIA_LIGADO&&t&&iso0&&(request.modo||'confirmar')==='confirmar'&&!(dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list))){var tA=Date.now();while(Date.now()-tA<60000){var m0=0;try{m0=+P.folga(1,1,true)||0;}catch(_){}if(m0<=0)break;await new Promise(function(r){setTimeout(r,Math.min(m0,1000));});}try{await agendaDia(iso0);}catch(_){}usadas=0;dc=diaCache[iso0];}
  if(t&&dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list)){var mm=dc.list.filter(function(r){return r&&r.cliente&&samePhone(r.cliente,t);});if(mm.length&&mm.every(function(r){return r.agendamentoConfirmado===true;}))return;if(mm.length)n=3;}
  var t0=Date.now(),avisou=0;
- while(Date.now()-t0<60000){var ms=0;try{ms=+P.folga(n,1)||0;}catch(_){ms=0;}if(ms<=0)return;
+ while(Date.now()-t0<60000){var ms=0;try{ms=+P.folga(n,1,true)||0;}catch(_){ms=0;}if(ms<=0)return;
   var seg=Math.ceil(ms/1000);if(!avisou||Date.now()-avisou>2500){avisou=Date.now();resultadoLote(request,{pendente:true,msg:'Esperando a vez na Zelo para '+String(request.name||'cliente').slice(0,30)+'…'});}
   await new Promise(function(r){setTimeout(r,Math.min(ms,1000));});}}
 async function runLote(request){ultimo={msg:'',estado:''};prioLote=request&&request.loteId?1:0;usadas=0;try{if(prioLote===1)await esperaFolga(request);var v=await run(request);if(v==='pendente'){resultadoLote(request,{pendente:true,msg:'Zelo carregando'});return;}resultadoLote(request,{ok:true,estado:ultimo.estado,msg:ultimo.msg});}catch(e){resultadoLote(request,{ok:false,msg:e.message});throw e;}}
@@ -34648,7 +34648,10 @@ $script:painelPacote['central-zelo.js'] = @'
    - acao em lote (Confirmar todos) entra como 1: usa ate 80% e deixa sempre lugar para quem clica;
    - ctx.meio = continuacao de uma cliente que o lote ja comecou (conferir, gravar, reler): pode ir um pouco alem dos 80%,
      para nao parar no meio dela. Ainda sobra 1 em cada 8 consultas para o clique e o limite do computador e o mesmo;
-   - folga(n,p) diz quantos ms faltam para caberem n consultas: o lote espera ANTES de comecar a cliente, nao no meio;
+   - folga(n,p,lote) diz quantos ms faltam para caberem n consultas: o lote espera ANTES de comecar a cliente, nao no meio;
+   - ctx.lote = consulta do "Confirmar todos". So no computador da Gestao (limlote no __painelZeloCfg), e so enquanto o lote roda, o limite
+     sobe de limpc para limlote (escolha do dono em 22/12: ate 60 no salao durante o lote). Volta sozinho 15 s depois da ultima
+     consulta do lote, e cai na hora com qualquer erro ou resposta acima de 3 s, ate o lote acabar;
    - ctx.vivo (funcao): leitura antecipada que ninguem mais espera sai da fila sem gastar consulta (erro 'descartado');
    - ZELO_SIMULTANEAS vale para o computador todo, nao por janela;
    - erro ou demora: pausa que dobra (4 a 60 s), respeita o Retry-After da Zelo e, depois de 3 erros seguidos, testa com
@@ -34675,8 +34678,9 @@ $script:painelPacote['central-zelo.js'] = @'
   if(alvo!==w&&alvo.__painelPorteiro){w.__painelPorteiro=alvo.__painelPorteiro;return;}
 
   var cfg=w.__painelZeloCfg||{},PCS=Math.max(1,Math.floor(+cfg.pcs||1)),LIM=Math.max(5,+cfg.limpc||Math.floor((+cfg.lim||50)/PCS)),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var K_MARCAS='painelZeloApiStamps',K_MINHAS='painelZeloApiMinhas',K_ATIVAS='painelZeloAtivas',K_PAUSA='painelZeloPausa',K_MUDOU='painelZeloMudou';
+  var K_MARCAS='painelZeloApiStamps',K_MINHAS='painelZeloApiMinhas',K_ATIVAS='painelZeloAtivas',K_PAUSA='painelZeloPausa',K_MUDOU='painelZeloMudou',K_LOTE='painelZeloLote';
   var TETO=[LIM,Math.max(3,Math.floor(LIM*.8)),Math.max(2,Math.floor(LIM*.6))],MEIO=Math.max(TETO[1],LIM-Math.max(1,Math.floor(LIM/8))),eu=Math.random().toString(36).slice(2,10);
+  var LOTE=+cfg.limlote>LIM?Math.floor(+cfg.limlote):0;
   var fila=[],ativos=0,ativos2=0,aguardadas=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,erros=0,timer=null,avisouOff=false;
   var cont={},tot=0,med={n:0,s:0,x:0,f:0,e:0,c:0},eco={g:0,j:0,r:0,d:0};
   var mem=new Map(),memTam=0,MEM_MAX=4000000,juntas=new Map();
@@ -34693,6 +34697,12 @@ $script:painelPacote['central-zelo.js'] = @'
   function ativasFora(){var now=Date.now(),n=0,o={};try{o=JSON.parse(ler(K_ATIVAS)||'{}')||{};}catch(_){}Object.keys(o).forEach(function(k){var x=o[k];if(k!==eu&&x&&x.e>now&&x.e<now+60000)n+=+x.n||0;});return n;}
   function dizAtivas(){var now=Date.now(),o={};try{o=JSON.parse(ler(K_ATIVAS)||'{}')||{};}catch(_){}Object.keys(o).forEach(function(k){if(!o[k]||!(o[k].e>now))delete o[k];});if(ativos)o[eu]={n:ativos,e:now+40000};else delete o[eu];por(K_ATIVAS,JSON.stringify(o));}
   function pausaAte(){var now=Date.now(),v=+ler(K_PAUSA)||0;return Math.max(erroAte,v>now&&v<=now+600000?v:0);}
+  /* ---- limite maior so durante o lote: "ate|fora" (ate = lote rodando; fora = subida suspensa por erro ou lentidao) ---- */
+  function loteLe(){var x=String(ler(K_LOTE)||'').split('|'),now=Date.now(),a=+x[0]||0,f=+x[1]||0;return {a:a<=now+15000?a:0,f:f<=now+60000?f:0};}
+  function loteSobe(){if(!LOTE)return;var x=loteLe(),now=Date.now();if(x.a<=now&&x.f<=now)log('lote: limite '+LOTE+'/min enquanto confirma');por(K_LOTE,(now+15000)+'|'+(x.f>now?now+60000:0));}
+  function loteCai(que){if(!LOTE)return;var x=loteLe(),now=Date.now();if(x.a<=now||x.f>now)return;por(K_LOTE,x.a+'|'+(now+60000));log('lote: '+que+'; limite volta a '+LIM+'/min');}
+  // resto = tolerancia depois do lote: o clique nao fica preso porque o lote usou mais que o limite comum no ultimo minuto.
+  function loteLim(resto){if(!LOTE)return LIM;var x=loteLe(),now=Date.now();return x.f<=now&&x.a+(resto||0)>now?LOTE:LIM;}
   function vista(m,k){
     if(aguardadas>0)aguardadas--;else marcas(true);
     if(m!=='GET'&&m!=='HEAD'&&m!=='OPTIONS'&&/agendamento|cliente/i.test(k))mudou();}
@@ -34733,8 +34743,8 @@ $script:painelPacote['central-zelo.js'] = @'
       if(p===2&&ativos2>=Math.max(1,PAR-1))return;
       if(ativos+ativasFora()>=par)return agenda(400);
       if(now-ult<GAP)return agenda(GAP-(now-ult));
-      var a=marcas(false),teto=p===1&&fila[k].ctx.meio?MEIO:TETO[p];
-      if(p===0){var m=conta1(K_MINHAS,false);if(m.length>=LIM)a=m;else teto=Math.max(LIM,+cfg.lim||50);}
+      var a=marcas(false),lc=fila[k].ctx,teto=p===1&&lc.lote&&loteLim()>LIM?LOTE-2:p===1&&lc.meio?MEIO:TETO[p];
+      if(p===0){var m=conta1(K_MINHAS,false);var l0=loteLim(60000);if(m.length>=l0){a=m;teto=l0;}else teto=Math.max(LIM,+cfg.lim||50);}
       if(a.length>=teto)return agenda(60000-(now-a[a.length-teto])+30);
       rodar(fila.splice(k,1)[0],now,p);
     }
@@ -34743,15 +34753,15 @@ $script:painelPacote['central-zelo.js'] = @'
     marcas(true);conta1(K_MINHAS,true);aguardadas++;ativos++;if(p===2)ativos2++;ult=t0;cont[j.tag]=(cont[j.tag]||0)+1;tot++;dizAtivas();
     var pr;try{pr=Promise.resolve(j.fn());}catch(e){pr=Promise.reject(e);}cutuca();
     var solta=function(){ativos--;if(p===2)ativos2--;if(!ativos)aguardadas=0;dizAtivas();};
-    pr.then(function(r){mede(t0,j,0);solta();if(erros>=3)log('a Zelo voltou a responder');erros=0;erroMs=0;lenta(Date.now()-t0,t0,j.tag);if(j.ctx&&j.ctx.k)guardar(j.ctx,t0,r);j.ok(r);tick();},
-      function(e){mede(t0,j,1);solta();var st=e&&e.status,ra=retryAfter(e);
+    pr.then(function(r){mede(t0,j,0);solta();if(Date.now()-t0>3000)loteCai('Zelo lenta');if(erros>=3)log('a Zelo voltou a responder');erros=0;erroMs=0;lenta(Date.now()-t0,t0,j.tag);if(j.ctx&&j.ctx.k)guardar(j.ctx,t0,r);j.ok(r);tick();},
+      function(e){mede(t0,j,1);solta();var st=e&&e.status,ra=retryAfter(e);loteCai('erro '+(st==null?'':st));
         if(st==='demorou'||st===429||st>=500||st===-1){erros++;evento('erro',j.tag,st);erroMs=Math.min(60000,(erroMs||2000)*2);var ms=Math.max(erroMs,ra);erroAte=Date.now()+ms;por(K_PAUSA,String(erroAte));log('erro/demora ('+st+'); pausa de '+Math.round(ms/1000)+' s'+(ra?' (pedida pela Zelo)':''));
           if(j.ctx&&j.ctx.g&&!j.de&&(st===429||st===502||st===503||st===504||st===-1)){j.de=1;eco.r++;fila.unshift(j);return tick();}}
         j.no(e);tick();});
   }
   function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    var c=ctx||{},id=c.k?c.k+'|'+(c.f||''):'';
+    var c=ctx||{};if(c.lote)loteSobe();var id=c.k?c.k+'|'+(c.f||''):'';
     if(id){
       if(c.ttl>0){var x=achar(c);if(x){eco.g++;return Promise.resolve(JSON.parse(x.v));}}
       var J=juntas.get(id);if(J){eco.j++;var np=c.p==null?1:+c.p;if(J.j.pj==null||np<J.j.pj)J.j.pj=np;tick();return J.pr.then(function(r){return r===undefined?r:JSON.parse(JSON.stringify(r));});}
@@ -34762,16 +34772,16 @@ $script:painelPacote['central-zelo.js'] = @'
   }
   try{w.addEventListener('storage',function(e){if(e&&e.key===K_ATIVAS&&fila.length)tick();});}catch(_){}
   // Milissegundos ate caberem n consultas seguidas na prioridade p (0 = ja cabem). So informa: nao reserva nem gasta nada.
-  function folga(n,p){if(OFF)return 0;p=p===0||p===2?p:1;var now=Date.now(),a=marcas(false),ms=Math.max(0,pausaAte()-now,p>0?freioAte-now:0),
-      antes=fila.filter(function(j){return prio(j)<=p;}).length;
+  function folga(n,p,lote){if(OFF)return 0;if(lote)loteSobe();p=p===0||p===2?p:1;var now=Date.now(),a=marcas(false),ms=Math.max(0,pausaAte()-now,p>0?freioAte-now:0),
+      sobe=p===1&&lote&&loteLim()>LIM,t1=sobe?LOTE-2:TETO[p],t2=sobe?LOTE-2:p===1?MEIO:TETO[p],antes=fila.filter(function(j){return prio(j)<=p;}).length;
     function falta(q,teto){var i=Math.min(a.length-1,a.length+antes+Math.min(teto,q)-teto-1);return i<0?0:60000-(now-a[i])+30;}
-    return Math.max(ms,falta(1,TETO[p]),falta(Math.max(1,Math.floor(+n||1)),p===1?MEIO:TETO[p]));}
+    return Math.max(ms,falta(1,t1),falta(Math.max(1,Math.floor(+n||1)),t2));}
   function estado(){var now=Date.now(),v=0;fila.forEach(function(j){if(now-j.t>v)v=now-j.t;});return {min:marcas(false).length,lim:LIM,par:PAR,and:ativos+ativasFora(),fila:fila.length,velha:v,pausa:Math.max(0,pausaAte()-now),erros:erros,off:OFF,memN:mem.size,memKb:Math.round(memTam/1024)};}
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};
     if(tot||T.n||eco.g||eco.j||med.n)avisa({type:'saude-zelo',n:tot,tot:T.n,resp:med.n,soma:Math.round(med.s),maior:med.x,err:med.e,mem:eco.g,jun:eco.j});
     if(!tot&&!fila.length&&!T.n&&!eco.g&&!eco.j)return;
     var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', '),top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
-    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+loteLim()+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
     if(eco.g||eco.j||eco.r||eco.d)log('central: '+eco.g+' resposta(s) da memoria, '+eco.j+' pedido(s) juntado(s), '+eco.r+' repetido(s) por erro, '+eco.d+' antecipada(s) dispensada(s)');eco={g:0,j:0,r:0,d:0};
     if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
       if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms (de clique '+med.c+' ms), erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
@@ -38799,9 +38809,13 @@ try {
     # 50 - 30 = 20 / 4 = 5 por PC. A soma do salao continua em ZELO_LIMITE_POR_MINUTO.
     $zg = 30; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_GESTAO' '30'), [ref]$zg); $zg = [int][Math]::Max(5, [Math]::Min($zg, $zl - 5 * ($zpc - 1)))
     $zlpc = if ($zpc -eq 1) { $zl } elseif (-not $script:painelAtendimento) { $zg } else { [int][Math]::Max(5, [Math]::Floor(($zl - $zg) / ($zpc - 1))) }
+    # 22/12 noite (ele escolheu "Ate 60 so no lote"): durante o Confirmar todos, so na Gestao, este PC vai a ZELO_LIMITE_LOTE (40).
+    # 40 + 4 x 5 = 60 no salao. Volta sozinho ao acabar e cai no primeiro erro ou lentidao (central-zelo.js). ZELO_LIMITE_LOTE=0 desliga.
+    $zlo = 0
+    if (-not $script:painelAtendimento) { $zlo = 40; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_LOTE' '40'), [ref]$zlo); $zlo = [int][Math]::Min($zlo, $zl + 10 - 5 * ($zpc - 1)); if ($zlo -le $zlpc) { $zlo = 0 } }
     $zoff = if ((Cfg 'ZELO_AUTOMACOES' 'sim') -match '^(?i)n') { 'true' } else { 'false' }
     $zpre = if ((Cfg 'ZELO_PRECARGA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
-    $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + '};'
+    $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + ',limlote:' + $zlo + '};'
     if ($zcen) { try { $script:centralZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'central-zelo.js'), [Text.Encoding]::UTF8) } catch { $zcen = $false; PLog ('Central da Zelo nao carregou: ' + $_.Exception.Message) } }
     if ($zcen) { PLog ('Zelo API: central ligada; ' + $zpc + ' computador(es) dividem ' + $zl + '/min') }
     PLog ('Zelo API: limite ' + $(if ($zcen) { $zlpc } else { $zl }) + '/min, ' + $zp + ' por vez' + $(if ($zoff -eq 'true') { ', DESLIGADO (ZELO_AUTOMACOES=nao)' } else { '' }) + $(if ($zpre -eq 'true') { ', pre-carga ligada' } else { '' }))
