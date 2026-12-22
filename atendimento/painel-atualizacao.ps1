@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.21.1321'
+$script:painelVersao = '2026.12.22.0754'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12459,6 +12459,9 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
 /* 21/12: PORTEIRO da API da Zelo. Toda consulta do painel a Zelo passa por aqui: no maximo
    ZELO_LIMITE_POR_MINUTO por minuto (somado entre todas as janelas da Zelo, via localStorage),
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
+   21/12 (3): ctx.p = prioridade: 0 = clique esperando na tela (passa na frente e nao espera a pausa por
+   lentidao, so a pausa por erro), 1 = normal, 2 = leitura antecipada (vai por ultimo). A pausa por lentidao
+   conta uma vez por episodio e vai no maximo a 15 s; a previa le o dia inteiro e so e "lenta" acima de 20 s.
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
@@ -12471,33 +12474,39 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
   function cutuca(){try{var rs=w.angular.element(w.document.body).injector().get('$rootScope');if(!rs.$$phase)rs.$applyAsync();}catch(_){}}
-  function agenda(ms){if(timer)return;timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function agenda(ms){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function prio(j){var p=j.ctx&&j.ctx.p;return p==null?1:+p;}
+  function proximo(){var k=0;for(var i=1;i<fila.length;i++)if(prio(fila[i])<prio(fila[k]))k=i;return k;}
+  function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
+    if(t0<freioAte||Date.now()<freioAte)return;
+    freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
   function tick(){
     while(ativos<PAR&&fila.length){
-      var now=Date.now();
-      if(now<freioAte)return agenda(freioAte-now);
+      var now=Date.now(),k=proximo();
+      if(now<erroAte)return agenda(erroAte-now);
+      if(now<freioAte&&prio(fila[k])>0)return agenda(freioAte-now);
       if(now-ult<GAP)return agenda(GAP-(now-ult));
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
-      var j=fila.shift();marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
+      var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;var d=Date.now()-t0;if(d>8000){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}else freioMs=0;j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('erro/demora ('+st+'); pausa de '+Math.round(freioMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
-  function pedir(tag,fn){
+  function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
+    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
     log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
-  w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
+  w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* Ponte de confirmacao: pesquisa, verifica telefone e age apenas no resultado unico. */
 (function(root){'use strict';
@@ -12939,6 +12948,9 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
 /* 21/12: PORTEIRO da API da Zelo. Toda consulta do painel a Zelo passa por aqui: no maximo
    ZELO_LIMITE_POR_MINUTO por minuto (somado entre todas as janelas da Zelo, via localStorage),
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
+   21/12 (3): ctx.p = prioridade: 0 = clique esperando na tela (passa na frente e nao espera a pausa por
+   lentidao, so a pausa por erro), 1 = normal, 2 = leitura antecipada (vai por ultimo). A pausa por lentidao
+   conta uma vez por episodio e vai no maximo a 15 s; a previa le o dia inteiro e so e "lenta" acima de 20 s.
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
@@ -12951,33 +12963,39 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
   function cutuca(){try{var rs=w.angular.element(w.document.body).injector().get('$rootScope');if(!rs.$$phase)rs.$applyAsync();}catch(_){}}
-  function agenda(ms){if(timer)return;timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function agenda(ms){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function prio(j){var p=j.ctx&&j.ctx.p;return p==null?1:+p;}
+  function proximo(){var k=0;for(var i=1;i<fila.length;i++)if(prio(fila[i])<prio(fila[k]))k=i;return k;}
+  function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
+    if(t0<freioAte||Date.now()<freioAte)return;
+    freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
   function tick(){
     while(ativos<PAR&&fila.length){
-      var now=Date.now();
-      if(now<freioAte)return agenda(freioAte-now);
+      var now=Date.now(),k=proximo();
+      if(now<erroAte)return agenda(erroAte-now);
+      if(now<freioAte&&prio(fila[k])>0)return agenda(freioAte-now);
       if(now-ult<GAP)return agenda(GAP-(now-ult));
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
-      var j=fila.shift();marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
+      var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;var d=Date.now()-t0;if(d>8000){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}else freioMs=0;j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('erro/demora ('+st+'); pausa de '+Math.round(freioMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
-  function pedir(tag,fn){
+  function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
+    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
     log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
-  w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
+  w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* Consulta somente de leitura: agenda nativa isolada, sem inferir expediente. */
 (function(root){
@@ -19376,7 +19394,7 @@ function dt(dia){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dia||'');return m?new Da
 function br(dia){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(dia||'');return m?m[3]+'/'+m[2]+'/'+m[1]:'';}
 var TAG={feito:['Feito','#e6f4ea','#1e7b3c'],agendado:['Agendado','#e7f0fd','#1d5fbf'],cancelado:['Cancelou','#fdeaea','#c0392b'],faltou:['Faltou','#fff1e0','#a65a00']};
 
-var pedido=root.__painelInsta?500000:0,atual=null,filtro='tudo',servicoSel='',cache={},pedTel={},carregando={},CACHE_MS=900000;
+var pedido=root.__painelInsta?500000:0,atual=null,filtro='tudo',servicoSel='',cache={},pedTel={},carregando={},adiantado={},CACHE_MS=900000;
 function telefoneAtual(){try{var t=root.__painelClientPhone&&root.__painelClientPhone();var d=digits(t);if((d.length===12||d.length===13)&&d.indexOf('55')===0)d=d.slice(2);return d.length>=10?d:'';}catch(_){return '';}}
 function nomeAtual(){try{var c=root.__painelHuggyContext&&root.__painelHuggyContext();return c&&c.name||'';}catch(_){return '';}}
 
@@ -19428,12 +19446,16 @@ function buscar(q){q=String(q||'').trim();buscaTxt=q;if(!q)return;var d=digits(q
 function listaProcura(r){var el=caixa(),l=r.lista||[];
   el.innerHTML=cab('Histórico de serviços',l.length?l.length+' cliente'+(l.length>1?'s':'')+' com “'+(r.q||buscaTxt)+'”':'')+'<div class="ls">'+(l.length?l.map(function(c,i){return '<button type="button" class="rc" data-a="cli" data-i="'+i+'"><b>'+esc(c.nome||'Cliente')+'</b><i>'+esc(c.tel?'tel …'+c.tel:'')+'</i></button>';}).join(''):'<div class="msg">'+esc(r.erro||'Nenhuma cliente com esse nome na Zelo.')+'</div>')+'</div>';
   atual={__lista:l};}
+// Aviso de demora sem desistir: se a resposta chegar depois, o quadro mostra o historico assim mesmo.
+function esperar(meu){function msg(h){if(atual!==meu||!atual.__carregando)return;var e=doc.querySelector('#painelHist .msg');if(e)e.innerHTML=h;}
+  setTimeout(function(){msg('<span class="spin"></span>A Zelo está ocupada com outra leitura. O histórico é o próximo da fila…');},8000);
+  setTimeout(function(){msg('A Zelo ainda não respondeu. Se ela responder, o histórico aparece aqui sozinho.<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button>');},45000);}
 function carregarChave(chave,extra,nome){filtro='tudo';servicoSel='';
   var c=cache[chave];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__tel=chave;atual.__nome=nome||atual.__nome;desenhar();return;}
   atual={__carregando:true,__tel:chave,__nome:nome};var meu=atual;
   var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
   delete carregando[chave];pedido++;pedTel[pedido]=chave;carregando[chave]=Date.now();post(Object.assign({type:'historico-cliente',pedido:pedido,nome:nome||''},extra));
-  setTimeout(function(){if(atual===meu&&atual.__carregando){var e=doc.getElementById('painelHist');if(e)e.innerHTML=cab('Histórico de serviços','')+'<div class="msg">A Zelo não respondeu a tempo. Confira se a Zelo está aberta no painel e tente de novo.<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button></div>';atual=null;}},45000);}
+  esperar(meu);}
 function abrir(){var tel=telefoneAtual(),nome=nomeAtual();
   if(!tel){var e0=caixa();atual=null;e0.innerHTML=cab('Histórico de serviços','')+'<div class="msg">'+(root.__painelInsta?'Digite o nome ou o número da cliente para ver o histórico, os próximos agendamentos e as confirmações.':'Não achei o telefone desta conversa. Busque a cliente pelo nome ou número.')+'</div>';var q0=e0.querySelector('[data-q]');if(q0)q0.focus();return;}
   buscaTxt='';
@@ -19442,10 +19464,11 @@ function abrir(){var tel=telefoneAtual(),nome=nomeAtual();
   atual={__carregando:true,__tel:tel,__nome:nome,__auto:true};var meu=atual;
   var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
   pedir(tel,nome);
-  setTimeout(function(){if(atual===meu&&atual.__carregando){var e=doc.getElementById('painelHist');if(e)e.innerHTML=cab('Histórico de serviços','')+'<div class="msg">A Zelo não respondeu a tempo. Confira se a Zelo está aberta no painel e tente de novo.<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button></div>';atual=null;}},45000);}
+  esperar(meu);}
 // Um pedido por telefone de cada vez (cliques repetidos nao enfileiram consultas na Zelo).
-function pedir(tel,nome){if(carregando[tel]&&Date.now()-carregando[tel]<60000)return;carregando[tel]=Date.now();
-  pedido++;pedTel[pedido]=tel;post({type:'historico-cliente',pedido:pedido,telefone:tel,nome:nome||''});}
+// O clique passa na frente da leitura antecipada (auto): se ela ainda esta na fila, o clique avisa a Zelo para adiantar.
+function pedir(tel,nome,auto){var c=carregando[tel];if(c&&Date.now()-c<60000&&(auto||adiantado[tel]===c))return;if(!c||Date.now()-c>=60000)c=carregando[tel]=Date.now();if(!auto)adiantado[tel]=c;
+  pedido++;pedTel[pedido]=tel;post({type:'historico-cliente',pedido:pedido,telefone:tel,nome:nome||'',antecipado:!!auto});}
 function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}
   if(r&&r.procura){if(procuras[r.pedido]==null)return;r.q=procuras[r.pedido];delete procuras[r.pedido];if(atual&&atual.__procurando&&atual.__q===r.q)listaProcura(r);return;}
   var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
@@ -19559,7 +19582,7 @@ doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&doc.getElementBy
 // fecha ao trocar de conversa (o telefone mudou)
 var preTel='',preDesde=0,falhas={},autoFeito={};
 function preCarregar(){var t=telefoneAtual();if(!t||doc.hidden)return;if(t!==preTel){preTel=t;preDesde=Date.now();return;}
-  if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;var fx=falhas[t];if(fx&&Date.now()-fx.t<Math.min(1800000,60000*Math.pow(2,fx.n-1)))return;if(autoFeito[t]&&Date.now()-autoFeito[t]<CACHE_MS)return;autoFeito[t]=Date.now();pedir(t,nomeAtual());}
+  if(Date.now()-preDesde<1500)return;var c=cache[t];if(c&&Date.now()-c.t<CACHE_MS)return;var fx=falhas[t];if(fx&&Date.now()-fx.t<Math.min(1800000,60000*Math.pow(2,fx.n-1)))return;if(autoFeito[t]&&Date.now()-autoFeito[t]<CACHE_MS)return;autoFeito[t]=Date.now();pedir(t,nomeAtual(),true);}
 setInterval(function(){try{preCarregar();}catch(_){}try{botao();if(atual&&atual.__tel&&doc.getElementById('painelHist')){var t=telefoneAtual();if(t&&atual.__auto&&t!==atual.__tel)fechar();}}catch(_){}},1500);
 })(window);
 
@@ -19568,6 +19591,9 @@ $script:painelPacote['historico-zelo.js'] = @'
 /* 21/12: PORTEIRO da API da Zelo. Toda consulta do painel a Zelo passa por aqui: no maximo
    ZELO_LIMITE_POR_MINUTO por minuto (somado entre todas as janelas da Zelo, via localStorage),
    no maximo ZELO_SIMULTANEAS ao mesmo tempo, freio quando a Zelo demora ou da erro, e
+   21/12 (3): ctx.p = prioridade: 0 = clique esperando na tela (passa na frente e nao espera a pausa por
+   lentidao, so a pausa por erro), 1 = normal, 2 = leitura antecipada (vai por ultimo). A pausa por lentidao
+   conta uma vez por episodio e vai no maximo a 15 s; a previa le o dia inteiro e so e "lenta" acima de 20 s.
    ZELO_AUTOMACOES=nao corta tudo. Conta por ferramenta no ponte-log a cada minuto. */
 (function(w){
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
@@ -19580,33 +19606,39 @@ $script:painelPacote['historico-zelo.js'] = @'
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
   function cutuca(){try{var rs=w.angular.element(w.document.body).injector().get('$rootScope');if(!rs.$$phase)rs.$applyAsync();}catch(_){}}
-  function agenda(ms){if(timer)return;timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function agenda(ms){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function prio(j){var p=j.ctx&&j.ctx.p;return p==null?1:+p;}
+  function proximo(){var k=0;for(var i=1;i<fila.length;i++)if(prio(fila[i])<prio(fila[k]))k=i;return k;}
+  function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
+    if(t0<freioAte||Date.now()<freioAte)return;
+    freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
   function tick(){
     while(ativos<PAR&&fila.length){
-      var now=Date.now();
-      if(now<freioAte)return agenda(freioAte-now);
+      var now=Date.now(),k=proximo();
+      if(now<erroAte)return agenda(erroAte-now);
+      if(now<freioAte&&prio(fila[k])>0)return agenda(freioAte-now);
       if(now-ult<GAP)return agenda(GAP-(now-ult));
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
-      var j=fila.shift();marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
+      var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;var d=Date.now()-t0;if(d>8000){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}else freioMs=0;j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){freioMs=Math.min(60000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('erro/demora ('+st+'); pausa de '+Math.round(freioMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
-  function pedir(tag,fn){
+  function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no});tick();});
+    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
     log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
-  w.__painelPorteiro={pedir:pedir,desligado:OFF,limite:LIM};
+  w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* HISTORICO DA CLIENTE - lado da Zelo (19/12/2026). O PowerShell roda este arquivo na Zelo quando o botao
    "Historico" da Huggy pede. So LE pela API da propria Zelo (mesma sessao logada), nunca altera nada.
@@ -19651,11 +19683,11 @@ function situacao(r,dia,hoje){var s=(String(r.status||'')+' '+String(r.descricao
   if(dia&&dia>=hoje)return 'agendado';
   return 'feito';}
 // $http so anda com digest: cutuca o $rootScope enquanto espera (mesma tecnica do Placar).
-function pedidor(inj){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+function pedidor(inj,ctx){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
   return function(url,params,ms){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('historico',function(){var pz=http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
     var tk=setInterval(function(){if(fim)return;cutuca();},150);
-    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});});};}
+    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});},ctx||{p:0});};}
 
 // Diagnostico (uma vez por abertura da Zelo): enderecos de API chamados enquanto a ficha da cliente ou as
 // comandas estao abertas (so o caminho, numeros trocados por #). Serve para achar a aba "Servicos".
@@ -19702,7 +19734,8 @@ async function horariosDe(cli,ped,estado){
   }
   return out;}
 
-var emAndamento={};
+// Este arquivo roda de novo a cada pedido: o que esta em andamento fica na janela, senao a mesma cliente era lida 2 vezes.
+var emAndamento=root.__painelHistAndamento||(root.__painelHistAndamento={});
 root.__painelHistoricoZelo=async function(o){
   o=o||{};var acao=String(o.acao||'buscar');
   instalarEspia();
@@ -19712,9 +19745,9 @@ root.__painelHistoricoZelo=async function(o){
   if(acao!=='buscar')return abrir(o,inj);
   if(o.busca==='nome'){var rp=await procurar(o,inj);post({type:'historico-cliente-resposta',json:JSON.stringify(rp)});return;}
   var chave=o.clienteId?'id:'+o.clienteId:digits(o.telefone);
-  if(emAndamento[chave]){var r0=await emAndamento[chave];r0=JSON.parse(r0);r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
-  var fimP,pr=new Promise(function(ok){fimP=ok;});emAndamento[chave]=pr;
-  try{var js0=await buscar(o,inj);fimP(js0);post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
+  if(emAndamento[chave]){var an=emAndamento[chave];if(!o.antecipado&&an.ctx.p>0){an.ctx.p=0;try{root.__painelPorteiro&&root.__painelPorteiro.acorda&&root.__painelPorteiro.acorda();}catch(_){}}var r0=await an.pr;r0=JSON.parse(r0);r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
+  var fimP,pr=new Promise(function(ok){fimP=ok;});var ctx={p:o.antecipado?2:0};emAndamento[chave]={pr:pr,ctx:ctx};
+  try{var js0=await buscar(o,inj,ctx);fimP(js0);post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
   finally{delete emAndamento[chave];}
 };
 // 21/12: procurar clientes pelo nome (busca da propria Zelo, tipo CT), para o Historico sem telefone (Instagram).
@@ -19728,11 +19761,11 @@ async function procurar(o,inj){var res={pedido:o.pedido,procura:true,lista:[],er
     res.lista=res.lista.slice(0,25);log('procura por nome: '+rows.length+' resultado(s)');
   }catch(e){res.erro=e&&e.message||'Falha na busca';log('procura: '+String(res.erro).slice(0,160));}
   return res;}
-async function buscar(o,inj){
+async function buscar(o,inj,ctx){
   var res={pedido:o.pedido,telefone:digits(o.telefone).slice(-4),clientes:[],itens:[],erro:'',temValor:false,lidoEm:new Date().toISOString()};
   try{
     if(!inj)throw Error('A Zelo ainda não carregou no painel. Abra a Zelo uma vez e tente de novo.');
-    var ped=pedidor(inj),t0=Date.now();
+    var ped=pedidor(inj,ctx),t0=Date.now();
     var cls=o.clienteId?[{id:o.clienteId,nome:o.nome||''}]:await clientes(o,ped);
     if(!cls.length){res.erro='Não achei cliente com este telefone na Zelo.';throw null;}
     res.clientes=cls.map(function(c){return {id:c.id,nome:c.nome||''};});
@@ -19768,7 +19801,7 @@ var CAMPOS_ACAO='id,dataHora,dataHoraFormatado,status,descricaoStatus,agendament
 function postador(inj){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
   return function(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('historico-acao',function(){var pz=http.post(url),fim=false;cutuca();var tk=setInterval(function(){if(!fim)cutuca();},150);
-    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});});};}
+    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});},{p:0});};}
 async function releAg(ped,o){if(!/^\d{4}-\d{2}-\d{2}$/.test(o.dia||''))throw Error('Dia do agendamento inválido.');
   var l=lista(await ped('/api/agendamentos/horarios',{clienteId:o.clienteId,data:o.dia+'T00:00:00',dataFinal:o.dia+'T23:59:59',servicoId:0,profissionalId:0,fields:CAMPOS_ACAO,
     statusList:'AGENDADO,AGUARDANDO,',statusConfirmacaoList:'CONFIRMADO,NAO_CONFIRMADO,CONFIRMADO_CLIENTE,NAO_CONFIRMADO_CLIENTE',ocultarFilaEspera:true,ocultarHorarios:false,page:1,rpp:50},20000));
@@ -21394,7 +21427,7 @@ function Set-ModoSimplesVisiveis {
             if($c -and $c.Visible){ $c.Visible = $false; if(-not $script:simplesOcultos.Contains($c)){ $script:simplesOcultos.Add($c) } }
         }
     } elseif($script:simplesOcultos.Count){
-        $volta = @($script:simplesOcultos); $script:simplesOcultos.Clear()
+        $volta = $script:simplesOcultos.ToArray(); $script:simplesOcultos.Clear()
         foreach($c in $volta){ try{ if($c -and -not $c.IsDisposed){ $c.Visible = $true } }catch{} }
     }
 }
@@ -33286,7 +33319,7 @@ function Start-TrInstalacao {
 
 function Step-Transcrever {
     # 1) downloads de audio pedidos pela pagina
-    foreach ($d in @($script:trDown)) {
+    foreach ($d in $script:trDown.ToArray()) {
         if (-not $d.task.IsCompleted) { continue }
         [void]$script:trDown.Remove($d)
         $idJ = ConvertTo-Json -InputObject ([string]$d.id) -Compress
@@ -33304,13 +33337,13 @@ function Step-Transcrever {
         $txt = ''; try { $txt = [IO.File]::ReadAllText((Join-Path $script:trDir 'status.txt'), [Text.Encoding]::UTF8) } catch { }
         $pt = $txt.Split([char[]]@('|'), 3)
         if ($pt.Count -eq 3 -and $pt[0] -eq 'erro') {
-            foreach ($f in @($script:trFila)) { Send-TrResposta $f.id '' $pt[2]; try { Remove-Item -LiteralPath $f.wav -Force } catch { } }
+            foreach ($f in $script:trFila.ToArray()) { Send-TrResposta $f.id '' $pt[2]; try { Remove-Item -LiteralPath $f.wav -Force } catch { } }
             $script:trFila.Clear(); $script:trInst = $null; PLog ('Transcrever: ' + $pt[2])
         } elseif ($script:trInst.proc.HasExited -and -not (Test-TrPronto)) {
-            foreach ($f in @($script:trFila)) { Send-TrResposta $f.id '' 'A preparação da transcrição parou no meio. Clique em Tentar de novo.' }
+            foreach ($f in $script:trFila.ToArray()) { Send-TrResposta $f.id '' 'A preparação da transcrição parou no meio. Clique em Tentar de novo.' }
             $script:trFila.Clear(); $script:trInst = $null
         } elseif ($pt.Count -eq 3) {
-            foreach ($f in @($script:trFila)) { Send-TrProgresso $f.id ('⬇ ' + $pt[2]) ([int]$pt[1]) }
+            foreach ($f in $script:trFila.ToArray()) { Send-TrProgresso $f.id ('⬇ ' + $pt[2]) ([int]$pt[1]) }
         }
     }
     if ($script:trInst -and (Test-TrPronto) -and $script:trInst.proc.HasExited) { $script:trInst = $null }
@@ -35195,7 +35228,8 @@ function Test-PainelOrigemCliente($ws) {
 }
 function Send-PainelClientes([string]$js) {
     try { if ($script:wvHuggy -and $script:wvHuggy.CoreWebView2) { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync($js) } } catch { }
-    foreach ($c in @($script:painelInstaCores)) { try { [void]$c.ExecuteScriptAsync($js) } catch { try { [void]$script:painelInstaCores.Remove($c) } catch { } } }
+    # .ToArray(): no PowerShell do Windows, @(lista generica) da "Os tipos de argumento nao correspondem".
+    foreach ($c in $script:painelInstaCores.ToArray()) { try { [void]$c.ExecuteScriptAsync($js) } catch { try { [void]$script:painelInstaCores.Remove($c) } catch { } } }
 }
 function Handle-InstaWebMessage($we, $ws) {
     try {
@@ -35305,10 +35339,10 @@ function Handle-WebMessage($we, $ws) {
                 try {
                     if (-not (Test-PainelOrigemCliente $ws)) { return }
                     $qH = ([string]$o.q) -replace '[^\p{L}\p{N} .''-]',''; if ($qH.Length -gt 60) { $qH = $qH.Substring(0, 60) }; $nmH = ([string]$o.nome) -replace '[^\p{L}\p{N} .''()-]',''; if ($nmH.Length -gt 80) { $nmH = $nmH.Substring(0, 80) }
-                    $argH = @{ acao = 'buscar'; pedido = [int]$o.pedido; telefone = ([string]$o.telefone -replace '\D',''); busca = $(if ([string]$o.busca -eq 'nome') { 'nome' } else { '' }); q = $qH; clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); nome = $nmH } | ConvertTo-Json -Compress
+                    $argH = @{ acao = 'buscar'; pedido = [int]$o.pedido; telefone = ([string]$o.telefone -replace '\D',''); busca = $(if ([string]$o.busca -eq 'nome') { 'nome' } else { '' }); q = $qH; clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); nome = $nmH; antecipado = [bool]$o.antecipado } | ConvertTo-Json -Compress
                     if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
                     if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
-                    $dh = [string]$o.telefone -replace '\D',''; PLog ('Historico: pedido para tel***' + $(if ($dh.Length -ge 2) { $dh.Substring($dh.Length - 2) } else { '' }))
+                    $dh = [string]$o.telefone -replace '\D',''; PLog ('Historico: pedido para tel***' + $(if ($dh.Length -ge 2) { $dh.Substring($dh.Length - 2) } else { '' }) + $(if ([bool]$o.antecipado) { ' (antecipado)' } else { ' (clique)' }))
                     [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argH);")
                 } catch {
                     PLog ('Historico: ' + $_.Exception.Message)
