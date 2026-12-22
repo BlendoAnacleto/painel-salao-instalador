@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1031'
+$script:painelVersao = '2026.12.22.1329'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -13923,7 +13923,7 @@ function qlRank(profs,opt){
   var setorDe=opt.setorDe||qlSetorLocal,lista=[],nomeFiltro=opt.nome&&profs.some(function(p){return nameMatches(String(p.name).replace(/\s*\([^)]*\)\s*$/,''),opt.nome);})?opt.nome:'';
   profs.forEach(function(p,idx){
     var setor=setorDe(p.name);
-    if(/Administrativo|Mídia/.test(setor))return;
+    if(/Administrativo|Mídia/.test(setor)||ehInativa(p))return;
     if(opt.setores&&opt.setores.length&&opt.setores.indexOf(setor)<0)return;
     if(nomeFiltro&&!nameMatches(String(p.name).replace(/\s*\([^)]*\)\s*$/,''),nomeFiltro))return;
     var regra=regras.setores[setor]||regras.setores['Outros'],dur=opt.dur||regra.dur||60,folga=regra.folga||0;
@@ -14138,6 +14138,41 @@ function preverGet0(inj,params,ms){var http=inj.get('$http'),rs=null;try{rs=inj.
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
   var pz=http.get('/api/agendamentos/horarios',{params:params}),fim=false;cutuca();var tk=setInterval(function(){if(!fim)cutuca();},120);
   return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||15000);})]).then(function(r){fim=true;clearInterval(tk);var c=r&&r.data&&r.data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(r&&r.data)?r.data:[];},function(e){fim=true;clearInterval(tk);throw e;});}
+/* 22/12: so profissionais ATIVAS. Le o cadastro da Zelo (/api/usuariosprofissionais) 1x a cada 12 h, pela fila do
+   porteiro, e marca quem esta inativa/desligada/fora da agenda. Sem informacao no cadastro, ninguem some. */
+var ATIVAS_KEY='painelZeloAtivas1',ativasMapa=null,ativasLendo=null;
+(function(){try{var g=JSON.parse(root.localStorage.getItem(ATIVAS_KEY)||'null');if(g&&g.em&&Date.now()-g.em<43200000)ativasMapa=g;}catch(_){}})();
+function ativasNorm(n){return norm(String(n||'').replace(/\s*\([^)]*\)\s*$/,'')).replace(/\s+/g,' ').trim();}
+function ativasLer(u){var objs=[u,u&&u.profissional,u&&u.usuario,u&&u.pessoa].filter(function(o){return o&&typeof o==='object';}),res,campo='';
+  function vale(k,v){var kk=k.toLowerCase();
+    if(typeof v==='boolean'){if(/^(ativo|ativa|isativo|active|habilitado|habilitada|liberado)$/.test(kk))return [v,k];if(/^(inativo|inativa|desativado|excluido|bloqueado|demitido|deletado|removido)$/.test(kk))return [!v,k];
+      if(/^(exibiragenda|mostrarnaagenda|exibirnaagenda|mostraragenda|agenda|visivelagenda|exibir)$/.test(kk)&&v===false)return [false,k];}
+    if(typeof v==='string'&&/^(situacao|status|statususuario|situacaousuario)$/.test(kk)){if(/inativ|deslig|demit|exclu|bloq|desativ/i.test(v))return [false,k+'='+v];if(/^ativ/i.test(v))return [true,k+'='+v];}
+    if(/^(datademissao|datadesligamento|datainativacao|datadesativacao|dataexclusao)$/.test(kk)&&v){var t=Date.parse(v);if(Number.isFinite(t)&&t<=Date.now())return [false,k];}
+    return null;}
+  objs.forEach(function(o){Object.keys(o).forEach(function(k){if(res&&res[0]===false)return;var r=vale(k,o[k]);if(r&&(!res||r[0]===false)){res=r;}});});
+  return res||null;}
+function ativasBuscar(){if(ativasLendo)return ativasLendo;var inj=preverInjector();if(!inj)return Promise.resolve(null);
+  var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+  var pedirP=window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();};
+  ativasLendo=pedirP('ativas',function(){var pz=http.get('/api/usuariosprofissionais',{params:{page:1,rpp:500}});try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}
+      return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},15000);})]);})
+    .then(function(r){var d=r&&r.data,c=d&&d.content,l=Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(d)?d:Array.isArray(d&&d.resultList)?d.resultList:Array.isArray(d&&d.lista)?d.lista:[];
+      var m={em:Date.now(),ids:{},nomes:{},n:l.length,inativas:[],campos:''};
+      if(l[0]){var ks=Object.keys(l[0]);if(l[0].profissional&&typeof l[0].profissional==='object')ks=ks.concat(Object.keys(l[0].profissional).map(function(k){return 'profissional.'+k;}));m.campos=ks.slice(0,60).join(',');}
+      l.forEach(function(u){if(!u||typeof u!=='object')return;var a=ativasLer(u);if(!a)return;var pf=u.profissional&&typeof u.profissional==='object'?u.profissional:null;
+        var ids=[pf?pf.id:(u.profissionalId!=null?u.profissionalId:(u.idProfissional!=null?u.idProfissional:u.id))].filter(function(v){return v!=null&&v!=='';}).map(String),
+          nomes=[pf&&pf.nomeAgenda,pf&&pf.nome,u.nomeAgenda,u.nome,u.usuario&&u.usuario.nome].filter(Boolean).map(ativasNorm);
+        ids.forEach(function(i){m.ids[i]=a[0];});nomes.forEach(function(n){m.nomes[n]=a[0];});if(!a[0])m.inativas.push((nomes[0]||ids[0]||'?')+' ('+a[1]+')');});
+      ativasMapa=m;try{root.localStorage.setItem(ATIVAS_KEY,JSON.stringify(m));}catch(_){}
+      try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: cadastro da Zelo com '+m.n+' profissionais; inativas: '+(m.inativas.length?m.inativas.slice(0,15).join('; '):'nenhuma identificada')+' | campos: '+m.campos}));}catch(_){}
+      ativasLendo=null;return m;},
+    function(e){ativasLendo=null;ativasMapa={em:Date.now()-36000000,ids:{},nomes:{},n:0,erro:String(e&&e.status||e)};
+      try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: cadastro da Zelo nao respondeu ('+(e&&e.status)+'); ninguem foi escondido'}));}catch(_){}return null;});
+  return ativasLendo;}
+async function ativasPronto(){if(ativasMapa&&Date.now()-ativasMapa.em<43200000)return ativasMapa;var t=ativasBuscar();try{return await Promise.race([t,new Promise(function(ok){setTimeout(function(){ok(null);},5000);})]);}catch(_){return null;}}
+function ehInativa(x){var m=ativasMapa;if(!m||!x)return false;/* trava: se o cadastro marcar quase todo mundo como inativa, a leitura esta errada e ninguem e escondido */if(m.n&&m.inativas&&m.inativas.length>m.n*0.6)return false;var id=x.id!=null?String(x.id):'';if(id&&m.ids[id]===false)return true;if(id&&m.ids[id]===true)return false;var n=ativasNorm(x.name);return m.nomes[n]===false;}
+root.__painelAtivas={ehInativa:ehInativa,mapa:function(){return ativasMapa;},atualizar:function(){ativasMapa=null;return ativasBuscar();}};
 /* 20/12 (3): o dia inteiro sem "fields" vinha com ~800 horarios completos e levava 30-37 s. Agora descobre uma vez
    os nomes dos campos (1 horario so), guarda e pede so o necessario, numa pagina grande. */
 var CAMPOS_PREVER_KEY='painelPreverCampos3';
@@ -14211,7 +14246,9 @@ async function preverAgenda(req){
   var hora=/^\d{2}:\d{2}$/.test(req.hora||'')?req.hora:(p.desde||'');
   var servico=p.servico,dur=+req.dur||p.dur||0;
   var lido=await preverLerDia(dia,!!req.__forcar,req.auto?1:0),abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),passo=regras.passo||30,base=dateNumber(dia);
-  var todos=(lido.profs||[]).filter(function(x){return !/Administrativo|Mídia/.test(preverSetor(x.name));});
+  await ativasPronto();
+  var todos0=(lido.profs||[]).filter(function(x){return !/Administrativo|Mídia/.test(preverSetor(x.name));}),todos=todos0.filter(function(x){return !ehInativa(x);});
+  if(!todos.length&&todos0.length){todos=todos0;try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: o filtro esconderia todas as '+todos0.length+' profissionais do dia; filtro ignorado'}));}catch(_){}}
   // Profissional pedida: candidatos vindos da Huggy ("com Lahini") e, sem eles, o que sobrou da frase.
   var cands=(Array.isArray(req.nomes)?req.nomes:[]).map(String).filter(function(s){return s.trim().length>=3;}),pedida=null,naoAchou='';
   function acha(q){var qs=norm(q).split(/\s+/)[0];var exatos=todos.filter(function(x){return norm(String(x.name).replace(/\s*\([^)]*\)\s*$/,'')).split(/\s+/)[0]===qs;});if(exatos.length)return exatos[0];var m=todos.filter(function(x){return nameMatches(String(x.name).replace(/\s*\([^)]*\)\s*$/,''),q);});return m.length===1?m[0]:null;}
@@ -14269,7 +14306,7 @@ function esperaPost(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}c
 function esperaDia(k){
   var c=cacheLivres[k];if(!c||!c.profs)return null;
   var dia=k.split('-').reverse().join('/'),regras=regrasLivres(),abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),out=[];
-  c.profs.forEach(function(x){var setor=preverSetor(x.name);if(/Administrativo|Mídia/.test(setor))return;
+  c.profs.forEach(function(x){var setor=preverSetor(x.name);if(/Administrativo|Mídia/.test(setor)||ehInativa(x))return;
     var o=ocupacoesDia(x.items||[],dia);if(o.invalid||!o.busy.length)return;   // sem ninguem marcado pode ser folga: nao conta como vaga
     var l=[],cur=abre;o.busy.forEach(function(b){if(b[1]<=abre||b[0]>=fecha)return;if(b[0]>cur)l.push(cur,b[0]);cur=Math.max(cur,b[1]);});if(cur<fecha)l.push(cur,fecha);
     out.push({n:String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim(),s:setor,l:l.map(Math.round)});});
@@ -14278,7 +14315,7 @@ function esperaDia(k){
 // Radar (22/12): vagas dos dias ja lidos e a lista de servicos, sem consulta nova.
 root.__painelVagas={dias:function(){return Object.keys(cacheLivres);},dia:esperaDia,servicos:qlServicos};
 function esperaEnvia(k,id){if(!esperaLigada)return;try{var v=esperaDia(k);if(v){v.id=id||'';esperaPost(v);}}catch(e){esperaPost({type:'log',msg:'Lista de espera: vagas do dia '+String(e&&e.message||e).slice(0,120)});}}
-function esperaBase(){var n={};Object.keys(cacheLivres).forEach(function(k){(cacheLivres[k].profs||[]).forEach(function(x){if(!/Administrativo|Mídia/.test(preverSetor(x.name)))n[String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim()]=1;});});
+function esperaBase(){var n={};Object.keys(cacheLivres).forEach(function(k){(cacheLivres[k].profs||[]).forEach(function(x){if(!/Administrativo|Mídia/.test(preverSetor(x.name))&&!ehInativa(x))n[String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim()]=1;});});
   esperaPost({type:'espera-base',servicos:qlServicos().map(function(s){return {id:s.id,nome:s.nome,dur:s.dur,setores:s.setores};}),profs:Object.keys(n).sort(function(a,b){return a.localeCompare(b,'pt-BR');})});}
 root.__painelEsperaVagas=async function(req){
   req=req||{};esperaLigada=true;
@@ -14339,11 +14376,43 @@ root.__painelPreverIr=async function(o){
 })();
 // Ctrl+Shift+L abre o "Quem está livre?" de qualquer tela da Zelo.
 doc.addEventListener('keydown',function(e){if(e.ctrlKey&&e.shiftKey&&!e.altKey&&(e.key==='L'||e.key==='l'||e.code==='KeyL')){e.preventDefault();e.stopPropagation();openQuemLivre();}},true);
-function botaoAgenda(host,id,texto,acao){
-  var b=doc.getElementById(id);if(b&&b.parentElement!==host){b.remove();b=null;}
-  if(b)return;
-  b=doc.createElement('button');b.id=id;b.type='button';b.textContent=texto;b.style.cssText='margin:6px 4px;padding:8px 10px;border:1px solid #b7cbdf;border-radius:8px;background:#ebf1f6;color:#274c72;font:600 12px Segoe UI Variable Text,Segoe UI;cursor:pointer;';if(id==='painelQuemLivreBtn')b.style.cssText+='border-color:#b9d6f0;background:linear-gradient(180deg,#f3f9ff,#e3f0fc);color:#1d4f7c;box-shadow:0 1px 3px rgba(30,90,150,.12);';b.onclick=acao;host.appendChild(b);
+// 22/12: um botao so em cima do calendario. "Quem está livre?" a vista; Copiar horários livres e
+// Gestão agenda ficam em "Mais ferramentas". As funcoes de cada um nao mudam.
+var FERR_BASE='display:block;box-sizing:border-box;width:100%;height:38px;margin:0;padding:0 12px;border-radius:9px;font:600 13px/36px Segoe UI Variable Text,Segoe UI,Arial;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;';
+var FERR_ITEM='border:1px solid transparent;background:transparent;color:#274c72;text-align:left;';
+function ferrMenu(){return doc.getElementById('painelMaisMenu');}
+function ferrAbrir(sim){
+  var m=ferrMenu(),b=doc.getElementById('painelMaisBtn');if(!m||!b)return;
+  m.style.display=sim?'block':'none';b.setAttribute('aria-expanded',sim?'true':'false');b.textContent='Mais ferramentas '+(sim?'▴':'▾');
 }
+function ferrBotao(id,texto,estilo,acao){
+  var b=doc.createElement('button');b.id=id;b.type='button';b.textContent=texto;b.style.cssText=FERR_BASE+estilo;b.onclick=acao;return b;
+}
+function mountFerramentas(host){
+  var cx=doc.getElementById('painelFerramentas');
+  if(cx&&cx.parentElement!==host){
+    var volta=cx.querySelector('#painelGestaoAgendaBtn'),dono=doc.getElementById('painelDayExportControls');
+    if(volta&&dono&&!cx.contains(dono)&&!dono.querySelector('#painelGestaoAgendaBtn'))dono.appendChild(volta);
+    cx.remove();cx=null;
+  }
+  if(!cx){
+    cx=doc.createElement('div');cx.id='painelFerramentas';cx.style.cssText='position:relative;box-sizing:border-box;width:100%;max-width:320px;margin:8px 0;';
+    var livre=ferrBotao('painelQuemLivreBtn','⚡ Quem está livre?','border:1px solid #1d5c99;background:#2369ad;color:#fff;',function(){ferrAbrir(false);openQuemLivre();});livre.title='Ctrl+Shift+L';
+    var mais=ferrBotao('painelMaisBtn','Mais ferramentas ▾','margin-top:8px;border:1px solid #b7cbdf;background:#fff;color:#274c72;',function(){ferrAbrir(ferrMenu().style.display==='none');});
+    mais.setAttribute('aria-expanded','false');mais.setAttribute('aria-controls','painelMaisMenu');
+    var menu=doc.createElement('div');menu.id='painelMaisMenu';menu.style.cssText='display:none;position:absolute;left:0;right:0;top:100%;margin-top:4px;padding:5px;box-sizing:border-box;border:1px solid #b7cbdf;border-radius:9px;background:#fff;box-shadow:0 8px 22px rgba(30,60,95,.2);z-index:60;';
+    menu.appendChild(ferrBotao('painelCopiarLivres','Copiar horários livres',FERR_ITEM,openCopiar));
+    menu.addEventListener('click',function(e){if(e.target.closest('button'))ferrAbrir(false);});
+    menu.addEventListener('mouseover',function(e){var b=e.target.closest('button');if(b)b.style.background='#e8f1fa';});
+    menu.addEventListener('mouseout',function(e){var b=e.target.closest('button');if(b)b.style.background='transparent';});
+    cx.appendChild(livre);cx.appendChild(mais);cx.appendChild(menu);host.appendChild(cx);
+  }
+  // O botao da Gestao agenda nasce em exportar-dia.js; aqui so muda de lugar (o clique e a data continuam de la).
+  var g=doc.getElementById('painelGestaoAgendaBtn'),m=ferrMenu();
+  if(g&&m&&g.parentElement!==m){g.style.cssText=FERR_BASE+FERR_ITEM;m.appendChild(g);}
+}
+doc.addEventListener('mousedown',function(e){var cx=doc.getElementById('painelFerramentas');if(cx&&!cx.contains(e.target))ferrAbrir(false);},true);
+doc.addEventListener('keydown',function(e){var m=ferrMenu();if(e.key==='Escape'&&m&&m.style.display!=='none')ferrAbrir(false);},true);
 // Esta na tela de "Novo Agendamento" (o formulario de cadastro, nao a grade da agenda)?
 function naTelaNovoAgendamento(){
   if(doc.querySelector('.datetimepicker'))return false;   // na grade da agenda, nao
@@ -14378,8 +14447,7 @@ function mount(){
   var c=doc.querySelector('.datetimepicker');
   if(c){
     var host=doc.querySelector('#painelDayExportControls')||c.closest('md-card-content')||c.parentElement;
-    botaoAgenda(host,'painelCopiarLivres','Copiar horários livres',openCopiar);
-    botaoAgenda(host,'painelQuemLivreBtn','⚡ Quem está livre?',function(){openQuemLivre();});
+    mountFerramentas(host);
   }
   mountConsultaNovoAgendamento();
 }
@@ -18225,8 +18293,8 @@ $script:painelPacote['exportar-dia.js'] = @'
   function mount(){
     var cal=calendar();if(!cal)return;var container=cal.closest('md-card-content')||cal.parentElement;
     var controls=doc.getElementById('painelDayExportControls');if(controls&&controls.parentElement!==container){controls.remove();controls=null;}
-    if(!controls){controls=doc.createElement('div');controls.id='painelDayExportControls';var button=doc.createElement('button');button.type='button';button.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid #b7c8d8;border-radius:7px;background:#eff4f8;color:#315d88;font:600 13px Segoe UI Variable Text,Segoe UI,Arial;cursor:pointer;';button.onclick=open;controls.appendChild(button);var anchor=cal;while(anchor.parentElement!==container)anchor=anchor.parentElement;container.insertBefore(controls,anchor);}
-    var date=selectedDate(),label=date?'Gestão agenda · '+date:'Gestão agenda';if(controls.firstChild.textContent!==label)controls.firstChild.textContent=label;
+    if(!controls){controls=doc.createElement('div');controls.id='painelDayExportControls';var button=doc.createElement('button');button.type='button';button.id='painelGestaoAgendaBtn';button.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid #b7c8d8;border-radius:7px;background:#eff4f8;color:#315d88;font:600 13px Segoe UI Variable Text,Segoe UI,Arial;cursor:pointer;';button.onclick=open;controls.appendChild(button);var anchor=cal;while(anchor.parentElement!==container)anchor=anchor.parentElement;container.insertBefore(controls,anchor);}
+    var date=selectedDate(),label=date?'Gestão agenda · '+date:'Gestão agenda';var gestao=controls.querySelector('#painelGestaoAgendaBtn');if(gestao&&gestao.textContent!==label)gestao.textContent=label;
     // Busca de cliente (Quem agendou): desligada a pedido em 21/12 (campo removido da Zelo).
     var qbVelho=controls.querySelector('[data-quem-busca]');if(qbVelho)qbVelho.remove();
     if(false&&root.__painelQuemAgendouAba&&!controls.querySelector('[data-quem-busca]')){
@@ -32024,14 +32092,14 @@ agendar(1500);
 '@
 $script:painelPacote['chatgpt-painel.ps1'] = @'
 # ChatGPT no cantinho (19/12/2026): bolinha flutuante tipo AssistiveTouch que abre o ChatGPT oficial, SEM LOGIN.
-#  - bolinha redonda encostada na borda da tela; parada fica quase transparente, acende com o mouse
+#  - bolinha azul com um robozinho, encostada na borda da tela; fica sempre inteira a mostra (22/12)
 #  - arrastar = muda de lugar (gruda na borda esquerda ou direita mais perto); clique = abre/fecha o chat
 #  - chat = chatgpt.com numa janelinha do painel, sem conta (manda foto e cola print; criar imagem o site so libera com conta)
 #  - abas Conversa (ChatGPT) | Criar imagem (raphael.app, gratis e sem cadastro)
 #  - Ctrl+Shift+G abre/fecha o chat; fechar so esconde (a conversa continua la)
 #  - sem conta o ChatGPT esquece a conversa: chatgpt-historico.js manda cada conversa para ca e ela fica guardada
 #    em %LOCALAPPDATA%\PainelDoSalao\chatgpt-historico (botao Historico na barra; continuar/copiar/apagar)
-# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=35 (0-100, transparencia da bolinha parada).
+# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=100 (10-100, transparencia da bolinha parada).
 # Erros: registros\chatgpt-erro.txt
 
 $script:gemArqBola = Join-Path $dataDir 'chatgpt-bolinha.txt'
@@ -32054,12 +32122,57 @@ public static class PainelChatGptNativo {
 }
 #PAINEL#'@
 
+# 22/12: robozinho desenhado em vetor (nada de imagem esticada), nitido em qualquer zoom do Windows.
+Add-PainelTipoRapido -Tipo 'PainelRoboDesenho' -Refs @('System.Drawing') -Codigo @'
+using System.Drawing;
+using System.Drawing.Drawing2D;
+public static class PainelRoboDesenho {
+    static GraphicsPath Caixa(float x, float y, float w, float h, float r){
+        GraphicsPath p = new GraphicsPath(); float d = r*2;
+        p.AddArc(x,y,d,d,180,90); p.AddArc(x+w-d,y,d,d,270,90); p.AddArc(x+w-d,y+h-d,d,d,0,90); p.AddArc(x,y+h-d,d,d,90,90);
+        p.CloseFigure(); return p;
+    }
+    // w = tamanho da bolinha; visivel = largura que aparece quando recolhida (0 = inteira); direita = encostada na direita da tela
+    public static void Pintar(Graphics g, int w, int visivel, bool direita){
+        g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        float u = w/58f;
+        Color fundo = Color.FromArgb(18,72,128), claro = Color.FromArgb(38,116,190);
+        using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b,0,0,w,w);
+        RectangleF r = new RectangleF(3*u,3*u,w-6*u,w-6*u);
+        using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,w,w),claro,fundo,90f)) g.FillEllipse(b,r);
+        float cx = w/2f, k = u;
+        if (visivel > 0) { k = u*0.76f; cx = visivel*0.53f; if (!direita) cx = w-cx; }
+        float cy = w/2f + 2.5f*k;
+        using (SolidBrush branco = new SolidBrush(Color.White))
+        using (SolidBrush olho = new SolidBrush(fundo))
+        using (Pen haste = new Pen(Color.White,2.6f*k))
+        using (Pen boca = new Pen(fundo,2.4f*k)) {
+            boca.StartCap = LineCap.Round; boca.EndCap = LineCap.Round;
+            g.DrawLine(haste,cx,cy-11*k,cx,cy-16*k);
+            g.FillEllipse(branco,cx-3.2f*k,cy-20.5f*k,6.4f*k,6.4f*k);
+            using (GraphicsPath p = Caixa(cx-19*k,cy-4.5f*k,5*k,9*k,2.2f*k)) g.FillPath(branco,p);
+            using (GraphicsPath p = Caixa(cx+14*k,cy-4.5f*k,5*k,9*k,2.2f*k)) g.FillPath(branco,p);
+            using (GraphicsPath p = Caixa(cx-13*k,cy-11*k,26*k,22*k,6.5f*k)) g.FillPath(branco,p);
+            g.FillEllipse(olho,cx-8.6f*k,cy-5.6f*k,6.4f*k,6.4f*k);
+            g.FillEllipse(olho,cx+2.2f*k,cy-5.6f*k,6.4f*k,6.4f*k);
+            g.DrawLine(boca,cx-4.2f*k,cy+5.6f*k,cx+4.2f*k,cy+5.6f*k);
+        }
+        using (Pen p = new Pen(Color.FromArgb(150,18,72,128),1.2f*u)) g.DrawEllipse(p,0.8f*u,0.8f*u,w-1.6f*u,w-1.6f*u);
+    }
+}
+#PAINEL#'@
+# Tamanho da bolinha acompanha o zoom do Windows (100% = 58 px).
+$script:gemTam=58
+try{ $gz=[Drawing.Graphics]::FromHwnd([IntPtr]::Zero); try{ $script:gemTam=[int][Math]::Round(58*[Math]::Max(1.0,[Math]::Min(3.0,$gz.DpiX/96.0))) }finally{ $gz.Dispose() } }catch{}
+$script:gemMeio=[int]($script:gemTam/2)
+$script:gemVisivel=[int]($script:gemTam*0.66)   # pedaco que aparece com a bolinha recolhida
+
 function Write-GemErro([string]$onde,$err){
     try{ Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
 }
 function Test-GemLigado { return ((Cfg 'CHATGPT' 'sim') -match '^(?i)s') }
 function Get-GemOpacidade {
-    $v=35; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '35') }catch{}
+    $v=100; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '100') }catch{}
     return ([Math]::Max(10,[Math]::Min(100,$v))/100.0)
 }
 
@@ -32069,40 +32182,45 @@ function Get-GemTelaDe([Drawing.Point]$p){
     try{ return [Windows.Forms.Screen]::FromControl($form).WorkingArea }catch{ return [Windows.Forms.Screen]::PrimaryScreen.WorkingArea }
 }
 function Get-GemPosBola {
-    $tam=58
+    $tam=$script:gemTam
     try{
         if(Test-Path -LiteralPath $script:gemArqBola){
             $v=([IO.File]::ReadAllText($script:gemArqBola)).Trim() -split ','
             if($v.Count -ge 2){
                 $p=[Drawing.Point]::new([int]$v[0],[int]$v[1])
-                $wa=Get-GemTelaDe ([Drawing.Point]::new($p.X+29,$p.Y+29))
-                if($wa.Contains([Drawing.Point]::new($p.X+29,$p.Y+29))){ return $p }
+                $wa=Get-GemTelaDe ([Drawing.Point]::new($p.X+$script:gemMeio,$p.Y+$script:gemMeio))
+                if($wa.Contains([Drawing.Point]::new($p.X+$script:gemMeio,$p.Y+$script:gemMeio))){
+                    # posicao gravada com a bolinha em outro tamanho: nao deixa passar da borda
+                    return [Drawing.Point]::new([Math]::Max($wa.Left+4,[Math]::Min($p.X,$wa.Right-$tam-4)),[Math]::Max($wa.Top+4,[Math]::Min($p.Y,$wa.Bottom-$tam-4)))
+                }
             }
         }
     }catch{}
     $wa=[Windows.Forms.Screen]::FromControl($form).WorkingArea
     return [Drawing.Point]::new(($wa.Right-$tam-4),($wa.Top+[int]($wa.Height*0.62)))
 }
-# 19/12: bolinha recolhida na lateral. Parada fica quase toda escondida para fora da borda da tela
-# (so aparece um pedacinho de 16 px); com o mouse em cima ela sai inteira. CHATGPT_RECOLHER=nao desliga.
-function Test-GemRecolher { return ((Cfg 'CHATGPT_RECOLHER' 'sim') -notmatch '^(?i)(nao|não|n|0|false|desligado)$') }
+# 19/12: bolinha recolhida na lateral. Parada fica com um terco para fora da borda da tela
+# (22/12: aparece o suficiente para ver o robozinho inteiro); com o mouse em cima ela sai inteira.
+# 22/12 (a pedido): o robozinho fica SEMPRE inteiro no canto. So recolhe com CHATGPT_RECOLHER=sim.
+function Test-GemRecolher { return ((Cfg 'CHATGPT_RECOLHER' 'nao') -match '^(?i)s') }
 function Set-GemBolaRecolhida([bool]$recolher){
     try{
         $b=$script:gemBola
         if(!$b -or $b.IsDisposed){ return }
         if($recolher -and !(Test-GemRecolher)){ return }
         $base=if($script:gemBolaBase){$script:gemBolaBase}else{$b.Location}
-        $cx=$base.X+29; $cy=$base.Y+29
+        $cx=$base.X+$script:gemMeio; $cy=$base.Y+$script:gemMeio
         $wa=Get-GemTelaDe ([Drawing.Point]::new($cx,$cy))
         $direita=($cx -gt ($wa.Left+$wa.Width/2))
         $x=$base.X
         if($recolher){
-            $x=if($direita){ $wa.Right-16 }else{ $wa.Left-$b.Width+16 }
+            $x=if($direita){ $wa.Right-$script:gemVisivel }else{ $wa.Left-$b.Width+$script:gemVisivel }
             # Se houver outro monitor do lado, o pedaco escondido apareceria nele: nao recolhe.
             $fora=if($direita){[Drawing.Point]::new(($wa.Right+20),$cy)}else{[Drawing.Point]::new(($wa.Left-20),$cy)}
             foreach($sc in [Windows.Forms.Screen]::AllScreens){ if($sc.Bounds.Contains($fora)){ return } }
         }
-        $script:gemBolaRecolhida=$recolher
+        $script:gemBolaRecolhida=$recolher; $script:gemBolaDireita=$direita
+        $b.Invalidate()
         if($b.Left -ne $x){ $b.Location=[Drawing.Point]::new($x,$base.Y) }
     }catch{ Write-GemErro 'recolher' $_ }
 }
@@ -32182,10 +32300,10 @@ function Show-GemHistorico {
 
 # ---------- bolinha ----------
 function New-GemBolinha {
-    $tam=58
+    $tam=$script:gemTam
     $b=New-Object Windows.Forms.Form
     $b.FormBorderStyle='None'; $b.StartPosition='Manual'; $b.ShowInTaskbar=$false
-    $b.Size=[Drawing.Size]::new($tam,$tam); $b.BackColor=[Drawing.Color]::FromArgb(236,240,246)
+    $b.Size=[Drawing.Size]::new($tam,$tam); $b.BackColor=[Drawing.Color]::White
     $b.Text='ChatGPT'; $b.Cursor='Hand'
     try{ $b.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($b,$true,$null) }catch{}
     $gp=New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0,0,$tam,$tam)
@@ -32195,23 +32313,8 @@ function New-GemBolinha {
     $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Hover=$false}
     $b.add_Paint({param($s,$pe)
         try{
-            $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $w=$s.Width
-            # anel de vidro
-            $anel=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(250,252,255)); try{ $g.FillEllipse($anel,0,0,$w,$w) }finally{ $anel.Dispose() }
-            # miolo grafite com balaozinho de conversa branco
-            $m=7; $r=[Drawing.Rectangle]::new($m,$m,($w-2*$m),($w-2*$m))
-            $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(52,52,56),[Drawing.Color]::FromArgb(14,14,16),60.0)
-            try{ $g.FillEllipse($lg,$r) }finally{ $lg.Dispose() }
-            $bx=[single]($w/2-11); $by=[single]($w/2-9)
-            $bal=New-Object Drawing.Drawing2D.GraphicsPath
-            $bal.AddArc($bx,$by,8,8,180,90); $bal.AddArc(($bx+14),$by,8,8,270,90); $bal.AddArc(($bx+14),($by+8),8,8,0,90)
-            $bal.AddLine(($bx+9),($by+16),($bx+4),($by+20)); $bal.AddLine(($bx+4),($by+20),($bx+5),($by+16))
-            $bal.AddArc($bx,($by+8),8,8,90,90); $bal.CloseFigure()
-            $wb=New-Object Drawing.SolidBrush([Drawing.Color]::White); try{ $g.FillPath($wb,$bal) }finally{ $wb.Dispose(); $bal.Dispose() }
-            $vb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(16,163,127))
-            try{ foreach($k in 0..2){ $g.FillEllipse($vb,($bx+5+$k*5),($by+6),3.4,3.4) } }finally{ $vb.Dispose() }
-            # borda suave
-            $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(36,51,66,90),1.2); try{ $g.DrawEllipse($pn,0.8,0.8,($w-2.6),($w-2.6)) }finally{ $pn.Dispose() }
+            $vis=if($script:gemBolaRecolhida){$script:gemVisivel}else{0}
+            [PainelRoboDesenho]::Pintar($pe.Graphics,$s.Width,$vis,[bool]$script:gemBolaDireita)
         }catch{}
     })
     $b.add_MouseEnter({param($s,$ev) try{ $script:gemFade.Stop(); $s.Opacity=1.0; if($script:gemBolaRecolhida -and !$s.Tag.Down){ Set-GemBolaRecolhida $false } }catch{} })
@@ -32242,7 +32345,7 @@ function New-GemBolinha {
 function Set-GemBolinhaNaBorda {
     try{
         $b=$script:gemBola
-        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+29),($b.Top+29)))
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
         $y=[Math]::Max($wa.Top+4,[Math]::Min($b.Top,$wa.Bottom-$b.Height-4))
         $meio=$b.Left+$b.Width/2
         $x=if($meio -lt ($wa.Left+$wa.Width/2)){ $wa.Left+4 }else{ $wa.Right-$b.Width-4 }
@@ -32367,7 +32470,7 @@ function New-GemWebView([string]$tipo){
         if([string]$s.Tag -eq 'chat'){
             try{
                 if(!$script:gemHistJs){ $script:gemHistJs=[IO.File]::ReadAllText((Get-PainelArquivo 'chatgpt-historico.js'),[Text.Encoding]::UTF8) }
-                [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreated($script:gemHistJs)
+                [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:gemHistJs)
                 [void]$s.CoreWebView2.ExecuteScriptAsync($script:gemHistJs)
                 $s.CoreWebView2.add_WebMessageReceived({param($core,$ev) Invoke-GemMensagem $core $ev })
             }catch{ Write-GemErro 'historico-ligar' $_ }
@@ -32434,9 +32537,9 @@ function Switch-GemAba([string]$qual){
 function Set-GemPosChat {
     try{
         $f=$script:gemChat.Form; $b=$script:gemBola
-        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+29),($b.Top+29)))
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
         $w=[Math]::Min($f.Width,$wa.Width-20); $h=[Math]::Min($f.Height,$wa.Height-20)
-        $x=if(($b.Left+29) -gt ($wa.Left+$wa.Width/2)){ $b.Left-$w-10 }else{ $b.Right+10 }
+        $x=if(($b.Left+$script:gemMeio) -gt ($wa.Left+$wa.Width/2)){ $b.Left-$w-10 }else{ $b.Right+10 }
         $y=$b.Bottom-$h
         $x=[Math]::Max($wa.Left+6,[Math]::Min($x,$wa.Right-$w-6))
         $y=[Math]::Max($wa.Top+6,[Math]::Min($y,$wa.Bottom-$h-6))
@@ -32794,7 +32897,7 @@ function cssPill(){if(doc.getElementById('painelPreverCss'))return;var s=doc.cre
  doc.head.appendChild(s);}
 function rotuloDia(dia){var d=deBr(dia);return d?SEM3[d.getDay()]+' '+dia.slice(0,5):dia;}
 function textoPill(p,r){var a=['📅 '+(p.nomes[0]?primeiroNome(p.nomes[0])+' · ':'')+(p.dia?rotuloDia(p.dia):'hoje')+(p.hora?' · '+p.hora:'')];
-  var tag='';if(r==='lendo')tag='<i class="sp">lendo…</i>';else if(r&&r.ok){var pd=r.profs.find(function(x){return x.key===r.entendi.pedida;}),liv=r.profs.filter(function(x){return x.status==='livre'&&x.setor===r.entendi.setor&&x.key!==r.entendi.pedida;}).length;
+  var tag='';if(r==='lendo')tag='<i class="sp">lendo…</i>';else if(r&&r.ok){var pd=r.profs.find(function(x){return x.key===r.entendi.pedida;}),liv=r.profs.filter(function(x){return x.status==='livre'&&setorCasa(r.entendi.setor,x.setor)&&x.key!==r.entendi.pedida;}).length;
     if(pd&&p.hora)tag='<i class="'+(pd.status==='livre'?'ok':'no')+'">'+(pd.status==='livre'?'livre':pd.status==='ocupada'?'ocupada':pd.status==='fora'?'fora do horário':'conferir')+'</i>';
     if(p.hora&&r.entendi.setor)tag+=' · '+liv+' livre'+(liv===1?'':'s');}
   return esc(a[0])+(tag?' '+tag:'');}
@@ -32823,14 +32926,16 @@ function abrir(texto,p,extra){
     painel={host:host,sh:sh,cx:cx};cx.addEventListener('click',onClick);cx.addEventListener('input',onInput);cx.addEventListener('change',onInput);arrastavel(cx);
     sh.addEventListener('keydown',function(e){if(e.key==='Escape'){if(e.__painelPv)return;e.__painelPv=1;e.preventDefault();e.stopPropagation();if(est&&est.agendando){est.agendando='';est.agHora='';return desenhar();}if(est&&est.pop){est.pop=null;est.cancelando='';return desenhar();}fechar();return;}
       if((e.key==='ArrowDown'||e.key==='ArrowUp')&&est&&est.__ordem&&est.__ordem.length&&!/^(INPUT|SELECT|TEXTAREA)$/.test((e.composedPath()[0]||{}).tagName||'')){e.preventDefault();var o=est.__ordem,i=o.indexOf(est.selAtual);i=Math.max(0,Math.min(o.length-1,i+(e.key==='ArrowDown'?1:-1)));est.selK=o[i];est.agendando='';desenhar();var on=painel&&painel.sh.querySelector('.pf.on');if(on){on.focus();on.scrollIntoView({block:'nearest'});}}});}
-  est={texto:texto,semanaDiferente:p.semanaDiferente||'',dia:p.dia||ddmmaaaa(hojeMeio()),hora:p.hora||'',nomes:p.nomes||[],profId:extra.profId||'',modo:'escolhidas',extras:extrasSalvos(),abertos:{},dd:false,busca:'',res:null,tel:telefone(),editar:false};
-  carregar();
+  est={texto:texto,semanaDiferente:p.semanaDiferente||'',dia:p.dia||ddmmaaaa(hojeMeio()),hora:p.hora||'',nomes:p.nomes||[],profId:extra.profId||'',modo:'escolhidas',extras:extrasSalvos(),abertos:{},dd:false,busca:'',res:null,tel:telefone(),editar:false,vista:vistaSalva(),sem:{},semOff:0,selCel:null};est.pedDia=est.dia;est.pedHora=est.hora;
+  (function(){var pd=deBr(est.dia),h=hojeMeio();if(pd){var dif=Math.round((pd-h)/86400000);if(dif>=6)est.semOff=7;}})();
+  if(est.hora&&deBr(est.dia))est.selCel={d:est.dia,m:min(est.hora)};
+  if(est.vista==='semana'){carregarSemana();desenhar();}else carregar();
 }
 function carregar(){if(!est)return;var meu=est,tok=meu.__tok=(meu.__tok||0)+1;carregando=true;meu.res=null;desenhar();
   pedir({texto:meu.texto,dia:meu.dia,hora:meu.hora,nomes:meu.nomes,profId:meu.profId},function(r){carregando=false;if(est!==meu||tok!==meu.__tok)return;if(r&&r.atrasou&&meu.res)return;meu.res=r;if(r&&r.ok&&!r.entendi.pedida&&!meu.modoFixo){meu.modo=r.entendi.hora?'livres':'setor';}if(r&&r.ok)r.profs.sort(function(a,b){return a.setor.localeCompare(b.setor)||a.name.localeCompare(b.name);});if(r&&r.ok&&!meu.abertos.__ini&&r.entendi.pedida){meu.abertos[r.entendi.pedida]=true;}meu.abertos.__ini=1;desenhar();});}
 function visiveis(r){
-  var e=r.entendi,setor=est.setorSel!=null?est.setorSel:e.setor,todos=r.profs,ped=todos.find(function(x){return x.key===e.pedida;});
-  var doSetor=todos.filter(function(x){return !setor||x.setor===setor;});
+  var e=r.entendi,setor=est.setorSel!=null?est.setorSel:e.setor,todos=r.profs.filter(function(x){return !oculta(x)||x.key===e.pedida;}),ped=todos.find(function(x){return x.key===e.pedida;});
+  var doSetor=todos.filter(function(x){return setorCasa(setor,x.setor);});if(!doSetor.length)doSetor=todos;
   var livres=doSetor.filter(function(x){return x.key!==e.pedida&&(x.status==='livre');});
   var lista=[];
   var bq=norm(est.buscaProf||'').trim();if(bq){todos.forEach(function(x){if(norm(x.name).indexOf(bq)>=0)lista.push(x);});return {lista:lista.slice(0,40),ped:ped,livres:livres};}
@@ -32936,7 +33041,22 @@ function css(){return ':host{all:initial}*{box-sizing:border-box;font-family:Seg
  '.gb{left:6px;right:6px;border-radius:9px;padding:5px 9px;font-size:13.5px;border-left-width:5px}.gb b{font-size:14px}.gb span{font-size:12.5px}.gb i{width:17px;height:17px;font-size:11px;top:5px;right:6px}'+
  '.gf{left:6px;right:6px;border-width:2px;border-radius:9px;font-size:14.5px}.gf small{font-size:12px}'+
  '.gn{left:70px;border-top-width:3px}.gn span{font-size:12px;top:-11px;padding:1px 9px;border-radius:7px}'+
- '.pop{width:270px;font-size:13.5px;padding:11px 13px}.resp p{font-size:14px}';}
+ '.pop{width:270px;font-size:13.5px;padding:11px 13px}.resp p{font-size:14px}'+
+ '.wk{flex:1;display:flex;min-height:0;border-top:1px solid #dce4ed}.wm{flex:1;overflow:auto;padding:0 14px 10px}'+
+ '.wtb{border-collapse:separate;border-spacing:5px;width:100%}.wav{margin:8px 14px 0;padding:8px 12px;border-radius:8px;background:#fbf1dc;color:#6b4f12;font-size:13px;border:1px solid #ecd49a}.sel.on{border-color:#315d88;background:#eaf0f6;font-weight:700}.wtb th{position:sticky;top:0;background:#fff;z-index:2;padding:8px 0 4px;box-shadow:0 -6px 0 #fff}'+
+ '.wh{border:0;background:#eaf0f6;border-radius:10px;width:100%;padding:5px 4px;font-weight:700;font-size:14.5px;color:#172b46;cursor:pointer;line-height:1.15}.wh small{display:block;font-weight:500;font-size:11.5px;color:#78879a}.wh:hover{background:#dce4ed}.wh.wp{box-shadow:inset 0 0 0 2px #d95c64}'+
+ '.wt{font-size:13px;font-weight:700;color:#78879a;text-align:right;padding-right:6px;width:52px;white-space:nowrap}'+
+ '.wc{display:block;width:100%;border:0;border-radius:8px;height:34px;font-weight:700;font-size:13.5px;cursor:pointer;position:relative;font-family:inherit}'+
+ '.wc.c0{background:#f6e3e4;color:#b14a51}.wc.c1{background:#e4f2ee;color:#2b6f60}.wc.c2{background:#bfe5da;color:#1e5f51}.wc.c3{background:#7fcab6;color:#fff}.wc.c4{background:#2b9b83;color:#fff}'+
+ '.wc:hover{filter:brightness(.95)}.wc.sel{outline:3px solid #172b46;outline-offset:-1px}.wc.wpas{background:repeating-linear-gradient(135deg,#f3f5f8 0 5px,#e8edf2 5px 9px);color:#9aa6b4;cursor:default}'+
+ '.wc.wl{background:#f3f6f9;color:#9aa6b4;display:grid;place-items:center;cursor:default}.wc.we{background:#fff4e0;color:#9a6b12;display:grid;place-items:center}'+
+ '.wc.wped{box-shadow:inset 0 0 0 3px #d95c64}.wc i{position:absolute;top:-7px;right:4px;background:#d95c64;color:#fff;font-style:normal;font-size:9.5px;border-radius:99px;padding:0 6px;line-height:14px}'+
+ '.ws{width:320px;flex:none;border-left:1px solid #dce4ed;background:#f7fafc;padding:14px;overflow:auto}.ws h3{margin:2px 0 2px;font-size:17px;color:#172b46}.ws small{color:#78879a;font-size:12.5px}'+
+ '.wp2{display:flex;gap:9px;align-items:center;background:#fff;border:1.5px solid #dce4ed;border-radius:12px;padding:8px 9px;margin-top:8px}.wp2>div{flex:1;min-width:0}.wp2 b{display:block;font-size:14.5px}.wp2 small{display:block}'+
+ '.wo{border:0;background:none;cursor:pointer;font-size:14px;opacity:.55;padding:2px}.wo:hover{opacity:1}'+
+ '.wdica{margin-top:14px;padding:10px;border-radius:10px;background:#fff7e6;color:#7a5a12;font-size:13px}'+
+ '.wa{font-size:12.5px;font-weight:700;color:#1e6f5e;background:#e6f5f1;border-radius:99px;padding:5px 11px;white-space:nowrap}'+
+ '.lg i.wc{display:inline-block;width:22px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:5px}';}
 var CORES=['#a4436b','#5b8fd6','#d68a3c','#3fa37a','#8a63c9','#c9576b','#2f8fa3','#b7863a','#6d7fb8','#4f9a5a'];
 function cor(n){var h=0;n=String(n||'');for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return CORES[h%CORES.length];}
 function iniciais(n){var c=curto(n).split(' ');return ((c[0]||'').charAt(0)+(c[1]||'').charAt(0)).toUpperCase()||'?';}
@@ -32986,11 +33106,11 @@ function detalhe(x,r,e){var hm=min(e.hora),bs=blocos(x,r),h='',pos=false;
   h+='<div style="margin-top:8px"><button class="b" type="button" data-a="ir" data-k="'+esc(x.key)+'">Abrir a agenda dela na Zelo'+(x.perto[0]?' · '+esc(e.hora&&x.status==='livre'?e.hora:x.perto[0]):'')+'</button></div>';
   return h;}
 function desenhar0(){
-  if(!painel||!est)return;var r=est.res,cx=painel.cx;
+  if(!painel||!est)return;if(est.vista==='semana')return desenharSemana();var r=est.res,cx=painel.cx;
   var e0=r&&r.ok?r.entendi:{},dd=deBr(est.dia)||hojeMeio();
   var chips=(e0.pedidaNome?'<span class="c">'+esc(curto(e0.pedidaNome))+'</span>':est.nomes[0]?'<span class="w" title="Não achei essa profissional na agenda deste dia">“'+esc(e0.naoAchou||est.nomes[0])+'”'+(r&&r.ok?' não está na agenda':'')+'</span>':'')+
     (e0.servico?'<span class="c">'+esc(e0.servico)+(e0.dur?' · '+e0.dur+' min':'')+'</span>':'')+'<span class="c">'+esc(SEM3[dd.getDay()]+' '+est.dia.slice(0,5))+(est.hora?' · '+est.hora:'')+'</span>'+
-    (est.semanaDiferente&&deBr(est.dia)?'<span class="w" title="Confira com a cliente">ela disse '+esc(est.semanaDiferente)+', mas '+esc(est.dia.slice(0,5))+' é '+esc(SEM[dd.getDay()])+'</span>':'');
+    (est.semanaDiferente&&deBr(est.dia)&&(!est.pedDia||est.dia===est.pedDia)?'<span class="w" title="Confira com a cliente">ela disse '+esc(est.semanaDiferente)+', mas '+esc(est.dia.slice(0,5))+' é '+esc(SEM[dd.getDay()])+'</span>':'');
   var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><div class="ped">'+(est.texto?'Pedido da cliente:':'Agenda:')+' '+chips+'<button class="ed0" type="button" data-a="editar">corrigir ✎</button></div><button class="x" type="button" data-a="tela" title="Alternar entre tela cheia e janela">⤢ '+(painel.cx.classList.contains('full')?'Janela':'Tela cheia')+'</button><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div>'+
     '<div class="ed'+(est.editar?' on':'')+'">Dia <input data-i="dia" value="'+esc(est.dia)+'" placeholder="dd/mm/aaaa"> Hora <input data-i="hora" value="'+esc(est.hora)+'" placeholder="hh:mm" style="width:64px"> Profissional <input data-i="nome" value="'+esc(e0.pedidaNome?primeiroNome(e0.pedidaNome):(est.nomes[0]||''))+'" style="width:120px"><button class="ok2" type="button" data-a="aplicar">Ver</button></div></div>';
   var h0=hojeMeio(),dias='<button class="d nv" type="button" data-a="dia" data-d="-1" title="Dia anterior">‹</button>';
@@ -33001,19 +33121,19 @@ function desenhar0(){
   if(!r){cx.innerHTML=hd+dias+'<div class="msg"><span class="spin"></span>Lendo a agenda da Zelo…<span data-espera></span></div>';var meu=est;setTimeout(function(){if(est===meu&&!meu.res&&painel){var x=painel.sh.querySelector('[data-espera]');if(x)x.textContent=' a Zelo está demorando; se ela estiver escondida, deixe a Zelo aparecer na tela.';}},5000);return;}
   if(!r.ok){cx.innerHTML=hd+dias+'<div class="msg">'+(r.atrasou?'<span class="spin"></span>':'')+esc(r.erro||'Não consegui ler a agenda.')+'<br><br><button class="b p" type="button" data-a="tentar">Tentar de novo</button></div>';return;}
   var e=r.entendi,v=visiveis(r),hm=min(e.hora);
-  var setores={};r.profs.forEach(function(x){setores[x.setor]=(setores[x.setor]||0)+1;});var setAtual=est.setorSel!=null?est.setorSel:e.setor;
+  var setores={};r.profs.forEach(function(x){setores[x.setor]=(setores[x.setor]||0)+1;});var setAtual=est.setorSel!=null?est.setorSel:e.setor;if(setAtual){var setOp=setorOpcao(setAtual,Object.keys(setores));setAtual=setOp==null?'':setOp;}
   var selSetor='<select data-i="setor" class="sel" title="Setor"><option value=""'+(!setAtual?' selected':'')+'>Todos os setores</option>'+Object.keys(setores).sort().map(function(k){return '<option value="'+esc(k)+'"'+(k===setAtual?' selected':'')+'>'+esc(k)+' ('+setores[k]+')</option>';}).join('')+'</select>';
   var ddHtml='';if(est.dd){var q=norm(est.busca);ddHtml='<div class="dd"><input type="search" data-i="busca" placeholder="🔎 marcar agendas para comparar…" value="'+esc(est.busca)+'">'+
     r.profs.filter(function(x){return !q||norm(x.name).indexOf(q)>=0||norm(x.setor).indexOf(q)>=0;}).slice(0,60).map(function(x){var on=est.extras.indexOf(x.key)>=0||x.key===e.pedida;var s=stTxt(x);
       return '<label><span><input type="checkbox" data-k="'+esc(x.key)+'" '+(on?'checked':'')+(x.key===e.pedida?' disabled':'')+'> '+esc(curto(x.name))+'</span><small>'+esc(x.setor)+(e.hora?' · '+s[0]:'')+'</small></label>';}).join('')+'</div>';}
-  var bar='<div class="bar"><input class="s" data-i="buscaProf" placeholder="🔎 Buscar profissional pelo nome…" value="'+esc(est.buscaProf||'')+'">'+selSetor+
+  var bar='<div class="bar"><div class="seg"><button type="button" data-a="vista" data-v="semana">🗓 Semana</button><button type="button" class="on">📋 Dia</button></div><input class="s" data-i="buscaProf" placeholder="🔎 Buscar profissional pelo nome…" value="'+esc(est.buscaProf||'')+'">'+selSetor+
     (function(){var o='<option value="">⏰ Qualquer hora</option>',tem=false;for(var m=7*60;m<=21*60+30;m+=30){var hh=hhmm(m);if(hh===est.hora)tem=true;o+='<option value="'+hh+'"'+(hh===est.hora?' selected':'')+'>⏰ Livres às '+hh+'</option>';}if(est.hora&&!tem)o='<option value="'+esc(est.hora)+'" selected>⏰ Livres às '+esc(est.hora)+'</option>'+o;return '<select data-i="horaSel" class="hr" title="Quem está livre neste horário">'+o+'</select>';})()+
     '<div class="seg">'+[['livres',e.hora?'Quem está livre':'Com vaga'],['escolhidas','Escolhidas'],['setor','Todas']].map(function(m){return '<button type="button" data-a="modo" data-m="'+m[0]+'" class="'+(est.modo===m[0]&&!est.buscaProf?'on':'')+'">'+esc(m[1])+'</button>';}).join('')+'</div>'+
     '<button class="add" type="button" data-a="dd" title="Escolher agendas para comparar">＋ Agenda</button>'+ddHtml+'</div>';
   var lista=v.lista;if(est.modo==='livres'&&!e.hora&&!est.buscaProf)lista=lista.filter(function(x){return x.key===e.pedida||x.perto.length||x.livres&&x.livres.length;});
   est.__ordem=[];
   if(est.soLivres==null){try{est.soLivres=localStorage.getItem('painelPreverSoLivres')!=='0';}catch(_){est.soLivres=true;}}
-  var setTodos=r.profs.filter(function(x){return !setAtual||x.setor===setAtual||x.key===e.pedida;});
+  var setTodos=r.profs.filter(function(x){return (setorCasa(setAtual,x.setor)||x.key===e.pedida)&&(!oculta(x)||x.key===e.pedida);});
   if(Number.isFinite(hm)&&!est.buscaProf){if(est.soLivres)lista=lista.filter(function(x){return x.key===e.pedida||x.status==='livre'||x.status==='vazia';});else if(est.modo==='livres'){lista=lista.slice();setTodos.forEach(function(x){if(lista.indexOf(x)<0)lista.push(x);});}}
   var PH=64,abre=min(r.abre),fecha=min(r.fecha),altura=Math.round((fecha-abre)/30*PH),Y=function(m){return Math.round((m-abre)/30*PH);};
   var horas='';for(var t=abre;t<fecha;t+=30)horas+='<div class="hh'+(t%60?'':' cheia')+'" style="height:'+PH+'px"><span>'+hhmm(t)+'</span></div>';
@@ -33072,6 +33192,101 @@ function resumoTopo(lista,e,todos){var dd=deBr(est.dia)||hojeMeio(),dtx=(ehHoje(
   return '<div class="rs">'+h+'</div>';}
 function r0(){return est&&est.res&&est.res.ok?est.res:{profs:[],abre:'08:00',fecha:'21:00'};}
 var SEMANA_LONGA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+
+/* ================= 22/12: MAPA DA SEMANA (tela principal da Agenda rapida) =================
+   Dias x horarios com quantas profissionais ATIVAS estao livres; clique num quadrinho mostra quem, com Agendar. */
+var OCULTAS_KEY='painelPreverOcultas';
+function nomeChave(n){return norm(String(n||'').replace(/\s*\([^)]*\)\s*$/,'')).replace(/\s+/g,' ').trim();}
+function ocultasLer(){try{return JSON.parse(root.localStorage.getItem(OCULTAS_KEY)||'[]')||[];}catch(_){return [];}}
+function ocultasSalvar(l){try{root.localStorage.setItem(OCULTAS_KEY,JSON.stringify(l.slice(0,80)));}catch(_){}}
+function oculta(x){return ocultasLer().indexOf(nomeChave(x.name))>=0;}
+/* 22/12 (2): setor do servico (catalogo, ex. "Pedicure") nem sempre e o mesmo texto do setor da profissional
+   (ex. "Manicure e Pedicure"): compara sem acento e por "contem"; se ninguem casar, mostra todos e avisa. */
+function setorNorm(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function setorCasa(st,v){if(!st)return true;var a=setorNorm(st),b=setorNorm(v);return !!a&&!!b&&(a===b||b.indexOf(a)>=0||a.indexOf(b)>=0);}
+function setorOpcao(st,lista){if(!st)return '';if(lista.indexOf(st)>=0)return st;for(var i=0;i<lista.length;i++)if(setorCasa(st,lista[i]))return lista[i];return null;}
+function vistaSalva(){try{return root.localStorage.getItem('painelPreverVista')||'semana';}catch(_){return 'semana';}}
+function semDias(){var h=hojeMeio(),out=[];for(var i=0;out.length<6&&i<14;i++){var d=new Date(h);d.setDate(d.getDate()+est.semOff+i);if(d.getDay()===0)continue;out.push(ddmmaaaa(d));}return out;}
+function carregarSemana(forcar){if(!est)return;var meu=est,tok=meu.__semTok=(meu.__semTok||0)+1,dias=semDias(),i=0;meu.sem=meu.sem||{};
+  if(forcar)dias.forEach(function(d){delete meu.sem[d];});
+  function prox(){if(est!==meu||tok!==meu.__semTok)return;while(i<dias.length&&meu.sem[dias[i]]&&meu.sem[dias[i]].ok)i++;if(i>=dias.length){meu.semLendo='';desenhar();return;}
+    var dia=dias[i++],foi=false;meu.semLendo=dia;desenhar();
+    pedir({texto:meu.texto,dia:dia,hora:'',nomes:meu.nomes,origem:'semana'},function(r){if(est!==meu)return;
+      if(r&&r.ok){r.profs.sort(function(a,b){return a.setor.localeCompare(b.setor)||a.name.localeCompare(b.name);});meu.sem[dia]=r;if(meu.setorSem==null&&r.entendi)meu.setorSem=r.entendi.setor||'';if(!meu.durPed&&r.entendi&&r.entendi.dur)meu.durPed=r.entendi.dur;if(!meu.servPed&&r.entendi&&r.entendi.servico)meu.servPed=r.entendi.servico;}
+      else if(!(meu.sem[dia]&&meu.sem[dia].ok)&&!(r&&r.atrasou))meu.sem[dia]={ok:false,erro:r&&r.erro||'erro'};
+      desenhar();if(!foi){foi=true;prox();}});}
+  prox();}
+function semSetor(){if(est.setorSel!=null)return est.setorSel;var st=est.setorSem||'';if(!st)return '';var lista={},lido=false;Object.keys(est.sem||{}).forEach(function(d){var r=est.sem[d];if(r&&r.ok){lido=true;r.profs.forEach(function(x){lista[x.setor]=1;});}});
+  if(!lido)return st;var op=setorOpcao(st,Object.keys(lista));est.semSetorAviso=op==null?st:'';return op==null?'':op;}
+function semNomes(r){var st=semSetor();return (r&&r.ok?r.profs:[]).filter(function(x){return setorCasa(st,x.setor)&&!oculta(x);});}
+function semProfs(r){var pf=est.semProf||'';return semNomes(r).filter(function(x){return !pf||nomeChave(x.name)===pf;});}
+function semDur(x){return +est.durSel||x.dur||30;}
+function semLivre(x,r,dia,m){var d=semDur(x),abre=min(r.abre),fecha=min(r.fecha);if(x.erro)return false;if(m<abre||m+d>fecha)return false;if(ehHoje(dia)&&m<agoraMin())return false;
+  return !(x.busy||[]).some(function(b){return b[0]<m+d&&b[1]>m;});}
+function semJanela(x,r,m){var a=min(r.abre),z=min(r.fecha);(x.busy||[]).forEach(function(b){if(b[1]<=m&&b[1]>a)a=b[1];if(b[0]>=m&&b[0]<z)z=b[0];});return [Math.max(a,m),z];}
+function semRef(){var dias=semDias();for(var i=0;i<dias.length;i++){var r=est.sem&&est.sem[dias[i]];if(r&&r.ok)return r;}return null;}
+function desenharSemana(){var cx=painel.cx,dias=semDias(),ref=semRef(),abre=min(ref?ref.abre:'08:00'),fecha=min(ref?ref.fecha:'21:00');
+  var chips=(est.servPed?'<span class="c">'+esc(est.servPed)+(est.durPed?' · '+est.durPed+' min':'')+'</span>':'')+(est.pedHora||est.texto?'<span class="c">'+esc(rotuloDia(est.pedDia))+(est.pedHora?' · '+est.pedHora:'')+'</span>':'');
+  var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><div class="ped">'+(est.texto?'Pedido da cliente: '+chips:'Mapa da semana')+'</div><button class="x" type="button" data-a="tela" title="Alternar entre tela cheia e janela">⤢ '+(cx.classList.contains('full')?'Janela':'Tela cheia')+'</button><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div></div>';
+  var setores={},nomesAtivas={};dias.forEach(function(d){var r=est.sem&&est.sem[d];if(r&&r.ok)r.profs.forEach(function(x){setores[x.setor]=1;if(setorCasa(semSetor(),x.setor)&&!oculta(x))nomesAtivas[nomeChave(x.name)]=x.name;});});
+  var st=semSetor(),selSetor='<select data-i="setor" class="sel" title="Setor"><option value=""'+(!st?' selected':'')+'>Todos os setores</option>'+Object.keys(setores).sort().map(function(k){return '<option value="'+esc(k)+'"'+(k===st?' selected':'')+'>'+esc(k)+'</option>';}).join('')+'</select>';
+  var durs=[30,45,60,90,120,150,180],dOpt='<option value="">⏱ '+(est.durPed?'Do serviço ('+est.durPed+' min)':'Do setor')+'</option>'+durs.map(function(m){return '<option value="'+m+'"'+(+est.durSel===m?' selected':'')+'>⏱ '+m+' min</option>';}).join('');
+  var oc=ocultasLer(),nAt=Object.keys(nomesAtivas).length;if(est.semProf&&!nomesAtivas[est.semProf]&&nAt)est.semProf='';
+  var selProf='<select data-i="semProf" class="sel'+(est.semProf?' on':'')+'" title="Ver a semana de uma profissional só"><option value="">👤 Todas as profissionais</option>'+Object.keys(nomesAtivas).sort(function(a,b){return String(nomesAtivas[a]).localeCompare(String(nomesAtivas[b]));}).map(function(k){return '<option value="'+esc(k)+'"'+(k===est.semProf?' selected':'')+'>👤 '+esc(curto(nomesAtivas[k]))+'</option>';}).join('')+'</select>';
+  var bar='<div class="bar"><div class="seg"><button type="button" class="on">🗓 Semana</button><button type="button" data-a="vista" data-v="dia">📋 Dia</button></div>'+selSetor+selProf+'<select data-i="durSel" class="sel" title="Duração do serviço">'+dOpt+'</select>'+
+    '<div class="seg"><button type="button" data-a="semOff" data-v="0" class="'+(est.semOff===0?'on':'')+'">Esta semana</button><button type="button" data-a="semOff" data-v="7" class="'+(est.semOff===7?'on':'')+'">Próxima semana</button></div>'+
+    '<span class="wa" title="Só profissionais ativas no cadastro da Zelo'+(oc.length?' e não ocultadas':'')+'">✓ '+nAt+' profissionais ativas</span>'+(oc.length?'<button class="add" type="button" data-a="verOc">🙈 Ocultas ('+oc.length+')</button>':'')+
+    '<button class="b p" type="button" data-a="copiarSem" style="margin-left:auto">📋 Copiar livres da semana</button><button class="b" type="button" data-a="semAtualizar" title="Ler a Zelo de novo">↻</button></div>';
+  var slots=[];for(var m=abre;m+30<=fecha;m+=30)slots.push(m);
+  var tot={},pedK=est.pedHora?est.pedDia+'|'+min(est.pedHora):'';
+  var th='<tr><th></th>'+dias.map(function(d){var dd=deBr(d);return '<th><button type="button" class="wh'+(d===est.pedDia&&est.texto?' wp':'')+'" data-a="diaCab" data-d="'+d+'" title="Ver a agenda deste dia">'+(ehHoje(d)?'Hoje':SEM3[dd.getDay()])+'<small>'+d.slice(0,5)+'</small></button></th>';}).join('')+'</tr>';
+  var rows=slots.map(function(m){return '<tr><td class="wt">'+hhmm(m)+'</td>'+dias.map(function(d){var r=est.sem&&est.sem[d];
+      if(!r)return '<td><div class="wc '+(est.semLendo?'wl':'we')+'" title="'+(est.semLendo?'Lendo a Zelo…':'A Zelo não respondeu a tempo. Clique ↻ para ler de novo.')+'">'+(est.semLendo===d?'<span class="spin"></span>':est.semLendo?'·':'?')+'</div></td>';
+      if(r.ok&&!semProfs(r).length)return '<td><div class="wc we" title="Nenhuma profissional lida para este filtro: não quer dizer que não há vaga">?</div></td>';if(!r.ok)return '<td><div class="wc we" title="'+esc(r.erro||'')+'">!</div></td>';
+      var n=semProfs(r).filter(function(x){return semLivre(x,r,d,m);}).length,umaSo=!!est.semProf;tot[d]=(tot[d]||0)+n;var k=d+'|'+m,sel=est.selCel&&est.selCel.d===d&&est.selCel.m===m,passou=ehHoje(d)&&m+30<=agoraMin();
+      return '<td><button type="button" class="wc c'+Math.min(4,n)+(passou?' wpas':'')+(sel?' sel':'')+(k===pedK?' wped':'')+'" data-a="cel" data-d="'+d+'" data-m="'+m+'">'+(passou?'':umaSo?(n?'livre':'—'):n?n+' livre'+(n>1?'s':''):'—')+(k===pedK?'<i>pedido</i>':'')+'</button></td>';}).join('')+'</tr>';}).join('');
+  // lado: quem esta livre no quadrinho escolhido
+  var lado='';
+  if(est.verOc&&oc.length){lado='<h3>🙈 Ocultas por você</h3><small>Não aparecem no mapa nem na agenda do dia.</small>'+oc.map(function(n){return '<div class="wp2"><div><b>'+esc(curto(n))+'</b></div><button class="b" type="button" data-a="reexibir" data-n="'+esc(n)+'">Mostrar de novo</button></div>';}).join('')+'<button class="b" type="button" data-a="verOc" style="margin-top:10px">Voltar</button>';}
+  else if(est.selCel&&est.sem[est.selCel.d]&&est.sem[est.selCel.d].ok){var c=est.selCel,r=est.sem[c.d],ps=semProfs(r),liv=ps.filter(function(x){return semLivre(x,r,c.d,c.m);}),dd=deBr(c.d);
+    lado='<small>Você clicou em</small><h3>'+esc((ehHoje(c.d)?'Hoje, ':'')+SEMANA_LONGA[dd.getDay()]+' '+c.d.slice(0,5)+' às '+hhmm(c.m))+'</h3><small>'+liv.length+' de '+ps.length+' profissionais livres'+(est.durSel||est.durPed?' para '+(est.durSel||est.durPed)+' min':'')+'</small>'+
+      (liv.length?liv.map(function(x){var j=semJanela(x,r,c.m);return '<div class="wp2">'+avatar(x)+'<div><b>'+esc(primeiroNome(x.name))+'</b><small>livre '+hhmm(j[0])+' – '+hhmm(j[1])+'</small></div><button class="b gg" type="button" data-a="agS" data-k="'+esc(x.key)+'" data-d="'+c.d+'" data-m="'+c.m+'">＋ Agendar</button><button class="wo" type="button" data-a="ocultar" data-n="'+esc(nomeChave(x.name))+'" title="Ocultar esta profissional (não está trabalhando)">🙈</button></div>';}).join(''):'<div class="vz">Ninguém livre neste horário.</div>')+
+      '<button class="b" type="button" data-a="verDia" style="margin-top:10px;width:100%">Ver a agenda deste dia ›</button>';}
+  else lado='<h3>Clique num quadrinho</h3><small>para ver quem está livre naquele dia e horário e agendar.</small>';
+  var melhor=null;dias.forEach(function(d){if(tot[d]!=null&&(!melhor||tot[d]>tot[melhor]))melhor=d;});
+  if(melhor&&tot[melhor]>0){var r2=est.sem[melhor],ps2=semProfs(r2),per={manhã:0,tarde:0,noite:0};slots.forEach(function(m){var n=ps2.filter(function(x){return semLivre(x,r2,melhor,m);}).length;per[m<720?'manhã':m<1080?'tarde':'noite']+=n;});var pm=Object.keys(per).sort(function(a,b){return per[b]-per[a];})[0];
+    lado+='<div class="wdica">💡 Melhor dia para encaixe: <b>'+esc(SEMANA_LONGA[deBr(melhor).getDay()]+' '+melhor.slice(0,5))+'</b> (mais vagas '+(pm==='manhã'?'de manhã':pm==='tarde'?'à tarde':'à noite')+').</div>';}
+  var lg='<div class="lg"><b>Quantas profissionais estão livres:</b><span class="lx"><i class="wc c0"></i>nenhuma</span><span class="lx"><i class="wc c1"></i>1</span><span class="lx"><i class="wc c2"></i>2</span><span class="lx"><i class="wc c3"></i>3</span><span class="lx"><i class="wc c4"></i>4 ou mais</span><span class="lx"><i class="wc we"></i>? não lido</span><span class="lx">· clique num quadrinho para ver quem</span>'+(est.semLendo?'<span class="nota" style="margin-left:auto">Lendo '+esc(rotuloDia(est.semLendo))+' na Zelo…</span>':'')+'</div>';
+  var okb=est.agendado?'<div class="okb">✓ '+esc(est.agendado.texto||'Pronto')+' <button class="b" type="button" data-a="ag-imagem">📷 Mandar imagem</button><button class="b" type="button" data-a="ag-copiar">Copiar confirmação</button><button class="b" type="button" data-a="ag-ok">OK</button></div>':'';
+  var modal='';if(est.agendando&&est.res&&est.res.ok){var r3=est.res,mx=r3.profs.find(function(y){return y.key===est.agendando;}),lv=mx?blocos(mx,r3).filter(function(o){return o.tipo==='livre';}):[],mo=lv.find(function(o){return o.ini===est.agIni;})||lv[0];
+    if(mx&&mo)modal='<div class="mdl"><div class="mdc">'+formAgendar(mx,Object.assign({},r3.entendi,{hora:est.agHora}),mo)+'</div></div>';else est.agendando='';}
+  var okDias=dias.filter(function(d){return est.sem&&est.sem[d]&&est.sem[d].ok;}),semNinguem=!est.semLendo&&dias.every(function(d){var r=est.sem&&est.sem[d];return !(r&&r.ok&&r.profs.length);}),
+    aviso=semNinguem?'⚠ Não consegui ler as profissionais na Zelo agora. <b>Isso não quer dizer que a agenda está cheia.</b> Clique ↻ ou veja na Zelo.':
+      (est.semSetorAviso&&est.setorSel==null&&okDias.length?'O setor “'+esc(est.semSetorAviso)+'” não bate com o setor das profissionais: mostrando todos os setores. Escolha o setor certo na caixa ao lado.':'');
+  var wm0=painel.sh.querySelector('.wm'),sT=wm0?wm0.scrollTop:null;
+  cx.innerHTML=hd+bar+(aviso?'<div class="wav">'+aviso+'</div>':'')+okb+'<div class="wk"><div class="wm"><table class="wtb">'+th+rows+'</table></div><div class="ws">'+lado+'</div></div>'+lg+modal+(est.toast?'<div class="toast'+(est.toast.erro?' e':'')+'">'+esc(est.toast.t)+'</div>':'');
+  var wm=painel.sh.querySelector('.wm');if(wm){if(sT!=null&&est.__semRolou)wm.scrollTop=sT;else if(ref){est.__semRolou=1;var alvo=est.pedHora?min(est.pedHora):(ehHoje(dias[0])?agoraMin():9*60);var lin=painel.sh.querySelectorAll('.wtb tr')[Math.max(1,Math.floor((alvo-abre)/30)-1)];if(lin)wm.scrollTop=Math.max(0,lin.offsetTop-50);}}
+  if(est.agendando){var fn=painel.sh.querySelector('[data-f=nome]');if(fn&&!est.__focoForm){est.__focoForm=1;fn.focus();}}
+}
+function semTexto(){var dias=semDias(),out=[];dias.forEach(function(d){var r=est.sem[d];if(!r||!r.ok)return;var hs=[],ab=min(r.abre),fe=min(r.fecha);for(var m=ab;m+30<=fe;m+=30){if(semProfs(r).some(function(x){return semLivre(x,r,d,m);}))hs.push(horaFala(hhmm(m)));}
+    if(hs.length){var dd=deBr(d);out.push('*'+SEMANA_LONGA[dd.getDay()].replace(/^./,function(c){return c.toUpperCase();})+' ('+d.slice(0,5)+'):* '+hs.join(', '));}});
+  return out.length?'Horários disponíveis'+(est.servPed?' para '+est.servPed:'')+':\n'+out.join('\n'):'';}
+function cliqueSemana(a,b,e){
+  if(a==='vista'){est.vista=b.dataset.v;try{root.localStorage.setItem('painelPreverVista',est.vista);}catch(_){}est.agendando='';
+    if(est.vista==='dia'){var r=est.sem&&est.sem[est.dia];if(r&&r.ok&&!est.hora){est.res=r;desenhar();}else carregar();}else{carregarSemana();desenhar();}return true;}
+  if(a==='semOff'){est.semOff=+b.dataset.v;est.selCel=null;est.__semRolou=0;carregarSemana();desenhar();return true;}
+  if(a==='semAtualizar'){carregarSemana(true);return true;}
+  if(a==='cel'){est.selCel={d:b.dataset.d,m:+b.dataset.m};est.verOc=false;desenhar();return true;}
+  if(a==='verOc'){est.verOc=!est.verOc;desenhar();return true;}
+  if(a==='ocultar'){var l=ocultasLer(),n=b.dataset.n;if(l.indexOf(n)<0)l.push(n);ocultasSalvar(l);toast('Ocultada. Para voltar: botão 🙈 Ocultas.');return true;}
+  if(a==='reexibir'){var l2=ocultasLer().filter(function(n){return n!==b.dataset.n;});ocultasSalvar(l2);if(!l2.length)est.verOc=false;desenhar();return true;}
+  if(a==='diaCab'||a==='verDia'){var d=a==='diaCab'?b.dataset.d:est.selCel.d;est.dia=d;if(a==='verDia')est.hora=hhmm(est.selCel.m);else if(!(est.texto&&d===est.dia))est.hora='';est.vista='dia';est.res=null;est.agendando='';carregar();return true;}
+  if(a==='agS'){var r4=est.sem[b.dataset.d];if(!r4||!r4.ok)return true;var x=r4.profs.find(function(y){return y.key===b.dataset.k;});if(!x)return true;var mm=+b.dataset.m;
+    var gv=blocos2(x,r4,b.dataset.d).find(function(o){return o.tipo==='livre'&&mm>=o.ini&&mm<min(o.ate);});
+    est.dia=b.dataset.d;est.res=r4;est.agendando=x.key;est.agIni=gv?gv.ini:null;var hs=gv?gv.hs.filter(function(h){return min(h)<=mm;}):[];est.agHora=gv&&gv.hs.indexOf(hhmm(mm))>=0?hhmm(mm):(hs[hs.length-1]||hhmm(mm));est.form={};est.__focoForm=0;desenhar();return true;}
+  if(a==='copiarSem'){var t=semTexto();if(!t)return toast('Ainda não há horários livres lidos.',true),true;try{root.navigator.clipboard.writeText(t);toast('Horários da semana copiados.');}catch(_){toast('Não consegui copiar.',true);}return true;}
+  return false;}
+function blocos2(x,r,dia){var d0=est.dia;est.dia=dia;try{return blocos(x,r);}finally{est.dia=d0;}}
 function popCliente(it,x,top){var ac=acoesPend[it.id]||{},conf=it.confirmado&&!ac.cancelado,can=!!ac.cancelado,acs='';
   if(it.id&&!ac.lendo&&!can){if(est.cancelando===it.id)acs='<div class="confm">Cancelar mesmo?</div><button class="b" type="button" data-a="canc-nao">Não</button><button class="b rr" type="button" data-a="canc-sim" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">Sim, cancelar</button>';
     else acs=(conf?'<button class="b" type="button" data-a="desconf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">↺ Tirar confirmação</button>':'<button class="b g" type="button" data-a="conf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">✓ Confirmar</button>')+
@@ -33099,6 +33314,8 @@ function avisoP(t){try{if(root.__painelHistorico&&root.__painelHistorico.aviso)r
 function onInput(e){var t=e.target;if(!est)return;
   if(t.dataset&&t.dataset.f){est.form=est.form||{};est.form[t.dataset.f]=t.value;return;}
   if(t.dataset&&t.dataset.i==='soLivres'){if(e.type!=='change')return;est.soLivres=t.checked;try{localStorage.setItem('painelPreverSoLivres',t.checked?'1':'0');}catch(_){}return desenhar();}
+  if(t.dataset&&t.dataset.i==='semProf'){if(e.type!=='change')return;est.semProf=t.value;return desenhar();}
+  if(t.dataset&&t.dataset.i==='durSel'){if(e.type!=='change')return;est.durSel=t.value;return desenhar();}
   if(t.dataset&&t.dataset.i==='horaSel'&&e.type==='change'){est.hora=t.value;est.modo='livres';est.modoFixo=true;est.agendando='';return carregar();}
   if(t.dataset&&t.dataset.i==='setor'&&e.type==='change'){est.setorSel=t.value;if(est.modo==='escolhidas'&&!(est.res&&est.res.entendi.pedida))est.modo='setor';desenhar();return;}
   if(t.dataset&&t.dataset.i==='busca'){est.busca=t.value;desenhar();return;}
@@ -33106,6 +33323,7 @@ function onInput(e){var t=e.target;if(!est)return;
   if(t.type==='checkbox'&&t.dataset.k){var k=t.dataset.k,i=est.extras.indexOf(k);if(t.checked&&i<0)est.extras.push(k);if(!t.checked&&i>=0)est.extras.splice(i,1);salvarExtras(est.extras);if(est.modo!=='escolhidas')est.modo='escolhidas';desenhar();}}
 function onClick(e){if(!e.isTrusted||!est)return;var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,r=est.res;
   if(a==='fechar')return fechar();
+  if(cliqueSemana(a,b,e))return;
   if(a==='tentar'||a==='atualizar'){return carregar();}
   if(a==='dia'){var d=deBr(est.dia)||hojeMeio();d.setDate(d.getDate()+(+b.dataset.d));est.dia=ddmmaaaa(d);return carregar();}
   if(a==='editar'){est.editar=!est.editar;return desenhar();}
@@ -33947,6 +34165,22 @@ function Show-DqMaisMenu {
     }
     $m.Show($script:dqMais,0,$script:dqMais.Height)
 }
+# 22/12: o Placar das agentes abre daqui (o botao flutuante da Huggy saiu da tela). So na Gestao.
+function Test-DqPlacar { return ((-not $script:painelAtendimento) -and ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s')) }
+function Open-DqPlacar {
+    try{
+        if(!(Test-DqPlacar)){ return }
+        # O Placar aparece em cima da Huggy: deixa a Huggy a vista antes.
+        if($script:homeOverlay -and $script:homeOverlay.Visible){ $script:homeOverlay.Visible=$false }
+        if($script:painelTabs -and $script:painelTabs.SelectedIndex -ne 0){ $script:painelTabs.SelectedIndex=0 }
+        if($script:modoSimples){ if($script:telaModo -ne 'huggy'){ Select-ModoSimplesAba 'huggy' } }
+        elseif($script:telaModo -eq 'zelo' -and (Get-Command Set-PainelTela -ErrorAction SilentlyContinue)){ Set-PainelTela 'dividida' }
+        if(!$script:wvHuggy -or !$script:wvHuggy.CoreWebView2){ [void][Windows.Forms.MessageBox]::Show('A Huggy ainda está abrindo. Tente de novo em alguns segundos.','Placar das agentes'); return }
+        [void]$script:wvHuggy.Focus()
+        [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.abrir();')
+        Update-Painel2Header
+    }catch{ Write-DestaqueErro 'placar' $_ }
+}
 # Menu de 3 tracos: o que saiu do cabecalho.
 function Show-DqMenu {
     $m=New-Object Windows.Forms.ContextMenuStrip
@@ -33961,6 +34195,7 @@ function Show-DqMenu {
         $i=$m.Items.Add('Quadro de desenho (Ctrl+Shift+D)'); $i.add_Click({ try{ Switch-Quadro }catch{ Write-DestaqueErro 'quadro' $_ } })
     }
     $i=$m.Items.Add($(if($script:acoesOcultas){'Mostrar as ações rápidas (Ctrl+Espaço)'}else{'Esconder as ações rápidas (Ctrl+Espaço)'})); $i.add_Click({ Switch-DqAcoes })
+    if(Test-DqPlacar){ $i=$m.Items.Add('Placar das agentes (Ctrl+Shift+P)'); $i.add_Click({ Open-DqPlacar }) }
     if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ $i=$m.Items.Add('Ligar os computadores do salão'); $i.add_Click({ try{ Show-RedeJanela $form }catch{ Write-DestaqueErro 'computadores' $_ } }) }
     $m.Show($script:dqMenuBtn,0,$script:dqMenuBtn.Height)
 }
@@ -34031,7 +34266,7 @@ function Initialize-DestaqueCabecalho {
     $mb.Glyph=[string][char]0xE700
     $mb.Font=New-Object Drawing.Font('Segoe UI',10)
     $mb.AccessibleName='Mais opções do painel'
-    if($tipBar){ $tipBar.SetToolTip($mb,'Mais opções: clima, idioma, quadro e ações rápidas') }
+    if($tipBar){ $tipBar.SetToolTip($mb,$(if($script:painelAtendimento){'Mais opções: clima, idioma, quadro e ações rápidas'}else{'Mais opções: clima, idioma, quadro, ações rápidas e Placar'})) }
     $mb.add_Click({ try{ Show-DqMenu }catch{ Write-DestaqueErro 'menu' $_ } })
     $script:dqMenuBtn=$mb
     # Ao abrir uma aba que esta no "Mais", ela aparece no cabecalho (e a anterior volta ao "Mais").
@@ -34054,13 +34289,20 @@ function Initialize-DestaqueAcoes {
     $item=New-Object Windows.Forms.ToolStripMenuItem('Ações rápidas')
     $item.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Space); $item.ShowShortcutKeys=$false
     $item.add_Click({ Switch-DqAcoes })
+    $itPl=$null
+    if(Test-DqPlacar){
+        $itPl=New-Object Windows.Forms.ToolStripMenuItem('Placar das agentes')
+        $itPl.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Shift -bor [Windows.Forms.Keys]::P); $itPl.ShowShortcutKeys=$false
+        $itPl.add_Click({ Open-DqPlacar })
+    }
     if($script:navAtalhos -and $script:navAtalhos.Items.Count -gt 0){
         [void]$script:navAtalhos.Items[0].DropDownItems.Add($item)
+        if($itPl){ [void]$script:navAtalhos.Items[0].DropDownItems.Add($itPl) }
     } else {
         $ms=New-Object Windows.Forms.MenuStrip
         $ms.Visible=$true; $ms.Dock='None'; $ms.AutoSize=$false; $ms.Size=[Drawing.Size]::new(0,0); $ms.Location=[Drawing.Point]::new(-20,-20); $ms.TabStop=$false
         $root=New-Object Windows.Forms.ToolStripMenuItem('Atalhos destaque')
-        [void]$root.DropDownItems.Add($item); [void]$ms.Items.Add($root)
+        [void]$root.DropDownItems.Add($item); if($itPl){ [void]$root.DropDownItems.Add($itPl) }; [void]$ms.Items.Add($root)
         $form.Controls.Add($ms)
     }
 }
@@ -38038,7 +38280,10 @@ if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
 }
 # Placar das agentes (18/12/2026): botao "🏆 Placar" na Huggy com clientes, agendamentos e tempo de resposta
 # por agente (senha de lider). Guarda so horarios/lado/agente, nunca o texto. PLACAR_AGENTES=nao desliga.
+# 22/12: sem botao flutuante; abre pelo menu de 3 tracos (destaque-painel.ps1) ou Ctrl+Shift+P. PLACAR_BOTAO=sim volta o botao,
+# que tambem fica quando o cabecalho novo (e o menu) esta desligado.
 if ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s') {
+    if (((Cfg 'PLACAR_BOTAO' 'nao') -match '^(?i)s') -or ((Cfg 'VISUAL_DESTAQUE' 'sim') -notmatch '^(?i)s') -or ((Cfg 'CABECALHO_LIMPO' 'sim') -notmatch '^(?i)s')) { $script:summaryJs += "`nwindow.__painelPlacarBotao=true;" }
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'placar-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Placar: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Barra do telefone (22/12/2026): visual unico e avisos dentro dos botoes (barra-huggy.js), sem consulta nova a Zelo.
