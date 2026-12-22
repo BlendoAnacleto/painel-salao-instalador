@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1633'
+$script:painelVersao = '2026.12.22.1637'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12723,7 +12723,10 @@ async function agendaDia(iso){var c=diaCache[iso];if(c&&c.list&&Date.now()-c.t<d
 /* dia grande (mais de 300 horarios) fica 10 min: a leitura dela antes do POST continua protegendo quem esta em aberto. */
 function diaTtl(l){return l&&l.length>300?600000:180000;}
 function marcarDia(id){Object.keys(diaCache).forEach(function(k){(diaCache[k].list||[]).forEach(function(r){if(String(r.id)===String(id))r.agendamentoConfirmado=true;});});}
-async function peloDia(request){var t=phone(request.phone),iso=isoDia(request.date);if(!t||!iso||!request.loteId||(request.modo||'confirmar')!=='confirmar')return null;
+/* 22/12 noite: DESLIGADO. No PC a agenda do dia veio com 734 horarios (8 consultas) e nenhuma cliente foi achada nela pelo telefone:
+   so gastava a vez das confirmacoes. LOTE_AGENDA_DIA=true no window.__painelZeloCfg religa para testar. */
+var DIA_LIGADO=!!(root.__painelZeloCfg&&root.__painelZeloCfg.loteDia===true);
+async function peloDia(request){var t=phone(request.phone),iso=isoDia(request.date);if(!DIA_LIGADO||!t||!iso||!request.loteId||(request.modo||'confirmar')!=='confirmar')return null;
  var list;try{list=await agendaDia(iso);}catch(e){log('Agenda do dia: falhou ('+(e&&e.message)+'), sigo pela cliente.');return null;}
  var meus=list.filter(function(r){return r&&r.id!=null&&r.cliente&&r.cliente.id!=null&&samePhone(r.cliente,t);});
  if(!meus.length)return null;var ids={};meus.forEach(function(r){ids[String(r.cliente.id)]=1;});if(Object.keys(ids).length>1)return null;
@@ -12868,9 +12871,9 @@ function avisoTopo(o){o=o||{};notifica({tipo:'ok',chave:o.nome,titulo:o.nome||'C
 function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!root.chrome.webview)return;try{root.chrome.webview.postMessage(JSON.stringify({type:'lote-resultado',loteId:String(request.loteId),modo:request.modo||'confirmar',ok:!!r.ok,pendente:!!r.pendente,estado:r.estado||'',msg:String(r.msg||'').slice(0,200)}));}catch(_){}}
 /* 22/12 noite (central nova): no lote, espera ANTES de comecar a cliente ate caberem as consultas dela (folga), para nao parar no meio.
    As consultas seguintes da mesma cliente vao com meio:true. */
-async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=3,iso0=isoDia(request.date),dc=diaCache[iso0];
+async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=(request.modo||'confirmar')==='confirmar'?3:2,iso0=isoDia(request.date),dc=diaCache[iso0];
  /* 22/12 noite: a leitura do dia (ate 8 paginas) espera a vez dela antes, para nao parar no meio da cliente. */
- if(t&&iso0&&(request.modo||'confirmar')==='confirmar'&&!(dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list))){var tA=Date.now();while(Date.now()-tA<60000){var m0=0;try{m0=+P.folga(1,1)||0;}catch(_){}if(m0<=0)break;await new Promise(function(r){setTimeout(r,Math.min(m0,1000));});}try{await agendaDia(iso0);}catch(_){}usadas=0;dc=diaCache[iso0];}
+ if(DIA_LIGADO&&t&&iso0&&(request.modo||'confirmar')==='confirmar'&&!(dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list))){var tA=Date.now();while(Date.now()-tA<60000){var m0=0;try{m0=+P.folga(1,1)||0;}catch(_){}if(m0<=0)break;await new Promise(function(r){setTimeout(r,Math.min(m0,1000));});}try{await agendaDia(iso0);}catch(_){}usadas=0;dc=diaCache[iso0];}
  if(t&&dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list)){var mm=dc.list.filter(function(r){return r&&r.cliente&&samePhone(r.cliente,t);});if(mm.length&&mm.every(function(r){return r.agendamentoConfirmado===true;}))return;if(mm.length)n=3;}
  var t0=Date.now(),avisou=0;
  while(Date.now()-t0<60000){var ms=0;try{ms=+P.folga(n,1)||0;}catch(_){ms=0;}if(ms<=0)return;
@@ -37784,7 +37787,7 @@ $huggyTpl = @'
       if(envioSistema(t)||(poucas(pai)&&envioSistema(tp))||(pai&&poucas(pai.parentElement)&&envioSistema(tv)))continue;
       return t.slice(0,50);}
     return '';}
-  function envioSistema(t){t=norm(t).replace(/\s+/g,' ');return /^(o )?(bot|agente auto|sistema)\b/.test(t)||/(definiu o departamento|colocou o atendimento|transferiu o atendimento|atribuiu o atendimento|encerrou o atendimento|iniciou o atendimento|finalizou o atendimento|entrou na conversa|assumiu o atendimento|na fila de espera|alterou o departamento|adicionou a tag|removeu a tag)/.test(t);}
+  function envioSistema(t){t=norm(t).replace(/\s+/g,' ');return /^(o )?(bot|agente auto|sistema)\b/.test(t)||/(definiu o departamento|colocou o atendimento|transferiu o atendimento|atribuiu o atendimento|encerrou o atendimento|iniciou o atendimento|finalizou o atendimento|entrou na conversa|entrou no atendimento|saiu do atendimento|assumiu o atendimento|na fila de espera|alterou o departamento|adicionou a tag|removeu a tag)/.test(t);}
   function envioLog(m){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Resposta automatica: '+m}));}catch(_){}}
   function envioAviso(txt,cor,nome){try{if(window.__painelNotifica){if(nome)return; /* enviada: so a notificacao do resultado (confirmada/cancelada) */ window.__painelNotifica({tipo:'aviso',titulo:'Mensagem não enviada',texto:String(txt).replace(/^✉\s*/,''),ms:4500});return;}}catch(_){}}
   async function enviarResposta(o){
@@ -37794,7 +37797,7 @@ $huggyTpl = @'
     var feitos=envioFeitos(),chave=nomeSimples(nome)+'|'+modo;if(feitos.k.indexOf(chave)>=0){envioLog('ja enviada hoje para '+nome.slice(0,30));return false;}
     var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'';
     /* 22/12 tarde: topo so com o tempo ("42m"): vale a conversa que o painel acabou de abrir, se o telefone do topo nao mudou. */
-    var aqui=function(){var hx=headerNameEl(),tx=hx?(hx.innerText||hx.textContent||'').trim():'';if(mesmoNome(tx,nome))return true;var u=window.__painelUltAberta;return /^\d{1,3}\s*[smhd]/i.test(tx)&&!!u&&mesmoNome(u.nome,nome)&&!!u.fone&&digits(clientLocal())===u.fone;};
+    var aqui=function(){var hx=headerNameEl(),tx=hx?(hx.innerText||hx.textContent||'').trim():'';if(mesmoNome(tx,nome))return true;var u=window.__painelUltAberta;/* 22/12 noite: mesma conversa que o painel abriu (nome dela e telefone do topo iguais) vale mesmo se o topo mudou o texto. */ return !!u&&mesmoNome(u.nome,nome)&&!!u.fone&&digits(clientLocal())===u.fone;};
     if(!aqui()){
       // Esta em outra conversa: so troca se nao houver rascunho sendo digitado.
       var campo=document.querySelector('#chatPanel textarea,#chatPanel [contenteditable="true"]');
