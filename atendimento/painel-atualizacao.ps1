@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1638'
+$script:painelVersao = '2026.12.22.1648'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12701,6 +12701,8 @@ async function clientes(request){var target=phone(request.phone),found=new Map()
   rowsC.forEach(function(c){if(!c||c.id==null)return;var ok=target?samePhone(c,target):nameMatch(c.nome,request.name);if(ok)found.set(String(c.id),c);});
   log('Busca cliente q='+(target?'tel***'+t.q.slice(-2):'nome')+': '+rowsC.length+' resultado(s), '+found.size+' com o mesmo '+(target?'telefone':'nome')+'.');
   if(found.size)break;}
+ /* 22/12 noite: guarda o cadastro achado pelo telefone no mesmo lugar do Historico (telefone -> [{id,nome}]); a proxima vez nao busca. */
+ if(target&&found.size&&found.size<=4){try{var mm=JSON.parse(root.localStorage.getItem('painelHistCli')||'{}')||{},ks=Object.keys(mm);if(ks.length>800)ks.slice(0,200).forEach(function(k){delete mm[k];});mm[target]=Array.from(found.values()).map(function(c){return {id:c.id,nome:c.nome||''};});root.localStorage.setItem('painelHistCli',JSON.stringify(mm));}catch(_){}}
  return Array.from(found.values());}
 function isoDia(br){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(br||'');return m?m[3]+'-'+m[2]+'-'+m[1]:'';}
 async function horarios(cliente,request){var dia=isoDia(request.date),inicio=dia||todayIso();
@@ -12746,7 +12748,12 @@ async function confirmarUm(selected,cs,request,target){
  if(atual.dataHora!==selected.dataHora)throw Error('O horário mudou na Zelo agora há pouco. Confira antes de confirmar.');
  if(atual.agendamentoConfirmado===true){log('Ja estava confirmado: '+selected.id);return false;}
  completed.add(key);ultimaGravacao=Date.now();
- await apiPost('/api/agendamentos/confirmaragendamento/'+selected.id);
+ var pr=await apiPost('/api/agendamentos/confirmaragendamento/'+selected.id);
+ /* 22/12 noite: se a resposta do POST ja traz o agendamento com agendamentoConfirmado, ela vale como conferencia (poupa 1 consulta).
+    Registra uma vez so os NOMES dos campos devolvidos (sem dado de cliente). */
+ var po=pr&&typeof pr==='object'?(pr.content&&typeof pr.content==='object'&&!Array.isArray(pr.content)?pr.content:pr):null;
+ try{if(!root.__painelPostCampos){root.__painelPostCampos=1;log('Resposta do POST de confirmar: campos '+(po?Object.keys(po).slice(0,30).join(','):'(vazia)'));}}catch(_){}
+ if(po&&String(po.id)===String(selected.id)&&po.agendamentoConfirmado===true){log('Confirmado via API: agendamento '+selected.id+' (conferido na resposta)');marcarNaGrade(selected.id);marcarDia(selected.id);return true;}
  var dl=await horarios(cli,{date:'',phone:request.phone});ultimaLista=dl;dl.forEach(function(r){if(r.agendamentoConfirmado===true)marcarDia(r.id);});var depois=dl.find(function(r){return String(r.id)===String(selected.id);})||null;
  if(!depois||depois.agendamentoConfirmado!==true){log('Aviso: depois do POST agendamentoConfirmado='+(depois&&depois.agendamentoConfirmado));throw Error('A Zelo não mostrou o agendamento como confirmado. Confira na tela.');}
  log('Confirmado via API: agendamento '+selected.id);marcarNaGrade(selected.id);marcarDia(selected.id);return true;}
@@ -12871,13 +12878,13 @@ function avisoTopo(o){o=o||{};notifica({tipo:'ok',chave:o.nome,titulo:o.nome||'C
 function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!root.chrome.webview)return;try{root.chrome.webview.postMessage(JSON.stringify({type:'lote-resultado',loteId:String(request.loteId),modo:request.modo||'confirmar',ok:!!r.ok,pendente:!!r.pendente,estado:r.estado||'',msg:String(r.msg||'').slice(0,200)}));}catch(_){}}
 /* 22/12 noite (central nova): no lote, espera ANTES de comecar a cliente ate caberem as consultas dela (folga), para nao parar no meio.
    As consultas seguintes da mesma cliente vao com meio:true. */
-async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=(request.modo||'confirmar')==='confirmar'?3:2,iso0=isoDia(request.date),dc=diaCache[iso0];
+async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=((request.modo||'confirmar')==='confirmar'?3:2)+(t&&memCli(t).length?0:1), /* 22/12 noite: + a busca do cadastro, senao parava no meio (Juliana 39 s) */iso0=isoDia(request.date),dc=diaCache[iso0];
  /* 22/12 noite: a leitura do dia (ate 8 paginas) espera a vez dela antes, para nao parar no meio da cliente. */
  if(DIA_LIGADO&&t&&iso0&&(request.modo||'confirmar')==='confirmar'&&!(dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list))){var tA=Date.now();while(Date.now()-tA<60000){var m0=0;try{m0=+P.folga(1,1)||0;}catch(_){}if(m0<=0)break;await new Promise(function(r){setTimeout(r,Math.min(m0,1000));});}try{await agendaDia(iso0);}catch(_){}usadas=0;dc=diaCache[iso0];}
  if(t&&dc&&dc.list&&Date.now()-dc.t<diaTtl(dc.list)){var mm=dc.list.filter(function(r){return r&&r.cliente&&samePhone(r.cliente,t);});if(mm.length&&mm.every(function(r){return r.agendamentoConfirmado===true;}))return;if(mm.length)n=3;}
  var t0=Date.now(),avisou=0;
  while(Date.now()-t0<60000){var ms=0;try{ms=+P.folga(n,1)||0;}catch(_){ms=0;}if(ms<=0)return;
-  var seg=Math.ceil(ms/1000);if(!avisou||Date.now()-avisou>2500){avisou=Date.now();resultadoLote(request,{pendente:true,msg:'Na fila da Zelo: '+String(request.name||'cliente').slice(0,30)+' em '+seg+' s'});}
+  var seg=Math.ceil(ms/1000);if(!avisou||Date.now()-avisou>2500){avisou=Date.now();resultadoLote(request,{pendente:true,msg:'Esperando a vez na Zelo para '+String(request.name||'cliente').slice(0,30)+'…'});}
   await new Promise(function(r){setTimeout(r,Math.min(ms,1000));});}}
 async function runLote(request){ultimo={msg:'',estado:''};prioLote=request&&request.loteId?1:0;usadas=0;try{if(prioLote===1)await esperaFolga(request);var v=await run(request);if(v==='pendente'){resultadoLote(request,{pendente:true,msg:'Zelo carregando'});return;}resultadoLote(request,{ok:true,estado:ultimo.estado,msg:ultimo.msg});}catch(e){resultadoLote(request,{ok:false,msg:e.message});throw e;}}
 api.aviso=function(o){o=o||{};if(!o.modo)return avisoTopo(o);var nm=o.nome||'Cliente';if(o.modo==='nao-vai-cancelado')return notifica({tipo:'can',chave:nm,titulo:nm,texto:'Cancelada'+(o.dia?' · '+o.dia:''),ms:1000});notifica({tipo:'aviso',chave:nm,titulo:nm,texto:(o.modo==='falhou'?'Não consegui confirmar na Zelo':o.modo==='falar-equipe'?'Quer falar com a equipe':'Não poderá ir · confira o quadro')+(o.dia?' · '+o.dia:''),ms:3000});};
