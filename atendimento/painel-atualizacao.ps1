@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.0754'
+$script:painelVersao = '2026.12.22.0924'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -47,6 +47,7 @@ function New-CopilotPayload($data,[string]$model) {
 function Start-CopilotRequest($data) {
     if($script:copilotJob){throw 'Aguarde a analise atual terminar.'}
     $cfg=Read-SummaryConfig
+    if(-not (Test-IaExterna)){throw $script:iaBloqueadaTexto}
     if(-not $cfg.Enabled -or -not $cfg.Key){throw 'Clique em Configurar IA e informe sua chave da API na janela do Painel.'}
     $body=New-CopilotPayload $data $cfg.Model|ConvertTo-Json -Depth 22 -Compress
     Add-Type -AssemblyName System.Net.Http
@@ -131,7 +132,7 @@ function Update-SocialAddressToolbar([string]$platform) {
 function Connect-SocialAddressTab($web,$page,[string]$platform,[string]$url) {
     $toolbar=New-Object Windows.Forms.TableLayoutPanel
     $toolbar.Dock='Top';$toolbar.Height=42;$toolbar.ColumnCount=6;$toolbar.RowCount=1
-    $toolbar.BackColor=[Drawing.Color]::FromArgb(248,241,247)
+    $toolbar.BackColor=[Drawing.Color]::FromArgb(239,244,248)
     $navFont=New-Object Drawing.Font('Segoe UI',10)
     $navLabels=@('Voltar','Avançar','Recarregar','Início','Copiar')
     # Todos os botoes de navegacao com a MESMA largura (a do maior rotulo): grade uniforme e alinhada.
@@ -143,11 +144,11 @@ function Connect-SocialAddressTab($web,$page,[string]$platform,[string]$url) {
         $button=New-Object Windows.Forms.Button;$button.Text=$label;$button.Dock='Fill';$button.FlatStyle='Flat'
         $button.AutoEllipsis=$false;$button.AutoSize=$false;$button.Font=$navFont;$button.UseMnemonic=$false
         $button.TextAlign='MiddleCenter';$button.Padding=New-Object Windows.Forms.Padding(4,0,4,0)
-        $button.FlatAppearance.BorderSize=0;$button.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$button.BackColor=[Drawing.Color]::White;$button.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+        $button.FlatAppearance.BorderSize=0;$button.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$button.BackColor=[Drawing.Color]::White;$button.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
         $toolbar.Controls.Add($button,$index++,0);$buttons[$label]=$button
     }
     $copy=New-Object Windows.Forms.Button;$copy.Text='Copiar';$copy.Dock='Fill';$copy.FlatStyle='Flat';$copy.AutoEllipsis=$false;$copy.Font=$navFont;$copy.UseMnemonic=$false
-    $copy.FlatAppearance.BorderSize=0;$copy.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$copy.BackColor=[Drawing.Color]::White;$copy.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+    $copy.FlatAppearance.BorderSize=0;$copy.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$copy.BackColor=[Drawing.Color]::White;$copy.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
     $toolbar.Controls.Add($copy,4,0)
     $address=New-Object Windows.Forms.TextBox;$address.Dock='Fill';$address.Font=New-Object Drawing.Font('Segoe UI',10)
     $address.Text=$url;$address.AccessibleName='Endereço da página';$address.Margin=New-Object Windows.Forms.Padding(5,7,6,4)
@@ -240,9 +241,9 @@ function Refresh-GoogleFavorites {
         $b=New-Object Windows.Forms.Button
         $b.Text=$(if($fav.Fixo){"$pino "}else{''})+[string]$fav.Name
         $b.AutoSize=$true;$b.FlatStyle='Flat';$b.UseMnemonic=$false
-        $b.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(226,210,222)
-        $b.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
-        $b.BackColor=$(if($fav.Fixo){[Drawing.Color]::FromArgb(245,235,243)}else{[Drawing.Color]::White})
+        $b.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(202,216,231)
+        $b.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
+        $b.BackColor=$(if($fav.Fixo){[Drawing.Color]::FromArgb(232,239,245)}else{[Drawing.Color]::White})
         $b.Margin=New-Object Windows.Forms.Padding(2,4,2,4);$b.Cursor='Hand'
         $b.Tag=[string]$fav.Url
         $b.add_Click({ param($s,$e) try { $script:googleBrowser.Web.Source=[uri]$s.Tag } catch { } })
@@ -323,19 +324,19 @@ function Open-FavoritoTab([string]$name,[string]$url,[bool]$unica=$true){
     $page.Text=$nm;$page.BackColor=$bg;$page.Tag=@{FavUrl=$url}
     $web=New-Web $url $script:perfilCompartilhado
     $tb=New-Object Windows.Forms.TableLayoutPanel
-    $tb.Dock='Top';$tb.Height=42;$tb.ColumnCount=4;$tb.RowCount=1;$tb.BackColor=[Drawing.Color]::FromArgb(248,241,247)
+    $tb.Dock='Top';$tb.Height=42;$tb.ColumnCount=4;$tb.RowCount=1;$tb.BackColor=[Drawing.Color]::FromArgb(239,244,248)
     [void]$tb.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute',46)))
     [void]$tb.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute',46)))
     [void]$tb.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Percent',100)))
     [void]$tb.ColumnStyles.Add((New-Object Windows.Forms.ColumnStyle('Absolute',64)))
     $nav=New-Object Drawing.Font('Segoe UI',10)
-    $back=New-Object Windows.Forms.Button;$back.Text=[char]0x2039;$back.Dock='Fill';$back.FlatStyle='Flat';$back.FlatAppearance.BorderSize=0;$back.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$back.BackColor=[Drawing.Color]::White;$back.Font=(New-Object Drawing.Font('Segoe UI',14));$back.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+    $back=New-Object Windows.Forms.Button;$back.Text=[char]0x2039;$back.Dock='Fill';$back.FlatStyle='Flat';$back.FlatAppearance.BorderSize=0;$back.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$back.BackColor=[Drawing.Color]::White;$back.Font=(New-Object Drawing.Font('Segoe UI',14));$back.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
     $back.add_Click({ try{ $c=$web.CoreWebView2; if($c -and $c.CanGoBack){$c.GoBack()} }catch{} }.GetNewClosure())
-    $rel=New-Object Windows.Forms.Button;$rel.Text=[char]0x21BB;$rel.Dock='Fill';$rel.FlatStyle='Flat';$rel.FlatAppearance.BorderSize=0;$rel.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$rel.BackColor=[Drawing.Color]::White;$rel.Font=(New-Object Drawing.Font('Segoe UI',12));$rel.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+    $rel=New-Object Windows.Forms.Button;$rel.Text=[char]0x21BB;$rel.Dock='Fill';$rel.FlatStyle='Flat';$rel.FlatAppearance.BorderSize=0;$rel.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$rel.BackColor=[Drawing.Color]::White;$rel.Font=(New-Object Drawing.Font('Segoe UI',12));$rel.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
     $rel.add_Click({ try{ $c=$web.CoreWebView2; if($c){$c.Reload()} }catch{} }.GetNewClosure())
     $addr=New-Object Windows.Forms.TextBox;$addr.Dock='Fill';$addr.Font=(New-Object Drawing.Font('Segoe UI',10));$addr.Text=$url;$addr.Margin=(New-Object Windows.Forms.Padding(4,7,4,4));$addr.BorderStyle='FixedSingle'
     $addr.add_KeyDown({ param($s,$e) if($e.KeyCode -eq 'Enter'){ $e.SuppressKeyPress=$true; try{ $dest=if(Get-Command Get-PainelNavigation -ErrorAction SilentlyContinue){ Get-PainelNavigation $s.Text }else{ $s.Text }; $web.Source=[uri]$dest }catch{} } }.GetNewClosure())
-    $cp=New-Object Windows.Forms.Button;$cp.Text='Copiar';$cp.Dock='Fill';$cp.FlatStyle='Flat';$cp.FlatAppearance.BorderSize=0;$cp.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$cp.BackColor=[Drawing.Color]::White;$cp.Font=$nav;$cp.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+    $cp=New-Object Windows.Forms.Button;$cp.Text='Copiar';$cp.Dock='Fill';$cp.FlatStyle='Flat';$cp.FlatAppearance.BorderSize=0;$cp.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$cp.BackColor=[Drawing.Color]::White;$cp.Font=$nav;$cp.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
     $cp.add_Click({ try{[Windows.Forms.Clipboard]::SetText([string]$web.CoreWebView2.Source)}catch{} }.GetNewClosure())
     $tb.Controls.Add($back,0,0);$tb.Controls.Add($rel,1,0);$tb.Controls.Add($addr,2,0);$tb.Controls.Add($cp,3,0)
     if($web.PSObject.Methods['add_NavigationCompleted']){
@@ -359,7 +360,7 @@ function Open-PinnedFavorites {
 function Connect-GoogleTab($web,$page,$url) {
     $toolbar = New-Object Windows.Forms.TableLayoutPanel
     $toolbar.Dock='Top';$toolbar.Height=42;$toolbar.ColumnCount=6;$toolbar.RowCount=1
-    $toolbar.BackColor=[Drawing.Color]::FromArgb(248,241,247)
+    $toolbar.BackColor=[Drawing.Color]::FromArgb(239,244,248)
     $navFont=New-Object Drawing.Font('Segoe UI',10)
     $navLabels=@('Voltar','Avançar','Recarregar','Início','Copiar')
     # Todos os botoes de navegacao com a MESMA largura (a do maior rotulo): grade uniforme e alinhada.
@@ -373,25 +374,25 @@ function Connect-GoogleTab($web,$page,$url) {
         $button.Text=$label;$button.Dock='Fill';$button.FlatStyle='Flat'
         $button.AutoEllipsis=$false;$button.AutoSize=$false;$button.Font=$navFont;$button.UseMnemonic=$false
         $button.TextAlign='MiddleCenter';$button.Padding=New-Object Windows.Forms.Padding(4,0,4,0)
-        $button.FlatAppearance.BorderSize=0;$button.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$button.BackColor=[Drawing.Color]::White
-        $button.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+        $button.FlatAppearance.BorderSize=0;$button.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$button.BackColor=[Drawing.Color]::White
+        $button.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
         $toolbar.Controls.Add($button,$index++,0);$buttons[$label]=$button
     }
     $address=New-Object Windows.Forms.TextBox
     $address.Dock='Fill';$address.Font=New-Object Drawing.Font('Segoe UI',11);$address.Text=$url
     $address.AccessibleName='Endereço ou pesquisa';$address.Margin=New-Object Windows.Forms.Padding(5,7,6,4)
     $copy=New-Object Windows.Forms.Button;$copy.Text='Copiar';$copy.Dock='Fill';$copy.FlatStyle='Flat';$copy.AutoEllipsis=$false;$copy.Font=$navFont;$copy.UseMnemonic=$false
-    $copy.FlatAppearance.BorderSize=0;$copy.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(238,228,236);$copy.BackColor=[Drawing.Color]::White;$copy.ForeColor=[Drawing.Color]::FromArgb(109,59,87)
+    $copy.FlatAppearance.BorderSize=0;$copy.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(223,232,241);$copy.BackColor=[Drawing.Color]::White;$copy.ForeColor=[Drawing.Color]::FromArgb(54,77,100)
     $toolbar.Controls.Add($copy,4,0)
     $toolbar.Controls.Add($address,5,0)
     # Barra de favoritos (fica abaixo da barra de endereco): salvar e reabrir pesquisas/paginas.
     $favBar=New-Object Windows.Forms.FlowLayoutPanel
     $favBar.Dock='Top';$favBar.Height=36;$favBar.WrapContents=$false;$favBar.AutoScroll=$true
-    $favBar.BackColor=[Drawing.Color]::FromArgb(252,247,250)
+    $favBar.BackColor=[Drawing.Color]::FromArgb(246,249,251)
     $saveFav=New-Object Windows.Forms.Button
     $saveFav.Text='★ Salvar';$saveFav.AutoSize=$true;$saveFav.FlatStyle='Flat';$saveFav.UseMnemonic=$false
-    $saveFav.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(226,210,222)
-    $saveFav.ForeColor=[Drawing.Color]::FromArgb(109,59,87);$saveFav.BackColor=[Drawing.Color]::FromArgb(248,241,247)
+    $saveFav.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(202,216,231)
+    $saveFav.ForeColor=[Drawing.Color]::FromArgb(54,77,100);$saveFav.BackColor=[Drawing.Color]::FromArgb(239,244,248)
     $saveFav.Margin=New-Object Windows.Forms.Padding(2,4,8,4);$saveFav.Cursor='Hand'
     $tipFav=New-Object Windows.Forms.ToolTip;$tipFav.SetToolTip($saveFav,'Salvar esta pesquisa ou pagina nos favoritos (clique com o botao direito num favorito para remover)')
     $saveFav.add_Click({
@@ -483,8 +484,8 @@ function Set-InstagramConta($page,[string]$conta){
         foreach($k in @($script:instagramBtns.Keys)){
             $b=$script:instagramBtns[$k]; if(-not $b){ continue }
             $ativo=($k -eq $conta)
-            $b.BackColor = if($ativo){ [Drawing.Color]::FromArgb(193,53,132) } else { [Drawing.Color]::FromArgb(250,243,248) }
-            $b.ForeColor = if($ativo){ [Drawing.Color]::White } else { [Drawing.Color]::FromArgb(139,73,112) }
+            $b.BackColor = if($ativo){ [Drawing.Color]::FromArgb(193,53,132) } else { [Drawing.Color]::FromArgb(242,245,249) }
+            $b.ForeColor = if($ativo){ [Drawing.Color]::White } else { [Drawing.Color]::FromArgb(67,98,128) }
         }
     }
 }
@@ -505,7 +506,7 @@ function Open-InstagramDualTab($page){
     $switch=New-Object Windows.Forms.FlowLayoutPanel
     $switch.Dock='Top'; $switch.Height=44; $switch.WrapContents=$false
     $switch.Padding=New-Object Windows.Forms.Padding(10,7,10,7)
-    $switch.BackColor=[Drawing.Color]::FromArgb(248,241,247)
+    $switch.BackColor=[Drawing.Color]::FromArgb(239,244,248)
     $script:instagramSwitch=$switch
     $script:instagramBtns=@{}
     foreach($def in @(@{k='salao';t='Instagram AB'},@{k='ble';t='Instagram Blé'})){
@@ -526,7 +527,7 @@ function Open-InstagramDualTab($page){
         $nb.Text=$nav.t; $nb.AutoSize=$true; $nb.FlatStyle='Flat'; $nb.FlatAppearance.BorderSize=0
         $nb.Font=New-Object Drawing.Font('Segoe UI Semibold',9.5); $nb.Cursor='Hand'; $nb.UseMnemonic=$false
         $nb.Margin=New-Object Windows.Forms.Padding(0,0,8,0); $nb.Padding=New-Object Windows.Forms.Padding(10,5,10,5)
-        $nb.BackColor=[Drawing.Color]::FromArgb(250,243,248); $nb.ForeColor=[Drawing.Color]::FromArgb(139,73,112)
+        $nb.BackColor=[Drawing.Color]::FromArgb(242,245,249); $nb.ForeColor=[Drawing.Color]::FromArgb(67,98,128)
         $nb.Enabled=$false
         $switch.Controls.Add($nb)
         $script:instagramNav[$nav.k]=$nb
@@ -536,7 +537,7 @@ function Open-InstagramDualTab($page){
     $reload=New-Object Windows.Forms.Button
     $reload.Text=[string][char]0x21BB; $reload.AutoSize=$false; $reload.Size=New-Object Drawing.Size(34,29)
     $reload.FlatStyle='Flat'; $reload.FlatAppearance.BorderSize=0; $reload.Font=New-Object Drawing.Font('Segoe UI',12)
-    $reload.ForeColor=[Drawing.Color]::FromArgb(139,73,112); $reload.Cursor='Hand'
+    $reload.ForeColor=[Drawing.Color]::FromArgb(67,98,128); $reload.Cursor='Hand'
     $reload.Margin=New-Object Windows.Forms.Padding(4,0,0,0); $reload.AccessibleName='Recarregar o Instagram'
     $reload.add_Click({ try{ $w=$script:instagramWebs[$script:instagramContaAtual]; if($w -and $w.CoreWebView2){ $w.CoreWebView2.Reload() } }catch{} })
     $switch.Controls.Add($reload)
@@ -579,9 +580,9 @@ function Initialize-PainelTabs {
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         if($s.Tag.Hover){
             $rr=New-Object Drawing.Rectangle(3,3,($s.Width-6),($s.Height-6))
-            $gp=New-RoundPath $rr 8;$fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(232,228,240));$g.FillPath($fb,$gp);$fb.Dispose();$gp.Dispose()
+            $gp=New-RoundPath $rr 8;$fb=New-Object Drawing.SolidBrush($(if($script:tpCabEscuro){[Drawing.Color]::FromArgb(40,255,255,255)}else{[Drawing.Color]::FromArgb(232,228,240)}));$g.FillPath($fb,$gp);$fb.Dispose();$gp.Dispose()
         }
-        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(120,110,124),[single]2);$pen.StartCap='Round';$pen.EndCap='Round'
+        $pen=New-Object Drawing.Pen($(if($script:tpCabEscuro){[Drawing.Color]::FromArgb(213,223,234)}else{[Drawing.Color]::FromArgb(120,110,124)}),[single]2);$pen.StartCap='Round';$pen.EndCap='Round'
         $cx=[int]($s.Width/2);$cy=[int]($s.Height/2)
         $g.DrawLine($pen,[single]($cx-6),[single]$cy,[single]($cx+6),[single]$cy);$g.DrawLine($pen,[single]$cx,[single]($cy-6),[single]$cx,[single]($cy+6));$pen.Dispose()
     })
@@ -880,7 +881,7 @@ if(!root||root.__painelQuickAction)return;
 var busy=false,doc=root.document;
 function norm(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
 function visible(el){var r=el.getBoundingClientRect(),s=root.getComputedStyle(el);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden';}
-function notice(text){var el=doc.getElementById('painelAcaoRapidaStatus');if(!el){el=doc.createElement('div');el.id='painelAcaoRapidaStatus';el.setAttribute('role','status');el.style.cssText='position:fixed;top:75px;left:12px;max-width:340px;z-index:2147483647;background:#fff6fb;color:#6c3652;padding:12px;border:1px solid #dfc6d5;border-radius:10px;font:13px Segoe UI;box-shadow:0 3px 14px #0001';doc.body.appendChild(el);}el.textContent=text;root.setTimeout(function(){if(el.textContent===text)el.remove();},5000);}
+function notice(text){var el=doc.getElementById('painelAcaoRapidaStatus');if(!el){el=doc.createElement('div');el.id='painelAcaoRapidaStatus';el.setAttribute('role','status');el.style.cssText='position:fixed;top:75px;left:12px;max-width:340px;z-index:2147483647;background:#f6f9fb;color:#314a63;padding:12px;border:1px solid #bdcfe1;border-radius:10px;font:13px Segoe UI Variable Text,Segoe UI;box-shadow:0 3px 14px #0001';doc.body.appendChild(el);}el.textContent=text;root.setTimeout(function(){if(el.textContent===text)el.remove();},5000);}
 function scope(c){if(!c)return null;if(!c.header)return doc.querySelector('#chatPanel')||doc.querySelector('main,[role="main"]')||doc.body;return c.header.closest('#chatPanel')||c.header.closest('main,[role="main"]')||doc.body;}
 function candidates(area){return Array.from(area.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]')).filter(function(el){var label=[el.getAttribute('placeholder'),el.getAttribute('aria-label'),el.getAttribute('data-placeholder')].join(' ');return visible(el)&&!el.disabled&&!el.readOnly&&!el.closest('[role="dialog"]')&&!/buscar|pesquis|search|anot|nota interna/i.test(label);});}
 function messageField(el){return /mensagem|message|responder|reply/i.test([el.getAttribute('placeholder'),el.getAttribute('aria-label'),el.getAttribute('data-placeholder')].join(' '));}
@@ -1044,7 +1045,7 @@ function Update-AePrevia {
 function Request-AeSalvar {
     $ae = $script:ae
     $ae.Sujo = $true
-    $ae.Status.Text = 'Salvando…'; $ae.Status.ForeColor = [Drawing.Color]::FromArgb(150, 120, 135)
+    $ae.Status.Text = 'Salvando…'; $ae.Status.ForeColor = [Drawing.Color]::FromArgb(112, 130, 149)
     $ae.Timer.Stop(); $ae.Timer.Start()
 }
 function Invoke-AeSalvar {
@@ -1126,14 +1127,14 @@ function Show-EditorAcoes([switch]$Instagram, [string]$Item = '') {
     $d.ClientSize = New-Object Drawing.Size(940, 580); $d.MinimumSize = New-Object Drawing.Size(820, 520)
     $d.BackColor = $bg; $d.TopMost = $true; $d.KeyPreview = $true
     $d.Font = New-Object Drawing.Font('Segoe UI', 9.75)
-    $cTit = [Drawing.Color]::FromArgb(140, 104, 124)
+    $cTit = [Drawing.Color]::FromArgb(96, 117, 137)
     $fTit = New-Object Drawing.Font('Segoe UI Semibold', 8.25)
 
     # --- esquerda: procurar + lista + botões
     $lblB = New-Object Windows.Forms.Label; $lblB.Text = 'PROCURAR'; $lblB.Font = $fTit; $lblB.ForeColor = $cTit; $lblB.SetBounds(14, 12, 200, 16); $d.Controls.Add($lblB)
     $ae.Busca = New-Object Windows.Forms.TextBox; $ae.Busca.SetBounds(14, 30, 250, 26); $d.Controls.Add($ae.Busca)
     $ae.Lista = New-Object Windows.Forms.ListBox; $ae.Lista.SetBounds(14, 62, 250, 418); $ae.Lista.Anchor = 'Top,Bottom,Left'; $ae.Lista.IntegralHeight = $false; $ae.Lista.Font = New-Object Drawing.Font('Segoe UI', 10.5); $d.Controls.Add($ae.Lista)
-    $mk = { param($t, $x, $y, $w) $b = New-Object Windows.Forms.Button; $b.Text = $t; $b.SetBounds($x, $y, $w, 30); $b.Anchor = 'Bottom,Left'; $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = [Drawing.Color]::FromArgb(223, 198, 213); $b.BackColor = [Drawing.Color]::White; $b.ForeColor = $pinkDark; $script:ae.Form.Controls.Add($b); $b }
+    $mk = { param($t, $x, $y, $w) $b = New-Object Windows.Forms.Button; $b.Text = $t; $b.SetBounds($x, $y, $w, 30); $b.Anchor = 'Bottom,Left'; $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderColor = [Drawing.Color]::FromArgb(189, 207, 225); $b.BackColor = [Drawing.Color]::White; $b.ForeColor = $pinkDark; $script:ae.Form.Controls.Add($b); $b }
     $bNova = & $mk '+ Nova' 14 488 74; $bNova.BackColor = $pink; $bNova.ForeColor = [Drawing.Color]::White; $bNova.FlatAppearance.BorderSize = 0
     $bDup = & $mk 'Duplicar' 92 488 78
     $bDel = & $mk 'Excluir' 174 488 90
@@ -1162,7 +1163,7 @@ function Show-EditorAcoes([switch]$Instagram, [string]$Item = '') {
     $x = 282
     foreach ($v in $vars) {
         $c = New-Object Windows.Forms.Button; $c.Text = '+ ' + $v; $c.Tag = $v; $c.AutoSize = $true; $c.AutoSizeMode = 'GrowAndShrink'; $c.Height = 28
-        $c.FlatStyle = 'Flat'; $c.FlatAppearance.BorderSize = 0; $c.BackColor = [Drawing.Color]::FromArgb(243, 226, 236); $c.ForeColor = [Drawing.Color]::FromArgb(139, 58, 98); $c.Cursor = 'Hand'
+        $c.FlatStyle = 'Flat'; $c.FlatAppearance.BorderSize = 0; $c.BackColor = [Drawing.Color]::FromArgb(223, 232, 241); $c.ForeColor = [Drawing.Color]::FromArgb(52, 89, 126); $c.Cursor = 'Hand'
         $c.Location = New-Object Drawing.Point($x, 452); $c.Anchor = 'Bottom,Left'; $d.Controls.Add($c)
         $c.add_Click({ Insert-AeVariavel ([string]$this.Tag) })
         $x += [Windows.Forms.TextRenderer]::MeasureText($c.Text, $c.Font).Width + 26
@@ -1381,7 +1382,7 @@ function New-AlertNumberCard([string]$caption) {
     $cap.Text=$caption;$cap.AutoSize=$false;$cap.Size=[Drawing.Size]::new(104,22)
     $cap.Location=[Drawing.Point]::new(4,52)
     $cap.Font=New-Object Drawing.Font('Segoe UI',8)
-    $cap.ForeColor=[Drawing.Color]::FromArgb(140,108,127);$cap.TextAlign='MiddleCenter'
+    $cap.ForeColor=[Drawing.Color]::FromArgb(101,119,138);$cap.TextAlign='MiddleCenter'
     $card.Controls.Add($cap)
     return @{Card=$card;Number=$number}
 }
@@ -1394,15 +1395,15 @@ function New-AlertChip([string]$caption) {
     $chip.TextAlign='MiddleCenter'
     $chip.Font=New-Object Drawing.Font('Segoe UI Semibold',8)
     $chip.Text='0  '+$caption
-    $chip.BackColor=[Drawing.Color]::FromArgb(244,235,241)
-    $chip.ForeColor=[Drawing.Color]::FromArgb(150,120,138)
+    $chip.BackColor=[Drawing.Color]::FromArgb(232,238,245)
+    $chip.ForeColor=[Drawing.Color]::FromArgb(112,131,149)
     return $chip
 }
 function Set-AlertChip($chip,[int]$count,[string]$caption,$strong) {
     if (!$chip) { return }
     $chip.Text=('{0}  {1}' -f $count,$caption)
     if ($count -gt 0) { $chip.BackColor=$strong; $chip.ForeColor=[Drawing.Color]::White }
-    else { $chip.BackColor=[Drawing.Color]::FromArgb(244,235,241); $chip.ForeColor=[Drawing.Color]::FromArgb(150,120,138) }
+    else { $chip.BackColor=[Drawing.Color]::FromArgb(232,238,245); $chip.ForeColor=[Drawing.Color]::FromArgb(112,131,149) }
 }
 
 function Update-PainelAlerts {
@@ -1457,7 +1458,7 @@ function Update-PainelAlerts {
 
     # Etiquetas de sinais.
     Set-AlertChip $script:alertControls.ChipComplaints $complaints 'Reclamações'  ([Drawing.Color]::FromArgb(201,42,74))
-    Set-AlertChip $script:alertControls.ChipBookings   $bookings   'Agendamentos' ([Drawing.Color]::FromArgb(176,86,120))
+    Set-AlertChip $script:alertControls.ChipBookings   $bookings   'Agendamentos' ([Drawing.Color]::FromArgb(76,119,162))
     Set-AlertChip $script:alertControls.ChipPromises   $promises   'Retornos'     ([Drawing.Color]::FromArgb(183,120,40))
 
     # Linha de orientacao, conforme o estado atual.
@@ -1503,7 +1504,7 @@ function Update-PainelAlerts {
             $empty=New-Object Windows.Forms.Label
             $empty.Text='Nenhum sinal nas conversas lidas agora.'
             $empty.AutoSize=$false;$empty.Size=[Drawing.Size]::new(380,24)
-            $empty.ForeColor=[Drawing.Color]::FromArgb(140,108,127);$empty.Font=New-Object Drawing.Font('Segoe UI',9)
+            $empty.ForeColor=[Drawing.Color]::FromArgb(101,119,138);$empty.Font=New-Object Drawing.Font('Segoe UI',9)
             $cards.Controls.Add($empty)
         }
         foreach ($item in $items) {
@@ -1560,8 +1561,8 @@ function Update-PainelAlerts {
         } else {
             switch ($headline.kind) {
                 'complaint' { [Drawing.Color]::FromArgb(201,42,74) }
-                'booking' { [Drawing.Color]::FromArgb(176,86,120) }
-                'remark' { [Drawing.Color]::FromArgb(176,86,120) }
+                'booking' { [Drawing.Color]::FromArgb(76,119,162) }
+                'remark' { [Drawing.Color]::FromArgb(76,119,162) }
                 'promise' { $pinkDark }
                 default { [Drawing.Color]::FromArgb(183,120,40) }
             }
@@ -1581,7 +1582,7 @@ function Update-PainelAlerts {
             $script:alertLiveBlink=[Drawing.Color]::FromArgb(255,198,206)
             $script:alertLiveLabel.ForeColor=[Drawing.Color]::FromArgb(176,20,48)
         } else {
-            $script:alertLiveBase=[Drawing.Color]::FromArgb(255,247,251)
+            $script:alertLiveBase=[Drawing.Color]::FromArgb(247,249,251)
             $script:alertLiveBlink=[Drawing.Color]::FromArgb(255,224,233)
             $script:alertLiveLabel.ForeColor=$pinkDark
         }
@@ -1644,14 +1645,14 @@ function New-PainelWaitChip([string]$nome,[string]$canal,$age,$item) {
     $chip.Cursor='Hand'
     if ($urgente) { $bg=[Drawing.Color]::FromArgb(253,236,240); $edge=[Drawing.Color]::FromArgb(242,196,206); $ink=[Drawing.Color]::FromArgb(176,20,48) }
     elseif ($null -ne $age -and $age -ge 20) { $bg=[Drawing.Color]::FromArgb(255,246,228); $edge=[Drawing.Color]::FromArgb(240,216,166); $ink=[Drawing.Color]::FromArgb(138,90,18) }
-    else { $bg=[Drawing.Color]::White; $edge=[Drawing.Color]::FromArgb(226,218,224); $ink=[Drawing.Color]::FromArgb(73,59,66) }
+    else { $bg=[Drawing.Color]::White; $edge=[Drawing.Color]::FromArgb(209,222,234); $ink=[Drawing.Color]::FromArgb(55,64,73) }
     $badgeColor=switch -Regex ($canal) { '^WhatsApp' { [Drawing.Color]::FromArgb(37,160,100) } '^Instagram' { [Drawing.Color]::FromArgb(200,52,132) } '^Messenger' { [Drawing.Color]::FromArgb(60,110,220) } default { [Drawing.Color]::FromArgb(126,104,140) } }
     $chip.Tag=@{Item=$item;Nome=$nome;Canal=$canal;Tempo=$tempo;Urgente=$urgente;Bg=$bg;Edge=$edge;Ink=$ink;Badge=$badgeColor;NameW=$nameW;BadgeW=$badgeW;TimeW=$timeW}
     $chip.add_Paint({param($s,$e)
         $d=$s.Tag;$f=$script:waitChipFonts;$g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
         $bg=$d.Bg;$edge=$d.Edge;$ink=$d.Ink
-        if([PainelTheme]::Dark){ $bg=[Drawing.Color]::FromArgb(58,46,56); $edge=[Drawing.Color]::FromArgb(84,70,82); if(!$d.Urgente){ $ink=[Drawing.Color]::FromArgb(241,231,240) } else { $ink=[Drawing.Color]::FromArgb(255,150,170) } }
+        if([PainelTheme]::Dark){ $bg=[Drawing.Color]::FromArgb(43,50,57); $edge=[Drawing.Color]::FromArgb(65,75,86); if(!$d.Urgente){ $ink=[Drawing.Color]::FromArgb(227,235,243) } else { $ink=[Drawing.Color]::FromArgb(255,150,170) } }
         $r=[Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))
         $p=New-Object Drawing.Drawing2D.GraphicsPath;$dd=14
         $p.AddArc($r.X,$r.Y,$dd,$dd,180,90);$p.AddArc(($r.Right-$dd),$r.Y,$dd,$dd,270,90);$p.AddArc(($r.Right-$dd),($r.Bottom-$dd),$dd,$dd,0,90);$p.AddArc($r.X,($r.Bottom-$dd),$dd,$dd,90,90);$p.CloseFigure()
@@ -1706,8 +1707,8 @@ function New-AlertButton([string]$text) {
     $button.Text=$text
     $button.UseMnemonic=$false
     $button.FlatStyle='Flat'
-    $button.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(228,204,216)
-    $button.BackColor=[Drawing.Color]::FromArgb(255,247,251)
+    $button.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(196,212,229)
+    $button.BackColor=[Drawing.Color]::FromArgb(247,249,251)
     $button.ForeColor=$pinkDark
     $button.Cursor='Hand'
     return $button
@@ -1864,7 +1865,7 @@ function Initialize-PainelAlerts($page) {
         if (Test-Path -LiteralPath $path) { $script:alertAgendaExport=[IO.File]::ReadAllText($path)|ConvertFrom-Json }
     } catch { }
     try { $script:alertSom = (Cfg 'SOM_ALERTA' 'sim') -match '^(?i)s' } catch { $script:alertSom = $true }
-    $drawerBg=[Drawing.Color]::FromArgb(251,244,249)
+    $drawerBg=[Drawing.Color]::FromArgb(243,246,250)
     $script:alertControls=@{}
     $drawer=New-Object Windows.Forms.Panel
     $drawer.Width=420
@@ -1903,7 +1904,7 @@ function Initialize-PainelAlerts($page) {
     $reading=New-Object Windows.Forms.Label
     $reading.Text='Aguardando a primeira leitura da Huggy'
     $reading.Font=New-Object Drawing.Font('Segoe UI',8)
-    $reading.ForeColor=[Drawing.Color]::FromArgb(140,108,127)
+    $reading.ForeColor=[Drawing.Color]::FromArgb(101,119,138)
     $reading.BackColor=$drawerBg
     $reading.Size=[Drawing.Size]::new(366,18)
     $reading.Margin=New-Object Windows.Forms.Padding(3,2,3,6)
@@ -2029,7 +2030,7 @@ function Initialize-PainelAlerts($page) {
     $dot=New-Object Windows.Forms.Label
     $dot.Text='●';$dot.AutoSize=$false;$dot.Size=[Drawing.Size]::new(20,26);$dot.Location=[Drawing.Point]::new(6,1)
     $dot.Font=New-Object Drawing.Font('Segoe UI',13);$dot.TextAlign='MiddleCenter'
-    $dot.ForeColor=[Drawing.Color]::FromArgb(176,160,170);$dot.Cursor='Hand'
+    $dot.ForeColor=[Drawing.Color]::FromArgb(153,166,178);$dot.Cursor='Hand'
     $indicator.Controls.Add($dot)
     $textLbl=New-Object Windows.Forms.Label
     $textLbl.Text='Esperando';$textLbl.AutoSize=$false;$textLbl.Size=[Drawing.Size]::new(108,26);$textLbl.Location=[Drawing.Point]::new(28,1)
@@ -2054,7 +2055,7 @@ function Initialize-PainelAlerts($page) {
     # ---------- faixa "ao vivo": mostra o sinal mais urgente SEM abrir o painel ----------
     # Fica ao lado do botao Alertas; um clique leva direto para a conversa na Huggy.
     $live=New-Object Windows.Forms.Panel
-    $live.BackColor=[Drawing.Color]::FromArgb(255,247,251)
+    $live.BackColor=[Drawing.Color]::FromArgb(247,249,251)
     $live.Cursor='Hand';$live.Visible=$false
     $liveAccent=New-Object Windows.Forms.Panel
     $liveAccent.BackColor=[Drawing.Color]::FromArgb(214,40,70)
@@ -2103,11 +2104,13 @@ function Initialize-PainelAlerts($page) {
         $estado=([bool]$script:alertHasAttention).ToString()+'|'+([bool]$script:painelDark).ToString()
         if ($script:alertPulseEstado -ne $estado) {
             $script:alertPulseEstado=$estado
-            if ($script:alertHasAttention) {
+            if ($script:tpLigado) {
+                $script:alertDot.ForeColor=[Drawing.Color]::White; $script:alertText.ForeColor=[Drawing.Color]::White; $script:alertIndicator.BackColor=[Drawing.Color]::FromArgb(49,93,136)
+            } elseif ($script:alertHasAttention) {
                 $script:alertDot.ForeColor=[Drawing.Color]::FromArgb(214,40,70)
-                $script:alertIndicator.BackColor=if($script:painelDark){[Drawing.Color]::FromArgb(71,35,51)}else{[Drawing.Color]::FromArgb(255,234,238)}
+                $script:alertIndicator.BackColor=if($script:painelDark){[Drawing.Color]::FromArgb(32,48,64)}else{[Drawing.Color]::FromArgb(255,234,238)}
             } else {
-                $script:alertDot.ForeColor=[Drawing.Color]::FromArgb(176,160,170)
+                $script:alertDot.ForeColor=[Drawing.Color]::FromArgb(153,166,178)
                 $script:alertIndicator.BackColor=if($script:painelDark){[Drawing.Color]::FromArgb(36,31,42)}else{$pinkSoft}
             }
         }
@@ -2137,59 +2140,59 @@ $script:painelPacote['arquivos-painel.html'] = @'
 <!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8"><title>Arquivos</title>
 <style>
-:root{--vinho:#7b2c55;--vinho2:#5d1c32;--rosa:#f3e6ee;--borda:#eadde5;--fundo:#f6f1f4;--txt:#2d1f27;--sub:#8f7a86}
+:root{--vinho:#274c72;--vinho2:#172b46;--rosa:#e3eaf2;--borda:#d7e2ed;--fundo:#eef3f8;--txt:#1c242c;--sub:#708293}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;background:var(--fundo);color:var(--txt);font:13px "Segoe UI",system-ui,sans-serif;overflow:hidden}
+html,body{margin:0;height:100%;background:var(--fundo);color:var(--txt);font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow:hidden}
 button{font:inherit;cursor:pointer}
 .wrap{display:grid;grid-template-columns:220px minmax(0,1fr) 300px;gap:14px;padding:14px;height:100%}
 .card{background:#fff;border:1px solid var(--borda);border-radius:16px;padding:12px;min-height:0;display:flex;flex-direction:column}
 .side{overflow:auto}
-.nav{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;color:#3d2b35;font-weight:600;text-align:left}
-.nav:hover{background:#faf3f7}.nav.on{background:var(--rosa);color:var(--vinho)}
+.nav{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;color:#27313c;font-weight:600;text-align:left}
+.nav:hover{background:#f2f5f9}.nav.on{background:var(--rosa);color:var(--vinho)}
 .nav svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.h{font-size:11px;letter-spacing:.06em;color:#a08a96;text-transform:uppercase;margin:14px 10px 4px}
+.h{font-size:11px;letter-spacing:.06em;color:#8292a1;text-transform:uppercase;margin:14px 10px 4px}
 .bar{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.path{flex:1;min-width:0;display:flex;align-items:center;gap:2px;background:#f8f3f6;border:1px solid var(--borda);border-radius:10px;padding:5px 8px;overflow:hidden;white-space:nowrap}
-.path button{border:0;background:none;color:#6b5560;padding:3px 5px;border-radius:6px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
-.path button:hover{background:#efe3ea;color:var(--vinho)}.path span{color:#b9a5b0}
+.path{flex:1;min-width:0;display:flex;align-items:center;gap:2px;background:#f1f5f9;border:1px solid var(--borda);border-radius:10px;padding:5px 8px;overflow:hidden;white-space:nowrap}
+.path button{border:0;background:none;color:#505d6a;padding:3px 5px;border-radius:6px;max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.path button:hover{background:#dee7f0;color:var(--vinho)}.path span{color:#9facb8}
 .busca{width:230px;border:1px solid var(--borda);border-radius:999px;padding:7px 13px;background:#fff;color:var(--txt);font:inherit;outline:none}
-.busca:focus{border-color:#c99bb4;box-shadow:0 0 0 3px #7b2c5512}
-.btn{border:1px solid #d9bccb;border-radius:999px;padding:6px 13px;color:var(--vinho);background:#fff;font-weight:600;white-space:nowrap}
-.btn:hover{background:#f8eef3}.btn:disabled{opacity:.4;cursor:default;background:#fff}
-.btn.p{background:var(--vinho);color:#fff;border-color:var(--vinho)}.btn.p:hover{background:#65223f}
+.busca:focus{border-color:#92abc4;box-shadow:0 0 0 3px #274c7212}
+.btn{border:1px solid #b5c6d7;border-radius:999px;padding:6px 13px;color:var(--vinho);background:#fff;font-weight:600;white-space:nowrap}
+.btn:hover{background:#ecf1f6}.btn:disabled{opacity:.4;cursor:default;background:#fff}
+.btn.p{background:var(--vinho);color:#fff;border-color:var(--vinho)}.btn.p:hover{background:#172b46}
 .btn.ic{padding:6px 9px;line-height:1}
-.lista{flex:1;min-height:0;overflow:auto;border-top:1px solid #f1e8ed}
+.lista{flex:1;min-height:0;overflow:auto;border-top:1px solid #e4ebf3}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
-th{position:sticky;top:0;background:#fff;text-align:left;color:#a08a96;font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid #eee;cursor:pointer;user-select:none;z-index:1}
+th{position:sticky;top:0;background:#fff;text-align:left;color:#8292a1;font-weight:600;font-size:12px;padding:8px;border-bottom:1px solid #eee;cursor:pointer;user-select:none;z-index:1}
 th:hover{color:var(--vinho)}th .seta{font-size:10px;margin-left:3px}
-td{padding:7px 8px;border-bottom:1px solid #f5eef2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-tr.l{cursor:default}tr.l:hover td{background:#fcf7fa}tr.sel td{background:#f8ecf2}
+td{padding:7px 8px;border-bottom:1px solid #ebf1f6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+tr.l{cursor:default}tr.l:hover td{background:#f6f9fb}tr.sel td{background:#eaf0f6}
 .nome{display:flex;align-items:center;gap:10px;min-width:0}.nome b{font-weight:400;overflow:hidden;text-overflow:ellipsis}
-.tp{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;font:700 9px "Segoe UI";letter-spacing:.02em}
+.tp{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;font:700 9px "Segoe UI Variable Text","Segoe UI";letter-spacing:.02em}
 .tp svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
-.t-pasta{background:#fdf3e1;color:#b07a1c}.t-pdf{background:#fdecec;color:#c0392b}.t-img{background:#fbeef3;color:#b14a7a}.t-xls{background:#e9f6ee;color:#1d7a46}
+.t-pasta{background:#fdf3e1;color:#b07a1c}.t-pdf{background:#fdecec;color:#c0392b}.t-img{background:#edf2f7;color:#4371a0}.t-xls{background:#e9f6ee;color:#1d7a46}
 .t-doc{background:#e9f0fb;color:#2b5fb0}.t-aud{background:#efeafa;color:#6a4bb0}.t-vid{background:#e8f6f7;color:#1f7f88}.t-zip{background:#f3efe8;color:#7d6a45}
-.t-txt{background:#f2f2f4;color:#5f5f6b}.t-exe{background:#fff1e6;color:#b4560f}.t-out{background:#f4eff2;color:#7a6470}
+.t-txt{background:#f2f2f4;color:#5f5f6b}.t-exe{background:#fff1e6;color:#b4560f}.t-out{background:#ecf1f6;color:#5d6c7b}
 .chip{font-size:11px;padding:2px 8px;border-radius:999px;background:var(--rosa);color:var(--vinho)}
-.acoes{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid #f1e8ed;margin-top:4px}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px;border-top:1px solid #e4ebf3;margin-top:4px}
 .vazio{padding:40px 16px;text-align:center;color:var(--sub)}
 .info{font-size:12px;color:var(--sub);margin-left:auto;align-self:center}
 .t{font-weight:700;font-size:15px;margin:2px 4px 10px;display:flex;align-items:center;gap:8px}
 .t .btn{margin-left:auto;font-size:12px;padding:4px 10px}
 .dls{flex:1;min-height:0;overflow:auto}
-.dl{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1px solid #f0e4eb;margin-bottom:8px}
+.dl{display:flex;gap:10px;align-items:center;padding:10px;border-radius:12px;border:1px solid #e0e8f1;margin-bottom:8px}
 .dl>div{flex:1;min-width:0}.dl b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dl.novo{animation:brilho 1.6s ease}@keyframes brilho{0%{background:#f8e7f0}100%{background:#fff}}
+.dl.novo{animation:brilho 1.6s ease}@keyframes brilho{0%{background:#e5ecf3}100%{background:#fff}}
 .small{color:var(--sub);font-size:11.5px;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ok{color:#1d7a46}.erro{color:#b23a3a}
-.prog{height:5px;border-radius:9px;background:#f0e4eb;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--vinho);transition:width .3s}
+.prog{height:5px;border-radius:9px;background:#e0e8f1;overflow:hidden;margin-top:6px}.prog i{display:block;height:100%;background:var(--vinho);transition:width .3s}
 .dica{font-size:11.5px;color:var(--sub);margin-top:6px;line-height:1.45}
-.modal{position:fixed;inset:0;background:#2a141f40;display:grid;place-items:center;z-index:10}
-.modal>div{background:#fff;border-radius:16px;padding:18px;width:min(420px,90vw);box-shadow:0 22px 60px #2a141f38}
-.modal h4{margin:0 0 8px;font-size:15px}.modal p{margin:0 0 12px;color:#5b4852;line-height:1.45;word-break:break-word}
+.modal{position:fixed;inset:0;background:#121c2640;display:grid;place-items:center;z-index:10}
+.modal>div{background:#fff;border-radius:16px;padding:18px;width:min(420px,90vw);box-shadow:0 22px 60px #121c2638}
+.modal h4{margin:0 0 8px;font-size:15px}.modal p{margin:0 0 12px;color:#444f5a;line-height:1.45;word-break:break-word}
 .modal input{width:100%;border:1px solid var(--borda);border-radius:10px;padding:8px 10px;font:inherit;margin-bottom:12px}
 .modal .row{display:flex;justify-content:flex-end;gap:8px}
-.aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#2d1f27;color:#fff;border-radius:999px;padding:8px 16px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:11}
+.aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1c242c;color:#fff;border-radius:999px;padding:8px 16px;font-size:12.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:11}
 .aviso.on{opacity:1}
 @media (max-width:1100px){.wrap{grid-template-columns:190px minmax(0,1fr)}.dlcard{display:none}}
 </style></head>
@@ -2736,7 +2739,7 @@ function Connect-ArqDownloads($wv){
 function Show-ArqToast($d){
     try{
         if(!$script:arqToast){
-            $t=New-Object Windows.Forms.Panel; $t.Size=New-Object Drawing.Size(330,54); $t.BackColor=[Drawing.Color]::FromArgb(45,31,39); $t.Cursor='Hand'; $t.Visible=$false
+            $t=New-Object Windows.Forms.Panel; $t.Size=New-Object Drawing.Size(330,54); $t.BackColor=[Drawing.Color]::FromArgb(28,36,44); $t.Cursor='Hand'; $t.Visible=$false
             $l1=New-Object Windows.Forms.Label; $l1.SetBounds(14,8,300,18); $l1.ForeColor=[Drawing.Color]::FromArgb(160,226,186); $l1.Font=New-Object Drawing.Font('Segoe UI',9,[Drawing.FontStyle]::Bold); $l1.Text='✓ Download concluído'
             $l2=New-Object Windows.Forms.Label; $l2.SetBounds(14,27,300,18); $l2.ForeColor=[Drawing.Color]::White; $l2.Font=New-Object Drawing.Font('Segoe UI',9); $l2.AutoEllipsis=$true
             $t.Controls.AddRange(@($l1,$l2))
@@ -2784,7 +2787,7 @@ function Get-ArqTipo([string]$nome){
     )
     foreach($t in $m){ if($e -match $t[1]){ return @{s=$t[0];bg=[Drawing.Color]::FromArgb($t[2][0],$t[2][1],$t[2][2]);fg=[Drawing.Color]::FromArgb($t[3][0],$t[3][1],$t[3][2])} } }
     $s=if($e){ $e.ToUpperInvariant() }else{ 'ARQ' }; if($s.Length -gt 4){ $s=$s.Substring(0,4) }
-    return @{s=$s;bg=[Drawing.Color]::FromArgb(244,239,242);fg=[Drawing.Color]::FromArgb(122,100,112)}
+    return @{s=$s;bg=[Drawing.Color]::FromArgb(236,241,246);fg=[Drawing.Color]::FromArgb(93,108,123)}
 }
 # Busca sem acento e sem maiuscula: "gestao" acha "Gestão" e vice-versa.
 function ConvertTo-ArqChave([string]$t){
@@ -2943,14 +2946,14 @@ function Copy-ArqSelecionados {
 }
 
 function New-ArqGaveta {
-    $vinho=[Drawing.Color]::FromArgb(123,44,85)
+    $vinho=[Drawing.Color]::FromArgb(39,76,114)
     $g=New-Object Windows.Forms.Panel; $g.Dock='Right'; $g.Width=340; $g.BackColor=[Drawing.Color]::White; $g.Padding=New-Object Windows.Forms.Padding(12,10,12,10); $g.Visible=$false
-    $g.add_Paint({ param($s,$e) $p=New-Object Drawing.Pen([Drawing.Color]::FromArgb(234,221,229)); $e.Graphics.DrawLine($p,0,0,0,$s.Height); $p.Dispose() })
+    $g.add_Paint({ param($s,$e) $p=New-Object Drawing.Pen([Drawing.Color]::FromArgb(215,226,237)); $e.Graphics.DrawLine($p,0,0,0,$s.Height); $p.Dispose() })
     # Cabecalho
     $top=New-Object Windows.Forms.Panel; $top.Dock='Top'; $top.Height=40
-    $tit=New-Object Windows.Forms.Label; $tit.Text='Arquivos do painel'; $tit.Font=New-Object Drawing.Font('Segoe UI Semibold',12); $tit.ForeColor=[Drawing.Color]::FromArgb(45,31,39); $tit.AutoSize=$true; $tit.Location=New-Object Drawing.Point(2,6)
-    $oc=New-Object Windows.Forms.Button; $oc.Text='Ocultar'; $oc.AutoSize=$true; $oc.FlatStyle='Flat'; $oc.Cursor='Hand'; $oc.Font=New-Object Drawing.Font('Segoe UI Semibold',9); $oc.BackColor=[Drawing.Color]::White; $oc.ForeColor=[Drawing.Color]::FromArgb(123,44,85); $oc.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(217,188,203); $oc.Anchor='Top,Right'; $oc.add_Click({ Show-ArqGaveta $false })
-    $pa=New-Object Windows.Forms.Button; $pa.Text='Abrir pasta'; $pa.AutoSize=$true; $pa.FlatStyle='Flat'; $pa.Cursor='Hand'; $pa.Font=$oc.Font; $pa.BackColor=[Drawing.Color]::White; $pa.ForeColor=$oc.ForeColor; $pa.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(217,188,203)
+    $tit=New-Object Windows.Forms.Label; $tit.Text='Arquivos do painel'; $tit.Font=New-Object Drawing.Font('Segoe UI Semibold',12); $tit.ForeColor=[Drawing.Color]::FromArgb(28,36,44); $tit.AutoSize=$true; $tit.Location=New-Object Drawing.Point(2,6)
+    $oc=New-Object Windows.Forms.Button; $oc.Text='Ocultar'; $oc.AutoSize=$true; $oc.FlatStyle='Flat'; $oc.Cursor='Hand'; $oc.Font=New-Object Drawing.Font('Segoe UI Semibold',9); $oc.BackColor=[Drawing.Color]::White; $oc.ForeColor=[Drawing.Color]::FromArgb(39,76,114); $oc.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(181,198,215); $oc.Anchor='Top,Right'; $oc.add_Click({ Show-ArqGaveta $false })
+    $pa=New-Object Windows.Forms.Button; $pa.Text='Abrir pasta'; $pa.AutoSize=$true; $pa.FlatStyle='Flat'; $pa.Cursor='Hand'; $pa.Font=$oc.Font; $pa.BackColor=[Drawing.Color]::White; $pa.ForeColor=$oc.ForeColor; $pa.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(181,198,215)
     $pa.add_Click({ try{ Start-Process -FilePath 'explorer.exe' -ArgumentList ('"'+(Get-ArqPastaPainel)+'"') }catch{ Write-ArqErro 'abrir-pasta' $_ } })
     $top.Controls.Add($tit); $top.Controls.Add($oc); $top.Controls.Add($pa)
     $top.add_Layout({ param($s,$e) try{ $b=$s.Controls[1]; $b.Location=New-Object Drawing.Point(($s.ClientSize.Width-$b.Width),4); $c=$s.Controls[2]; $c.Location=New-Object Drawing.Point(($b.Left-$c.Width-6),4) }catch{} })
@@ -2965,7 +2968,7 @@ function New-ArqGaveta {
     $bw.Controls.Add($busca); $bw.Controls.Add($lup); $script:arqBusca=$busca
     # Rodape: so a dica (sem botoes: e so pegar, arrastar e soltar).
     $rod=New-Object Windows.Forms.Panel; $rod.Dock='Bottom'; $rod.Height=46
-    $dica=New-Object Windows.Forms.Label; $dica.Dock='Fill'; $dica.Font=New-Object Drawing.Font('Segoe UI',8.5); $dica.ForeColor=[Drawing.Color]::FromArgb(154,133,145)
+    $dica=New-Object Windows.Forms.Label; $dica.Dock='Fill'; $dica.Font=New-Object Drawing.Font('Segoe UI',8.5); $dica.ForeColor=[Drawing.Color]::FromArgb(125,141,157)
     $dica.Text=$script:arqDicaPadrao; $script:arqDica=$dica; $rod.Height=58
     $td=New-Object Windows.Forms.Timer; $td.Interval=5000; $td.add_Tick({ param($s,$e) $s.Stop(); try{ $script:arqDica.Text=$script:arqDicaPadrao }catch{} }); $script:arqDicaTimer=$td
     $rod.Controls.Add($dica)
@@ -2986,14 +2989,14 @@ function New-ArqGaveta {
             $card=New-Object Drawing.Rectangle(($r.X+2),($r.Y+2),($r.Width-6),($r.Height-4))
             if($sel){
                 $gp=New-RoundPath $card 10
-                $fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(246,231,239)); $gr.FillPath($fb,$gp); $fb.Dispose()
-                $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(220,185,203)); $gr.DrawPath($pn,$gp); $pn.Dispose(); $gp.Dispose()
+                $fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(229,236,243)); $gr.FillPath($fb,$gp); $fb.Dispose()
+                $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(177,197,216)); $gr.DrawPath($pn,$gp); $pn.Dispose(); $gp.Dispose()
             }
             # caixinha de selecao
             $cb=New-Object Drawing.Rectangle(($r.X+12),($r.Y+[int](($r.Height-16)/2)),16,16); $gp=New-RoundPath $cb 4
-            if($sel){ $fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(123,44,85)); $gr.FillPath($fb,$gp); $fb.Dispose()
+            if($sel){ $fb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(39,76,114)); $gr.FillPath($fb,$gp); $fb.Dispose()
                 $pn=New-Object Drawing.Pen([Drawing.Color]::White,[single]2); $gr.DrawLines($pn,[Drawing.PointF[]]@((New-Object Drawing.PointF(($cb.X+3.5),($cb.Y+8.5))),(New-Object Drawing.PointF(($cb.X+6.8),($cb.Y+11.5))),(New-Object Drawing.PointF(($cb.X+12.5),($cb.Y+4.8))))); $pn.Dispose() }
-            else{ $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(201,169,187),[single]1.5); $gr.DrawPath($pn,$gp); $pn.Dispose() }
+            else{ $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(158,180,203),[single]1.5); $gr.DrawPath($pn,$gp); $pn.Dispose() }
             $gp.Dispose()
             # icone do tipo (todos do mesmo tamanho)
             $t=Get-ArqTipo ([string]$d.nome)
@@ -3002,18 +3005,18 @@ function New-ArqGaveta {
             [Windows.Forms.TextRenderer]::DrawText($gr,$t.s,$script:arqF3,$ic,$t.fg,([Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [Windows.Forms.TextFormatFlags]::VerticalCenter -bor [Windows.Forms.TextFormatFlags]::NoPrefix))
             # textos
             $x=$r.X+80; $w=[Math]::Max(40,$r.Right-$x-10)
-            [Windows.Forms.TextRenderer]::DrawText($gr,[string]$d.nome,$script:arqF1,(New-Object Drawing.Rectangle($x,($r.Y+7),$w,20)),[Drawing.Color]::FromArgb(45,31,39),([Windows.Forms.TextFormatFlags]::EndEllipsis -bor [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::SingleLine))
+            [Windows.Forms.TextRenderer]::DrawText($gr,[string]$d.nome,$script:arqF1,(New-Object Drawing.Rectangle($x,($r.Y+7),$w,20)),[Drawing.Color]::FromArgb(28,36,44),([Windows.Forms.TextFormatFlags]::EndEllipsis -bor [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::SingleLine))
             if($d.estado -eq 'andamento'){
                 $pct=if($d.total -gt 0){ [int][Math]::Min(100,[Math]::Round($d.recebido*100.0/$d.total)) }else{ 10 }
                 $sub=([string]$d.origem)+' · baixando '+$(if($d.total -gt 0){"$pct%"}else{Format-ArqTam $d.recebido})
                 $barra=New-Object Drawing.Rectangle($x,($r.Y+41),[Math]::Min(180,$w),4)
-                $b1=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(240,228,235)); $gr.FillRectangle($b1,$barra); $b1.Dispose()
-                $barra.Width=[int]($barra.Width*$pct/100); $b2=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(123,44,85)); $gr.FillRectangle($b2,$barra); $b2.Dispose()
+                $b1=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(224,232,241)); $gr.FillRectangle($b1,$barra); $b1.Dispose()
+                $barra.Width=[int]($barra.Width*$pct/100); $b2=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(39,76,114)); $gr.FillRectangle($b2,$barra); $b2.Dispose()
             } else {
                 $tam=0; try{ $tam=(New-Object IO.FileInfo([string]$d.caminho)).Length }catch{}
                 $sub=(@([string]$d.origem,(Format-ArqQuando $d.quando),(Format-ArqTam $tam)) | Where-Object { $_ }) -join ' · '
             }
-            [Windows.Forms.TextRenderer]::DrawText($gr,$sub,$script:arqF2,(New-Object Drawing.Rectangle($x,($r.Y+25),$w,18)),[Drawing.Color]::FromArgb(154,133,145),([Windows.Forms.TextFormatFlags]::EndEllipsis -bor [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::SingleLine))
+            [Windows.Forms.TextRenderer]::DrawText($gr,$sub,$script:arqF2,(New-Object Drawing.Rectangle($x,($r.Y+25),$w,18)),[Drawing.Color]::FromArgb(125,141,157),([Windows.Forms.TextFormatFlags]::EndEllipsis -bor [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::SingleLine))
         }catch{}
     })
     $lv.add_SelectedIndexChanged({ $script:arqLista.Invalidate() })
@@ -3033,7 +3036,7 @@ function New-ArqGaveta {
         elseif($e.Control -and $e.KeyCode -eq 'C'){ [void](Copy-ArqSelecionados); $e.Handled=$true }
         elseif($e.KeyCode -eq 'Return'){ foreach($p in (Get-ArqSelecionados | Select-Object -First 5)){ Open-ArqArquivo $p }; $e.Handled=$true }
     })
-    $vazio=New-Object Windows.Forms.Label; $vazio.Dock='Top'; $vazio.Height=60; $vazio.TextAlign='MiddleCenter'; $vazio.Font=New-Object Drawing.Font('Segoe UI',9.5); $vazio.ForeColor=[Drawing.Color]::FromArgb(154,133,145)
+    $vazio=New-Object Windows.Forms.Label; $vazio.Dock='Top'; $vazio.Height=60; $vazio.TextAlign='MiddleCenter'; $vazio.Font=New-Object Drawing.Font('Segoe UI',9.5); $vazio.ForeColor=[Drawing.Color]::FromArgb(125,141,157)
     $vazio.Text='Nada aqui ainda. Arraste arquivos do Windows para cá.'; $vazio.Visible=$false; $script:arqVazio=$vazio
     # Soltar arquivos do Windows em qualquer parte da gaveta.
     $entrar={ param($s,$e)
@@ -3081,7 +3084,7 @@ function New-ArqBotaoTopo {
             $gr=$e.Graphics; $gr.SmoothingMode='AntiAlias'; $gr.Clear($s.Parent.BackColor)
             $r=New-Object Drawing.Rectangle(0,0,($s.Width-1),($s.Height-1)); $gp=New-RoundPath $r 14
             $aberta=($script:arqGaveta -and $script:arqGaveta.Visible)
-            $cor=if($aberta){[Drawing.Color]::FromArgb(93,28,50)}else{[Drawing.Color]::FromArgb(123,44,85)}
+            $cor=if($aberta){[Drawing.Color]::FromArgb(23,43,70)}else{[Drawing.Color]::FromArgb(39,76,114)}
             $fb=New-Object Drawing.SolidBrush($cor); $gr.FillPath($fb,$gp); $fb.Dispose(); $gp.Dispose()
             [Windows.Forms.TextRenderer]::DrawText($gr,$s.Text,$s.Font,$r,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [Windows.Forms.TextFormatFlags]::VerticalCenter -bor [Windows.Forms.TextFormatFlags]::NoPrefix))
         }catch{}
@@ -3332,21 +3335,21 @@ function visivel(el){var r=el.getBoundingClientRect(),s=root.getComputedStyle(el
 function campos(area){return Array.from(area.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]')).filter(function(el){var l=[el.getAttribute('placeholder'),el.getAttribute('aria-label'),el.getAttribute('data-placeholder')].join(' ');return visivel(el)&&!el.disabled&&!el.readOnly&&!el.closest('[role="dialog"]')&&!(host&&host.contains(el))&&!/buscar|pesquis|search|anot|nota interna/i.test(l);});}
 function editor(area){if(!area)return null;var c=campos(area),sem=c.filter(function(el){return /mensagem|message|responder|reply/i.test([el.getAttribute('placeholder'),el.getAttribute('aria-label'),el.getAttribute('data-placeholder')].join(' '));});if(sem.length===1)return sem[0];if(c.length===1)return c[0];return null;}
 function textoEditor(el){return el?String(el.tagName==='TEXTAREA'?el.value:(el.innerText||el.textContent||'')):'';}
-var CSS=':host{all:initial}*{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}'+
-'.box{position:fixed;width:330px;max-height:70vh;display:flex;flex-direction:column;background:rgba(255,255,255,.98);border-radius:14px;box-shadow:0 10px 34px rgba(59,34,51,.28);border:1px solid #ead9e4;overflow:hidden;color:#3b2233;font-size:12.5px;line-height:1.42}'+
-'.hd{background:linear-gradient(90deg,#5a3350,#8c3f6d);color:#fff;padding:8px 10px;display:flex;align-items:center;gap:8px;cursor:move;user-select:none}'+
+var CSS=':host{all:initial}*{box-sizing:border-box;font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
+'.box{position:fixed;width:330px;max-height:70vh;display:flex;flex-direction:column;background:rgba(255,255,255,.98);border-radius:14px;box-shadow:0 10px 34px rgba(30,43,56,.28);border:1px solid #d3dfeb;overflow:hidden;color:#1e2b38;font-size:12.5px;line-height:1.42}'+
+'.hd{background:linear-gradient(90deg,#2e4256,#3a5d80);color:#fff;padding:8px 10px;display:flex;align-items:center;gap:8px;cursor:move;user-select:none}'+
 '.ico{width:26px;height:26px;border-radius:50%;background:#f3dcc0;display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}'+
 '.tt{font-weight:600;font-size:13px}.st{font-size:10.5px;opacity:.85}.hb{margin-left:auto;display:flex;gap:4px}'+
 '.hb button{background:rgba(255,255,255,.15);border:0;color:#fff;width:22px;height:22px;border-radius:6px;cursor:pointer;font-size:13px;line-height:1}.hb button:hover{background:rgba(255,255,255,.3)}'+
-'.bd{overflow:auto}.sec{padding:8px 12px;border-bottom:1px solid #f1e7ed}'+
-'.lab{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#9a8592;font-weight:700;margin-bottom:3px}'+
+'.bd{overflow:auto}.sec{padding:8px 12px;border-bottom:1px solid #e3ebf2}'+
+'.lab{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:#7d8d9d;font-weight:700;margin-bottom:3px}'+
 '.pills{display:flex;flex-wrap:wrap;gap:5px}.pill{padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:600}'+
-'.red{background:#fde2e2;color:#a32020}.amb{background:#fff1d6;color:#8a5a00}.grn{background:#dff5e5;color:#1d6b35}.lil{background:#f1e2ec;color:#6b2c55}'+
+'.red{background:#fde2e2;color:#a32020}.amb{background:#fff1d6;color:#8a5a00}.grn{background:#dff5e5;color:#1d6b35}.lil{background:#dee7f0;color:#284562}'+
 'ul{margin:0;padding-left:16px}li{margin:1px 0}.dica{background:#fff7e6;border-left:3px solid #f0c36d}'+
 '.bt{display:flex;gap:6px;padding:8px 12px}.bt button{flex:1;border:0;border-radius:8px;padding:6px 4px;font-size:11.5px;font-weight:600;cursor:pointer}'+
-'.b1{background:#8c3f6d;color:#fff}.b2{background:#f1e2ec;color:#6b2c55}.bt button:hover{filter:brightness(1.07)}'+
+'.b1{background:#3a5d80;color:#fff}.b2{background:#dee7f0;color:#284562}.bt button:hover{filter:brightness(1.07)}'+
 '.msg{padding:6px 12px;font-size:11.5px;color:#1d6b35}'+
-'.pilula{position:fixed;display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#5a3350,#8c3f6d);color:#fff;padding:6px 12px;border-radius:22px;font-size:12px;font-weight:600;box-shadow:0 5px 16px rgba(59,34,51,.3);cursor:pointer;user-select:none}'+
+'.pilula{position:fixed;display:flex;align-items:center;gap:6px;background:linear-gradient(90deg,#2e4256,#3a5d80);color:#fff;padding:6px 12px;border-radius:22px;font-size:12px;font-weight:600;box-shadow:0 5px 16px rgba(30,43,56,.3);cursor:pointer;user-select:none}'+
 '.pilula .pill{font-size:10.5px;padding:1px 7px}';
 function criar(){
  if(host&&host.isConnected)return;
@@ -3495,7 +3498,7 @@ function setText(el,text){
 function toast(msg){
   var el=doc.getElementById('painelInstaToast');
   if(!el){el=doc.createElement('div');el.id='painelInstaToast';el.setAttribute('role','status');
-    el.style.cssText='position:fixed;left:18px;bottom:22px;z-index:2147483647;max-width:300px;background:#fff6fb;color:#6c3652;border:1px solid #e4c7d6;border-radius:14px;padding:10px 14px;font:13px/1.4 "Segoe UI",system-ui;box-shadow:0 6px 22px rgba(120,40,80,.18)';
+    el.style.cssText='position:fixed;left:18px;bottom:22px;z-index:2147483647;max-width:300px;background:#f6f9fb;color:#314a63;border:1px solid #bfd1e2;border-radius:14px;padding:10px 14px;font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui;box-shadow:0 6px 22px rgba(38,72,106,.18)';
     doc.body.appendChild(el);}
   el.textContent=msg;el.style.transition='';el.style.opacity='1';
   root.clearTimeout(el.__t);el.__t=root.setTimeout(function(){el.style.transition='opacity .4s';el.style.opacity='0';},3600);
@@ -3553,7 +3556,7 @@ function filtrar(q){
 function caixa(){
   if(SL.box&&doc.body.contains(SL.box))return SL.box;
   var b=doc.createElement('div');b.id='painelInstaSlash';b.setAttribute('role','listbox');
-  b.style.cssText='position:fixed;z-index:2147483646;display:none;background:#fff;color:#262626;border:1px solid #e4c7d6;border-radius:14px;box-shadow:0 12px 30px rgba(120,40,80,.22);overflow:hidden;font:13px/1.35 "Segoe UI",system-ui;';
+  b.style.cssText='position:fixed;z-index:2147483646;display:none;background:#fff;color:#262626;border:1px solid #bfd1e2;border-radius:14px;box-shadow:0 12px 30px rgba(38,72,106,.22);overflow:hidden;font:13px/1.35 "Segoe UI Variable Text","Segoe UI",system-ui;';
   b.addEventListener('mousedown',function(e){e.preventDefault();},true);
   b.addEventListener('click',function(e){var r=e.target.closest&&e.target.closest('[data-i]');if(r){SL.sel=+r.getAttribute('data-i');escolher();}},true);
   doc.body.appendChild(b);SL.box=b;return b;
@@ -3562,20 +3565,20 @@ function fechar(){SL.tok=null;SL.list=[];if(SL.box)SL.box.style.display='none';}
 function realce(nome,q){
   if(!q)return esc(nome);var nn=norm(nome),i=nn.indexOf(norm(q));
   if(i<0||nn.length!==nome.length)return esc(nome);
-  return esc(nome.slice(0,i))+'<mark style="background:#ffd9ea;color:inherit;border-radius:3px">'+esc(nome.slice(i,i+q.length))+'</mark>'+esc(nome.slice(i+q.length));
+  return esc(nome.slice(0,i))+'<mark style="background:#dae4ee;color:inherit;border-radius:3px">'+esc(nome.slice(i,i+q.length))+'</mark>'+esc(nome.slice(i+q.length));
 }
 function desenhar(){
   var b=caixa(),el=SL.el,q=SL.tok?SL.tok.q:'';
-  var h='<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:#fff6fb;border-bottom:1px solid #f0dbe6;color:#8a4a6c;font-weight:600;font-size:12px">Respostas rápidas do Painel<span style="font-weight:400;color:#a8829a">↑↓ escolher · Enter inserir · Esc fechar</span></div>';
+  var h='<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:#f6f9fb;border-bottom:1px solid #d7e2ed;color:#44617f;font-weight:600;font-size:12px">Respostas rápidas do Painel<span style="font-weight:400;color:#7890a8">↑↓ escolher · Enter inserir · Esc fechar</span></div>';
   h+='<div style="max-height:288px;overflow-y:auto">';
-  if(!SL.items.length)h+='<div style="padding:12px 14px;color:#8a7380">Nenhuma resposta cadastrada. Crie no lápis da barra de baixo do Painel.</div>';
-  else if(!SL.list.length)h+='<div style="padding:12px 14px;color:#8a7380">Nenhuma resposta com "/'+esc(q)+'".</div>';
+  if(!SL.items.length)h+='<div style="padding:12px 14px;color:#6a7b8d">Nenhuma resposta cadastrada. Crie no lápis da barra de baixo do Painel.</div>';
+  else if(!SL.list.length)h+='<div style="padding:12px 14px;color:#6a7b8d">Nenhuma resposta com "/'+esc(q)+'".</div>';
   SL.list.forEach(function(it,i){
     var prev=expand(it.m).replace(/\s+/g,' ');
-    h+='<div data-i="'+i+'" role="option" style="display:flex;gap:12px;align-items:baseline;padding:8px 14px;cursor:pointer;'+(i===SL.sel?'background:#fbe8f2':'')+'">'+
-      '<span style="font-weight:700;color:#b2386f;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">/'+realce(it.n,q)+'</span>'+
+    h+='<div data-i="'+i+'" role="option" style="display:flex;gap:12px;align-items:baseline;padding:8px 14px;cursor:pointer;'+(i===SL.sel?'background:#e7eef4':'')+'">'+
+      '<span style="font-weight:700;color:#386a9b;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">/'+realce(it.n,q)+'</span>'+
       '<span style="color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">'+esc(prev)+'</span>'+
-      '<span style="font-size:10px;padding:1px 7px;border-radius:9px;background:#efe3ea;color:#8a4a6c;flex:none">'+esc(it.o||'Painel')+'</span></div>';
+      '<span style="font-size:10px;padding:1px 7px;border-radius:9px;background:#dee7f0;color:#44617f;flex:none">'+esc(it.o||'Painel')+'</span></div>';
   });
   h+='</div>';b.innerHTML=h;
   var r=el.getBoundingClientRect(),w=Math.max(340,Math.min(r.width,680));
@@ -4017,6 +4020,7 @@ function Update-AtuBotao {
         $b.Text=[string][char]0xE896; $b.Font=New-Object Drawing.Font('Segoe MDL2 Assets',11); $b.ForeColor=[Drawing.Color]::FromArgb(57,74,94)
         $t='Atualizar o painel'
     }
+    if($script:tpCabEscuro){ $b.ForeColor=if($script:atuDisponivel){[Drawing.Color]::FromArgb(240,200,119)}else{[Drawing.Color]::FromArgb(213,223,234)} }
     $b.AccessibleName=$t
     try{ if($tipBar){ $tipBar.SetToolTip($b,$t) } }catch{}
     if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ try{ Update-Painel2Header }catch{} }
@@ -4317,7 +4321,7 @@ function preencher(el,valor){
 function piscar(el){
   try{
     var antes=el.style.boxShadow;
-    el.style.transition='box-shadow .15s'; el.style.boxShadow='0 0 0 3px rgba(192,96,154,.55)';
+    el.style.transition='box-shadow .15s'; el.style.boxShadow='0 0 0 3px rgba(80,133,186,.55)';
     setTimeout(function(){ try{ el.style.boxShadow=antes||''; }catch(_){} },450);
   }catch(_){}
 }
@@ -4702,9 +4706,9 @@ function Write-NavBarLog([string]$txt){
 function Get-NavBarCores {
     $dark=$false; try { $dark=[bool][PainelTheme]::Dark } catch { }
     if($dark){
-        return @{Bar=[Drawing.Color]::FromArgb(36,31,42);Line=[Drawing.Color]::FromArgb(67,60,74);Box=[Drawing.Color]::FromArgb(46,40,53);BoxEdge=[Drawing.Color]::FromArgb(84,70,82);Ink=[Drawing.Color]::FromArgb(241,231,240);Soft=[Drawing.Color]::FromArgb(190,178,190);Hover=[Drawing.Color]::FromArgb(56,49,63);Accent=[Drawing.Color]::FromArgb(239,153,194)}
+        return @{Bar=[Drawing.Color]::FromArgb(36,31,42);Line=[Drawing.Color]::FromArgb(67,60,74);Box=[Drawing.Color]::FromArgb(46,40,53);BoxEdge=[Drawing.Color]::FromArgb(65,75,86);Ink=[Drawing.Color]::FromArgb(227,235,243);Soft=[Drawing.Color]::FromArgb(173,183,193);Hover=[Drawing.Color]::FromArgb(56,49,63);Accent=[Drawing.Color]::FromArgb(149,183,217)}
     }
-    return @{Bar=[Drawing.Color]::FromArgb(252,248,245);Line=[Drawing.Color]::FromArgb(230,222,230);Box=[Drawing.Color]::White;BoxEdge=[Drawing.Color]::FromArgb(222,214,222);Ink=[Drawing.Color]::FromArgb(57,40,53);Soft=[Drawing.Color]::FromArgb(110,98,108);Hover=[Drawing.Color]::FromArgb(240,234,239);Accent=[Drawing.Color]::FromArgb(150,52,96)}
+    return @{Bar=[Drawing.Color]::FromArgb(244,247,251);Line=[Drawing.Color]::FromArgb(215,226,237);Box=[Drawing.Color]::White;BoxEdge=[Drawing.Color]::FromArgb(204,218,232);Ink=[Drawing.Color]::FromArgb(37,46,56);Soft=[Drawing.Color]::FromArgb(110,98,108);Hover=[Drawing.Color]::FromArgb(230,237,244);Accent=[Drawing.Color]::FromArgb(49,93,136)}
 }
 function Get-NavBarFundo($bar){
     $c=Get-NavBarCores
@@ -4778,7 +4782,7 @@ function Add-NavBarConta($bar,$ct){
             $tc=$c.Soft
         }
         $p.Dispose()
-        $dot=if($d.Active){[Drawing.Color]::FromArgb(120,255,190)}else{[Drawing.Color]::FromArgb(200,190,200)}
+        $dot=if($d.Active){[Drawing.Color]::FromArgb(120,255,190)}else{[Drawing.Color]::FromArgb(186,194,203)}
         $db=New-Object Drawing.SolidBrush($dot); try{ $g.FillEllipse($db,13,([int]($s.Height/2)-4),7,7) }finally{ $db.Dispose() }
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Text,$s.Font,[Drawing.Rectangle]::new(25,0,($s.Width-50),$s.Height),$tc,([Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'))
         # "x" para fechar a guia (como no navegador)
@@ -5005,7 +5009,7 @@ function Update-NavBar($bar,[switch]$Force){
             if($bar.Address.Text -ne $src){ $bar.Address.Text=$src }
         }
         # chip
-        $chip=''; $cor=[Drawing.Color]::FromArgb(150,52,96)
+        $chip=''; $cor=[Drawing.Color]::FromArgb(49,93,136)
         if($bar.Tipo -eq 'instagram'){
             $k=[string]$script:instagramContaAtual
             $u=[string]$script:navIgUser[$k]
@@ -5022,7 +5026,7 @@ function Update-NavBar($bar,[switch]$Force){
         } elseif($bar.Tipo -eq 'huggy'){
             $chip='Huggy'; $cor=[Drawing.Color]::FromArgb(108,78,214)
         } elseif($bar.Tipo -eq 'zelo'){
-            $chip='Zelo'; $cor=[Drawing.Color]::FromArgb(150,52,96)
+            $chip='Zelo'; $cor=[Drawing.Color]::FromArgb(49,93,136)
         } else {
             try{ $h=([uri]([string]$core.Source)).Host -replace '^www\.',''; $chip=$h }catch{ $chip='' }
             $cor=[Drawing.Color]::FromArgb(60,110,220)
@@ -5495,7 +5499,7 @@ function Show-NavBarReabrirMenu($ctrl,$pos=$null,$abaClicada=$null){
     $menu.Font=New-Object Drawing.Font('Segoe UI',10.5)
     $menu.ShowCheckMargin=$true; $menu.ShowImageMargin=$false
     $fonteTitulo=New-Object Drawing.Font('Segoe UI Semibold',9)
-    $addTitulo={ param($txt) $h=New-Object Windows.Forms.ToolStripLabel($txt); $h.Font=$fonteTitulo; $h.ForeColor=[Drawing.Color]::FromArgb(126,53,85); $h.Padding=New-Object Windows.Forms.Padding(4,4,0,0); [void]$menu.Items.Add($h) }
+    $addTitulo={ param($txt) $h=New-Object Windows.Forms.ToolStripLabel($txt); $h.Font=$fonteTitulo; $h.ForeColor=[Drawing.Color]::FromArgb(39,76,114); $h.Padding=New-Object Windows.Forms.Padding(4,4,0,0); [void]$menu.Items.Add($h) }
     $abertasPg=@($script:painelTabs.TabPages)
     $abertas=@($abertasPg | ForEach-Object { [string]$_.Text })
     $estaAberta={ param($t) @($abertas | Where-Object { $_ -eq $t -or ($t -eq 'WhatsApp' -and $_ -like 'WhatsApp*') }).Count -gt 0 }
@@ -6105,19 +6109,19 @@ function paginaComandas(){
   try { return comandasNaTela().length > 0; } catch (_) { return false; }
 }
 
-var ESTILO = ':host{color-scheme:light dark;position:fixed;top:14px;right:18px;z-index:2147483200;width:auto;color:light-dark(#4b3043,#f3e7f0);font:13px "Segoe UI",system-ui,sans-serif}' +
+var ESTILO = ':host{color-scheme:light dark;position:fixed;top:14px;right:18px;z-index:2147483200;width:auto;color:light-dark(#293a4c,#e4ebf3);font:13px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}' +
   // Botao-lancador: por padrao so ele aparece; clicando, abre o painel.
-  '.launcher{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid light-dark(#ffffffd9,#6b5868);background:radial-gradient(circle at 32% 24%,light-dark(#ffffff,#4a3948),light-dark(#f2e5ed,#241c28));backdrop-filter:blur(18px);box-shadow:0 6px 15px #2a1c2822,0 1px 4px #ffffff50 inset;color:light-dark(#854567,#ecd8e8);cursor:grab;touch-action:none;transition:transform .18s ease,box-shadow .18s ease}' +
-  '.launcher:hover{transform:translateY(-2px);box-shadow:0 10px 22px #2a1c282e,0 1px 4px #ffffff50 inset}.launcher svg{width:16px;height:16px;opacity:.92;pointer-events:none}' +
+  '.launcher{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border-radius:50%;border:1px solid light-dark(#ffffffd9,#525f6d);background:radial-gradient(circle at 32% 24%,light-dark(#ffffff,#353f49),light-dark(#e1eaf2,#241c28));backdrop-filter:blur(18px);box-shadow:0 6px 15px #19212922,0 1px 4px #ffffff50 inset;color:light-dark(#3f5d7a,#d3dfeb);cursor:grab;touch-action:none;transition:transform .18s ease,box-shadow .18s ease}' +
+  '.launcher:hover{transform:translateY(-2px);box-shadow:0 10px 22px #1921292e,0 1px 4px #ffffff50 inset}.launcher svg{width:16px;height:16px;opacity:.92;pointer-events:none}' +
   '.launcher[hidden]{display:none}section[hidden]{display:none}' +
-  'section{width:min(360px,calc(100vw - 32px));padding:16px 18px 17px;background:light-dark(#fffafcf7,#231c28f7);backdrop-filter:blur(16px);border:1px solid light-dark(#efdfe9,#473a46);border-radius:18px;box-shadow:0 12px 34px #2a1c281a}' +
+  'section{width:min(360px,calc(100vw - 32px));padding:16px 18px 17px;background:light-dark(#fafbfdf7,#231c28f7);backdrop-filter:blur(16px);border:1px solid light-dark(#dbe5ef,#363f48);border-radius:18px;box-shadow:0 12px 34px #1921291a}' +
   'header{display:flex;align-items:center;gap:6px;cursor:grab;touch-action:none;flex-wrap:wrap}' +
   'header strong{flex:1 1 100%;font-size:13px;font-weight:650;letter-spacing:.02em;opacity:.92;margin-bottom:4px}' +
-  'button{padding:4px 11px;border:0;border-radius:999px;background:light-dark(#f4e6ee,#372b3d);color:light-dark(#8a4668,#e4cbdd);cursor:pointer;font:600 11px "Segoe UI";white-space:nowrap}' +
-  'button:hover{background:light-dark(#edd6e4,#45374d)}button:disabled{opacity:.45;cursor:default}' +
+  'button{padding:4px 11px;border:0;border-radius:999px;background:light-dark(#e3ebf2,#372b3d);color:light-dark(#405f7e,#c4d4e4);cursor:pointer;font:600 11px "Segoe UI Variable Text","Segoe UI";white-space:nowrap}' +
+  'button:hover{background:light-dark(#d1deea,#45374d)}button:disabled{opacity:.45;cursor:default}' +
   'p{margin:12px 1px 0;line-height:1.45;font-size:11.5px;opacity:.7}' +
   '.lista{margin-top:12px;display:flex;flex-direction:column}' +
-  '.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 1px;border-top:1px solid light-dark(#f2e7ee,#352a39)}' +
+  '.row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 1px;border-top:1px solid light-dark(#e3ebf3,#352a39)}' +
   '.row:first-child{border-top:0}' +
   '.row .lbl{font-size:13px;opacity:.78}' +
   '.row .val{font-size:16.5px;font-weight:700;font-variant-numeric:tabular-nums}' +
@@ -6460,9 +6464,9 @@ $script:painelPacote['busca-pagina.js'] = @'
   }
   function estiloCampo(el, atual) {
     try {
-      el.style.outline = atual ? '3px solid #8f3f62' : '2px solid #c0609a';
+      el.style.outline = atual ? '3px solid #315d88' : '2px solid #5085ba';
       el.style.outlineOffset = '1px';
-      el.style.boxShadow = atual ? '0 0 0 3px rgba(143,63,98,.35)' : 'none';
+      el.style.boxShadow = atual ? '0 0 0 3px rgba(49,93,136,.35)' : 'none';
     } catch (e) {}
   }
   function marcarCampo(el) {
@@ -6482,7 +6486,7 @@ $script:painelPacote['busca-pagina.js'] = @'
   // os sites perdiam a referencia deles (lista parada, nome velho, erro ao atualizar).
   // Sem suporte (navegador antigo) volta para o <mark>.
   var HL = (function () { try { return !!(window.CSS && CSS.highlights && window.Highlight); } catch (e) { return false; } })();
-  var CSS_HL = '::highlight(painel-busca){background-color:#ffd84d;color:#141414;}::highlight(painel-busca-atual){background-color:#8f3f62;color:#ffffff;}';
+  var CSS_HL = '::highlight(painel-busca){background-color:#ffd84d;color:#141414;}::highlight(painel-busca-atual){background-color:#315d88;color:#ffffff;}';
   var hlDocs = [], raizesComEstilo = [];
   function garantirEstilo(alvo) {
     try {
@@ -6685,8 +6689,8 @@ $script:painelPacote['busca-pagina.js'] = @'
       if (!d) {
         d = document.createElement('div'); d.id = 'painelBuscaDica'; d.setAttribute('data-painel-busca', 'dica');
         d.style.cssText = 'position:fixed;top:' + px(60) + 'px;left:50%;transform:translateX(-50%);z-index:2147483647;max-width:' + px(360) + 'px;' +
-          'background:#fff6fb;color:#6c3652;border:1px solid #e4c7d6;border-radius:' + px(10) + 'px;padding:' + px(8) + 'px ' + px(12) + 'px;' +
-          'font:' + px(13) + 'px system-ui,Segoe UI,Arial;box-shadow:0 6px 20px rgba(120,40,80,.18);';
+          'background:#f6f9fb;color:#314a63;border:1px solid #bfd1e2;border-radius:' + px(10) + 'px;padding:' + px(8) + 'px ' + px(12) + 'px;' +
+          'font:' + px(13) + 'px system-ui,Segoe UI,Arial;box-shadow:0 6px 20px rgba(38,72,106,.18);';
         (document.body || document.documentElement).appendChild(d);
       }
       d.textContent = msg; d.style.display = 'block';
@@ -6953,7 +6957,7 @@ $script:painelPacote['busca-pagina.js'] = @'
   estilo.textContent =
     CSS_HL +
     'mark[data-painel-busca-hit]{background:#ffd84d!important;color:#141414!important;border-radius:3px!important;padding:0 1px!important;box-shadow:0 0 0 1px rgba(0,0,0,.08)!important;}' +
-    'mark[data-painel-busca-hit].__painelBuscaAtual{background:linear-gradient(135deg,#bd5f84,#8f3f62)!important;color:#fff!important;box-shadow:0 0 0 2px rgba(143,63,98,.35)!important;}' +
+    'mark[data-painel-busca-hit].__painelBuscaAtual{background:linear-gradient(135deg,#4d81b5,#315d88)!important;color:#fff!important;box-shadow:0 0 0 2px rgba(49,93,136,.35)!important;}' +
     '#painelBuscaBarra button:hover{filter:brightness(1.06);}' +
     '#painelBuscaLauncher:hover{transform:translateY(-1px);}';
   try { (document.head || document.documentElement).appendChild(estilo); } catch (e) {}
@@ -6971,9 +6975,9 @@ $script:painelPacote['busca-pagina.js'] = @'
   lupa.setAttribute('aria-label', lupa.title);
   lupa.innerHTML = iconeLupa(LUP_IC);
   lupa.style.cssText = 'position:fixed;right:' + MARG + 'px;bottom:' + BOT + 'px;z-index:2147483646;width:' + LUP + 'px;height:' + LUP + 'px;' +
-    'border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;' +
+    'border-radius:50%;border:1px solid rgba(255,255,255,0.25);background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;' +
     'line-height:0;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:.92;' +
-    'box-shadow:0 4px 14px rgba(120,50,85,0.32);transition:opacity .15s,transform .15s,box-shadow .15s;';
+    'box-shadow:0 4px 14px rgba(45,77,108,0.32);transition:opacity .15s,transform .15s,box-shadow .15s;';
 
   // Lupa arrastavel (clique simples abre a busca); posicao guardada por lado.
   var lupaDrag = null, lupaMoveu = false, lupaIni = null;
@@ -7016,26 +7020,26 @@ $script:painelPacote['busca-pagina.js'] = @'
   var FS = px(14), H = px(38), W = px(300), RAD = px(10);
   barra.style.cssText = 'position:fixed;top:' + px(14) + 'px;left:50%;transform:translateX(-50%);z-index:2147483647;display:none;' +
     'align-items:center;gap:' + px(6) + 'px;background:rgba(255,255,255,0.98);backdrop-filter:blur(8px);' +
-    'border:1px solid rgba(143,63,98,0.22);border-radius:' + RAD + 'px;box-shadow:0 8px 24px rgba(120,50,85,0.28);' +
-    'padding:' + px(5) + 'px ' + px(8) + 'px;font:' + FS + 'px system-ui,Segoe UI,Arial,sans-serif;color:#3a2230;';
+    'border:1px solid rgba(49,93,136,0.22);border-radius:' + RAD + 'px;box-shadow:0 8px 24px rgba(45,77,108,0.28);' +
+    'padding:' + px(5) + 'px ' + px(8) + 'px;font:' + FS + 'px system-ui,Segoe UI,Arial,sans-serif;color:#1e2b37;';
 
   var campo = document.createElement('input');
   campo.type = 'text';
   campo.setAttribute('data-painel-busca', 'campo');
   campo.placeholder = 'Buscar nesta tela...';
   campo.style.cssText = 'border:none;outline:none;background:transparent;font:' + FS + 'px system-ui,Segoe UI,Arial,sans-serif;' +
-    'color:#3a2230;width:' + W + 'px;height:' + H + 'px;padding:0 ' + px(2) + 'px;';
+    'color:#1e2b37;width:' + W + 'px;height:' + H + 'px;padding:0 ' + px(2) + 'px;';
 
   var contador = document.createElement('span');
   contador.setAttribute('data-painel-busca', 'contador');
-  contador.style.cssText = 'min-width:' + px(58) + 'px;text-align:right;font-size:' + px(12) + 'px;color:#8a6f7c;white-space:nowrap;';
+  contador.style.cssText = 'min-width:' + px(58) + 'px;text-align:right;font-size:' + px(12) + 'px;color:#677889;white-space:nowrap;';
 
   function botaoNav(svg, titulo, fn) {
     var b = document.createElement('button');
     b.type = 'button'; b.title = titulo; b.setAttribute('aria-label', titulo);
     b.setAttribute('data-painel-busca', 'botao');
     b.innerHTML = svg;
-    b.style.cssText = 'border:none;background:rgba(143,63,98,0.08);color:#8f3f62;border-radius:' + px(7) + 'px;cursor:pointer;' +
+    b.style.cssText = 'border:none;background:rgba(49,93,136,0.08);color:#315d88;border-radius:' + px(7) + 'px;cursor:pointer;' +
       'width:' + px(26) + 'px;height:' + px(26) + 'px;display:flex;align-items:center;justify-content:center;padding:0;line-height:0;';
     b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // nao tira o foco do campo
     b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); fn(); try { campo.focus(); } catch (_) {} });
@@ -7052,7 +7056,7 @@ $script:painelPacote['busca-pagina.js'] = @'
   // Botao "Tudo": entrega o termo para a busca do proprio site (acha o que nao esta na tela).
   var tudoIcon = '<svg viewBox="0 0 24 24" width="' + px(15) + '" height="' + px(15) + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="8" y1="11" x2="14" y2="11"/><line x1="11" y1="8" x2="11" y2="14"/></svg>';
   var bTudo = botaoNav(tudoIcon, 'Procurar em todas as conversas do site', function () { buscarNoSite(campo.value); });
-  try { bTudo.style.background = 'linear-gradient(135deg,#bd5f84,#8f3f62)'; bTudo.style.color = '#fff'; bTudo.style.width = px(30) + 'px'; } catch (e) {}
+  try { bTudo.style.background = 'linear-gradient(135deg,#4d81b5,#315d88)'; bTudo.style.color = '#fff'; bTudo.style.width = px(30) + 'px'; } catch (e) {}
 
   barra.appendChild(campo);
   barra.appendChild(contador);
@@ -7064,10 +7068,10 @@ $script:painelPacote['busca-pagina.js'] = @'
   function atualizarContador() {
     if (!hits.length) {
       contador.textContent = campo.value.trim() ? 'nada' : '';
-      contador.style.color = campo.value.trim() ? '#c0392b' : '#8a6f7c';
+      contador.style.color = campo.value.trim() ? '#c0392b' : '#677889';
     } else {
       contador.textContent = (idx + 1) + ' de ' + hits.length;
-      contador.style.color = '#8a6f7c';
+      contador.style.color = '#677889';
     }
   }
 
@@ -7383,7 +7387,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
   function unmark(){if(marked){marked.style.outline=previousOutline;marked=null;}}
   function move(e){
     var row=findRow(e.target);if(row&&row.element===marked)return;
-    unmark();if(row){marked=row.element;previousOutline=marked.style.outline;marked.style.outline='3px solid #d4537e';}
+    unmark();if(row){marked=row.element;previousOutline=marked.style.outline;marked.style.outline='3px solid #4a84be';}
   }
   function stop(){
     selections.forEach(function(row){row.element.removeAttribute('data-painel-capture-selected');});selections=[];unmark();if(banner)banner.remove();banner=null;
@@ -7410,13 +7414,13 @@ $script:painelPacote['captura-agendamento.js'] = @'
     if(banner){stop();return;}
     multi=multiple!==false;selections=[];
     banner=document.createElement('div');banner.id='painelCapturaBanner';
-    banner.style.cssText='position:fixed;top:8px;left:8px;right:8px;z-index:2147483647;background:#72243e;color:white;padding:12px;font:14px Segoe UI,Arial;border-radius:10px;box-shadow:0 4px 20px #0003;display:flex;align-items:center;gap:12px;flex-wrap:wrap;';
+    banner.style.cssText='position:fixed;top:8px;left:8px;right:8px;z-index:2147483647;background:#315d88;color:white;padding:12px;font:14px Segoe UI Variable Text,Segoe UI,Arial;border-radius:10px;box-shadow:0 4px 20px #0003;display:flex;align-items:center;gap:12px;flex-wrap:wrap;';
     var text=document.createElement('span');text.textContent='Clique no agendamento para capturar os dados. Esc cancela.';banner.appendChild(text);
     var modeButton=document.createElement('button');modeButton.id='painelCapturaMode';modeButton.onclick=function(){
       selections.forEach(function(item){item.element.removeAttribute('data-painel-capture-selected');});selections=[];multi=!multi;updateSelection();
     };banner.appendChild(modeButton);
     [['Copiar selecionados',function(){finishSelection(true);},'painelCapturaCopiar'],['Revisar selecionados',function(){finishSelection(false);},'painelCapturaRevisar'],['Preencher manualmente',function(){stop();showEditor(extract([]));},''],['Cancelar',stop,'']].forEach(function(item){var btn=document.createElement('button');btn.textContent=item[0];if(item[2])btn.id=item[2];btn.onclick=item[1];banner.appendChild(btn);});
-    Array.from(banner.querySelectorAll('button')).forEach(function(btn){btn.style.cssText='padding:7px;cursor:pointer;border:0;border-radius:5px;font:13px Segoe UI;';});
+    Array.from(banner.querySelectorAll('button')).forEach(function(btn){btn.style.cssText='padding:7px;cursor:pointer;border:0;border-radius:5px;font:13px Segoe UI Variable Text,Segoe UI;';});
     updateSelection();
     document.body.appendChild(banner);document.addEventListener('mousemove',move,true);document.addEventListener('click',choose,true);document.addEventListener('keydown',key,true);
   }
@@ -7442,7 +7446,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
     if(!root.chrome||!root.chrome.webview)throw Error('Abra pelo Painel do Salão para copiar.');
       var canvas=document.createElement('canvas');renderCards(canvas,items);
       var payload=canvas.toDataURL('image/png');if(payload.length>4000000)throw Error('A imagem ficou grande. Selecione menos agendamentos.');
-      stop();var notice=document.createElement('div');notice.id='painelCapturaResultado';notice.style.cssText='position:fixed;top:10px;right:10px;z-index:2147483647;background:#fbf1f5;color:#72243e;border:1px solid #d4537e;border-radius:8px;padding:12px;font:14px Segoe UI;';notice.textContent='Copiando '+items.length+' agendamento(s) em uma imagem…';document.body.appendChild(notice);
+      stop();var notice=document.createElement('div');notice.id='painelCapturaResultado';notice.style.cssText='position:fixed;top:10px;right:10px;z-index:2147483647;background:#f0f4f8;color:#315d88;border:1px solid #4a84be;border-radius:8px;padding:12px;font:14px Segoe UI Variable Text,Segoe UI;';notice.textContent='Copiando '+items.length+' agendamento(s) em uma imagem…';document.body.appendChild(notice);
       root.__painelCaptureResult=function(message){if(notice.isConnected)notice.textContent=message;setTimeout(function(){notice.remove();},6000);};
       root.chrome.webview.postMessage(JSON.stringify({type:'agendamento-imagem',action:'copiar',data:payload,nome:items[0].nome}));
     return true;
@@ -7455,7 +7459,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
     editor=document.createElement('div');editor.id='painelAgendamentoEditor';
     editor.style.cssText='position:fixed;inset:0;z-index:2147483647;';
     var shadow=editor.attachShadow({mode:'open'});
-    var style=document.createElement('style');style.textContent='*{box-sizing:border-box}.back{position:fixed;inset:0;background:#241b25a8;display:grid;place-items:center;padding:14px;font:14px Segoe UI,Arial;color:#30252b}.box{background:#fff;border-radius:16px;padding:22px;width:min(780px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px #0005}h2{margin:0 0 8px;font-size:22px}p{color:#75626d;margin:8px 0 16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wide{grid-column:1/-1}label{display:block;font-weight:600}input,textarea{display:block;width:100%;margin-top:5px;border:1px solid #dbcbd3;border-radius:7px;padding:9px;font:15px Segoe UI;color:#30252b;background:#fff}textarea{resize:vertical;min-height:65px}input[readonly]{background:#faf5f8}img{width:100%;max-width:390px;margin:18px auto;display:block;border:1px solid #eee}button{border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font:600 14px Segoe UI;background:#f4e7ed;color:#72243e}.primary{background:#72243e;color:#fff}.actions{display:flex;gap:8px;flex-wrap:wrap}.warn{color:#9a342e;min-height:20px;margin-top:12px}@media(max-width:500px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.box{padding:16px}}';shadow.appendChild(style);
+    var style=document.createElement('style');style.textContent='*{box-sizing:border-box}.back{position:fixed;inset:0;background:#191f24a8;display:grid;place-items:center;padding:14px;font:14px Segoe UI Variable Text,Segoe UI,Arial;color:#22292f}.box{background:#fff;border-radius:16px;padding:22px;width:min(780px,100%);max-height:94vh;overflow:auto;box-shadow:0 20px 60px #0005}h2{margin:0 0 8px;font-size:22px}p{color:#5a6978;margin:8px 0 16px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wide{grid-column:1/-1}label{display:block;font-weight:600}input,textarea{display:block;width:100%;margin-top:5px;border:1px solid #c0d1e3;border-radius:7px;padding:9px;font:15px Segoe UI Variable Text,Segoe UI;color:#22292f;background:#fff}textarea{resize:vertical;min-height:65px}input[readonly]{background:#f4f7fa}img{width:100%;max-width:390px;margin:18px auto;display:block;border:1px solid #eee}button{border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font:600 14px Segoe UI Variable Text,Segoe UI;background:#e4ebf3;color:#315d88}.primary{background:#315d88;color:#fff}.actions{display:flex;gap:8px;flex-wrap:wrap}.warn{color:#9a342e;min-height:20px;margin-top:12px}@media(max-width:500px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.box{padding:16px}}';shadow.appendChild(style);
     var back=document.createElement('div');back.className='back';var box=document.createElement('div');box.className='box';back.appendChild(box);shadow.appendChild(back);
     var title=document.createElement('h2');title.textContent=items.length>1?'Revisar '+items.length+' agendamentos':'Revisar imagem do agendamento';box.appendChild(title);
     var help=document.createElement('p');help.textContent='Confira os dados. As correções abaixo valem somente para esta imagem; não alteram a agenda da Zelo.';box.appendChild(help);
@@ -7613,9 +7617,9 @@ $script:painelPacote['captura-agendamento.js'] = @'
     if(!btn){
       btn=document.createElement('button');btn.id='painelCapturarFormBtn';btn.type='button';
       btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>';btn.title='Capturar este agendamento';btn.setAttribute('aria-label','Capturar este agendamento');
-      btn.style.cssText='position:fixed;z-index:2147483200;'+'width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(150,52,96,.25);border-radius:50%;background:rgba(255,255,255,.92);color:#963460;cursor:pointer;box-shadow:0 4px 12px rgba(120,50,85,.18);transition:transform .2s ease,box-shadow .2s ease,background .2s ease;';
-      btn.onmouseenter=function(){if(!moved)btn.style.transform='scale(1.06)';btn.style.boxShadow='0 6px 16px rgba(120,50,85,.26)';};
-      btn.onmouseleave=function(){btn.style.transform='';btn.style.boxShadow='0 4px 12px rgba(120,50,85,.18)';};
+      btn.style.cssText='position:fixed;z-index:2147483200;'+'width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(49,93,136,.25);border-radius:50%;background:rgba(255,255,255,.92);color:#315d88;cursor:pointer;box-shadow:0 4px 12px rgba(45,77,108,.18);transition:transform .2s ease,box-shadow .2s ease,background .2s ease;';
+      btn.onmouseenter=function(){if(!moved)btn.style.transform='scale(1.06)';btn.style.boxShadow='0 6px 16px rgba(45,77,108,.26)';};
+      btn.onmouseleave=function(){btn.style.transform='';btn.style.boxShadow='0 4px 12px rgba(45,77,108,.18)';};
       var pos=null;try{pos=JSON.parse(root.localStorage.getItem('painel.captura.botao')||'null');}catch(_){}
       btn.style.left=((pos&&pos.left!=null)?pos.left:Math.max(10,root.innerWidth/2-120))+'px';
       btn.style.top=((pos&&pos.top!=null)?pos.top:96)+'px';
@@ -7659,7 +7663,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
       if(existing)existing.remove();
       var button=document.createElement('button');button.id='painelCapturarAgendamentoBtn';button.type='button';button.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>';button.title='Capturar agendamento';button.setAttribute('aria-label','Capturar agendamento');
       try{if(getComputedStyle(container).position==='static')container.style.position='relative';}catch(_){}
-      button.style.cssText='position:absolute;top:10px;right:14px;z-index:5;margin:0;'+'width:34px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(150,52,96,.25);border-radius:50%;background:rgba(255,255,255,.92);color:#963460;cursor:pointer;box-shadow:0 4px 12px rgba(120,50,85,.18);transition:transform .2s ease,box-shadow .2s ease,background .2s ease;';
+      button.style.cssText='position:absolute;top:10px;right:14px;z-index:5;margin:0;'+'width:34px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(49,93,136,.25);border-radius:50%;background:rgba(255,255,255,.92);color:#315d88;cursor:pointer;box-shadow:0 4px 12px rgba(45,77,108,.18);transition:transform .2s ease,box-shadow .2s ease,background .2s ease;';
       button.onmouseenter=function(){button.style.transform='scale(1.06)';};
       button.onmouseleave=function(){button.style.transform='';};
       button.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();start();});container.insertBefore(button,container.firstChild);
@@ -7671,7 +7675,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
   }
   function watchHeader(){
     if(!document.body){setTimeout(watchHeader,150);return;}
-    var selectedStyle=document.createElement('style');selectedStyle.textContent='[data-painel-capture-selected="true"]{outline:3px solid #b1597b!important;outline-offset:-3px!important;background-color:#f9edf3!important;}';document.head.appendChild(selectedStyle);
+    var selectedStyle=document.createElement('style');selectedStyle.textContent='[data-painel-capture-selected="true"]{outline:3px solid #4d79a4!important;outline-offset:-3px!important;background-color:#ebf1f6!important;}';document.head.appendChild(selectedStyle);
     mountButton();var pending=false;
     (window.__painelVigiar||function(c,a,o){var m=new MutationObserver(c);m.observe(a,o);return m;})(function(){if(pending)return;pending=true;setTimeout(function(){pending=false;mountButton();},150);},document.body,{childList:true,subtree:true});
   }
@@ -7693,9 +7697,9 @@ $script:painelPacote['catalogo-painel.html'] = @'
      Pagina local, sem internet. Conversa com o painel por chrome.webview.postMessage (type:'catalogo'). -->
 <style>
 :root{
-  --fundo:#FCF8F5; --sup:#FFFFFF; --sup2:#FAF8F9; --linha:#E6DEE6; --linha2:#F0EAEF;
-  --tx:#392835; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
-  --ameixa:#963460; --ameixa2:#842C56; --ameixa3:#7E3555; --ameixaC:#F6E7EF; --borda-a:#D6B4C6;
+  --fundo:#F4F7FB; --sup:#FFFFFF; --sup2:#F6F9FB; --linha:#D7E2ED; --linha2:#E6EDF4;
+  --tx:#252e38; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
+  --ameixa:#315d88; --ameixa2:#274C72; --ameixa3:#274C72; --ameixaC:#E5ECF3; --borda-a:#ADC0D3;
   --dourado:#B88A4E; --douradoC:#F8EFE3; --verm:#B01430; --vermC:#FBEBEC; --verde:#1C7F4E; --verdeC:#E8F4EC; --aviso:#9A6414; --avisoC:#FBF3E4;
   --sans:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -7711,7 +7715,7 @@ input,textarea,select{font:inherit;color:inherit}
 .sec{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:1px;color:var(--tx3);padding:14px 10px 5px;text-transform:uppercase}
 .sec button{border:0;background:transparent;color:var(--ameixa);font-size:18px;line-height:1;padding:0 4px}
 .nv{display:flex;align-items:center;gap:8px;width:100%;min-height:34px;padding:5px 10px;border:0;border-radius:9px;background:transparent;text-align:left;color:var(--tx);transition:background .15s var(--ease)}
-.nv:hover{background:#F7F3F6}
+.nv:hover{background:#F1F5F9}
 .nv.at{background:var(--ameixa);color:#fff;font-weight:600}
 .nv .ct{margin-left:auto;font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
 .nv .ed{display:none;border:0;background:transparent;color:inherit;opacity:.7;padding:0 2px;font-size:13px}
@@ -7720,7 +7724,7 @@ body.editando .nv:hover .ed{display:inline}
 .nova-cat input{flex:1;min-width:0;border:1px solid var(--linha);border-radius:8px;padding:5px 8px;background:var(--sup2)}
 .rodape-l{border-top:1px solid var(--linha);padding:10px;display:flex;flex-direction:column;gap:6px}
 .lnk{border:0;background:transparent;color:var(--tx2);text-align:left;padding:4px 6px;border-radius:7px;font-size:13px}
-.lnk:hover{background:#F7F3F6;color:var(--ameixa)}
+.lnk:hover{background:#F1F5F9;color:var(--ameixa)}
 /* centro */
 #meio{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
 .barra{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:12px 16px;border-bottom:1px solid var(--linha);background:var(--sup)}
@@ -7741,9 +7745,9 @@ body.editando .nv:hover .ed{display:inline}
 .titulo-l span{color:var(--tx3);font-size:12.5px}
 .grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .card{background:var(--sup);border:1px solid var(--linha);border-radius:12px;overflow:hidden;cursor:pointer;display:flex;flex-direction:column;text-align:left;padding:0;transition:transform .15s var(--ease),box-shadow .15s var(--ease),border-color .15s}
-.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(60,30,50,.10)}
+.card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(28,41,55,.10)}
 .card.at{border-color:var(--ameixa);box-shadow:0 0 0 2px var(--ameixaC)}
-.pic{aspect-ratio:16/10;width:100%;background:linear-gradient(135deg,#EAD3DF,#F6E9EF);display:grid;place-items:center;color:var(--ameixa);font-size:26px;position:relative;background-size:cover;background-position:center}
+.pic{aspect-ratio:16/10;width:100%;background:linear-gradient(135deg,#CDDBE9,#E6EDF4);display:grid;place-items:center;color:var(--ameixa);font-size:26px;position:relative;background-size:cover;background-position:center}
 .pic.temfoto{color:transparent}
 .badge{position:absolute;top:8px;left:8px;font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.95);color:var(--ameixa)}
 .badge.warn{color:var(--aviso)}
@@ -8418,9 +8422,9 @@ $script:painelPacote['central-painel.html'] = @'
 <title>Central</title>
 <style>
 :root{
-  --fundo:#FCF8F5; --sup:#FFFFFF; --sup2:#FAF8F9; --linha:#E6DEE6; --linha2:#F0EAEF;
-  --tx:#392835; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
-  --ameixa:#963460; --ameixa2:#842C56; --ameixa3:#7E3555; --ameixaC:#F6E7EF; --borda-a:#D6B4C6;
+  --fundo:#F4F7FB; --sup:#FFFFFF; --sup2:#F6F9FB; --linha:#D7E2ED; --linha2:#E6EDF4;
+  --tx:#252e38; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
+  --ameixa:#315d88; --ameixa2:#274C72; --ameixa3:#274C72; --ameixaC:#E5ECF3; --borda-a:#ADC0D3;
   --dourado:#E9C9A8; --verm:#B01430; --verde:#1C7F4E;
   --serif: Cambria, Georgia, 'Times New Roman', serif;
   --sans: 'Segoe UI Variable Text','Segoe UI', system-ui, sans-serif;
@@ -8438,7 +8442,7 @@ a{color:var(--ameixa)}
 .busca-l{display:flex;align-items:center;gap:8px;width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--linha);background:var(--sup2);color:var(--tx3);font-size:14px;text-align:left}
 .busca-l kbd{margin-left:auto;font:600 11px var(--sans);padding:2px 6px;border-radius:6px;background:var(--linha2);color:var(--tx2)}
 .nv{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:6px 10px;border:0;border-radius:9px;background:transparent;font-size:14px;text-align:left;color:var(--tx)}
-.nv:hover{background:#F7F3F6}
+.nv:hover{background:#F1F5F9}
 .nv.at{background:var(--ameixaC);color:var(--ameixa3);font-weight:600}
 .nv .ct{margin-left:auto;font-size:12px;color:var(--tx3)}
 .nv .q{width:9px;height:9px;border-radius:3px;flex-shrink:0}
@@ -8458,9 +8462,9 @@ a{color:var(--ameixa)}
 .sub{font-size:13px;color:var(--tx3);font-weight:500}
 h1.tit{margin:2px 0 0;font:600 32px/1.2 var(--serif);color:var(--tx)}
 .bt{display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:6px 15px;border-radius:10px;border:1px solid var(--borda-a);background:var(--sup);color:var(--ameixa3);font-weight:600;font-size:14px}
-.bt:hover{background:#FDF8FB}
+.bt:hover{background:#F8FAFC}
 .bt.pr{background:var(--ameixa2);border-color:var(--ameixa2);color:#fff}
-.bt.pr:hover{background:#74264b}
+.bt.pr:hover{background:#254566}
 .bt.ou{border-color:#E9C9A8;background:#FBF4EC;color:#8A5A12}
 .bt.lv{border-color:transparent;background:transparent}
 .bt.pq{min-height:32px;padding:4px 11px;font-size:13px}
@@ -8474,12 +8478,12 @@ h1.tit{margin:2px 0 0;font:600 32px/1.2 var(--serif);color:var(--tx)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;margin-top:18px}
 @media (max-width:1100px){.cols{grid-template-columns:1fr}}
 .bloco-t{font-size:16px;font-weight:600;margin:0 0 10px}
-.seg{display:inline-flex;padding:3px;border-radius:10px;background:#F7F3F6;gap:2px;flex-wrap:wrap}
+.seg{display:inline-flex;padding:3px;border-radius:10px;background:#F1F5F9;gap:2px;flex-wrap:wrap}
 .seg button{border:0;background:transparent;padding:6px 13px;border-radius:8px;font-size:13.5px;color:var(--tx2)}
-.seg button.at{background:var(--sup);color:var(--ameixa3);font-weight:600;box-shadow:0 1px 3px rgba(57,40,53,.08)}
+.seg button.at{background:var(--sup);color:var(--ameixa3);font-weight:600;box-shadow:0 1px 3px rgba(37,46,56,.08)}
 .barra{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px}
 .inp{height:38px;border-radius:10px;border:1px solid var(--linha);background:var(--sup);padding:0 12px;font-size:14px;min-width:0}
-.inp:focus,.tx:focus,textarea:focus{outline:2px solid #E7C6D7;outline-offset:0}
+.inp:focus,.tx:focus,textarea:focus{outline:2px solid #C0D1E2;outline-offset:0}
 select.inp{padding-right:28px}
 /* ---------- semana / calendario ---------- */
 .semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--linha2)}
@@ -8487,7 +8491,7 @@ select.inp{padding-right:28px}
 .semana .dia:last-child{border-right:0}
 .dia .wd{font-size:11.5px;font-weight:700;color:var(--tx3);letter-spacing:.5px}
 .dia .nn{font:600 21px/1.1 var(--serif)}
-.dia.hj{background:#FDF7FA}.dia.hj .nn{color:var(--ameixa)}
+.dia.hj{background:#F6F9FB}.dia.hj .nn{color:var(--ameixa)}
 .ev{border-radius:8px;padding:5px 8px;border-left:3px solid;font-size:12.5px;line-height:1.35;cursor:pointer;word-break:break-word}
 .ev .h{font-size:11.5px;color:var(--tx3);display:block}
 .ev b{font-weight:600;color:var(--tx)}
@@ -8496,12 +8500,12 @@ select.inp{padding-right:28px}
 .mes .cab{font-size:12px;font-weight:700;color:var(--tx3);padding:10px;border-bottom:1px solid var(--linha2);text-align:left}
 .mes .dia{border-right:1px solid var(--linha2);border-bottom:1px solid var(--linha2);min-height:118px;padding:8px;display:flex;flex-direction:column;gap:5px;cursor:pointer}
 .mes .dia:nth-child(7n){border-right:0}
-.mes .dia.fora{background:#FBFAFA}.mes .dia.fora .nn{color:#C9BFC7}
+.mes .dia.fora{background:#FBFAFA}.mes .dia.fora .nn{color:#BAC3CB}
 .mes .dia .nn{font:600 16px var(--serif)}
 /* ---------- tarefas ---------- */
 .tl{display:flex;flex-direction:column;gap:4px}
 .tk{display:flex;gap:10px;align-items:flex-start;padding:8px 6px;border-radius:10px}
-.tk:hover{background:#FAF6F8}
+.tk:hover{background:#F5F7FA}
 .tk input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ameixa);flex-shrink:0}
 .tk .tt2{flex:1;min-width:0;cursor:pointer}
 .tk .tt2 > span{display:block;word-break:break-word}
@@ -8519,27 +8523,27 @@ table.tb{border-collapse:collapse;width:100%;min-width:640px}
 .tb th{position:sticky;top:0;background:var(--sup2);font-size:12.5px;font-weight:700;color:var(--tx3);text-align:left;padding:10px 12px;border-bottom:1px solid var(--linha);white-space:nowrap;cursor:pointer}
 .tb th:hover{color:var(--ameixa3)}
 .tb td{padding:7px 12px;border-bottom:1px solid var(--linha2);vertical-align:top;font-size:14px;cursor:pointer;word-break:break-word}
-.tb td:hover{background:#FDF9FB}
+.tb td:hover{background:#F8FAFC}
 .tb td.t1{font-weight:600;min-width:220px}
 .tb tr:last-child td{border-bottom:0}
-.tb .vz{color:#C9BFC7}
+.tb .vz{color:#BAC3CB}
 .tb .add td{color:var(--tx3);font-weight:500}
 /* ---------- quadro ---------- */
 .quadro{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(270px,1fr);gap:14px;overflow:auto;padding-bottom:8px;align-items:start}
-.coluna{background:#F7F3F6;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:120px}
+.coluna{background:#F1F5F9;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:10px;min-height:120px}
 .coluna.sobre{outline:2px dashed var(--borda-a)}
 .coluna .ccab{display:flex;align-items:center;gap:8px;padding:2px 4px;font-weight:600;font-size:14px}
 .coluna .ccab .n{font-weight:500;color:var(--tx3);font-size:13px}
-.cart{background:var(--sup);border:1px solid #EEE6EC;border-radius:12px;padding:12px;box-shadow:0 2px 6px rgba(57,40,53,.04);display:flex;flex-direction:column;gap:8px;cursor:grab}
+.cart{background:var(--sup);border:1px solid #E1E9F2;border-radius:12px;padding:12px;box-shadow:0 2px 6px rgba(37,46,56,.04);display:flex;flex-direction:column;gap:8px;cursor:grab}
 .cart b{font-weight:600;line-height:1.35;word-break:break-word}
 .cart .mt{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;color:var(--tx3)}
 .cart.arr{opacity:.4}
 .addc{border:0;background:transparent;color:var(--tx3);text-align:left;padding:4px;font-size:13.5px}
-.av{width:24px;height:24px;border-radius:50%;background:#EEDAE5;color:var(--ameixa3);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
+.av{width:24px;height:24px;border-radius:50%;background:#D5E1EC;color:var(--ameixa3);font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;margin-left:auto}
 /* ---------- pagina / editor ---------- */
 .pag{max-width:860px;margin:0 auto;padding:34px 40px 120px}
 .pag .titulo{font:600 40px/1.2 var(--serif);outline:none;margin:0 0 10px;word-break:break-word}
-.pag .titulo:empty::before{content:'Sem título';color:#C9BFC7}
+.pag .titulo:empty::before{content:'Sem título';color:#BAC3CB}
 .props{display:grid;grid-template-columns:130px 1fr;row-gap:8px;column-gap:8px;font-size:14px;padding:6px 0 16px;border-bottom:1px solid var(--linha2);margin-bottom:16px;align-items:center}
 .props .k{color:var(--tx3)}
 .props .v{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
@@ -8547,14 +8551,14 @@ table.tb{border-collapse:collapse;width:100%;min-width:640px}
 .mini{border:1px dashed var(--borda-a);background:transparent;color:var(--ameixa3);border-radius:999px;font-size:12.5px;padding:2px 10px;font-weight:600}
 .ed{position:relative}
 .blk{position:relative;display:flex;align-items:flex-start;gap:8px;padding:2px 0 2px 0;border-radius:6px}
-.blk .alca{position:absolute;left:-34px;top:4px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#BFB3BD;opacity:0;font-size:15px;line-height:1}
+.blk .alca{position:absolute;left:-34px;top:4px;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:#AEB8C2;opacity:0;font-size:15px;line-height:1}
 .blk:hover .alca,.blk:focus-within .alca{opacity:1}
-.blk .alca:hover{background:#F3EDF1;color:var(--tx2)}
+.blk .alca:hover{background:#E9EFF5;color:var(--tx2)}
 .blk .mk{flex-shrink:0;min-width:20px;color:var(--tx2);padding-top:3px;text-align:right;font-size:15px}
 .blk .mk input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--ameixa)}
 .tx{flex:1;min-width:0;outline:none;padding:3px 2px;font-size:16px;line-height:1.65;word-break:break-word;white-space:pre-wrap;border-radius:4px}
 .tx:focus{outline:none;background:#FFFDFE}
-.tx:empty::before{content:attr(data-ph);color:#CBC1C9}
+.tx:empty::before{content:attr(data-ph);color:#BDC5CD}
 .t-h1 .tx{font:600 28px/1.3 var(--serif);padding-top:14px}
 .t-h2 .tx{font-size:22px;font-weight:600;padding-top:10px}
 .t-h3 .tx{font-size:18px;font-weight:600;padding-top:6px}
@@ -8566,7 +8570,7 @@ table.tb{border-collapse:collapse;width:100%;min-width:640px}
 .wl.novo{background:transparent;border-bottom:1px dashed var(--borda-a);border-radius:0}
 .tg{border-radius:999px;padding:0 7px;font-size:.88em;font-weight:600;cursor:pointer}
 .url{cursor:pointer;text-decoration:underline}
-code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
+code{background:#E9EFF5;border-radius:5px;padding:1px 5px;font-size:.9em}
 .ptab{flex:1;min-width:0;overflow:auto}
 .ptab table{border-collapse:collapse;width:100%}
 .ptab td{border:1px solid var(--linha);padding:7px 10px;min-width:80px;vertical-align:top;outline:none}
@@ -8577,14 +8581,14 @@ code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
 .refs{margin-top:40px;border-top:1px solid var(--linha2);padding-top:14px}
 .refs .r{display:inline-block;margin:0 8px 8px 0}
 /* ---------- pop / modal / gaveta ---------- */
-.pop{position:fixed;z-index:50;background:var(--sup);border:1px solid var(--linha);border-radius:14px;box-shadow:0 16px 40px rgba(57,40,53,.16);padding:6px;min-width:240px;max-width:360px;max-height:380px;overflow:auto}
+.pop{position:fixed;z-index:50;background:var(--sup);border:1px solid var(--linha);border-radius:14px;box-shadow:0 16px 40px rgba(37,46,56,.16);padding:6px;min-width:240px;max-width:360px;max-height:380px;overflow:auto}
 .pop .pi{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:8px 10px;border-radius:8px;font-size:14px}
 .pop .pi.at,.pop .pi:hover{background:var(--ameixaC);color:var(--ameixa3)}
 .pop .pi .ds{font-size:12px;color:var(--tx3);margin-left:auto}
 .pop .pt{font-size:11px;font-weight:700;letter-spacing:1px;color:var(--tx3);padding:6px 10px}
 .pop input.inp{width:100%;margin-bottom:4px}
-.fundo-m{position:fixed;inset:0;z-index:40;background:rgba(57,40,53,.28);display:flex;align-items:flex-start;justify-content:center;padding-top:10vh}
-.modal{background:var(--sup);border-radius:18px;box-shadow:0 24px 60px rgba(57,40,53,.25);width:min(640px,92vw);max-height:78vh;display:flex;flex-direction:column;overflow:hidden}
+.fundo-m{position:fixed;inset:0;z-index:40;background:rgba(37,46,56,.28);display:flex;align-items:flex-start;justify-content:center;padding-top:10vh}
+.modal{background:var(--sup);border-radius:18px;box-shadow:0 24px 60px rgba(37,46,56,.25);width:min(640px,92vw);max-height:78vh;display:flex;flex-direction:column;overflow:hidden}
 .modal .mc{padding:18px 20px;overflow:auto}
 .modal h3{margin:0 0 12px;font-size:18px}
 .modal .acoes{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid var(--linha2)}
@@ -8594,14 +8598,14 @@ code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
 .res button{display:flex;gap:10px;align-items:center;border:0;background:transparent;text-align:left;padding:9px 10px;border-radius:9px;font-size:14.5px}
 .res button.at,.res button:hover{background:var(--ameixaC)}
 .res .tp{font-size:12px;color:var(--tx3);margin-left:auto;flex-shrink:0}
-.gaveta{position:fixed;top:0;right:0;bottom:0;width:min(460px,96vw);z-index:30;background:var(--sup);border-left:1px solid var(--linha);box-shadow:-16px 0 40px rgba(57,40,53,.10);display:flex;flex-direction:column}
+.gaveta{position:fixed;top:0;right:0;bottom:0;width:min(460px,96vw);z-index:30;background:var(--sup);border-left:1px solid var(--linha);box-shadow:-16px 0 40px rgba(37,46,56,.10);display:flex;flex-direction:column}
 .gaveta .gc{flex:1;overflow:auto;padding:20px 22px}
 .gaveta .gt{font:600 24px/1.3 var(--serif);outline:none;width:100%;border:0;padding:0;margin-bottom:12px;background:transparent}
 .gaveta .lin{display:grid;grid-template-columns:130px 1fr;gap:8px;align-items:center;padding:5px 0}
 .gaveta .lin .k{font-size:13.5px;color:var(--tx3)}
 .gaveta textarea{width:100%;min-height:150px;border-radius:12px;border:1px solid var(--linha);padding:10px 12px;resize:vertical;margin-top:10px;line-height:1.55}
 .gaveta .gr{display:flex;gap:8px;padding:12px 22px;border-top:1px solid var(--linha2);justify-content:space-between}
-.aviso-t{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;background:#392835;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+.aviso-t{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;background:#252e38;color:#fff;padding:10px 18px;border-radius:12px;font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
 .cores{display:flex;gap:6px;flex-wrap:wrap}
 .cores button{width:26px;height:26px;border-radius:50%;border:2px solid transparent}
 .cores button.at{border-color:var(--tx)}
@@ -8609,14 +8613,14 @@ code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
 @page{size:A4;margin:14mm 12mm}
 /* menu ⋯ / excluir */
 .nv-m{margin-left:auto;flex:none;opacity:.35;padding:0 7px;border-radius:6px;color:var(--tx2);font-weight:800;font-size:15px;line-height:22px;cursor:pointer}
-.nv-m+.ct{margin-left:4px}.nv:hover .nv-m,.nv.at .nv-m,.nv-m.vis{opacity:1}.nv-m:hover{background:rgba(57,40,53,.09);color:var(--tx)}
+.nv-m+.ct{margin-left:4px}.nv:hover .nv-m,.nv.at .nv-m,.nv-m.vis{opacity:1}.nv-m:hover{background:rgba(37,46,56,.09);color:var(--tx)}
 .nv-m.vis{opacity:.6;display:inline-block}tr:hover .nv-m.vis{opacity:1}
 /* celula de horario + lateral com setinha */
 .cel{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;width:100%;min-width:92px;min-height:40px;border:1px solid var(--linha);border-radius:9px;background:#fff;padding:3px 8px;font:inherit;cursor:pointer;text-align:left;line-height:1.15}
 .cel b{font-size:12.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}.cel small{font-size:11px;opacity:.85}
 .cel.fg{color:var(--tx3);background:#FAFAFA;border-style:dashed}.cel.fg b{font-weight:500}
 .cel.lv2 small{font-weight:700;text-decoration:underline dotted}
-.cel:hover{box-shadow:0 2px 8px rgba(57,40,53,.12)}
+.cel:hover{box-shadow:0 2px 8px rgba(37,46,56,.12)}
 .sec{cursor:pointer;user-select:none}.sec-t{display:inline-block;margin-right:6px;font-size:10px;transition:transform .15s}.sec.fech .sec-t{transform:rotate(-90deg)}
 .sec[data-sec]{justify-content:flex-start}.sec>button[data-act]{margin-left:auto}.sec>span:not(.sec-t){flex:1}.sec-oculto{display:none!important}
 /* feriados + relacao em calendario + escalas */
@@ -8627,25 +8631,25 @@ code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
 .relc .ecd{min-height:96px}
 .rgr{border-left:3px solid;padding:1px 0 1px 6px;margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}
 .rgr-t{font-size:10.5px;font-weight:800;margin-right:2px}
-.rnm{border:0;background:#F6EFF3;border-radius:6px;padding:1px 6px;font:inherit;font-size:12px;color:var(--tx);cursor:pointer}.rnm:hover{background:#EBD9E3}.rnm.aj{box-shadow:inset 0 -2px 0 #D9A33A}
+.rnm{border:0;background:#ECF2F7;border-radius:6px;padding:1px 6px;font:inherit;font-size:12px;color:var(--tx);cursor:pointer}.rnm:hover{background:#D3DFEB}.rnm.aj{box-shadow:inset 0 -2px 0 #D9A33A}
 .rfg{font-size:11px;color:var(--tx3);margin-top:4px;display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center}.rfg .rnm{background:#F2F2F2;color:var(--tx3)}
-.rcal{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:4px;border:0;border-left:3px solid #ccc;background:#FAF6F8;border-radius:6px;padding:4px 6px;font:inherit;cursor:pointer;text-align:left}
+.rcal{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:4px;border:0;border-left:3px solid #ccc;background:#F5F7FA;border-radius:6px;padding:4px 6px;font:inherit;cursor:pointer;text-align:left}
 .rcal b{font-size:12.5px}.rcal small{font-size:11px;color:var(--tx3)}.rcal.folga{color:var(--tx3);font-size:12px;border-left-color:#ddd;background:#F6F6F6}.rcal.aj{box-shadow:inset 0 -2px 0 #D9A33A}
 .rel-h{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .rel-hp{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);border-radius:999px;padding:3px 12px 3px 4px;font-size:13px;cursor:pointer;background:#fff;width:auto;min-width:0}.rel-hp b{font-weight:700;color:var(--ameixa)}
 .rp-g{align-items:center}.rp-ano{width:100%;font-size:12px;font-weight:700;color:var(--tx3);margin-top:6px}
 .am-f{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0 2px}
-.esl-t tbody tr{cursor:pointer}.esl-t tbody tr:hover td{background:#faf5f7}tr.pass td{opacity:.6}
+.esl-t tbody tr{cursor:pointer}.esl-t tbody tr:hover td{background:#f3f7fa}tr.pass td{opacity:.6}
 .fer-t td{padding:8px 6px}
 /* preencher + almoco */
 .eqs-al{border:1px dashed var(--linha);background:none;border-radius:8px;padding:4px 8px;font:inherit;font-size:12.5px;color:var(--tx2);cursor:pointer;white-space:nowrap}
-.eqs-al.prop{border-style:solid;border-color:var(--borda-a,#d9b8c9);color:var(--ameixa);font-weight:600}.eqs-al:hover{background:#faf2f6}
+.eqs-al.prop{border-style:solid;border-color:var(--borda-a,#b1c3d5);color:var(--ameixa);font-weight:600}.eqs-al:hover{background:#f1f5f9}
 .eqs-ac{white-space:nowrap}.eqs-ac .bt{margin-right:2px}
 .pf-l{display:flex;flex-wrap:wrap;gap:6px}
 .pf-c{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);background:#fff;border-radius:999px;padding:4px 12px 4px 5px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--tx)}
 .pf-c.pf-d{padding:6px 12px;font-weight:700;font-size:12.5px;min-width:52px;justify-content:center}
 .pf-c.at{background:var(--ameixa);border-color:var(--ameixa);color:#fff}.pf-c.at .av{box-shadow:0 0 0 2px #fff}
-.pf-t{flex-direction:column;align-items:flex-start;gap:0;border-radius:12px;padding:7px 14px;border-left:4px solid var(--tc,var(--linha))}.pf-t b{font-weight:650}.pf-t small{font-size:11.5px;color:var(--tx3)}.pf-t.at small{color:#fbe9f1}
+.pf-t{flex-direction:column;align-items:flex-start;gap:0;border-radius:12px;padding:7px 14px;border-left:4px solid var(--tc,var(--linha))}.pf-t b{font-weight:650}.pf-t small{font-size:11.5px;color:var(--tx3)}.pf-t.at small{color:#e8eef5}
 .pf-at{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .pf-g{display:block}.pf-g .pf-al{max-width:360px}
 .pf-al{display:flex;align-items:center;gap:8px}.pf-al .inp{width:auto;flex:1}
@@ -8661,7 +8665,7 @@ code{background:#F3EDF1;border-radius:5px;padding:1px 5px;font-size:.9em}
 .eqs-p .av,.eqx-l .av{margin-left:0}.eqs-p span.av{display:inline-flex;flex-direction:row}
 .eqs-t td,.eqa-t td,.eqa-t th{vertical-align:middle;text-align:left}.eqs-t td:first-child,.eqa-t td:first-child{text-align:left}.eqs-t .fx-s{font-size:12.5px;padding:0 2px;min-width:88px}.eqs-mn{font-size:18px;line-height:1;padding:0 8px}
 .eqs-r{display:flex;justify-content:flex-end;margin-top:10px}
-.eqa-t tbody tr{cursor:pointer}.eqa-t tbody tr:hover td{background:var(--fundo2,#faf5f7)}.eqa-t td{font-size:14px;padding:7px 6px}
+.eqa-t tbody tr{cursor:pointer}.eqa-t tbody tr:hover td{background:var(--fundo2,#f3f7fa)}.eqa-t td{font-size:14px;padding:7px 6px}
 .eqa-u{color:var(--tx2);font-size:13px!important;max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eqx{padding:10px 16px}.eqx summary{cursor:pointer;font-weight:650;color:var(--tx2)}
 .eqx-l{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--linha2)}
@@ -8684,26 +8688,26 @@ table.fx-t{border-collapse:collapse;width:100%}
 .fx-h2{font-size:13px;color:var(--tx3);white-space:nowrap;text-align:right}
 .rel{margin-bottom:10px}
 table.rel-t{border-collapse:separate;border-spacing:0;width:100%}
-.rel-t th{position:sticky;top:0;background:#FBF6F9;font-size:11px;color:var(--tx3);padding:6px 2px;text-align:center;border-bottom:1px solid var(--linha);z-index:1;min-width:34px}
+.rel-t th{position:sticky;top:0;background:#F5F8FA;font-size:11px;color:var(--tx3);padding:6px 2px;text-align:center;border-bottom:1px solid var(--linha);z-index:1;min-width:34px}
 .rel-t th span{display:block;font-weight:600}.rel-t th b{display:block;font-size:14px;color:var(--tx)}
 .rel-t th.dom b,.rel-t th.dom span{color:var(--ameixa)}
 .rel-t th.hj{background:var(--ameixa2)}.rel-t th.hj b,.rel-t th.hj span{color:#fff}
-.rel-t td{border-bottom:1px solid var(--linha2);border-right:1px solid #F6F1F4;padding:4px 2px;text-align:center;cursor:pointer;height:40px}
-.rel-t td:hover{background:#FDF3F8}
+.rel-t td{border-bottom:1px solid var(--linha2);border-right:1px solid #EEF3F8;padding:4px 2px;text-align:center;cursor:pointer;height:40px}
+.rel-t td:hover{background:#F3F6F9}
 .rel-t td.hj{background:#FFFBF4}
 .rel-t td.aj{box-shadow:inset 0 -3px 0 #E0A030}
 .rel-t .rp{position:sticky;left:0;background:var(--sup);text-align:left;z-index:2;min-width:170px;border-right:1px solid var(--linha);cursor:default}
-.rel-t th.rp{background:#FBF6F9;z-index:3;font-size:12px;padding-left:12px}
+.rel-t th.rp{background:#F5F8FA;z-index:3;font-size:12px;padding-left:12px}
 .rp-b{display:flex;align-items:center;gap:8px;border:0;background:transparent;font-weight:600;font-size:14px;padding:2px 8px;border-radius:8px;width:100%;text-align:left}
 .rp-b:hover{background:var(--ameixaC)}
 .rel-t .rh{position:sticky;right:0;background:var(--sup);font-weight:700;font-size:13px;min-width:60px;border-left:1px solid var(--linha);cursor:default}
-.rel-t th.rh{background:#FBF6F9}
+.rel-t th.rh{background:#F5F8FA}
 .rc{display:inline-block;min-width:26px;border:1px solid;border-radius:6px;font-size:11px;font-weight:800;padding:2px 3px;margin:1px;line-height:1.2}
-.rf{font-size:10.5px;color:#B7AAB4;font-style:italic}
+.rf{font-size:10.5px;color:#A4AFBA;font-style:italic}
 .legenda{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;color:var(--tx2);padding:4px 2px 0}
 .legenda small{color:var(--tx3)}
 .aj-m{display:inline-block;width:18px;height:3px;background:#E0A030;vertical-align:middle}
-.ecd-vz{color:#D9CFD6;font-size:18px;text-align:center;margin-top:18px;cursor:pointer}
+.ecd-vz{color:#C3D4E4;font-size:18px;text-align:center;margin-top:18px;cursor:pointer}
 .ecd[data-escdiacel]{cursor:pointer}
 .alm{font-size:12px;color:var(--tx3)}
 .cad input[type=time][data-f=aini],.cad input[type=time][data-f=afim]{width:104px}
@@ -8711,34 +8715,34 @@ table.rel-t{border-collapse:separate;border-spacing:0;width:100%}
 .lg-w{text-align:center;font-size:11px;font-weight:700;color:var(--tx4)}
 .lg-d{height:34px;border:1px solid var(--linha);border-radius:8px;background:var(--sup);font-size:13px}
 .lg-d.at{background:var(--verm);color:#fff;border-color:var(--verm)}
-.lg-d.off{display:flex;align-items:center;justify-content:center;color:#D9CFD6;border-style:dashed}
+.lg-d.off{display:flex;align-items:center;justify-content:center;color:#C3D4E4;border-style:dashed}
 /* escala em calendario */
 .ecal{overflow:hidden}
-.ecal-h{display:grid;grid-template-columns:repeat(7,1fr);background:#FBF6F9;border-bottom:1px solid var(--linha)}
+.ecal-h{display:grid;grid-template-columns:repeat(7,1fr);background:#F5F8FA;border-bottom:1px solid var(--linha)}
 .ecal-h>*{padding:9px 10px;font-size:12px;font-weight:700;color:var(--tx3);letter-spacing:.5px;text-align:left;border:0;background:transparent}
 .ecal-h button{color:var(--ameixa);cursor:pointer;text-decoration:underline dotted}
 .ecal-h button:hover{background:var(--ameixaC)}
 .ecal-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
 .ecd{min-height:128px;border-right:1px solid var(--linha2);border-bottom:1px solid var(--linha2);padding:6px 6px 8px;display:flex;flex-direction:column;gap:4px;min-width:0}
 .ecd:nth-child(7n){border-right:0}
-.ecd.fora{background:#FBF9FA}.ecd.fora .ecd-n{color:#C9BFC7}
-.ecd.off:not(.fora){background:repeating-linear-gradient(135deg,#FBF9FA 0 8px,#F6F2F5 8px 16px)}.ecd.off .ecd-n{color:#B7AAB4}
+.ecd.fora{background:#F8FAFC}.ecd.fora .ecd-n{color:#BAC3CB}
+.ecd.off:not(.fora){background:repeating-linear-gradient(135deg,#F8FAFC 0 8px,#EFF4F8 8px 16px)}.ecd.off .ecd-n{color:#A4AFBA}
 .ecd.hj .ecd-n{background:var(--ameixa2);color:#fff}
 .ecd-h{display:flex;align-items:center;gap:6px;min-height:28px}
 .ecd-n{font:600 16px/1 var(--serif);color:var(--tx);border:0;background:transparent;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;padding:0}
 button.ecd-n:hover{background:var(--ameixaC)}
 .ecd-nt{font-size:11px;font-weight:700;color:var(--ameixa3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ect{border-left:3px solid;border-radius:6px;background:#FCFAFB;padding:3px 5px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;cursor:pointer;font-size:12px}
-.ect:hover{background:#F8EFF4}
+.ect{border-left:3px solid;border-radius:6px;background:#F9FBFC;padding:3px 5px;display:flex;flex-wrap:wrap;gap:3px;align-items:center;cursor:pointer;font-size:12px}
+.ect:hover{background:#EDF2F7}
 .ect-t{font-size:11px;font-weight:700;color:var(--tx2);width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ect-t i{font-style:normal;font-weight:500;color:var(--tx3)}
 .ect-p{border-radius:999px;padding:1px 7px;font-weight:600;font-size:12px;white-space:nowrap}
 .ect-p.conf{outline:2px solid var(--verm)}
 .ect-p.sel{outline:2px solid var(--tx);outline-offset:1px}
-.ect-v{color:#C9BFC7;font-weight:700}
+.ect-v{color:#BAC3CB;font-weight:700}
 .pincel-on .ecd[data-pinceldia]{cursor:copy}
-.pincel-on .ecd[data-pinceldia]:hover{background:#FDF3F8}
+.pincel-on .ecd[data-pinceldia]:hover{background:#F3F6F9}
 .pincel-on .ecd[data-pinceldia] .ect{pointer-events:none}
-.ecd.marc{background:#F6E7EF!important;box-shadow:inset 0 0 0 2px var(--ameixa)}
+.ecd.marc{background:#E5ECF3!important;box-shadow:inset 0 0 0 2px var(--ameixa)}
 .ecd-ok{margin-left:auto;width:20px;height:20px;border-radius:50%;background:var(--ameixa);color:#fff;font-size:12px;display:inline-flex;align-items:center;justify-content:center}
 .pincel{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;padding:14px 16px;margin-bottom:12px;border-color:var(--ameixa);background:#FFFBFD}
 .pc-l{display:flex;flex-direction:column;gap:6px;min-width:180px;max-width:520px}
@@ -8753,7 +8757,7 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .av{border-radius:50%;object-fit:cover;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex:none}
 .eq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:16px}
 .eq-card{display:block;text-align:left;padding:16px 18px;border:1px solid var(--linha);cursor:pointer;transition:box-shadow .15s}
-.eq-card:hover{box-shadow:0 8px 24px rgba(57,40,53,.09);border-color:var(--borda-a)}
+.eq-card:hover{box-shadow:0 8px 24px rgba(37,46,56,.09);border-color:var(--borda-a)}
 .eq-top{display:flex;align-items:center;gap:14px}
 .eq-n{font:600 19px/1.25 var(--serif);color:var(--tx)}
 .eq-f{font-size:13.5px;color:var(--tx3)}
@@ -8768,7 +8772,7 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .eq-ult{font-size:13px;color:var(--tx2);display:flex;gap:8px;align-items:center;min-height:26px}
 .pes-top{display:flex;align-items:center;gap:22px;padding:20px 22px;flex-wrap:wrap}
 .pes-foto{position:relative;display:block;width:104px;height:104px;border:0;background:transparent;padding:0;border-radius:50%}
-.pes-foto>span:last-child{position:absolute;inset:0;border-radius:50%;background:rgba(57,40,53,.55);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
+.pes-foto>span:last-child{position:absolute;inset:0;border-radius:50%;background:rgba(37,46,56,.55);color:#fff;font-size:12px;font-weight:600;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
 .pes-foto:hover>span:last-child{opacity:1}
 .ano12{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 @media (max-width:1000px){.ano12{grid-template-columns:repeat(4,1fr)}}
@@ -8785,9 +8789,9 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .reg-f{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .reg-f button{border:0;padding:0;background:none;border-radius:10px;overflow:hidden}
 .reg-f img{height:96px;display:block;border-radius:10px}
-.estr{color:#E0A030;letter-spacing:1px}.estr i{color:#E6DEE6;font-style:normal}
+.estr{color:#E0A030;letter-spacing:1px}.estr i{color:#D7E2ED;font-style:normal}
 .estr-in{display:flex;align-items:center;gap:2px}
-.estr-in [data-n]:not(.bt){border:0;background:none;font-size:26px;color:#E6DEE6;padding:0 2px;line-height:1}
+.estr-in [data-n]:not(.bt){border:0;background:none;font-size:26px;color:#D7E2ED;padding:0 2px;line-height:1}
 .estr-in [data-n].at{color:#E0A030}
 .tipos-r{display:flex;flex-wrap:wrap;gap:6px}
 .tipos-r button{border:1px solid var(--linha);background:var(--sup);border-radius:999px;padding:5px 11px;font-size:13px}
@@ -8808,10 +8812,10 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .aval-t ul{margin:0;padding-left:18px}.aval-t li{margin:4px 0;font-size:14.5px}
 .evol{display:flex;gap:14px;align-items:flex-end;height:170px}
 .ev-c{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%}
-.ev-b{flex:1;width:100%;max-width:56px;display:flex;align-items:flex-end;background:#F7F3F6;border-radius:8px;overflow:hidden}
+.ev-b{flex:1;width:100%;max-width:56px;display:flex;align-items:flex-end;background:#F1F5F9;border-radius:8px;overflow:hidden}
 .ev-b span{width:100%;border-radius:8px}
 .ev-c span:last-child{font-size:12px;color:var(--tx3);text-transform:capitalize}
-.barra-n{height:6px;border-radius:4px;background:#F0EAEF;overflow:hidden;margin-top:6px}.barra-n span{display:block;height:100%;border-radius:4px}
+.barra-n{height:6px;border-radius:4px;background:#E6EDF4;overflow:hidden;margin-top:6px}.barra-n span{display:block;height:100%;border-radius:4px}
 .ano-esc{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
 @media (max-width:1100px){.ano-esc{grid-template-columns:repeat(2,1fr)}}
 .am{padding:12px 14px;min-height:120px}.am.hj{border-color:var(--ameixa)}
@@ -8829,7 +8833,7 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .mini .mw{font-size:11px;font-weight:700;color:var(--tx4);padding:2px 0}
 .mini .md{position:relative;border:0;background:transparent;height:30px;border-radius:8px;font-size:13px;color:var(--tx);padding:0}
 .mini .md:hover{background:var(--ameixaC)}
-.mini .md.fora{color:#C3B8C0}
+.mini .md.fora{color:#B3BCC6}
 .mini .md.hj{background:var(--ameixa2);color:#fff;font-weight:700}
 .mini .md.tem::after{content:'';position:absolute;left:50%;bottom:3px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--ameixa)}
 .mini .md.hj.tem::after{background:#fff}
@@ -8840,7 +8844,7 @@ button.ecd-n:hover{background:var(--ameixaC)}
 .atv-prox h3{margin:0 0 10px;font:600 18px/1.3 var(--serif)}
 .atv-d{font-size:12px;font-weight:700;color:var(--ameixa3);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 4px}
 .atv-i{display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;text-align:left;padding:7px 6px;border-radius:9px;font-size:14px}
-.atv-i:hover{background:#FDF8FB}
+.atv-i:hover{background:#F8FAFC}
 .atv-i .hr{font-variant-numeric:tabular-nums;color:var(--tx3);font-size:13px;width:42px;flex:none}
 .atv-i .tt3{flex:1;font-weight:600}
 .aviso-tags{display:flex;align-items:center;gap:12px;padding:12px 16px;margin-bottom:14px;background:#FBF4EC;border-color:#E9C9A8;font-size:14px}
@@ -8855,24 +8859,24 @@ button.ecd-n:hover{background:var(--ameixaC)}
 @media (max-width:1100px){.esc-lay{grid-template-columns:1fr}}
 .tbw{overflow:auto}
 table.esc{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
-table.esc th{position:sticky;top:0;background:#FBF6F9;text-align:left;padding:10px 12px;border-bottom:1px solid var(--linha);font-weight:600;color:var(--tx);z-index:1}
+table.esc th{position:sticky;top:0;background:#F5F8FA;text-align:left;padding:10px 12px;border-bottom:1px solid var(--linha);font-weight:600;color:var(--tx);z-index:1}
 table.esc th .tn{display:flex;align-items:center;gap:7px;font-size:15px}
 table.esc th .q{width:10px;height:10px;border-radius:3px;flex:none}
 table.esc th .th2{font-weight:400;font-size:12.5px;color:var(--tx3);margin-top:2px}
 table.esc td{border-bottom:1px solid var(--linha2);padding:8px 10px;vertical-align:top}
 table.esc .cd{width:118px;white-space:nowrap}
 table.esc td.cd{cursor:pointer;border-right:1px solid var(--linha2)}
-table.esc td.cd:hover{background:#FDF8FB}
+table.esc td.cd:hover{background:#F8FAFC}
 table.esc .dn{font:600 22px/1 var(--serif);color:var(--tx)}
 table.esc .dw{font-size:12.5px;color:var(--tx3);text-transform:capitalize}
 table.esc .nt{font-size:12px;color:var(--ameixa3);font-weight:600;white-space:normal;margin-top:3px}
 table.esc tr.dom td.cd .dw{color:var(--ameixa);font-weight:600}
 table.esc tr.hj td{background:#FFFBF4}
 table.esc td.cel{cursor:pointer;min-width:150px}
-table.esc td.cel:hover{background:#FDF8FB}
+table.esc td.cel:hover{background:#F8FAFC}
 table.esc td.cel .ch{margin:2px 4px 2px 0;font-size:13.5px;padding:4px 11px}
 table.esc td.cel .ch.conf{outline:2px solid var(--verm);outline-offset:1px}
-table.esc .mais{display:inline-block;color:#B7AAB4;font-size:13px;padding:4px 2px}
+table.esc .mais{display:inline-block;color:#A4AFBA;font-size:13px;padding:4px 2px}
 table.esc td.cel:hover .mais{color:var(--ameixa)}
 .esc-res{padding:16px 18px;position:sticky;top:12px}
 .esc-res h3{margin:0 0 10px;font:600 18px/1.3 var(--serif)}
@@ -8893,28 +8897,28 @@ table.esc td.cel:hover .mais{color:var(--ameixa)}
   #print .ecd-h{min-height:18px}#print .ecd-n{width:18px;height:18px;font-size:10pt}
   #print .ect{padding:1px 4px;gap:2px}#print .ect-t{font-size:6.5pt}#print .ect-p{font-size:7.5pt;padding:0 5px}#print .ect-v{display:none}
   #print .ecal{break-inside:avoid}
-  #print .ecal{border:1px solid #E6DEE6;border-radius:10px}
-  #print table.pesc tr.dom td:first-child{color:#963460}
+  #print .ecal{border:1px solid #D7E2ED;border-radius:10px}
+  #print table.pesc tr.dom td:first-child{color:#315d88}
   html,body{background:#fff;height:auto}
   #app,.pop,.fundo-m,.gaveta,.aviso-t{display:none!important}
-  #print{display:block;font:11pt/1.5 var(--sans);color:#2a1f28}
+  #print{display:block;font:11pt/1.5 var(--sans);color:#1d2329}
   #print .pc{display:flex;align-items:center;gap:14px;border-bottom:2px solid #E9C9A8;padding-bottom:10px;margin-bottom:16px}
-  #print .lg{width:46px;height:46px;border-radius:50%;border:1.5px solid #E9C9A8;display:flex;align-items:center;justify-content:center;font:700 17pt var(--serif);color:#7E3555}
-  #print .marca{font-size:8.5pt;letter-spacing:2px;color:#963460;font-weight:700}
+  #print .lg{width:46px;height:46px;border-radius:50%;border:1.5px solid #E9C9A8;display:flex;align-items:center;justify-content:center;font:700 17pt var(--serif);color:#274C72}
+  #print .marca{font-size:8.5pt;letter-spacing:2px;color:#315d88;font-weight:700}
   #print h1{margin:0;font:600 20pt/1.2 var(--serif)}
   #print .dt{margin-left:auto;font-size:9pt;color:#6E626C;text-align:right}
   #print table{border-collapse:collapse;width:100%;font-size:9.5pt}
-  #print th{background:#F6E7EF!important;color:#5a2440;text-align:left;padding:6px 8px;border:1px solid #E6DEE6}
-  #print td{padding:6px 8px;border:1px solid #E6DEE6;vertical-align:top}
+  #print th{background:#E5ECF3!important;color:#203951;text-align:left;padding:6px 8px;border:1px solid #D7E2ED}
+  #print td{padding:6px 8px;border:1px solid #D7E2ED;vertical-align:top}
   #print tr{break-inside:avoid}
   #print .ch{border:1px solid rgba(0,0,0,.06)}
   #print .blk .alca{display:none}
   #print .tx{font-size:11pt}
   #print .t-h1 .tx{font-size:17pt}#print .t-h2 .tx{font-size:14pt}#print .t-h3 .tx{font-size:12pt}
-  #print .grupo{margin:14px 0 6px;font-weight:700;font-size:12pt;color:#7E3555;break-after:avoid}
+  #print .grupo{margin:14px 0 6px;font-weight:700;font-size:12pt;color:#274C72;break-after:avoid}
   #print .mes .dia{min-height:80px}
   #print .tbw{overflow:visible;border:0;border-radius:0}
-  #print .rodape{margin-top:18px;font-size:8.5pt;color:#827680;border-top:1px solid #E6DEE6;padding-top:6px}
+  #print .rodape{margin-top:18px;font-size:8.5pt;color:#827680;border-top:1px solid #D7E2ED;padding-top:6px}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
@@ -9265,14 +9269,14 @@ function desenhar(){
   else if(V.tipo==='feriados') vistaFeriados(main);
 }
 var IC={
-  hoje:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
-  cal:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
-  pag:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
-  doc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7C6676" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
+  hoje:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  cal:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  pag:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
+  doc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#5F6E7E" stroke-width="2" stroke-linecap="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/></svg>',
   pino:'<svg width="15" height="15" viewBox="0 0 24 24" fill="#E9C9A8" stroke="#B07A1E" stroke-width="1.6"><path d="M12 2l2.6 6.3 6.4.5-4.9 4.2 1.5 6.5L12 16l-5.6 3.5 1.5-6.5L3 8.8l6.4-.5z"/></svg>',
   busca:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
-  equipe:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c2.6.1 4.4 1.8 5 4.8"/></svg>',
-  esc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/></svg>',
+  equipe:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16.5 14.2c2.6.1 4.4 1.8 5 4.8"/></svg>',
+  esc:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M13 14h3M8 17h3"/></svg>',
   pdf:'<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>'
 };
 function desenharLado(){
@@ -10242,7 +10246,7 @@ function mostrarTexto(t){ modal('<h3>Texto da escala</h3><textarea class="inp" s
 function pdfEscala(e){
   var ts=turnosDaEscala(e), dias=diasDaEscala(e);
   var c=(E.config.escVista||'calendario')==='calendario'?(function(){ var pp=PINCEL; PINCEL=null; var h=htmlCalEscala(e,ts); PINCEL=pp; return h; })():'<table class="pesc"><tr><th style="width:110px">Dia</th>'+ts.map(function(t){ return '<th>'+esc(t.nome)+(horarioTurno(t)?'<br><span style="font-weight:400">'+esc(horarioTurno(t))+'</span>':'')+'</th>'; }).join('')+'</tr>'+
-    dias.map(function(d){ var dt=deIso(d), nota=(e.notas||{})[d]; return '<tr'+(dt.getDay()===0?' class="dom"':'')+'><td><b style="font-size:12pt">'+p2(dt.getDate())+'</b> '+DS[dt.getDay()]+(nota?'<br><i style="color:#7E3555">'+esc(nota)+'</i>':'')+'</td>'+ts.map(function(t){ var ps=escalados(e,d,t.id); return '<td>'+(ps.length?ps.map(function(pid){return chipPessoa(pessoaId(pid));}).join(' '):'<span style="color:#B7AAB4">—</span>')+'</td>'; }).join('')+'</tr>'; }).join('')+'</table>';
+    dias.map(function(d){ var dt=deIso(d), nota=(e.notas||{})[d]; return '<tr'+(dt.getDay()===0?' class="dom"':'')+'><td><b style="font-size:12pt">'+p2(dt.getDate())+'</b> '+DS[dt.getDay()]+(nota?'<br><i style="color:#274C72">'+esc(nota)+'</i>':'')+'</td>'+ts.map(function(t){ var ps=escalados(e,d,t.id); return '<td>'+(ps.length?ps.map(function(pid){return chipPessoa(pessoaId(pid));}).join(' '):'<span style="color:#A4AFBA">—</span>')+'</td>'; }).join('')+'</tr>'; }).join('')+'</table>';
   var rs=resumoEscala(e).filter(function(r){return r.n;});
   if(rs.length) c+='<div class="grupo">Resumo por pessoa</div><table style="width:auto;min-width:50%"><tr><th>Nome</th><th>Turnos</th><th>Dias</th><th>Horas no mês</th></tr>'+rs.map(function(r){ return '<tr><td>'+esc(r.p.nome)+(r.p.funcao?' <span style="color:#6E626C">· '+esc(r.p.funcao)+'</span>':'')+'</td><td>'+r.n+'</td><td>'+r.nd+'</td><td>'+fmtHoras(r.min)+'</td></tr>'; }).join('')+'</table>';
   return {titulo:e.nome+' · '+nomeMes(e.mes),sub:descDias(e)+' · '+ts.length+' turno'+(ts.length>1?'s':''),corpo:c,paisagem:ts.length>2||(E.config.escVista||'calendario')==='calendario'};
@@ -10367,7 +10371,7 @@ function importarTags(){
     '<label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="itI" style="width:18px;height:18px;accent-color:var(--ameixa)">Marcar todas como importantes</label>'+
     '<div class="dica" id="itPrev"></div>'+
     '<div style="margin-top:14px;border-top:1px solid var(--linha2);padding-top:12px"><b style="font-size:14px">Sugestões para o salão</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px" id="itSug">'+
-    ['promocoes','folgas','ferias','treinamento','pagamentos','comissoes','redes-sociais','parcerias','limpeza','equipamentos','noivas','pacotes'].filter(function(n){return tagInfo(n).solta;}).map(function(n){return '<button type="button" class="ch" data-sug="'+n+'" style="background:#F6E7EF;color:#842C56;border:0">+ #'+n+'</button>';}).join('')+'</div></div>';
+    ['promocoes','folgas','ferias','treinamento','pagamentos','comissoes','redes-sociais','parcerias','limpeza','equipamentos','noivas','pacotes'].filter(function(n){return tagInfo(n).solta;}).map(function(n){return '<button type="button" class="ch" data-sug="'+n+'" style="background:#E5ECF3;color:#274C72;border:0">+ #'+n+'</button>';}).join('')+'</div></div>';
   function ler(){ var tx=$('#itTx').value; return tx.split(/[\n,;]+/).map(function(s){ return normTag(s); }).filter(function(n,i,a){ return n&&a.indexOf(n)===i; }); }
   modal(h,[['Cancelar',''],['Importar','ok']],function(ev){ var s=ev.target.closest('[data-sug]'); if(s){ var ta=$('#itTx'); ta.value=(ta.value.trim()?ta.value.trim()+'\n':'')+'#'+s.dataset.sug; s.remove(); ta.dispatchEvent(new Event('input')); } },function(r){
     if(r!=='ok') return; var ns=ler(), novas=0, imp=$('#itI').checked;
@@ -10581,7 +10585,7 @@ function vistaEscalasAno(main){
     var fm=feriadosDoMes(ms); if(fm.length) x+='<div class="am-f">'+fm.map(function(f){ return '<span class="fer '+f.f.tipo+'">'+deIso(f.d).getDate()+' · '+esc(f.f.nome)+'</span>'; }).join('')+'</div>';
     if(!es.length) x+='<div class="dica" style="margin:4px 0 0">Sem escala</div>';
     es.forEach(function(e){ var ds=diasDaEscala(e), ts=turnosDaEscala(e), tot=ds.length*ts.length, ok=0; ds.forEach(function(d){ ts.forEach(function(t){ if(escalados(e,d,t.id).length) ok++; }); }); var pc=tot?Math.round(100*ok/tot):0;
-      x+='<div class="am-w"><button type="button" class="am-e" data-ir="escala" data-id="'+e.id+'"><span>'+esc(e.nome)+'</span><small>'+esc(descDias(e))+' · '+pc+'% preenchida</small>'+htmlBarra(pc,pc===100?'#25A064':'#963460')+'</button><button type="button" class="am-x" data-escmenu="'+e.id+'" title="Renomear, repetir ou excluir" aria-label="Opções da escala">⋯</button></div>'; });
+      x+='<div class="am-w"><button type="button" class="am-e" data-ir="escala" data-id="'+e.id+'"><span>'+esc(e.nome)+'</span><small>'+esc(descDias(e))+' · '+pc+'% preenchida</small>'+htmlBarra(pc,pc===100?'#25A064':'#315d88')+'</button><button type="button" class="am-x" data-escmenu="'+e.id+'" title="Renomear, repetir ou excluir" aria-label="Opções da escala">⋯</button></div>'; });
     x+='</div>'; }
   main.innerHTML=x+'</div></div>';
 }
@@ -10617,7 +10621,7 @@ function pdfEquipe(){
 function pdfPessoa(pe){
   var p=periodoAtual(), a=avaliar(pe.id,p), ant=avaliar(pe.id,periodoAnterior(p));
   var eq=ESC().equipe.filter(function(x){return x.ativa!==false;}).map(function(x){return avaliar(x.id,p).min;}), med=eq.length?eq.reduce(function(s,v){return s+v;},0)/eq.length:0, an=analise(pe,a,ant,med);
-  var c='<div style="display:flex;gap:16px;align-items:center;margin-bottom:10px">'+(pe.foto?'<img src="'+pe.foto+'" style="width:84px;height:84px;border-radius:50%;object-fit:cover">':'')+'<div><div style="font-size:13pt;font-weight:700">'+esc(pe.nome)+'</div><div style="color:#6E626C">'+esc([pe.funcao,pe.setor].filter(Boolean).join(' · '))+'</div></div><div style="margin-left:auto;text-align:center;border:1px solid #E6DEE6;border-radius:12px;padding:8px 16px"><div style="font-size:22pt;font-weight:700">'+(a.nota===null?'—':a.nota)+'</div><div>'+rotuloNota(a.nota)[0]+'</div></div></div>';
+  var c='<div style="display:flex;gap:16px;align-items:center;margin-bottom:10px">'+(pe.foto?'<img src="'+pe.foto+'" style="width:84px;height:84px;border-radius:50%;object-fit:cover">':'')+'<div><div style="font-size:13pt;font-weight:700">'+esc(pe.nome)+'</div><div style="color:#6E626C">'+esc([pe.funcao,pe.setor].filter(Boolean).join(' · '))+'</div></div><div style="margin-left:auto;text-align:center;border:1px solid #D7E2ED;border-radius:12px;padding:8px 16px"><div style="font-size:22pt;font-weight:700">'+(a.nota===null?'—':a.nota)+'</div><div>'+rotuloNota(a.nota)[0]+'</div></div></div>';
   c+='<table><tr><th>Turnos</th><th>Horas</th><th>Presença</th><th>Elogios</th><th>Pontos de atenção</th><th>Faltas</th><th>Atrasos</th><th>Nota média</th></tr><tr><td>'+a.ts.length+'</td><td>'+fmtHoras(a.min)+'</td><td>'+(a.pres===null?'—':a.pres+'%')+'</td><td>'+a.c.elogio+'</td><td>'+a.c.atencao+'</td><td>'+a.c.falta+'</td><td>'+a.c.atraso+'</td><td>'+(a.nNotas?a.media.toFixed(1).replace('.',','):'—')+'</td></tr></table>';
   [['Pontos fortes',an.fortes],['Pontos de atenção',an.atencao],['Sugestões',an.sug]].forEach(function(g){ if(g[1].length) c+='<div class="grupo">'+g[0]+'</div><ul style="margin:0 0 6px 18px;padding:0">'+g[1].map(function(t){return '<li>'+esc(t)+'</li>';}).join('')+'</ul>'; });
   if(a.ts.length) c+='<div class="grupo">Escala no período</div><table><tr><th>Dia</th><th>Turno</th><th>Horário</th></tr>'+a.ts.map(function(y){ return '<tr><td>'+fmtData(y.dia,true)+'</td><td>'+esc(y.t.nome)+'</td><td>'+esc(horarioTurno(y.t))+'</td></tr>'; }).join('')+'</table>';
@@ -10830,7 +10834,7 @@ function pdfEscalaPessoa(e,pid){
   var p=pessoaId(pid), pr=e.mes.split('-'), y=+pr[0], m=+pr[1]-1, p1=new Date(y,m,1), ini=isoDia(new Date(y,m,1-p1.getDay())), min=0, n=0;
   var c='<div class="card ecal"><div class="ecal-h">'+DSC.map(function(x){return '<div>'+x+'</div>';}).join('')+'</div><div class="ecal-g">';
   for(var i=0;i<42;i++){ var d=somaDias(ini,i), dt=deIso(d); if(i===35&&dt.getMonth()!==m) break; var noMes=dt.getMonth()===m, tl=noMes?turnosNoDia(e,d,pid):[];
-    c+='<div class="ecd'+(noMes?'':' fora')+'"><div class="ecd-h"><span class="ecd-n">'+dt.getDate()+'</span>'+(noMes?htmlFer(d):'')+'</div>'+tl.map(function(tid){ var t=turnoId(tid), cc=cor(t.cor); min+=trabalhoP(pid,t); n++; var alP=almocoDe(pid,t); return '<div class="ect" style="border-left-color:'+cc[2]+'"><span class="ect-t" style="color:'+cc[1]+'">'+esc(t.nome)+'</span><span style="font-size:8pt">'+esc(horarioTurno(t))+'</span>'+(alP?'<span style="font-size:7pt;color:#6E626C">almoço '+alP.ini+'–'+alP.fim+'</span>':'')+'</div>'; }).join('')+(noMes&&!tl.length&&diasDaEscala(e).indexOf(d)>=0?'<span style="font-size:8pt;color:#B7AAB4">folga</span>':'')+'</div>'; }
+    c+='<div class="ecd'+(noMes?'':' fora')+'"><div class="ecd-h"><span class="ecd-n">'+dt.getDate()+'</span>'+(noMes?htmlFer(d):'')+'</div>'+tl.map(function(tid){ var t=turnoId(tid), cc=cor(t.cor); min+=trabalhoP(pid,t); n++; var alP=almocoDe(pid,t); return '<div class="ect" style="border-left-color:'+cc[2]+'"><span class="ect-t" style="color:'+cc[1]+'">'+esc(t.nome)+'</span><span style="font-size:8pt">'+esc(horarioTurno(t))+'</span>'+(alP?'<span style="font-size:7pt;color:#6E626C">almoço '+alP.ini+'–'+alP.fim+'</span>':'')+'</div>'; }).join('')+(noMes&&!tl.length&&diasDaEscala(e).indexOf(d)>=0?'<span style="font-size:8pt;color:#A4AFBA">folga</span>':'')+'</div>'; }
   c+='</div></div><p style="margin-top:10px"><b>Total no mês:</b> '+n+' turno'+(n===1?'':'s')+' · '+fmtHoras(min)+' de trabalho (sem contar almoço)</p>';
   return {titulo:'Escala de '+p.nome+' · '+nomeMes(e.mes),sub:e.nome,corpo:c,paisagem:true};
 }
@@ -10849,7 +10853,7 @@ function horasLista(l,pid){
 }
 
 // ---------- historico (tudo que muda na equipe e nas escalas)
-IC.hist='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#963460" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+IC.hist='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#315d88" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 function HIST(){ var s=ESC(); s.hist=s.hist||[]; return s.hist; }
 function registrarHist(area,texto,desf,chave){
   var h=HIST(), agora=new Date().toISOString();
@@ -11305,7 +11309,7 @@ function vistaEscalasLista(main){
   ls.forEach(function(e){ var ds=diasDaEscala(e), ts=turnosDaEscala(e), tot=ds.length*ts.length, ok=0, gente={};
     ds.forEach(function(d){ ts.forEach(function(t){ var es=escalados(e,d,t.id); if(es.length) ok++; es.forEach(function(p){ gente[p]=1; }); }); });
     var pc=tot?Math.round(100*ok/tot):0, fs=feriadosDoMes(e.mes);
-    x+='<tr data-ir="escala" data-id="'+e.id+'"'+(e.mes<atual?' class="pass"':'')+'><td><b>'+esc(e.nome)+'</b></td><td>'+esc(nomeMes(e.mes))+'</td><td>'+esc(descDias(e))+'</td><td>'+Object.keys(gente).length+'</td><td style="min-width:120px">'+pc+'% '+htmlBarra(pc,pc===100?'#25A064':'#963460')+'</td><td class="eqa-u">'+fs.map(function(f){ return deIso(f.d).getDate()+' '+esc(f.f.nome); }).join(', ')+'</td><td>'+botaoMais().replace('nv-m','nv-m vis')+'</td></tr>'; });
+    x+='<tr data-ir="escala" data-id="'+e.id+'"'+(e.mes<atual?' class="pass"':'')+'><td><b>'+esc(e.nome)+'</b></td><td>'+esc(nomeMes(e.mes))+'</td><td>'+esc(descDias(e))+'</td><td>'+Object.keys(gente).length+'</td><td style="min-width:120px">'+pc+'% '+htmlBarra(pc,pc===100?'#25A064':'#315d88')+'</td><td class="eqa-u">'+fs.map(function(f){ return deIso(f.d).getDate()+' '+esc(f.f.nome); }).join(', ')+'</td><td>'+botaoMais().replace('nv-m','nv-m vis')+'</td></tr>'; });
   main.innerHTML=x+'</tbody></table></div></div>';
 }
 
@@ -11442,7 +11446,7 @@ function cliqueLado(t){
 // ---------------------------------------------------------------- PDF
 function blocoHtml(b,num){
   switch(b.t){
-    case 'div': return '<hr style="border:0;border-top:1px solid #E6DEE6;margin:12px 0">';
+    case 'div': return '<hr style="border:0;border-top:1px solid #D7E2ED;margin:12px 0">';
     case 'tabela': return '<table style="margin:8px 0">'+(b.rows||[]).map(function(r,i){ return '<tr>'+r.map(function(c){ return i===0?'<th>'+inline(c)+'</th>':'<td>'+inline(c)+'</td>'; }).join('')+'</tr>'; }).join('')+'</table>';
     case 'base': var bs=baseNome(b.base); if(!bs) return ''; return '<div class="grupo">'+esc(bs.nome)+(b.filtro?' · #'+esc(b.filtro):'')+'</div>'+htmlTabelaBase(bs,itensFiltrados(bs,{tag:b.filtro||''}),true);
     case 'todo': return '<div class="blk t-todo'+(b.ok?' ok':'')+'"><span class="mk">'+(b.ok?'☑':'☐')+'</span><div class="tx">'+inline(b.x)+'</div></div>';
@@ -11857,9 +11861,9 @@ function Show-CenAviso([string]$titulo,[string]$sub,[string]$baseId,[string]$ite
         $t.BackColor=[Drawing.Color]::FromArgb(255,255,255); $t.Size=New-Object Drawing.Size(380,104)
         $wa=[Windows.Forms.Screen]::FromControl($form).WorkingArea
         $t.Location=New-Object Drawing.Point(($wa.Right-$t.Width-18),($wa.Bottom-$t.Height-18))
-        $barra=New-Object Windows.Forms.Panel; $barra.Dock='Left'; $barra.Width=6; $barra.BackColor=[Drawing.Color]::FromArgb(150,52,96)
-        $l0=New-Object Windows.Forms.Label; $l0.Text='Lembrete da Central'; $l0.Font=New-Object Drawing.Font('Segoe UI',9,[Drawing.FontStyle]::Bold); $l0.ForeColor=[Drawing.Color]::FromArgb(150,52,96); $l0.Location=New-Object Drawing.Point(20,10); $l0.AutoSize=$true
-        $l1=New-Object Windows.Forms.Label; $l1.Text=$titulo; $l1.Font=New-Object Drawing.Font('Segoe UI',12,[Drawing.FontStyle]::Bold); $l1.ForeColor=[Drawing.Color]::FromArgb(57,40,53); $l1.Location=New-Object Drawing.Point(20,30); $l1.Size=New-Object Drawing.Size(340,28); $l1.AutoEllipsis=$false
+        $barra=New-Object Windows.Forms.Panel; $barra.Dock='Left'; $barra.Width=6; $barra.BackColor=[Drawing.Color]::FromArgb(49,93,136)
+        $l0=New-Object Windows.Forms.Label; $l0.Text='Lembrete da Central'; $l0.Font=New-Object Drawing.Font('Segoe UI',9,[Drawing.FontStyle]::Bold); $l0.ForeColor=[Drawing.Color]::FromArgb(49,93,136); $l0.Location=New-Object Drawing.Point(20,10); $l0.AutoSize=$true
+        $l1=New-Object Windows.Forms.Label; $l1.Text=$titulo; $l1.Font=New-Object Drawing.Font('Segoe UI',12,[Drawing.FontStyle]::Bold); $l1.ForeColor=[Drawing.Color]::FromArgb(37,46,56); $l1.Location=New-Object Drawing.Point(20,30); $l1.Size=New-Object Drawing.Size(340,28); $l1.AutoEllipsis=$false
         $l2=New-Object Windows.Forms.Label; $l2.Text=$sub+'  ·  clique para abrir'; $l2.Font=New-Object Drawing.Font('Segoe UI',9.5); $l2.ForeColor=[Drawing.Color]::FromArgb(110,98,108); $l2.Location=New-Object Drawing.Point(20,64); $l2.Size=New-Object Drawing.Size(340,34)
         $t.Controls.AddRange(@($barra,$l0,$l1,$l2))
         $t.Tag=@{base=$baseId;item=$itemId}
@@ -12253,7 +12257,7 @@ $script:painelPacote['colar-agendamento-huggy.js'] = @'
     try{
       var el=doc.getElementById('painelColarAgStatus');
       if(!el){ el=doc.createElement('div'); el.id='painelColarAgStatus'; el.setAttribute('role','status');
-        el.style.cssText='position:fixed;left:16px;bottom:18px;z-index:2147483647;max-width:320px;background:#fff6fb;color:#6c3652;border:1px solid #e4c7d6;border-radius:12px;padding:10px 14px;font:13px/1.4 "Segoe UI",system-ui;box-shadow:0 6px 22px rgba(120,40,80,.18)';
+        el.style.cssText='position:fixed;left:16px;bottom:18px;z-index:2147483647;max-width:320px;background:#f6f9fb;color:#314a63;border:1px solid #bfd1e2;border-radius:12px;padding:10px 14px;font:13px/1.4 "Segoe UI Variable Text","Segoe UI",system-ui;box-shadow:0 6px 22px rgba(38,72,106,.18)';
         doc.body.appendChild(el); }
       el.textContent=msg; el.style.opacity='1';
       root.clearTimeout(el.__t); el.__t=root.setTimeout(function(){ try{el.remove();}catch(_){} },4000);
@@ -12467,14 +12471,16 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
   if(!w.__painelApiHook){w.__painelApiHook=1;try{
     var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
-    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
-    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
-    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+    /* 22/12: medicao (MEDIR_DESEMPENHO=nao desliga): leituras iguais feitas de novo em ate 10 min. Os enderecos ficam so na memoria da pagina. */
+    var repete=function(m,u,k){if((w.__painelZeloCfg||{}).medir!==true||String(m||'GET').toUpperCase()!=='GET')return;var R=alvo.__painelApiRep||(alvo.__painelApiRep={v:new Map(),n:0,c:{}}),now=Date.now(),a=R.v.get(u);if(a&&now-a<600000){R.n++;R.c[k]=(R.c[k]||0)+1;}R.v.delete(u);R.v.set(u,now);if(R.v.size>600)R.v.delete(R.v.keys().next().value);};
+    var conta=function(u,m){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;repete(m,u,k);}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u,m);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u,o){try{conta(u&&u.url||u,o&&o.method||u&&u.method);}catch(_){}return f0.apply(this,arguments);};}
   }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false,med={n:0,s:0,x:0,f:0,e:0};
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
@@ -12485,6 +12491,7 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
   function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
     if(t0<freioAte||Date.now()<freioAte)return;
     freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
+  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-(j.t||t0);if(f>med.f)med.f=f;}
   function tick(){
     while(ativos<PAR&&fila.length){
       var now=Date.now(),k=proximo();
@@ -12494,18 +12501,22 @@ $script:painelPacote['confirmacao-zelo.js'] = @'
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
       var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){mede(t0,j,0);ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){mede(t0,j,1);ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
   function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
+    return new Promise(function(ok,no){fila.push({t:Date.now(),tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
-    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
+    if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
+      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms, erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
+      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0};}
+  },60000);
   w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* Ponte de confirmacao: pesquisa, verifica telefone e age apenas no resultado unico. */
@@ -12561,7 +12572,7 @@ var api={reply:reply,reference:reference,phone:phone,positive:positive,choose:ch
 var noticeTimer=null,doc=root.document,chain=Promise.resolve(),completed=new Set(),busy=false,interrupted=false;
 function log(message){if(root.chrome&&root.chrome.webview)root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmacao Zelo: '+message}));}
 var ultimo={msg:'',estado:''};
-function notice(message){ultimo.msg=String(message||'');log(message);var el=doc.getElementById('painelConfirmacaoStatus');if(!el){el=doc.createElement('div');el.id='painelConfirmacaoStatus';el.setAttribute('role','status');el.style.cssText='position:fixed;bottom:16px;right:12px;max-width:440px;z-index:2147483645;background:#fff7fb;border:1px solid #d6b5c6;border-radius:10px;padding:12px 16px;font:14px Segoe UI;color:#72243e;box-shadow:0 4px 18px #0002;';doc.body.appendChild(el);}el.textContent=message;el.style.display='';clearTimeout(noticeTimer);noticeTimer=setTimeout(function(){if(el.isConnected)el.remove();},5000);}
+function notice(message){ultimo.msg=String(message||'');log(message);var el=doc.getElementById('painelConfirmacaoStatus');if(!el){el=doc.createElement('div');el.id='painelConfirmacaoStatus';el.setAttribute('role','status');el.style.cssText='position:fixed;bottom:16px;right:12px;max-width:440px;z-index:2147483645;background:#f7f9fb;border:1px solid #adc0d3;border-radius:10px;padding:12px 16px;font:14px Segoe UI Variable Text,Segoe UI;color:#315d88;box-shadow:0 4px 18px #0002;';doc.body.appendChild(el);}el.textContent=message;el.style.display='';clearTimeout(noticeTimer);noticeTimer=setTimeout(function(){if(el.isConnected)el.remove();},5000);}
 function visible(el){if(!el||!el.isConnected)return false;var r=el.getBoundingClientRect();return r.width>0&&r.height>0&&root.getComputedStyle(el).visibility!=='hidden';}
 function label(el){var aria=el.getAttribute('aria-label');if(aria&&el.matches('button,[role=button],a'))return aria.trim();var copy=el.cloneNode(true);copy.querySelectorAll('md-icon,i,svg,.locke,[aria-hidden=true]').forEach(function(n){n.remove();});return (copy.textContent||'').trim();}
 function pause(ms){return new Promise(function(r){setTimeout(r,ms);});}
@@ -12629,16 +12640,16 @@ function askConfirm(list,request){return new Promise(function(resolve){
  var old=doc.getElementById('painelConfirmarCard');if(old)old.remove();
  var byPhone=!!phone(request.phone),pre=byPhone&&list.length===1?0:-1;
  var box=doc.createElement('div');box.id='painelConfirmarCard';box.setAttribute('role','dialog');box.setAttribute('aria-label','Conferir confirmação na Zelo');
- box.style.cssText='position:fixed;right:14px;bottom:14px;width:min(430px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;z-index:2147483646;background:#fff;border:1px solid #d6b5c6;border-radius:14px;box-shadow:0 10px 34px rgba(58,29,44,.28);font:14px/1.35 Segoe UI,Arial,sans-serif;color:#3a1d2c;';
- var head='<div style="background:#72243e;color:#fff;padding:12px 16px;border-radius:13px 13px 0 0"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f3d9a4">Confirmar na Zelo</div><div style="font-weight:700;font-size:16px;margin-top:2px">Confira antes de confirmar</div></div>';
- var who='<div style="padding:10px 16px 4px;font-size:13px;color:#6b4b5b">Cliente na Huggy: <b style="color:#3a1d2c">'+esc(request.name||'(sem nome)')+'</b>'+(byPhone?' · '+esc(fmtPhone(request.phone)):'')+'</div>'+(!byPhone?'<div style="margin:6px 16px;padding:8px 10px;border-radius:8px;background:#fff4dd;color:#7a4b00;font-size:12.5px">Sem telefone na conversa: busquei pelo <b>nome</b>. Confira com cuidado, pode haver nomes parecidos.</div>':'')+(list.length>1?'<div style="padding:4px 16px;font-size:12.5px;color:#6b4b5b">Encontrei '+list.length+' horários. Escolha o certo:</div>':'');
+ box.style.cssText='position:fixed;right:14px;bottom:14px;width:min(430px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;z-index:2147483646;background:#fff;border:1px solid #adc0d3;border-radius:14px;box-shadow:0 10px 34px rgba(26,39,53,.28);font:14px/1.35 Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#1a2735;';
+ var head='<div style="background:#315d88;color:#fff;padding:12px 16px;border-radius:13px 13px 0 0"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#f3d9a4">Confirmar na Zelo</div><div style="font-weight:700;font-size:16px;margin-top:2px">Confira antes de confirmar</div></div>';
+ var who='<div style="padding:10px 16px 4px;font-size:13px;color:#445668">Cliente na Huggy: <b style="color:#1a2735">'+esc(request.name||'(sem nome)')+'</b>'+(byPhone?' · '+esc(fmtPhone(request.phone)):'')+'</div>'+(!byPhone?'<div style="margin:6px 16px;padding:8px 10px;border-radius:8px;background:#fff4dd;color:#7a4b00;font-size:12.5px">Sem telefone na conversa: busquei pelo <b>nome</b>. Confira com cuidado, pode haver nomes parecidos.</div>':'')+(list.length>1?'<div style="padding:4px 16px;font-size:12.5px;color:#445668">Encontrei '+list.length+' horários. Escolha o certo:</div>':'');
  var items=list.map(function(x,i){var r=x.record,d=recordDay(r),svc=pick(r,['servico.nome','servico.descricao','procedimento.nome','descricaoServicos'])||(x.data&&x.data.procedimento)||'',pro=pick(r,['profissional.nomeAgenda','profissional.nome','funcionario.nomeAgenda','funcionario.nome']),already=r.agendamentoConfirmado===true||r.confirmado===true;
-  return '<label data-i="'+i+'" style="display:flex;gap:10px;align-items:flex-start;margin:6px 12px;padding:10px 12px;border:1.5px solid '+(i===pre?'#72243e':'#ead7e2')+';border-radius:10px;cursor:'+(already?'default':'pointer')+';background:'+(already?'#f6f1f4':'#fff')+'"><input type="radio" name="painelConfAg" value="'+i+'" '+(i===pre?'checked':'')+(already?' disabled':'')+' style="margin-top:3px;accent-color:#72243e"><span><b style="font-size:15px">'+esc(r.cliente.nome||(x.data&&x.data.nome)||'')+'</b><br><span style="font-size:15px;color:#72243e;font-weight:700">'+esc(weekday(d.iso))+', '+esc(d.date)+' às '+esc(d.hour)+'</span>'+(svc?'<br>'+esc(svc):'')+(pro?'<br><span style="color:#6b4b5b">com '+esc(pro)+'</span>':'')+(r.cliente.celular?'<br><span style="color:#8a6b7b;font-size:12.5px">'+esc(fmtPhone(r.cliente.celular)||r.cliente.celular)+'</span>':'')+(already?'<br><span style="color:#2e7d4f;font-weight:600">Já está confirmado</span>':'')+'</span></label>';}).join('');
- var foot='<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 12px 14px"><button type="button" data-act="no" style="font:600 14px Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #d6b5c6;background:#fff;color:#72243e;cursor:pointer">Não confirmar</button><button type="button" data-act="yes" style="font:700 14px Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#72243e;color:#fff;cursor:pointer">✓ Confirmar este horário</button></div>';
+  return '<label data-i="'+i+'" style="display:flex;gap:10px;align-items:flex-start;margin:6px 12px;padding:10px 12px;border:1.5px solid '+(i===pre?'#315d88':'#d1deea')+';border-radius:10px;cursor:'+(already?'default':'pointer')+';background:'+(already?'#eef3f8':'#fff')+'"><input type="radio" name="painelConfAg" value="'+i+'" '+(i===pre?'checked':'')+(already?' disabled':'')+' style="margin-top:3px;accent-color:#315d88"><span><b style="font-size:15px">'+esc(r.cliente.nome||(x.data&&x.data.nome)||'')+'</b><br><span style="font-size:15px;color:#315d88;font-weight:700">'+esc(weekday(d.iso))+', '+esc(d.date)+' às '+esc(d.hour)+'</span>'+(svc?'<br>'+esc(svc):'')+(pro?'<br><span style="color:#445668">com '+esc(pro)+'</span>':'')+(r.cliente.celular?'<br><span style="color:#647688;font-size:12.5px">'+esc(fmtPhone(r.cliente.celular)||r.cliente.celular)+'</span>':'')+(already?'<br><span style="color:#2e7d4f;font-weight:600">Já está confirmado</span>':'')+'</span></label>';}).join('');
+ var foot='<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 12px 14px"><button type="button" data-act="no" style="font:600 14px Segoe UI Variable Text,Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Não confirmar</button><button type="button" data-act="yes" style="font:700 14px Segoe UI Variable Text,Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#315d88;color:#fff;cursor:pointer">✓ Confirmar este horário</button></div>';
  box.innerHTML=head+who+items+foot;doc.body.appendChild(box);var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.style.display='none';
  var yes=box.querySelector('[data-act=yes]'),timer=null;
  function sel(){var r=box.querySelector('input[name=painelConfAg]:checked');return r?+r.value:-1;}
- function sync(){var i=sel();yes.disabled=i<0;yes.style.opacity=i<0?'.45':'1';box.querySelectorAll('label[data-i]').forEach(function(l){l.style.borderColor=+l.dataset.i===i?'#72243e':'#ead7e2';});}
+ function sync(){var i=sel();yes.disabled=i<0;yes.style.opacity=i<0?'.45':'1';box.querySelectorAll('label[data-i]').forEach(function(l){l.style.borderColor=+l.dataset.i===i?'#315d88':'#d1deea';});}
  function done(v){clearTimeout(timer);box.remove();var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.style.display='';resolve(v);}
  box.addEventListener('change',sync);sync();
  box.querySelector('[data-act=no]').addEventListener('click',function(e){if(e.isTrusted)done(null);});
@@ -12655,10 +12666,11 @@ function askConfirm(list,request){return new Promise(function(resolve){
 var CAMPOS_HORARIOS='id,dataHoraFormatado,dataHora,status,descricaoStatus,confirmadoCanceladoPorCliente,cliente(id,nome,nomeTelefone),servico(id,nome),profissional(id,nomeAgenda),agendamentoConfirmado';
 function injector(){try{return root.angular&&(root.angular.element(doc.body).injector()||root.angular.element(doc.documentElement).injector()||root.angular.element(doc).injector());}catch(_){return null;}}
 function http(){var inj=injector();if(!inj)throw Error('A Zelo ainda não terminou de carregar (entre na agenda e tente de novo).');return inj.get('$http');}
-function apiGet(url,params){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);});}
-function apiGet0(url,params){return new Promise(function(ok,fail){http().get(url,{params:params}).then(function(r){ok(r&&r.data);},function(r){fail(Error('A Zelo recusou a consulta ('+(r&&r.status)+' em '+url+').'));});});}
-function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);});}
-function apiPost0(url){return new Promise(function(ok,fail){http().post(url).then(function(r){ok(r&&r.data);},function(r){fail(Error('A Zelo recusou a confirmação ('+(r&&r.status)+').'));});});}
+/* 22/12: p 0 = passa na frente; g = leitura que pode ser repetida. So a busca da cliente fica guardada (10 min): os horarios sao sempre lidos de novo. */
+function apiGet(url,params){var P=window.__painelPorteiro,c={p:0,g:1};if(P&&P.chave&&url==='/api/clientes'){var ch=P.chave(url,params);c.k=ch.k;c.f=ch.f;c.ttl=600000;c.vale=function(d){return lista(d).length>0;};}return (P?P.pedir:function(t,f){return f();})('confirmar',function(){return apiGet0(url,params);},c);}
+function apiGet0(url,params){return new Promise(function(ok,fail){http().get(url,{params:params}).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a consulta ('+(r&&r.status)+' em '+url+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
+function apiPost(url){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('confirmar',function(){return apiPost0(url);},{p:0});}
+function apiPost0(url){return new Promise(function(ok,fail){http().post(url).then(function(r){ok(r&&r.data);},function(r){var e=Error('A Zelo recusou a confirmação ('+(r&&r.status)+').');e.status=r&&r.status;e.headers=r&&r.headers;fail(e);});});}
 function lista(data){var c=data&&data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:[];}
 function digits(s){return String(s||'').replace(/\D/g,'');}
 function phoneOf(c){var p=phone(c&&c.celular);if(p)return p;var d=digits(c&&c.nomeTelefone);for(var n=11;n>=10;n--){if(d.length>=n){var x=phone(d.slice(-n));if(x)return x;}}return '';}
@@ -12691,12 +12703,12 @@ async function confirmarUm(selected,cs,request,target){
  var depois=await releitura(cli,selected.id,request);
  if(!depois||depois.agendamentoConfirmado!==true){log('Aviso: depois do POST agendamentoConfirmado='+(depois&&depois.agendamentoConfirmado));throw Error('A Zelo não mostrou o agendamento como confirmado. Confira na tela.');}
  log('Confirmado via API: agendamento '+selected.id);marcarNaGrade(selected.id);return true;}
-function linhaAg(r){var d=recordDay(r),svc=pick(r,['servico.nome']),pro=pick(r,['profissional.nomeAgenda']);return '<b style="color:#72243e">'+esc(weekday(d.iso))+', '+esc(d.date.slice(0,5))+' às '+esc(d.hour)+'</b>'+(svc?' · '+esc(svc):'')+(pro?' · '+esc(pro):'')+(r.agendamentoConfirmado?' <span style="color:#2e7d4f">✓</span>':'');}
+function linhaAg(r){var d=recordDay(r),svc=pick(r,['servico.nome']),pro=pick(r,['profissional.nomeAgenda']);return '<b style="color:#315d88">'+esc(weekday(d.iso))+', '+esc(d.date.slice(0,5))+' às '+esc(d.hour)+'</b>'+(svc?' · '+esc(svc):'')+(pro?' · '+esc(pro):'')+(r.agendamentoConfirmado?' <span style="color:#2e7d4f">✓</span>':'');}
 /* "Falar com equipe": so avisa (nada muda na Zelo). Fica na tela ate fechar. */
 function avisoResposta(modo,quem,list,request){var old=doc.getElementById('painelRespostaCard');if(old)old.remove();
  var cor=modo==='nao-vai'?'#9a3b1f':'#7a4b00',tit=modo==='nao-vai'?quem+' não poderá ir':quem+' quer falar com a equipe';
- var box=doc.createElement('div');box.id='painelRespostaCard';box.setAttribute('role','status');box.style.cssText='position:fixed;right:12px;bottom:16px;width:380px;max-width:calc(100vw - 24px);z-index:2147483646;background:#fff;border:1px solid #e3c9a8;border-radius:14px;box-shadow:0 8px 28px #0003;font:14px Segoe UI;color:#2b1a22;overflow:hidden';
- box.innerHTML='<div style="background:'+cor+';color:#fff;padding:10px 14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.85">Resposta do lembrete</div><b style="font-size:15px">'+esc(tit)+'</b></div><div style="padding:10px 14px;line-height:1.5">'+(list.length?list.map(linhaAg).join('<br>'):'Nenhum agendamento futuro encontrado na Zelo.')+'<div style="margin-top:8px;font-size:12.5px;color:#6b4b5b">'+(modo==='falar-equipe'?'Responda a cliente na Huggy. Nada foi alterado na Zelo.':'Nada foi alterado na Zelo.')+'</div></div><div style="text-align:right;padding:0 14px 12px"><button type="button" style="font:600 13px Segoe UI;border:1px solid #d6b5c6;background:#fff;color:#72243e;border-radius:8px;padding:6px 12px;cursor:pointer">Fechar</button></div>';
+ var box=doc.createElement('div');box.id='painelRespostaCard';box.setAttribute('role','status');box.style.cssText='position:fixed;right:12px;bottom:16px;width:380px;max-width:calc(100vw - 24px);z-index:2147483646;background:#fff;border:1px solid #e3c9a8;border-radius:14px;box-shadow:0 8px 28px #0003;font:14px Segoe UI Variable Text,Segoe UI;color:#16202a;overflow:hidden';
+ box.innerHTML='<div style="background:'+cor+';color:#fff;padding:10px 14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;opacity:.85">Resposta do lembrete</div><b style="font-size:15px">'+esc(tit)+'</b></div><div style="padding:10px 14px;line-height:1.5">'+(list.length?list.map(linhaAg).join('<br>'):'Nenhum agendamento futuro encontrado na Zelo.')+'<div style="margin-top:8px;font-size:12.5px;color:#445668">'+(modo==='falar-equipe'?'Responda a cliente na Huggy. Nada foi alterado na Zelo.':'Nada foi alterado na Zelo.')+'</div></div><div style="text-align:right;padding:0 14px 12px"><button type="button" style="font:600 13px Segoe UI Variable Text,Segoe UI;border:1px solid #adc0d3;background:#fff;color:#315d88;border-radius:8px;padding:6px 12px;cursor:pointer">Fechar</button></div>';
  doc.body.appendChild(box);box.querySelector('button').addEventListener('click',function(){box.remove();});var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.remove();
  log('Resposta '+modo+': '+list.length+' horario(s) mostrados.');
  try{root.chrome.webview.postMessage(JSON.stringify({type:'resposta-lembrete',modo:modo,nome:quem,dia:list.length?(function(d){return weekday(d.iso)+', '+d.date.slice(0,5)+' às '+d.hour;})(recordDay(list[0])):''}));}catch(_){}}
@@ -12704,10 +12716,10 @@ function avisoResposta(modo,quem,list,request){var old=doc.getElementById('paine
 function askCancel(list,quem){return new Promise(function(resolve){var old=doc.getElementById('painelCancelarCard');if(old)old.remove();
  var dia1=recordDay(list[0]).iso;
  var box=doc.createElement('div');box.id='painelCancelarCard';box.setAttribute('role','dialog');box.setAttribute('aria-label','Cliente não poderá ir');
- box.style.cssText='position:fixed;right:14px;bottom:14px;width:min(430px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;z-index:2147483646;background:#fff;border:1px solid #e3b5a8;border-radius:14px;box-shadow:0 10px 34px rgba(58,29,44,.28);font:14px/1.35 Segoe UI,Arial,sans-serif;color:#3a1d2c;';
- box.innerHTML='<div style="background:#9a3b1f;color:#fff;padding:12px 16px;border-radius:13px 13px 0 0"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#ffd9c9">Respondeu “Não poderei ir”</div><div style="font-weight:700;font-size:16px;margin-top:2px">'+esc(quem)+' não poderá ir</div></div><div style="padding:8px 16px 2px;font-size:12.5px;color:#6b4b5b">Marque o que cancelar na Zelo:</div>'+
-  list.map(function(r,i){var on=recordDay(r).iso===dia1;return '<label style="display:flex;gap:10px;margin:6px 12px;padding:9px 12px;border:1.5px solid #ead7e2;border-radius:10px;cursor:pointer"><input type="checkbox" data-i="'+i+'" '+(on?'checked':'')+' style="accent-color:#9a3b1f"><span>'+linhaAg(r)+'</span></label>';}).join('')+
-  '<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 12px 14px"><button type="button" data-act="no" style="font:600 14px Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #d6b5c6;background:#fff;color:#72243e;cursor:pointer">Deixar como está</button><button type="button" data-act="yes" style="font:700 14px Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#9a3b1f;color:#fff;cursor:pointer">Cancelar na Zelo</button></div>';
+ box.style.cssText='position:fixed;right:14px;bottom:14px;width:min(430px,calc(100vw - 28px));max-height:calc(100vh - 28px);overflow:auto;z-index:2147483646;background:#fff;border:1px solid #e3b5a8;border-radius:14px;box-shadow:0 10px 34px rgba(26,39,53,.28);font:14px/1.35 Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#1a2735;';
+ box.innerHTML='<div style="background:#9a3b1f;color:#fff;padding:12px 16px;border-radius:13px 13px 0 0"><div style="font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#ffd9c9">Respondeu “Não poderei ir”</div><div style="font-weight:700;font-size:16px;margin-top:2px">'+esc(quem)+' não poderá ir</div></div><div style="padding:8px 16px 2px;font-size:12.5px;color:#445668">Marque o que cancelar na Zelo:</div>'+
+  list.map(function(r,i){var on=recordDay(r).iso===dia1;return '<label style="display:flex;gap:10px;margin:6px 12px;padding:9px 12px;border:1.5px solid #d1deea;border-radius:10px;cursor:pointer"><input type="checkbox" data-i="'+i+'" '+(on?'checked':'')+' style="accent-color:#9a3b1f"><span>'+linhaAg(r)+'</span></label>';}).join('')+
+  '<div style="display:flex;gap:8px;justify-content:flex-end;padding:10px 12px 14px"><button type="button" data-act="no" style="font:600 14px Segoe UI Variable Text,Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Deixar como está</button><button type="button" data-act="yes" style="font:700 14px Segoe UI Variable Text,Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#9a3b1f;color:#fff;cursor:pointer">Cancelar na Zelo</button></div>';
  doc.body.appendChild(box);var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.remove();var timer=setTimeout(function(){done(null);},300000);
  function done(v){clearTimeout(timer);box.remove();resolve(v);}
  box.querySelector('[data-act=no]').addEventListener('click',function(e){if(e.isTrusted)done(null);});
@@ -12717,7 +12729,7 @@ function askCancel(list,quem){return new Promise(function(resolve){var old=doc.g
   box.querySelectorAll('input[data-i]').forEach(function(x){x.disabled=true;});
   var resumo=sel.map(function(r){var d=recordDay(r);return esc(weekday(d.iso))+', '+esc(d.date.slice(0,5))+' às '+esc(d.hour)+(pick(r,['servico.nome'])?' ('+esc(pick(r,['servico.nome']))+')':'');}).join('<br>');
   foot.style.cssText='padding:10px 14px 14px;background:#fff4f0;border-top:1px solid #f0d2c6';
-  foot.innerHTML='<div style="font-weight:700;color:#9a3b1f;font-size:15px">Tem certeza que quer cancelar?</div><div style="margin:6px 0 10px;font-size:13px;color:#3a1d2c">'+resumo+'<br><span style="color:#6b4b5b">'+(sel.length>1?'Esses horários saem':'Esse horário sai')+' da agenda de '+esc(quem)+'.</span></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-act="back" style="font:600 14px Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #d6b5c6;background:#fff;color:#72243e;cursor:pointer">Não, voltar</button><button type="button" data-act="sure" style="font:700 14px Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#9a3b1f;color:#fff;cursor:pointer">Sim, cancelar</button></div>';
+  foot.innerHTML='<div style="font-weight:700;color:#9a3b1f;font-size:15px">Tem certeza que quer cancelar?</div><div style="margin:6px 0 10px;font-size:13px;color:#1a2735">'+resumo+'<br><span style="color:#445668">'+(sel.length>1?'Esses horários saem':'Esse horário sai')+' da agenda de '+esc(quem)+'.</span></div><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-act="back" style="font:600 14px Segoe UI Variable Text,Segoe UI;padding:9px 14px;border-radius:9px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Não, voltar</button><button type="button" data-act="sure" style="font:700 14px Segoe UI Variable Text,Segoe UI;padding:9px 16px;border-radius:9px;border:0;background:#9a3b1f;color:#fff;cursor:pointer">Sim, cancelar</button></div>';
   foot.querySelector('[data-act=back]').addEventListener('click',function(ev){if(ev.isTrusted)done(null);});
   foot.querySelector('[data-act=sure]').addEventListener('click',function(ev){if(ev.isTrusted)done(sel);});
   try{foot.querySelector('[data-act=back]').focus({preventScroll:true});}catch(_){}
@@ -12784,8 +12796,8 @@ async function run(request){
 }
 /* Aviso verde de confirmacao automatica (some em 10 s). */
 function doneCard(info,request,auto){ultimo.estado='confirmado';ultimo.msg=String(info.dia||'')+(info.servico?' · '+info.servico:'');var old=doc.getElementById('painelConfirmadoCard');if(old)old.remove();var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.remove();
- var box=doc.createElement('div');box.id='painelConfirmadoCard';box.setAttribute('role','status');box.style.cssText='position:fixed;right:12px;bottom:16px;width:360px;max-width:calc(100vw - 24px);z-index:2147483646;background:#fff;border:1px solid #9fd3b2;border-radius:14px;box-shadow:0 8px 28px #0003;font:14px Segoe UI;color:#2b1a22;overflow:hidden';
- box.innerHTML='<div style="background:#1f6b40;color:#fff;padding:10px 14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#cdeed9">'+(auto?'Confirmado automaticamente':'Confirmado na Zelo')+'</div><b style="font-size:15px">'+esc(info.nome)+(auto?' confirmou presença':'')+'</b></div><div style="padding:12px 14px;line-height:1.45"><b style="color:#72243e">'+esc(info.dia)+'</b>'+(info.servico?'<br>'+esc(info.servico):'')+(info.pro?(info.servico?' · ':'<br>')+'com '+esc(info.pro):'')+(info.tel?'<br><span style="color:#8a6b7b;font-size:12.5px">'+esc(info.tel)+' '+(auto?' · respondeu “Confirmar presença”':'')+'</span>':'')+'</div><div style="display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px;font-size:12px;color:#6b4b5b"><span>Some em 10 s</span><button type="button" style="font:600 13px Segoe UI;border:1px solid #d6b5c6;background:#fff;color:#72243e;border-radius:8px;padding:6px 10px;cursor:pointer">Fechar</button></div>';
+ var box=doc.createElement('div');box.id='painelConfirmadoCard';box.setAttribute('role','status');box.style.cssText='position:fixed;right:12px;bottom:16px;width:360px;max-width:calc(100vw - 24px);z-index:2147483646;background:#fff;border:1px solid #9fd3b2;border-radius:14px;box-shadow:0 8px 28px #0003;font:14px Segoe UI Variable Text,Segoe UI;color:#16202a;overflow:hidden';
+ box.innerHTML='<div style="background:#1f6b40;color:#fff;padding:10px 14px"><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#cdeed9">'+(auto?'Confirmado automaticamente':'Confirmado na Zelo')+'</div><b style="font-size:15px">'+esc(info.nome)+(auto?' confirmou presença':'')+'</b></div><div style="padding:12px 14px;line-height:1.45"><b style="color:#315d88">'+esc(info.dia)+'</b>'+(info.servico?'<br>'+esc(info.servico):'')+(info.pro?(info.servico?' · ':'<br>')+'com '+esc(info.pro):'')+(info.tel?'<br><span style="color:#647688;font-size:12.5px">'+esc(info.tel)+' '+(auto?' · respondeu “Confirmar presença”':'')+'</span>':'')+'</div><div style="display:flex;justify-content:space-between;align-items:center;padding:0 14px 12px;font-size:12px;color:#445668"><span>Some em 10 s</span><button type="button" style="font:600 13px Segoe UI Variable Text,Segoe UI;border:1px solid #adc0d3;background:#fff;color:#315d88;border-radius:8px;padding:6px 10px;cursor:pointer">Fechar</button></div>';
  doc.body.appendChild(box);box.querySelector('button').addEventListener('click',function(){box.remove();});setTimeout(function(){if(box.isConnected)box.remove();},10000);}
 /* 17/12: o "Confirmar todos" da Huggy espera o resultado de cada cliente antes de abrir a proxima. */
 function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!root.chrome.webview)return;try{root.chrome.webview.postMessage(JSON.stringify({type:'lote-resultado',loteId:String(request.loteId),modo:request.modo||'confirmar',ok:!!r.ok,pendente:!!r.pendente,estado:r.estado||'',msg:String(r.msg||'').slice(0,200)}));}catch(_){}}
@@ -12900,9 +12912,9 @@ $script:painelPacote['corretor-huggy.js'] = @'
   }
   function notify(change){
     if(toast)toast.remove();clearTimeout(timer);toast=doc.createElement('div');toast.id='painelCorrecaoPortugues';
-    toast.style.cssText='position:fixed;bottom:12px;right:16px;z-index:2147483647;background:#fbf1f5;color:#72243e;border:1px solid #e7c6d3;border-radius:8px;padding:7px 10px;box-shadow:0 2px 10px #0002;font:12px Segoe UI,Arial;';
+    toast.style.cssText='position:fixed;bottom:12px;right:16px;z-index:2147483647;background:#f0f4f8;color:#315d88;border:1px solid #bfd1e2;border-radius:8px;padding:7px 10px;box-shadow:0 2px 10px #0002;font:12px Segoe UI Variable Text,Segoe UI,Arial;';
     var label=doc.createElement('span');label.textContent=change.original+' → '+change.word+' ';toast.appendChild(label);
-    var button=doc.createElement('button');button.textContent='Desfazer';button.style.cssText='border:0;background:transparent;color:#72243e;cursor:pointer;text-decoration:underline;font:12px Segoe UI;';button.addEventListener('mousedown',function(e){e.preventDefault();});button.onclick=undo;toast.appendChild(button);doc.body.appendChild(toast);
+    var button=doc.createElement('button');button.textContent='Desfazer';button.style.cssText='border:0;background:transparent;color:#315d88;cursor:pointer;text-decoration:underline;font:12px Segoe UI Variable Text,Segoe UI;';button.addEventListener('mousedown',function(e){e.preventDefault();});button.onclick=undo;toast.appendChild(button);doc.body.appendChild(toast);
     timer=setTimeout(function(){if(toast)toast.remove();toast=null;},4500);
   }
   function applyChange(el,current,change){
@@ -12956,14 +12968,16 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
   if(!w.__painelApiHook){w.__painelApiHook=1;try{
     var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
-    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
-    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
-    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+    /* 22/12: medicao (MEDIR_DESEMPENHO=nao desliga): leituras iguais feitas de novo em ate 10 min. Os enderecos ficam so na memoria da pagina. */
+    var repete=function(m,u,k){if((w.__painelZeloCfg||{}).medir!==true||String(m||'GET').toUpperCase()!=='GET')return;var R=alvo.__painelApiRep||(alvo.__painelApiRep={v:new Map(),n:0,c:{}}),now=Date.now(),a=R.v.get(u);if(a&&now-a<600000){R.n++;R.c[k]=(R.c[k]||0)+1;}R.v.delete(u);R.v.set(u,now);if(R.v.size>600)R.v.delete(R.v.keys().next().value);};
+    var conta=function(u,m){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;repete(m,u,k);}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u,m);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u,o){try{conta(u&&u.url||u,o&&o.method||u&&u.method);}catch(_){}return f0.apply(this,arguments);};}
   }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false,med={n:0,s:0,x:0,f:0,e:0};
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
@@ -12974,6 +12988,7 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
   function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
     if(t0<freioAte||Date.now()<freioAte)return;
     freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
+  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-(j.t||t0);if(f>med.f)med.f=f;}
   function tick(){
     while(ativos<PAR&&fila.length){
       var now=Date.now(),k=proximo();
@@ -12983,18 +12998,22 @@ $script:painelPacote['disponibilidade-zelo.js'] = @'
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
       var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){mede(t0,j,0);ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){mede(t0,j,1);ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
   function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
+    return new Promise(function(ok,no){fila.push({t:Date.now(),tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
-    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
+    if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
+      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms, erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
+      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0};}
+  },60000);
   w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* Consulta somente de leitura: agenda nativa isolada, sem inferir expediente. */
@@ -13229,7 +13248,7 @@ function today(){var d=new Date();return String(d.getDate()).padStart(2,'0')+'/'
 function open(initialQuery){
   if(modal){modal.focus();return;}
   modal=doc.createElement('div');modal.id='painelDisponibilidade';modal.style.cssText='position:fixed;inset:0;background:#0006;z-index:2147483645;display:flex;align-items:center;justify-content:center;padding:12px;';
-  var shadow=modal.attachShadow({mode:'open'}),style=doc.createElement('style');style.textContent=':host{font:14px Segoe UI,Arial;color:#302831}*{box-sizing:border-box}section{background:white;border-radius:16px;width:min(1000px,96vw);max-height:94vh;overflow:auto;padding:24px;box-shadow:0 16px 60px #0003}h2{font-size:21px;margin:0 0 8px}p{line-height:1.5;color:#71616c}form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600}input,button{font:14px Segoe UI;padding:10px;border:1px solid #dccbd5;border-radius:8px}input[type=search]{width:245px}input[type=number]{width:95px}button{background:#f7edf2;color:#7e2949;cursor:pointer}button.primary{background:#812d50;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{text-align:left;border-bottom:1px solid #eee;padding:10px 6px}th{color:#7e2949}td small{display:block;color:#776a72}.busy{color:#a12b37}.candidate{color:#775016}.unknown{color:#6c6870}.status{white-space:pre-line;margin:15px 0}footer{display:flex;gap:10px}.preview{margin-top:14px;overflow:auto}';shadow.appendChild(style);
+  var shadow=modal.attachShadow({mode:'open'}),style=doc.createElement('style');style.textContent=':host{font:14px Segoe UI Variable Text,Segoe UI,Arial;color:#252b31}*{box-sizing:border-box}section{background:white;border-radius:16px;width:min(1000px,96vw);max-height:94vh;overflow:auto;padding:24px;box-shadow:0 16px 60px #0003}h2{font-size:21px;margin:0 0 8px}p{line-height:1.5;color:#596776}form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600}input,button{font:14px Segoe UI Variable Text,Segoe UI;padding:10px;border:1px solid #c0d2e3;border-radius:8px}input[type=search]{width:245px}input[type=number]{width:95px}button{background:#ebf0f6;color:#274c72;cursor:pointer}button.primary{background:#274c72;color:white}button:disabled{opacity:.5;cursor:default}table{width:100%;border-collapse:collapse;margin:16px 0}th,td{text-align:left;border-bottom:1px solid #eee;padding:10px 6px}th{color:#274c72}td small{display:block;color:#776a72}.busy{color:#a12b37}.candidate{color:#775016}.unknown{color:#6c6870}.status{white-space:pre-line;margin:15px 0}footer{display:flex;gap:10px}.preview{margin-top:14px;overflow:auto}';shadow.appendChild(style);
   var section=doc.createElement('section');section.setAttribute('role','dialog');section.setAttribute('aria-modal','true');section.setAttribute('aria-label','Consultar disponibilidade');shadow.appendChild(section);
   var title=doc.createElement('h2');title.textContent='Consultar agenda da profissional';section.appendChild(title);
   var hint=doc.createElement('p');hint.textContent='Digite Eduarda, Eduarda gel, Eduarda dia 10 ou Eduarda 18h. Aceita pequenos erros no nome. Mostra intervalos entre compromissos nos próximos 15 dias; expediente e pausas precisam ser conferidos na agenda.';section.appendChild(hint);
@@ -13488,7 +13507,7 @@ api.conferirGrade=async function(mapa,signal,onDia){
 };
 // ---- Ir ao agendamento: abre o dia na agenda principal, rola ate a profissional/horario e destaca ----
 function avisoTela(msg,ms){
-  try{var id='painelIrAviso',el=doc.getElementById(id);if(!el){el=doc.createElement('div');el.id=id;el.setAttribute('role','status');el.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#3a1d2c;color:#fff;font:600 14px Segoe UI,Arial;padding:11px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;max-width:min(720px,92vw);text-align:center;pointer-events:none;transition:opacity .3s';doc.body.appendChild(el);}
+  try{var id='painelIrAviso',el=doc.getElementById(id);if(!el){el=doc.createElement('div');el.id=id;el.setAttribute('role','status');el.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483646;background:#1a2735;color:#fff;font:600 14px Segoe UI Variable Text,Segoe UI,Arial;padding:11px 18px;border-radius:12px;box-shadow:0 10px 30px #0004;max-width:min(720px,92vw);text-align:center;pointer-events:none;transition:opacity .3s';doc.body.appendChild(el);}
     el.textContent=msg;el.style.opacity='1';clearTimeout(el.__t);if(ms)el.__t=setTimeout(function(){el.style.opacity='0';setTimeout(function(){if(el.style.opacity==='0')el.remove();},400);},ms);}catch(_){}
 }
 function horaTxt(v){var m=/(?:T|\s|^)([01]\d|2[0-3]):([0-5]\d)/.exec(String(v||''));return m?m[1]+':'+m[2]:'';}
@@ -13621,8 +13640,8 @@ var focoCamada=null,focoTimer=null;
 function focoDestacar(col,texto){
   try{if(focoCamada)focoCamada.remove();}catch(_){}clearInterval(focoTimer);
   var box=doc.createElement('div'),tag=doc.createElement('div');box.setAttribute('data-painel-busca','foco');
-  box.style.cssText='position:fixed;z-index:2147483400;pointer-events:none;border:3px solid #b1597b;border-radius:10px;box-shadow:0 0 0 4px rgba(177,89,123,.25),0 0 18px rgba(143,63,98,.35);transition:opacity .4s;';
-  tag.style.cssText='position:absolute;left:50%;top:-2px;transform:translate(-50%,-100%);white-space:nowrap;background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;font:700 12px Segoe UI,Arial;padding:4px 10px;border-radius:8px 8px 0 0;';
+  box.style.cssText='position:fixed;z-index:2147483400;pointer-events:none;border:3px solid #4d79a4;border-radius:10px;box-shadow:0 0 0 4px rgba(77,121,164,.25),0 0 18px rgba(49,93,136,.35);transition:opacity .4s;';
+  tag.style.cssText='position:absolute;left:50%;top:-2px;transform:translate(-50%,-100%);white-space:nowrap;background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;font:700 12px Segoe UI Variable Text,Segoe UI,Arial;padding:4px 10px;border-radius:8px 8px 0 0;';
   tag.textContent=texto;box.appendChild(tag);doc.body.appendChild(box);focoCamada=box;
   var fim=Date.now()+7000;
   function pos(){if(!col.isConnected||Date.now()>fim){clearInterval(focoTimer);box.style.opacity='0';setTimeout(function(){box.remove();},450);return;}var r=col.getBoundingClientRect(),top=Math.max(r.top,28),bot=Math.min(r.bottom,root.innerHeight-4);box.style.left=(r.left-2)+'px';box.style.width=(r.width+4)+'px';box.style.top=(top-2)+'px';box.style.height=Math.max(24,bot-top+4)+'px';}
@@ -13706,7 +13725,7 @@ function openCopiar(){
   var dia=activeDate(root)||today(),diaIso=dia.split('/').reverse().join('-'),profs=[],dadosProntos=false,ocupado=false,regras=regrasLivres(),marcados=new Set(),ultimos=[];
   var host=doc.createElement('div');host.id='painelHorariosLivres';
   var shadow=host.attachShadow({mode:'open'}),style=doc.createElement('style');
-  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#33233666;display:grid;place-items:center;font:14px Segoe UI;color:#422b3c}*{box-sizing:border-box}section{width:min(860px,96vw);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#fffafd,#f7edf4);padding:22px;border:1px solid #ead7e2;border-radius:18px;box-shadow:0 20px 60px #24162244}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h2{margin:0;font-size:21px;color:#422b3c}button,input,select{font:14px Segoe UI;padding:9px 11px;border:1px solid #dfcbd7;border-radius:9px;background:#fff;color:#6f3555}button{cursor:pointer;font-weight:600}button.primary{background:#70455f;border-color:#70455f;color:white}button:disabled{opacity:.48;cursor:default}.controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;flex-direction:column;gap:5px;color:#705d69;font-size:12px;font-weight:650}.controls input[type=date]{min-width:166px}.controls input[type=search]{width:min(265px,65vw)}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:6px 10px;font-size:12px;border-radius:999px}.chips button.on{background:#70455f;color:#fff;border-color:#70455f}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.stat{padding:10px 12px;border:1px solid #eadde5;border-radius:12px;background:#ffffffb8}.stat b{display:block;font-size:21px;color:#493344}.stat span{font-size:11px;color:#75616c}.sector{padding:10px 12px;margin:7px 0;border-radius:10px;background:#f1e7ef;color:#5e4658;font-size:12px}.alert{padding:11px 13px;border-radius:10px;background:#fff2df;color:#845b22;font-weight:650;animation:signal 1.8s ease-in-out infinite}@keyframes signal{0%,100%{box-shadow:0 0 0 0 #cb9a5140}50%{box-shadow:0 0 0 4px #cb9a510a}}.selbar{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:8px 0;border:1px solid #e3cfdb;border-radius:12px;background:#fbf3f8f2;backdrop-filter:blur(4px)}.selbar .cnt{flex:1;min-width:140px;color:#5e4658;font-weight:650}.selbar button{padding:7px 11px;font-size:13px}.prof{border:1px solid #eadde5;border-radius:12px;padding:12px 14px;margin:8px 0;background:#ffffffd9;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 3px 12px #563d4a08;cursor:pointer}.prof.sel{border-color:#70455f;background:#fbf0f6;box-shadow:0 0 0 2px #70455f33}.prof input[type=checkbox]{width:19px;height:19px;accent-color:#70455f;cursor:pointer;flex:none}.prof .info{flex:1;min-width:0}.prof h3{margin:0 0 4px;font-size:14px;color:#4d3849}.prof p{margin:0;line-height:1.45}.livre{color:#287548;font-weight:650}.vazio{color:#8a6c7b}.aviso{color:#9a6a1f;font-size:12px}.status{color:#70455f;margin:10px 0;min-height:18px}.hint{color:#75616c;line-height:1.45}.footnote{font-size:11px;color:#796a75;line-height:1.4}.preview{display:none}details.regras{margin:6px 0 10px;border:1px solid #eadde5;border-radius:12px;background:#ffffffb0;padding:8px 12px}details.regras summary{cursor:pointer;color:#6f3555;font-weight:650;font-size:13px}.rg{display:grid;grid-template-columns:1fr 110px 110px;gap:6px 10px;align-items:center;margin-top:8px;font-size:12px;color:#5e4658}.rg b{font-size:11px;color:#8a6c7b}.rg input{padding:6px 8px;font-size:13px;width:100%}.feito{animation:ok .9s}@keyframes ok{0%{background:#dff3e6}100%{background:inherit}}';
+  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#1d2a3666;display:grid;place-items:center;font:14px Segoe UI Variable Text,Segoe UI;color:#243443}*{box-sizing:border-box}section{width:min(860px,96vw);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#fafbfd,#ebf0f6);padding:22px;border:1px solid #d1deea;border-radius:18px;box-shadow:0 20px 60px #131b2444}header{display:flex;justify-content:space-between;align-items:center;gap:10px}h2{margin:0;font-size:21px;color:#243443}button,input,select{font:14px Segoe UI Variable Text,Segoe UI;padding:9px 11px;border:1px solid #c2d2e3;border-radius:9px;background:#fff;color:#304b65}button{cursor:pointer;font-weight:600}button.primary{background:#3b556e;border-color:#3b556e;color:white}button:disabled{opacity:.48;cursor:default}.controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:14px 0}.controls label{display:flex;flex-direction:column;gap:5px;color:#566472;font-size:12px;font-weight:650}.controls input[type=date]{min-width:166px}.controls input[type=search]{width:min(265px,65vw)}.chips{display:flex;gap:6px;flex-wrap:wrap}.chips button{padding:6px 10px;font-size:12px;border-radius:999px}.chips button.on{background:#3b556e;color:#fff;border-color:#3b556e}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}.stat{padding:10px 12px;border:1px solid #d7e2ed;border-radius:12px;background:#ffffffb8}.stat b{display:block;font-size:21px;color:#2f3b48}.stat span{font-size:11px;color:#5a6877}.sector{padding:10px 12px;margin:7px 0;border-radius:10px;background:#e3ebf2;color:#414f5d;font-size:12px}.alert{padding:11px 13px;border-radius:10px;background:#fff2df;color:#845b22;font-weight:650;animation:signal 1.8s ease-in-out infinite}@keyframes signal{0%,100%{box-shadow:0 0 0 0 #cb9a5140}50%{box-shadow:0 0 0 4px #cb9a510a}}.selbar{position:sticky;top:-22px;z-index:2;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin:8px 0;border:1px solid #c7d6e6;border-radius:12px;background:#f2f6f9f2;backdrop-filter:blur(4px)}.selbar .cnt{flex:1;min-width:140px;color:#414f5d;font-weight:650}.selbar button{padding:7px 11px;font-size:13px}.prof{border:1px solid #d7e2ed;border-radius:12px;padding:12px 14px;margin:8px 0;background:#ffffffd9;display:flex;justify-content:space-between;align-items:center;gap:12px;box-shadow:0 3px 12px #37465408;cursor:pointer}.prof.sel{border-color:#3b556e;background:#eff3f8;box-shadow:0 0 0 2px #3b556e33}.prof input[type=checkbox]{width:19px;height:19px;accent-color:#3b556e;cursor:pointer;flex:none}.prof .info{flex:1;min-width:0}.prof h3{margin:0 0 4px;font-size:14px;color:#34404c}.prof p{margin:0;line-height:1.45}.livre{color:#287548;font-weight:650}.vazio{color:#657688}.aviso{color:#9a6a1f;font-size:12px}.status{color:#3b556e;margin:10px 0;min-height:18px}.hint{color:#5a6877;line-height:1.45}.footnote{font-size:11px;color:#607080;line-height:1.4}.preview{display:none}details.regras{margin:6px 0 10px;border:1px solid #d7e2ed;border-radius:12px;background:#ffffffb0;padding:8px 12px}details.regras summary{cursor:pointer;color:#304b65;font-weight:650;font-size:13px}.rg{display:grid;grid-template-columns:1fr 110px 110px;gap:6px 10px;align-items:center;margin-top:8px;font-size:12px;color:#414f5d}.rg b{font-size:11px;color:#657688}.rg input{padding:6px 8px;font-size:13px;width:100%}.feito{animation:ok .9s}@keyframes ok{0%{background:#dff3e6}100%{background:inherit}}';
   shadow.appendChild(style);
   var sec=doc.createElement('section');sec.setAttribute('role','dialog');sec.setAttribute('aria-label','Pesquisar profissionais, horários e distribuição da agenda');sec.tabIndex=-1;sec.style.outline='none';shadow.appendChild(sec);
   var header=doc.createElement('header'),title=doc.createElement('h2');title.textContent='Horários livres · '+diaPorExtenso(dia);header.appendChild(title);
@@ -13953,27 +13972,27 @@ function openQuemLivre(textoInicial){
   try{var o0=root.localStorage.getItem('painelQuemLivreOrdem');if(/^(cedo|agenda|tempo|poucas)$/.test(o0||''))estado.ordem=o0;}catch(_){}
   var host=doc.createElement('div');host.id='painelQuemLivre';
   var shadow=host.attachShadow({mode:'open'}),style=doc.createElement('style');
-  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#33233666;display:grid;place-items:center;font:14px Segoe UI,Arial;color:#422b3c}*{box-sizing:border-box}'+
-  'section{position:relative;width:min(900px,96vw);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#fffafd,#f7edf4);border:1px solid #ead7e2;border-radius:18px;box-shadow:0 20px 60px #24162255;padding:22px 24px}'+
-  'header{display:flex;align-items:center;gap:10px;padding-right:44px}h2{margin:0;font-size:22px}h2 small{font-size:13px;color:#9a7f8f;font-weight:500;margin-left:8px}.kbd{margin-left:auto;font-size:12px;color:#8f6a80;border:1px solid #e2cbd8;border-radius:6px;padding:3px 7px;background:#fff}'+
-  '.x{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;border:1px solid #e6cfdb;background:#fff;color:#7e2949;font:600 20px/1 Segoe UI;cursor:pointer;display:grid;place-items:center;padding:0}.x:hover{background:#bd5f84;color:#fff;border-color:#bd5f84}'+
-  '.search{margin-top:14px;display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #c9789a;border-radius:14px;padding:8px 14px;box-shadow:0 4px 16px #bd5f8422}.search input{border:0;outline:0;font:17px Segoe UI;flex:1;min-width:120px;color:#422b3c;background:transparent}.entendi{font-size:12.5px;color:#8f7584;text-align:right}.entendi b{color:#7e2949}'+
-  '.chips{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center}.chip{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #e6d3de;color:#8a6c7d;font:500 12.5px Segoe UI;cursor:pointer}.chip.on{background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;border-color:transparent;font-weight:600}.sp{flex:1}'+
-  '.chip input{border:0;font:12.5px Segoe UI;color:inherit;background:transparent;width:118px;padding:0;outline:0}.dur{display:inline-flex;align-items:center;gap:4px}.dur input{width:46px;text-align:right}'+
-  '.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px;flex-wrap:wrap}.seg{display:flex;background:#f0e1ea;border-radius:10px;padding:3px}.seg button{padding:6px 12px;border-radius:8px;border:0;background:transparent;font:600 12.5px Segoe UI;color:#8a6c7d;cursor:pointer}.seg button.on{background:#fff;color:#7e2949;box-shadow:0 1px 4px #0001}'+
-  '.info{font-size:12.5px;color:#8f7584}.status{font-size:12.5px;color:#8f7584;min-height:18px;margin-top:4px}'+
-  '.card{display:grid;grid-template-columns:34px 200px 1fr 172px;gap:12px;align-items:center;background:#fff;border:1px solid #eedde7;border-radius:14px;padding:12px 14px;margin-top:8px}.card.top{border:2px solid #4caf7d;box-shadow:0 6px 20px #4caf7d22}'+
-  '.n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f3e3ec;color:#7e2949;font-weight:700}.top .n{background:#4caf7d;color:#fff}'+
-  '.nm{font-weight:700;font-size:15px;cursor:pointer}.nm small{display:block;font-weight:500;color:#9a7f8f;font-size:12px}'+
-  '.slot{font-size:20px;font-weight:700;color:#2e7d55}.slot small{font-size:12px;color:#6f8f7d;font-weight:600;margin-left:6px}.mais{font-size:11.5px;color:#8f7584;margin-top:2px}'+
-  '.tl{position:relative;height:12px;border-radius:6px;background:#dff3e8;margin-top:6px;overflow:hidden}.tl i{position:absolute;top:0;bottom:0;background:#e8b4c8}.tl u{position:absolute;top:0;bottom:0;border:2px solid #2e7d55;border-radius:4px;background:#4caf7d66}.tl em{position:absolute;top:0;bottom:0;background:#f3eef1}'+
-  '.hrs{display:flex;justify-content:space-between;font-size:10px;color:#ab95a3;margin-top:2px}'+
-  '.tags{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef8f2;color:#2e7d55;font-weight:600}.tag.cheia{background:#f8eef3;color:#9b4468}.tag.aviso{background:#fff4e0;color:#9a6512}'+
-  '.act{display:flex;flex-direction:column;gap:6px}.act button{padding:8px;border-radius:9px;font:600 12.5px Segoe UI;background:#f7edf2;color:#7e2949;border:1px solid #e6cfdb;cursor:pointer}.act button.pr{background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;border:0}.act button:hover{filter:brightness(1.05)}'+
-  '.chave{font-size:11.5px;color:#8f7584;margin-top:3px}.chave .on{color:#7e2949;font-weight:700;background:#f8e7ef;border-radius:6px;padding:1px 6px}'+
-  '.off{opacity:.6}.off .slot{color:#9a7f8f;font-size:15px}.grupo{margin:16px 0 2px;font-size:12px;font-weight:700;color:#9a7f8f;text-transform:uppercase;letter-spacing:.04em}'+
-  '.vazio{padding:26px;text-align:center;color:#8f7584;background:#fff;border:1px dashed #e6cfdb;border-radius:14px;margin-top:8px}'+
-  'footer{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:12px;color:#9a7f8f}.ok{animation:ok .6s}@keyframes ok{50%{transform:scale(1.04)}}'+
+  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#1d2a3666;display:grid;place-items:center;font:14px Segoe UI Variable Text,Segoe UI,Arial;color:#243443}*{box-sizing:border-box}'+
+  'section{position:relative;width:min(900px,96vw);max-height:94vh;overflow:auto;background:linear-gradient(145deg,#fafbfd,#ebf0f6);border:1px solid #d1deea;border-radius:18px;box-shadow:0 20px 60px #131b2455;padding:22px 24px}'+
+  'header{display:flex;align-items:center;gap:10px;padding-right:44px}h2{margin:0;font-size:22px}h2 small{font-size:13px;color:#788899;font-weight:500;margin-left:8px}.kbd{margin-left:auto;font-size:12px;color:#62778c;border:1px solid #c3d3e4;border-radius:6px;padding:3px 7px;background:#fff}'+
+  '.x{position:absolute;top:14px;right:14px;width:34px;height:34px;border-radius:50%;border:1px solid #c8d7e6;background:#fff;color:#274c72;font:600 20px/1 Segoe UI Variable Text,Segoe UI;cursor:pointer;display:grid;place-items:center;padding:0}.x:hover{background:#4d81b5;color:#fff;border-color:#4d81b5}'+
+  '.search{margin-top:14px;display:flex;align-items:center;gap:10px;background:#fff;border:2px solid #6795c2;border-radius:14px;padding:8px 14px;box-shadow:0 4px 16px #4d81b522}.search input{border:0;outline:0;font:17px Segoe UI Variable Text,Segoe UI;flex:1;min-width:120px;color:#243443;background:transparent}.entendi{font-size:12.5px;color:#6d7e90;text-align:right}.entendi b{color:#274c72}'+
+  '.chips{display:flex;gap:7px;margin-top:10px;flex-wrap:wrap;align-items:center}.chip{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid #ccdae8;color:#657688;font:500 12.5px Segoe UI Variable Text,Segoe UI;cursor:pointer}.chip.on{background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;border-color:transparent;font-weight:600}.sp{flex:1}'+
+  '.chip input{border:0;font:12.5px Segoe UI Variable Text,Segoe UI;color:inherit;background:transparent;width:118px;padding:0;outline:0}.dur{display:inline-flex;align-items:center;gap:4px}.dur input{width:46px;text-align:right}'+
+  '.bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 6px;flex-wrap:wrap}.seg{display:flex;background:#dde6f0;border-radius:10px;padding:3px}.seg button{padding:6px 12px;border-radius:8px;border:0;background:transparent;font:600 12.5px Segoe UI Variable Text,Segoe UI;color:#657688;cursor:pointer}.seg button.on{background:#fff;color:#274c72;box-shadow:0 1px 4px #0001}'+
+  '.info{font-size:12.5px;color:#6d7e90}.status{font-size:12.5px;color:#6d7e90;min-height:18px;margin-top:4px}'+
+  '.card{display:grid;grid-template-columns:34px 200px 1fr 172px;gap:12px;align-items:center;background:#fff;border:1px solid #d8e3ee;border-radius:14px;padding:12px 14px;margin-top:8px}.card.top{border:2px solid #4caf7d;box-shadow:0 6px 20px #4caf7d22}'+
+  '.n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#e0e8f1;color:#274c72;font-weight:700}.top .n{background:#4caf7d;color:#fff}'+
+  '.nm{font-weight:700;font-size:15px;cursor:pointer}.nm small{display:block;font-weight:500;color:#788899;font-size:12px}'+
+  '.slot{font-size:20px;font-weight:700;color:#2e7d55}.slot small{font-size:12px;color:#6f8f7d;font-weight:600;margin-left:6px}.mais{font-size:11.5px;color:#6d7e90;margin-top:2px}'+
+  '.tl{position:relative;height:12px;border-radius:6px;background:#dff3e8;margin-top:6px;overflow:hidden}.tl i{position:absolute;top:0;bottom:0;background:#afc5db}.tl u{position:absolute;top:0;bottom:0;border:2px solid #2e7d55;border-radius:4px;background:#4caf7d66}.tl em{position:absolute;top:0;bottom:0;background:#eaf0f6}'+
+  '.hrs{display:flex;justify-content:space-between;font-size:10px;color:#8f9dab;margin-top:2px}'+
+  '.tags{margin-top:5px;display:flex;gap:6px;flex-wrap:wrap}.tag{font-size:11px;padding:2px 8px;border-radius:999px;background:#eef8f2;color:#2e7d55;font-weight:600}.tag.cheia{background:#ecf1f6;color:#315d88}.tag.aviso{background:#fff4e0;color:#9a6512}'+
+  '.act{display:flex;flex-direction:column;gap:6px}.act button{padding:8px;border-radius:9px;font:600 12.5px Segoe UI Variable Text,Segoe UI;background:#ebf0f6;color:#274c72;border:1px solid #c8d7e6;cursor:pointer}.act button.pr{background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;border:0}.act button:hover{filter:brightness(1.05)}'+
+  '.chave{font-size:11.5px;color:#6d7e90;margin-top:3px}.chave .on{color:#274c72;font-weight:700;background:#e5ecf3;border-radius:6px;padding:1px 6px}'+
+  '.off{opacity:.6}.off .slot{color:#788899;font-size:15px}.grupo{margin:16px 0 2px;font-size:12px;font-weight:700;color:#788899;text-transform:uppercase;letter-spacing:.04em}'+
+  '.vazio{padding:26px;text-align:center;color:#6d7e90;background:#fff;border:1px dashed #c8d7e6;border-radius:14px;margin-top:8px}'+
+  'footer{display:flex;justify-content:space-between;gap:10px;margin-top:14px;font-size:12px;color:#788899}.ok{animation:ok .6s}@keyframes ok{50%{transform:scale(1.04)}}'+
   '.hide{position:fixed;left:-20000px;top:0;width:1px;height:1px;overflow:hidden}';
   shadow.appendChild(style);
   var sec=doc.createElement('section');sec.setAttribute('role','dialog');sec.setAttribute('aria-modal','true');sec.setAttribute('aria-label','Quem está livre');shadow.appendChild(sec);
@@ -13998,7 +14017,7 @@ function openQuemLivre(textoInicial){
     chips.replaceChildren();
     var principais=['gel','pemao','mao','pe','sobr','corte','escova','cor','mechas'];
     principais.map(servicoDe).forEach(function(s){var b=el('button','chip'+(estado.servico&&estado.servico.id===s.id?' on':''),s.nome+' · '+qlDurTxt(s.dur));b.type='button';b.onclick=function(){if(estado.servico&&estado.servico.id===s.id){estado.servico=null;estado.dur=0;}else{estado.servico=s;estado.dur=s.dur;}render();};chips.appendChild(b);});
-    var outros=el('label','chip'+(estado.servico&&principais.indexOf(estado.servico.id)<0?' on':'')),so=el('select');so.style.cssText='border:0;background:transparent;font:12.5px Segoe UI;color:inherit;outline:0';var op0=el('option','','＋ outros');op0.value='';so.appendChild(op0);qlServicos().filter(function(s){return principais.indexOf(s.id)<0;}).forEach(function(s){var op=el('option','',s.nome+' · '+qlDurTxt(s.dur));op.value=s.id;if(estado.servico&&estado.servico.id===s.id)op.selected=true;so.appendChild(op);});so.onchange=function(){var s=servicoDe(so.value);estado.servico=s;estado.dur=s?s.dur:0;render();};outros.appendChild(so);chips.appendChild(outros);
+    var outros=el('label','chip'+(estado.servico&&principais.indexOf(estado.servico.id)<0?' on':'')),so=el('select');so.style.cssText='border:0;background:transparent;font:12.5px Segoe UI Variable Text,Segoe UI;color:inherit;outline:0';var op0=el('option','','＋ outros');op0.value='';so.appendChild(op0);qlServicos().filter(function(s){return principais.indexOf(s.id)<0;}).forEach(function(s){var op=el('option','',s.nome+' · '+qlDurTxt(s.dur));op.value=s.id;if(estado.servico&&estado.servico.id===s.id)op.selected=true;so.appendChild(op);});so.onchange=function(){var s=servicoDe(so.value);estado.servico=s;estado.dur=s?s.dur:0;render();};outros.appendChild(so);chips.appendChild(outros);
     var dl=el('label','chip dur');dl.title='Duração do procedimento (minutos)';dl.appendChild(doc.createTextNode('⏲'));var di=el('input');di.type='number';di.min=10;di.max=720;di.step=10;di.value=estado.dur||'';di.placeholder='min';di.onchange=function(){var v=+di.value;estado.dur=v>=10&&v<=720?v:0;render();};dl.append(di,doc.createTextNode('min'));chips.appendChild(dl);
     chips.appendChild(el('span','sp'));
     var amanha=formatDate(dateNumber(hoje)+86400000);
@@ -14114,7 +14133,9 @@ function preverFrameNaoUsado(){var f=doc.createElement('iframe');f.title='Prévi
    a agenda escondida (que travava em "Lendo a agenda" com a agenda em canvas e a Zelo escondida). */
 var preverCampos=null;
 function preverInjector(){try{return root.angular&&(root.angular.element(doc.body).injector()||root.angular.element(doc.documentElement).injector());}catch(_){return null;}}
-function preverGet(inj,params,ms){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('previa',function(){return preverGet0(inj,params,ms);});}
+function preverGet(inj,params,ms,pr){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('previa',function(){return preverGet0(inj,params,ms);},preverCtx(params,pr));}
+/* 22/12: a mesma fatia do dia pedida duas vezes ao mesmo tempo vira uma consulta so (sem guardar: a previa ja tem a sua memoria). */
+function preverCtx(params,pr){var P=window.__painelPorteiro;if(!P||!P.chave)return undefined;var c=P.chave('previa',params);return {g:1,k:c.k,f:c.f,p:pr==null?1:pr};}
 function preverGet0(inj,params,ms){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
   var pz=http.get('/api/agendamentos/horarios',{params:params}),fim=false;cutuca();var tk=setInterval(function(){if(!fim)cutuca();},120);
@@ -14122,9 +14143,9 @@ function preverGet0(inj,params,ms){var http=inj.get('$http'),rs=null;try{rs=inj.
 /* 20/12 (3): o dia inteiro sem "fields" vinha com ~800 horarios completos e levava 30-37 s. Agora descobre uma vez
    os nomes dos campos (1 horario so), guarda e pede so o necessario, numa pagina grande. */
 var CAMPOS_PREVER_KEY='painelPreverCampos3';
-async function preverDescobrirCampos(inj,d){
+async function preverDescobrirCampos(inj,d,pr){
   try{var g=JSON.parse(root.localStorage.getItem(CAMPOS_PREVER_KEY)||'null');if(g&&g.fields)return g;}catch(_){}
-  var l=await preverGet(inj,{data:d+'T00:00:00',dataFinal:d+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:1,rpp:1},20000);
+  var l=await preverGet(inj,{data:d+'T00:00:00',dataFinal:d+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:1,rpp:1},20000,pr);
   var k=l[0]?Object.keys(l[0]):[];if(!k.length)return null;
   var fim=k.filter(function(x){return /fim|final|termino|duracao|tempo/i.test(x)&&!/confirm|cancel|cadastro|create|recorr/i.test(x);});
   var g2={fields:['id','dataHora'].concat(fim).concat(['status','descricaoStatus','agendamentoConfirmado','cliente(id,nome)','servico(id,nome)','profissional(id,nomeAgenda)']).join(','),fim:fim};
@@ -14132,21 +14153,21 @@ async function preverDescobrirCampos(inj,d){
   try{root.localStorage.setItem(CAMPOS_PREVER_KEY,JSON.stringify(g2));}catch(_){}
   return g2;
 }
-async function preverPelaApi(dia){
+async function preverPelaApi(dia,pr){
   var inj=preverInjector();if(!inj)throw Error('A Zelo ainda não terminou de carregar. Abra a Zelo e tente de novo.');
   var d=dia.split('/').reverse().join('-'),todos=[],t0=Date.now(),info=null;
-  try{info=await preverDescobrirCampos(inj,d);}catch(_){}
+  try{info=await preverDescobrirCampos(inj,d,pr);}catch(_){}
   var fields=info&&info.fields||'',rpp=fields?600:200;
   // 21/12: com os campos conhecidos, pede o dia em 4 fatias ao mesmo tempo (a Zelo responde cada uma bem mais rapido).
   var fatiado=false;
   if(fields){try{var FAT=[['00:00:00','13:59:59'],['14:00:00','23:59:59']];
-    var partes=await Promise.all(FAT.map(async function(fx){var out=[];for(var p2=1;p2<=6;p2++){var l2=await preverGet(inj,{data:d+'T'+fx[0],dataFinal:d+'T'+fx[1],servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:p2,rpp:400,fields:fields},30000);out=out.concat(l2);if(l2.length<400)break;}return out;}));
+    var partes=await Promise.all(FAT.map(async function(fx){var out=[];for(var p2=1;p2<=6;p2++){var l2=await preverGet(inj,{data:d+'T'+fx[0],dataFinal:d+'T'+fx[1],servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:p2,rpp:400,fields:fields},30000,pr);out=out.concat(l2);if(l2.length<400)break;}return out;}));
     var vis={};partes.forEach(function(l3){l3.forEach(function(v){if(!v||v.id==null||vis[v.id])return;vis[v.id]=1;todos.push(v);});});fatiado=true;}
   catch(e){todos=[];if(e&&e.status==='demorou')throw Error('A Zelo demorou para responder. Tente de novo.');}}
   for(var pg=fatiado?99:1;pg<=12;pg++){
     var params={data:d+'T00:00:00',dataFinal:d+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp};
     if(fields)params.fields=fields;
-    var l;try{l=await preverGet(inj,params,30000);}
+    var l;try{l=await preverGet(inj,params,30000,pr);}
     catch(e){if(fields&&e&&e.status!=='demorou'){try{root.localStorage.removeItem(CAMPOS_PREVER_KEY);}catch(_){}fields='';rpp=200;pg=0;todos=[];continue;}
       throw Error(e&&e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':'A Zelo recusou a consulta ('+(e&&e.status)+').');}
     todos=todos.concat(l);if(l.length<rpp)break;
@@ -14171,13 +14192,16 @@ var PREVER_CACHE_KEY='painelPreverCache1';
 var salvarCacheT=0;function salvarCache(){clearTimeout(salvarCacheT);salvarCacheT=setTimeout(function(){try{var hoje=new Date();hoje.setHours(0,0,0,0);var o={};
   Object.keys(cacheLivres).sort().forEach(function(k){var e=cacheLivres[k];if(e&&e.profs&&Date.now()-e.em<10800000&&new Date(k+'T12:00:00')>=hoje)o[k]={em:e.em,profs:e.profs};});
   var js=JSON.stringify(o);while(js.length>3500000&&Object.keys(o).length>1){delete o[Object.keys(o).sort().pop()];js=JSON.stringify(o);}root.localStorage.setItem(PREVER_CACHE_KEY,js);}catch(_){}},1500);}
-async function preverLerDia(dia,forcar){
+async function preverLerDia(dia,forcar,pr){
   var k=dia.split('/').reverse().join('-');
   var c=cacheLivres[k];
   if(!forcar&&c&&Date.now()-c.em<180000)return {profs:c.profs,origem:'cache',em:c.em};
   if(!forcar&&c&&Date.now()-c.em<10800000)return {profs:c.profs,origem:'cache',em:c.em,velho:true};
-  if(!preverLendo[k])preverLendo[k]=preverPelaApi(dia).then(function(l){cacheLivres[k]={em:Date.now(),profs:l};salvarCache();delete preverLendo[k];return l;},function(e){delete preverLendo[k];throw e;});
-  var lidos=await preverLendo[k];return {profs:lidos,origem:'consulta'};
+  /* 22/12: um clique nao fica preso a uma leitura em segundo plano do mesmo dia: pede de novo e a central junta as duas,
+     subindo a prioridade. */
+  var pn=pr==null?1:pr,at=preverLendo[k];
+  if(!at||at.p>pn){at={p:pn};at.pr=preverPelaApi(dia,pn).then(function(l){cacheLivres[k]={em:Date.now(),profs:l};salvarCache();if(preverLendo[k]===at)delete preverLendo[k];esperaEnvia(k);return l;},function(e){if(preverLendo[k]===at)delete preverLendo[k];throw e;});preverLendo[k]=at;}
+  var lidos=await at.pr;return {profs:lidos,origem:'consulta'};
 }
 var preverLendo={};
 function preverSetor(nome){try{if(typeof root.__painelSectorOfProfessional==='function'){var s=root.__painelSectorOfProfessional(nome);if(s&&!/não identificado/i.test(s))return s;}}catch(_){}return qlSetorLocal(nome);}
@@ -14240,6 +14264,31 @@ root.__painelPreverAgenda=async function(req){
   if(res.ok&&res.velho){var t1=Date.now(),r2;try{r2=await preverAgenda(Object.assign({},req,{__forcar:true}));}catch(e){r2=null;}
     if(r2&&r2.ok){r2.pedido=req.pedido;r2.origemPedido=req.origem||'';r2.atualizacao=true;try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Previa agenda (Zelo): pedido '+r2.pedido+' atualizado em '+(Date.now()-t1)+' ms'}));root.chrome.webview.postMessage(JSON.stringify({type:'prever-agenda-resposta',json:JSON.stringify(r2)}));}catch(_){}}}
 };
+/* LISTA DE ESPERA (22/12/2026): entrega ao painel as vagas de cada DIA que ja foi lido, sem nome de cliente. Um dia e lido
+   uma vez so, seja qual for o numero de clientes esperando. req={dias:['aaaa-mm-dd'],forcar,id,todos}. */
+var esperaLigada=false;
+function esperaPost(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function esperaDia(k){
+  var c=cacheLivres[k];if(!c||!c.profs)return null;
+  var dia=k.split('-').reverse().join('/'),regras=regrasLivres(),abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),out=[];
+  c.profs.forEach(function(x){var setor=preverSetor(x.name);if(/Administrativo|Mídia/.test(setor))return;
+    var o=ocupacoesDia(x.items||[],dia);if(o.invalid||!o.busy.length)return;   // sem ninguem marcado pode ser folga: nao conta como vaga
+    var l=[],cur=abre;o.busy.forEach(function(b){if(b[1]<=abre||b[0]>=fecha)return;if(b[0]>cur)l.push(cur,b[0]);cur=Math.max(cur,b[1]);});if(cur<fecha)l.push(cur,fecha);
+    out.push({n:String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim(),s:setor,l:l.map(Math.round)});});
+  return {type:'espera-vagas',dia:k,em:c.em,profs:out};
+}
+function esperaEnvia(k,id){if(!esperaLigada)return;try{var v=esperaDia(k);if(v){v.id=id||'';esperaPost(v);}}catch(e){esperaPost({type:'log',msg:'Lista de espera: vagas do dia '+String(e&&e.message||e).slice(0,120)});}}
+function esperaBase(){var n={};Object.keys(cacheLivres).forEach(function(k){(cacheLivres[k].profs||[]).forEach(function(x){if(!/Administrativo|Mídia/.test(preverSetor(x.name)))n[String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim()]=1;});});
+  esperaPost({type:'espera-base',servicos:qlServicos().map(function(s){return {id:s.id,nome:s.nome,dur:s.dur,setores:s.setores};}),profs:Object.keys(n).sort(function(a,b){return a.localeCompare(b,'pt-BR');})});}
+root.__painelEsperaVagas=async function(req){
+  req=req||{};esperaLigada=true;
+  if(req.todos){Object.keys(cacheLivres).sort().forEach(function(k){esperaEnvia(k);});}
+  var dias=(Array.isArray(req.dias)?req.dias:[]).filter(function(d){return /^\d{4}-\d{2}-\d{2}$/.test(d);}).slice(0,7);
+  for(var i=0;i<dias.length;i++){var k=dias[i];
+    try{await preverLerDia(k.split('-').reverse().join('/'),true,req.forcar?0:2);if(req.id)esperaEnvia(k,req.id);}
+    catch(e){esperaPost({type:'espera-vagas',dia:k,id:req.id||'',erro:String(e&&e.message||'A Zelo não respondeu.').slice(0,200)});}}
+  esperaBase();
+};
 /* Deixa hoje e amanha prontos em segundo plano (a previa abre na hora). */
 /* 21/12: deixa a semana pronta em segundo plano: hoje e amanha a cada 4 min, os outros 5 dias a cada 15 min (um por vez). */
 setTimeout(function aquece(){if(!(root.__painelZeloCfg&&root.__painelZeloCfg.precarga))return;try{if(preverInjector()&&root.location&&/zelo/i.test(root.location.hostname)){var n=0;
@@ -14293,7 +14342,7 @@ doc.addEventListener('keydown',function(e){if(e.ctrlKey&&e.shiftKey&&!e.altKey&&
 function botaoAgenda(host,id,texto,acao){
   var b=doc.getElementById(id);if(b&&b.parentElement!==host){b.remove();b=null;}
   if(b)return;
-  b=doc.createElement('button');b.id=id;b.type='button';b.textContent=texto;b.style.cssText='margin:6px 4px;padding:8px 10px;border:1px solid #dac2cf;border-radius:8px;background:#f8edf3;color:#7b2948;font:600 12px Segoe UI;cursor:pointer;';if(id==='painelQuemLivreBtn')b.style.cssText+='border-color:#b9d6f0;background:linear-gradient(180deg,#f3f9ff,#e3f0fc);color:#1d4f7c;box-shadow:0 1px 3px rgba(30,90,150,.12);';b.onclick=acao;host.appendChild(b);
+  b=doc.createElement('button');b.id=id;b.type='button';b.textContent=texto;b.style.cssText='margin:6px 4px;padding:8px 10px;border:1px solid #b7cbdf;border-radius:8px;background:#ebf1f6;color:#274c72;font:600 12px Segoe UI Variable Text,Segoe UI;cursor:pointer;';if(id==='painelQuemLivreBtn')b.style.cssText+='border-color:#b9d6f0;background:linear-gradient(180deg,#f3f9ff,#e3f0fc);color:#1d4f7c;box-shadow:0 1px 3px rgba(30,90,150,.12);';b.onclick=acao;host.appendChild(b);
 }
 // Esta na tela de "Novo Agendamento" (o formulario de cadastro, nao a grade da agenda)?
 function naTelaNovoAgendamento(){
@@ -14314,8 +14363,8 @@ function mountConsultaNovoAgendamento(){
   cx.style.cssText='position:fixed;right:18px;bottom:92px;z-index:2147483600;display:flex;flex-direction:column;gap:6px;align-items:flex-end;';
   function pil(texto,titulo,acao){
     var b=doc.createElement('button'); b.type='button'; b.textContent=texto; b.title=titulo;
-    b.style.cssText='padding:9px 14px;border:none;border-radius:999px;background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;'+
-      'font:600 12.5px Segoe UI;cursor:pointer;box-shadow:0 4px 14px rgba(120,50,85,.32);white-space:nowrap;';
+    b.style.cssText='padding:9px 14px;border:none;border-radius:999px;background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;'+
+      'font:600 12.5px Segoe UI Variable Text,Segoe UI;cursor:pointer;box-shadow:0 4px 14px rgba(45,77,108,.32);white-space:nowrap;';
     b.onclick=function(e){ e.preventDefault(); e.stopPropagation(); try{ acao(); }catch(_){} };
     cx.appendChild(b);
   }
@@ -14354,10 +14403,10 @@ $script:painelPacote['documentos-painel.html'] = @'
      Conversa com o painel por chrome.webview.postMessage (type:'documentos'). Nada vai para a internet. -->
 <style>
 :root{
-  --fundo:#FCF8F5; --sup:#FFFFFF; --sup2:#FAF8F9; --linha:#E6DEE6; --linha2:#F0EAEF;
-  --tx:#392835; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
-  --ameixa:#963460; --ameixa2:#842C56; --ameixa3:#7E3555; --ameixaC:#F6E7EF; --ameixaM:#EEDAE5; --borda-a:#D6B4C6;
-  --dourado:#B88A4E; --verm:#B01430; --verde:#1C7F4E; --mesa:#EFE9ED;
+  --fundo:#F4F7FB; --sup:#FFFFFF; --sup2:#F6F9FB; --linha:#D7E2ED; --linha2:#E6EDF4;
+  --tx:#252e38; --tx2:#594C5D; --tx3:#6E626C; --tx4:#827680;
+  --ameixa:#315d88; --ameixa2:#274C72; --ameixa3:#274C72; --ameixaC:#E5ECF3; --ameixaM:#D5E1EC; --borda-a:#ADC0D3;
+  --dourado:#B88A4E; --verm:#B01430; --verde:#1C7F4E; --mesa:#E4ECF3;
   --sans:'Segoe UI Variable Text','Segoe UI',system-ui,sans-serif;
   --ease:cubic-bezier(.2,.7,.2,1);
 }
@@ -14370,7 +14419,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #app{display:flex;flex-direction:column;height:100%;min-height:0}
 /* topo */
 #topo{display:flex;align-items:center;gap:8px;padding:12px 24px;border-bottom:1px solid var(--linha);background:var(--sup);flex-wrap:wrap}
-.pill{border:0;background:#F7F3F6;color:var(--tx2);border-radius:999px;padding:7px 18px;font-size:14px;transition:background .15s var(--ease)}
+.pill{border:0;background:#F1F5F9;color:var(--tx2);border-radius:999px;padding:7px 18px;font-size:14px;transition:background .15s var(--ease)}
 .pill:hover{background:var(--ameixaC)}
 .pill.at{background:var(--ameixa);color:#fff;font-weight:600}
 #topo .nota{margin-left:auto;font-size:12.5px;color:var(--tx3);display:flex;align-items:center;gap:6px}
@@ -14393,7 +14442,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .grupo{font-size:11.5px;font-weight:700;letter-spacing:1px;color:var(--tx3);margin:22px 0 10px;text-transform:uppercase}
 .ferr{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .fc{all:unset;cursor:pointer;background:var(--sup);border:1px solid var(--linha);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;transition:transform .15s var(--ease),box-shadow .15s,border-color .15s}
-.fc:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(60,30,50,.10);border-color:var(--borda-a)}
+.fc:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(28,41,55,.10);border-color:var(--borda-a)}
 .fc:focus-visible{outline:2px solid var(--ameixa);outline-offset:2px}
 .fc .ic{width:42px;height:42px;border-radius:12px;background:var(--ameixaM);color:var(--ameixa);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .fc .ic svg.i{width:22px;height:22px}
@@ -14415,7 +14464,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .dica{grid-column:1/-1;font-size:13px;color:var(--tx3);margin:-6px 0 0}
 .pg{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;user-select:none}
 .pg .fl{width:150px;height:200px;display:flex;align-items:center;justify-content:center;border-radius:6px;position:relative;cursor:pointer}
-.pg canvas{max-width:150px;max-height:200px;background:#fff;box-shadow:0 4px 12px rgba(57,40,53,.13);border-radius:3px;outline:1px solid var(--linha)}
+.pg canvas{max-width:150px;max-height:200px;background:#fff;box-shadow:0 4px 12px rgba(37,46,56,.13);border-radius:3px;outline:1px solid var(--linha)}
 .pg .vazio{width:130px;height:180px;background:#fff;border-radius:3px;outline:1px solid var(--linha);display:flex;align-items:center;justify-content:center;color:var(--tx4);font-size:12px}
 .pg.sel canvas,.pg.sel .vazio{outline:3px solid var(--ameixa)}
 .pg .lg{font-size:12px;color:var(--tx3);max-width:160px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -14451,7 +14500,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 .fmt{display:flex;align-items:center;gap:4px;padding:8px 20px;background:var(--sup);border-bottom:1px solid var(--linha);flex-wrap:wrap}
 .fmt select{border:1px solid var(--linha);border-radius:8px;padding:4px 6px;background:var(--sup);font-size:13px;height:32px}
 .fb{width:32px;height:32px;border:0;border-radius:8px;background:transparent;display:inline-flex;align-items:center;justify-content:center;font-size:14px;position:relative}
-.fb:hover{background:#F0EAEF}
+.fb:hover{background:#E6EDF4}
 .fb.on{background:var(--ameixaM);color:var(--ameixa3)}
 .fb input[type=color]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
 .fb .barcor{position:absolute;left:7px;right:7px;bottom:4px;height:3px;border-radius:2px}
@@ -14461,14 +14510,14 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #mesa-texto{flex:1;overflow:auto;padding:28px 0 60px;position:relative}
 #folha{margin:0 auto;background:transparent;position:relative;transform-origin:top center}
 #guias{position:absolute;left:0;right:0;top:0;bottom:0;z-index:0}
-#guias .pg{position:absolute;left:0;right:0;background:#fff;box-shadow:0 8px 30px rgba(57,40,53,.16)}
+#guias .pg{position:absolute;left:0;right:0;background:#fff;box-shadow:0 8px 30px rgba(37,46,56,.16)}
 #guias .pgn{position:absolute;right:-64px;font-size:11px;color:var(--tx4);pointer-events:none}
 #editor{position:relative;z-index:1}
 #camada{position:absolute;left:0;top:0;width:100%;height:0;z-index:2}
-.caixa{position:absolute;box-sizing:border-box;min-width:40px;min-height:28px;padding:10px 14px;background:var(--f,#fff);border:2px solid var(--b,#963460);border-radius:8px;transform-origin:center;font-family:Calibri,'Segoe UI',sans-serif;font-size:12pt;line-height:1.35;color:#111;word-wrap:break-word}
+.caixa{position:absolute;box-sizing:border-box;min-width:40px;min-height:28px;padding:10px 14px;background:var(--f,#fff);border:2px solid var(--b,#315d88);border-radius:8px;transform-origin:center;font-family:Calibri,'Segoe UI',sans-serif;font-size:12pt;line-height:1.35;color:#111;word-wrap:break-word}
 .caixa .cx-txt{outline:none;min-height:1.35em}
 .caixa[data-forma="balao"]{border-radius:22px}
-.caixa[data-forma="balao"]::before{content:'';position:absolute;left:26px;bottom:-16px;border-style:solid;border-width:16px 14px 0 0;border-color:var(--b,#963460) transparent transparent transparent}
+.caixa[data-forma="balao"]::before{content:'';position:absolute;left:26px;bottom:-16px;border-style:solid;border-width:16px 14px 0 0;border-color:var(--b,#315d88) transparent transparent transparent}
 .caixa[data-forma="balao"]::after{content:'';position:absolute;left:28px;bottom:-11px;border-style:solid;border-width:12px 10px 0 0;border-color:var(--f,#fff) transparent transparent transparent}
 .caixa[data-forma="pilula"]{border-radius:999px;padding:10px 20px}
 .caixa[data-forma="circulo"]{border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;padding:18px}
@@ -14490,15 +14539,15 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stro
 #cxbar .sep2{width:1px;height:18px;background:var(--linha)}
 #cxbar input[type=range]{width:110px;accent-color:var(--ameixa)}
 #cxbar .x{color:#A33A3A}
-#previa-barra{display:none;align-items:center;gap:10px;padding:10px 20px;background:var(--ameixa3,#7E3555);color:#fff}
+#previa-barra{display:none;align-items:center;gap:10px;padding:10px 20px;background:var(--ameixa3,#274C72);color:#fff}
 #previa-barra b{font-size:15px}
 #previa-barra .esp{flex:1}
-#previa-barra .btn{background:#fff;color:#392835}
-#previa-barra .btn.pri{background:#FCEFF5;color:#7E3555;font-weight:700}
+#previa-barra .btn{background:#fff;color:#252e38}
+#previa-barra .btn.pri{background:#EEF3F8;color:#274C72;font-weight:700}
 body.previa #previa-barra{display:flex}
 body.previa #v-texto .barra,body.previa #fmt,body.previa #assist,body.previa .rodape-t,body.previa #tabbar,body.previa #imgbar,body.previa #cxbar,body.previa .cx-alca,body.previa #guias .pgn{display:none!important}
 body.previa .caixa.cx-sel{outline:0}
-body.previa #mesa-texto{background:#5b4b57}
+body.previa #mesa-texto{background:#46515c}
 #editor{outline:none;min-height:100%;font-family:Calibri,'Segoe UI',sans-serif;font-size:12pt;line-height:1.5;color:#111;word-wrap:break-word}
 #editor p{margin:0 0 6pt}
 #editor h1{font-size:20pt;margin:12pt 0 6pt;font-weight:700}
@@ -14534,13 +14583,13 @@ body.previa #mesa-texto{background:#5b4b57}
 #as-corr li.vz{color:var(--tx4)}
 .as-dica{font-size:12px;color:var(--tx3)}
 .as-lin{height:1px;background:var(--linha);margin:4px 0;flex-shrink:0}
-.sug{position:absolute;width:300px;background:#fff;border:1px solid var(--borda-a);border-radius:14px;box-shadow:0 12px 30px rgba(57,40,53,.18);padding:14px;display:flex;flex-direction:column;gap:9px;z-index:6;font-size:13px}
+.sug{position:absolute;width:300px;background:#fff;border:1px solid var(--borda-a);border-radius:14px;box-shadow:0 12px 30px rgba(37,46,56,.18);padding:14px;display:flex;flex-direction:column;gap:9px;z-index:6;font-size:13px}
 .sug b{color:var(--ameixa3);font-size:14px}
 .sug span{color:var(--tx2);font-size:12.5px}
 .sug label{display:flex;gap:8px;align-items:center;font-size:12.5px}
 .sug label input{accent-color:var(--ameixa)}
 .sug .bts{display:flex;gap:8px;flex-wrap:wrap}
-.menu-barra{position:absolute;z-index:7;background:#fff;border:1px solid var(--linha);border-radius:12px;box-shadow:0 12px 30px rgba(57,40,53,.18);padding:6px;display:flex;flex-direction:column;min-width:260px}
+.menu-barra{position:absolute;z-index:7;background:#fff;border:1px solid var(--linha);border-radius:12px;box-shadow:0 12px 30px rgba(37,46,56,.18);padding:6px;display:flex;flex-direction:column;min-width:260px}
 .menu-barra button{border:0;background:transparent;text-align:left;padding:6px 10px;border-radius:8px;display:flex;flex-direction:column}
 .menu-barra button span{font-size:12px;color:var(--tx3)}
 .menu-barra button.at,.menu-barra button:hover{background:var(--ameixaC)}
@@ -14551,24 +14600,24 @@ body.previa #mesa-texto{background:#5b4b57}
 .rec{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:var(--sup);border:1px solid var(--linha);margin-bottom:8px;cursor:pointer}
 .rec:hover{border-color:var(--borda-a);background:#FFFDFE}
 .rec .tp{width:36px;height:44px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;flex-shrink:0}
-.rec .tp.pdf{background:#F3DEE8;color:var(--ameixa3)}
+.rec .tp.pdf{background:#DBE5EF;color:var(--ameixa3)}
 .rec .tp.doc{background:#E3ECF8;color:#2E5AA8}
 .rec .tp.img{background:#E8F4EC;color:var(--verde)}
 .rec .n{flex:1;min-width:0}
 .rec .n b{display:block;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rec .n span{font-size:12px;color:var(--tx3)}
 /* janelinha */
-#fundo-dlg{position:fixed;inset:0;background:rgba(40,25,35,.35);display:flex;align-items:center;justify-content:center;z-index:20}
+#fundo-dlg{position:fixed;inset:0;background:rgba(21,30,40,.35);display:flex;align-items:center;justify-content:center;z-index:20}
 .dlg{background:var(--sup);border-radius:16px;padding:20px 22px;min-width:300px;box-shadow:0 20px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;gap:12px}
 .dlg h3{margin:0;font-size:16px}
 .dlg .lin2{display:flex;gap:10px;align-items:center;font-size:13px}
 .dlg input[type=number]{width:70px;border:1px solid var(--linha);border-radius:8px;padding:5px 8px}
 .dlg .bts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 /* aviso e carregando */
-#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#392835;color:#fff;padding:10px 18px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;max-width:80%;display:flex;gap:12px;align-items:center}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%) translateY(20px);background:#252e38;color:#fff;padding:10px 18px;border-radius:12px;font-size:13.5px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;max-width:80%;display:flex;gap:12px;align-items:center}
 #toast.vis{opacity:1;transform:translateX(-50%);pointer-events:auto}
 #toast button{border:0;background:transparent;color:#F4DEC8;font-weight:600;padding:0}
-#ocupado{position:fixed;inset:0;background:rgba(252,248,245,.75);display:flex;align-items:center;justify-content:center;z-index:25;flex-direction:column;gap:12px;font-size:14px;color:var(--tx2)}
+#ocupado{position:fixed;inset:0;background:rgba(244,247,251,.75);display:flex;align-items:center;justify-content:center;z-index:25;flex-direction:column;gap:12px;font-size:14px;color:var(--tx2)}
 .roda{width:34px;height:34px;border-radius:50%;border:3px solid var(--ameixaM);border-top-color:var(--ameixa);animation:gira .8s linear infinite}
 @keyframes gira{to{transform:rotate(360deg)}}
 #impressao{display:none}
@@ -14696,7 +14745,7 @@ body.previa #mesa-texto{background:#5b4b57}
       <button class="fb" data-c="italic" title="Itálico (Ctrl+I)"><i>I</i></button>
       <button class="fb" data-c="underline" title="Sublinhado (Ctrl+U)"><u>S</u></button>
       <button class="fb" data-c="strikeThrough" title="Tachado"><s>T</s></button>
-      <span class="fb" title="Cor do texto">A<span class="barcor" id="bc-cor" style="background:#963460"></span><input type="color" id="f-cor" value="#963460" aria-label="Cor do texto"></span>
+      <span class="fb" title="Cor do texto">A<span class="barcor" id="bc-cor" style="background:#315d88"></span><input type="color" id="f-cor" value="#315d88" aria-label="Cor do texto"></span>
       <span class="fb" title="Marca-texto"><svg class="i" viewBox="0 0 24 24"><path d="M9 11l-5 5v4h4l5-5"/><path d="M9 11l6-6 4 4-6 6z"/></svg><span class="barcor" id="bc-marca" style="background:#FFF176"></span><input type="color" id="f-marca" value="#fff176" aria-label="Marca-texto"></span>
       <span class="sep"></span>
       <button class="fb" data-c="justifyLeft" title="Alinhar à esquerda"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 10h10M4 14h16M4 18h10"/></svg></button>
@@ -15890,7 +15939,7 @@ function limparColado(html){
     if(novo.length) el.setAttribute('style',novo.join(';'));
     if(href && /^https?:/i.test(href)) el.setAttribute('href',href);
     if(span.colspan) el.setAttribute('colspan',span.colspan); if(span.rowspan) el.setAttribute('rowspan',span.rowspan);
-    if(t==='IMG'){ if(/^data:image\/(png|jpeg|gif|webp)/i.test(src)) el.setAttribute('src',src); else if(/^https?:/i.test(src)){ el.setAttribute('data-baixar',src); el.setAttribute('src','data:image/gif;base64,R0lGODlhAQABAAAAACw='); el.setAttribute('style','min-width:40px;min-height:30px;background:#F6E7EF'); } else { el.remove(); return; } if(alt) el.setAttribute('alt',alt); }
+    if(t==='IMG'){ if(/^data:image\/(png|jpeg|gif|webp)/i.test(src)) el.setAttribute('src',src); else if(/^https?:/i.test(src)){ el.setAttribute('data-baixar',src); el.setAttribute('src','data:image/gif;base64,R0lGODlhAQABAAAAACw='); el.setAttribute('style','min-width:40px;min-height:30px;background:#E5ECF3'); } else { el.remove(); return; } if(alt) el.setAttribute('alt',alt); }
     if(/^(SECTION|ARTICLE|MAIN|HEADER|FOOTER|ASIDE|FIGURE|FIGCAPTION|CENTER)$/.test(t)){ var dv=d.createElement('div'); while(el.firstChild) dv.appendChild(el.firstChild); if(el.getAttribute('style')) dv.setAttribute('style',el.getAttribute('style')); el.replaceWith(dv); }
     if(/^H[4-6]$/.test(t)){ var h3=d.createElement('h3'); while(el.firstChild) h3.appendChild(el.firstChild); el.replaceWith(h3); }
   });
@@ -15989,7 +16038,7 @@ function mostrarSugestaoTabela(blocos,linhas,precos){
   };
 }
 function tabelaPrecos(itens,colApartir){
-  return '<table><tbody><tr><th style="background-color:#F6E7EF">Tratamento</th><th style="background-color:#F6E7EF">Valor</th></tr>'+itens.map(function(p){ return '<tr><td>'+esc(p.nome)+'</td><td>'+(p.apartir?'a partir de ':'')+esc(p.valor)+'</td></tr>'; }).join('')+'</tbody></table>';
+  return '<table><tbody><tr><th style="background-color:#E5ECF3">Tratamento</th><th style="background-color:#E5ECF3">Valor</th></tr>'+itens.map(function(p){ return '<tr><td>'+esc(p.nome)+'</td><td>'+(p.apartir?'a partir de ':'')+esc(p.valor)+'</td></tr>'; }).join('')+'</tbody></table>';
 }
 function fecharSugestao(){ var s=$('#sugestao'); if(s) s.remove(); }
 document.addEventListener('mousedown',function(e){ if(menuBarra&&!e.target.closest('#menu-barra')) fecharBarra(); });
@@ -16720,6 +16769,9 @@ function Initialize-EleganceAbas {
             $dark=[PainelTheme]::Dark
             $sel=$script:painelTabs.SelectedTab
             $suaveBg=Get-ElCor 'ameixaSuave'; $ameixa=Get-ElCor 'ameixa'; $texto=Get-ElCor 'texto'; $mudo=Get-ElCor 'suave'
+            $textoH=$texto; $ameixaH=$ameixa
+            # Premium: letras claras sobre o cabecalho azul profundo; a aba escolhida (pilula branca) segue com letra escura.
+            if($script:tpCabEscuro){ $mudo=[Drawing.Color]::FromArgb(213,223,234); $textoH=[Drawing.Color]::White; $ameixaH=[Drawing.Color]::White }
             $flags=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'
             $pendente=$false
             $mini=[bool]$script:elMinimal
@@ -16754,12 +16806,12 @@ function Initialize-EleganceAbas {
                     } else {
                         $gl=if($it.Modo -eq 'zelo'){[string][char]0xE787}elseif($it.Page){$script:elGlyphAba[[string]$it.Page.Text]}else{$null}
                         if(!$gl){ $gl=[string][char]0xE8BD }
-                        $gc=if($selected){$ameixa}else{Get-ElMistura $mudo $ameixa $h}
+                        $gc=if($selected){$ameixa}else{Get-ElMistura $mudo $ameixaH $h}
                         [Windows.Forms.TextRenderer]::DrawText($g,$gl,(Get-ElFonte 10 -Icone),[Drawing.Rectangle]::new(($x-2),$r.Y,18,$r.Height),$gc,($flags -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter))
                     }
                     $x+=16
                 }
-                $tc=if($selected){$texto}else{Get-ElMistura $mudo $texto $h}
+                $tc=if($selected){$texto}else{Get-ElMistura $mudo $textoH $h}
                 $font=if($selected){$script:headerTabsFontBold}else{$script:headerTabsFont}
                 [Windows.Forms.TextRenderer]::DrawText($g,$it.Text,$font,[Drawing.Rectangle]::new($x,$r.Y,($it.TextWidth+4),$r.Height),$tc,$flags)
                 # Modo simples: numero de clientes esperando na aba Huggy.
@@ -16767,7 +16819,7 @@ function Initialize-EleganceAbas {
                     $nw=0; try{ $nw=[int]$script:alertWaitCount }catch{}
                     if($nw -gt 0 -and $mini){
                         # Minimal Tech: so o numero, discreto, sem bolinha vermelha.
-                        [Windows.Forms.TextRenderer]::DrawText($g,[string]$nw,$script:headerTabsFontBold,[Drawing.Rectangle]::new(($x+$it.TextWidth+6),$r.Y,30,$r.Height),(Get-ElCor 'critico'),$flags)
+                        [Windows.Forms.TextRenderer]::DrawText($g,[string]$nw,$script:headerTabsFontBold,[Drawing.Rectangle]::new(($x+$it.TextWidth+6),$r.Y,30,$r.Height),$(if($script:tpCabEscuro -and !$selected){[Drawing.Color]::FromArgb(255,176,181)}else{Get-ElCor 'critico'}),$flags)
                     } elseif($nw -gt 0){
                         $bt=[string]$nw
                         $bwid=[Math]::Max(22,[Windows.Forms.TextRenderer]::MeasureText($bt,$script:headerTabsFontBold).Width+8)
@@ -16788,7 +16840,7 @@ function Initialize-EleganceAbas {
                 }
                 if($it.Close){
                     $cr=$it.CloseRect; $ccx=$cr.X+[int]($cr.Width/2)
-                    $xc=[Drawing.Color]::FromArgb([int](110+120*$h),$mudo)
+                    $xc=[Drawing.Color]::FromArgb([int](110+120*$h),$(if($script:tpCabEscuro -and $selected){Get-ElCor 'suave'}else{$mudo}))
                     $xp=New-Object Drawing.Pen($xc,[single]1.4); $xp.StartCap='Round'; $xp.EndCap='Round'
                     try{
                         $g.DrawLine($xp,[single]($ccx-3.5),[single]($cy-3.5),[single]($ccx+3.5),[single]($cy+3.5))
@@ -17025,6 +17077,7 @@ function Test-EleganteOrigem($we,$ws){
     try{ $u=[uri]$src; return ($u.Scheme -eq 'https' -and (Test-SegHostConfiavel $u.Host 'huggy')) }catch{ return $false }
 }
 function Start-EleganteRequest([string]$id,[string]$texto){
+    if(!(Test-IaExterna)){ Send-EleganteResposta $id '' $script:iaBloqueadaTexto; return }
     $cfg=$null; try{ $cfg=Read-SummaryConfig }catch{}
     if(!$cfg -or -not $cfg.Enabled -or -not $cfg.Key){
         # Correcao automatica: abre a configuracao so uma vez por sessao (nao a cada pausa na digitacao).
@@ -17088,6 +17141,7 @@ function Start-EleganteRequest([string]$id,[string]$texto){
 }
 function Initialize-PainelElegante {
     if(((Cfg 'TEXTO_ELEGANTE' 'sim') -notmatch '^(?i)s')){ return }
+    if(!(Test-IaExterna)){ return }   # 22/12: esta correcao depende da OpenAI; a ortografia do Windows continua
     $f=Get-PainelArquivo 'texto-elegante-huggy.js'
     if(!(Test-Path -LiteralPath $f)){ return }
     $script:eleganteJs=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)
@@ -17410,7 +17464,7 @@ function Show-PainelEntrada {
     $card.add_Paint({param($s,$e) $EN=$script:entradaE;
         $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
         $p=New-EntradaRoundPath ([Drawing.RectangleF]::new(0.5,0.5,($s.Width-1.5),($s.Height-1.5))) 14
-        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(226,222,226))
+        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(213,225,236))
         try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose(); $p.Dispose() }
     })
     $card.add_SizeChanged({param($s,$e) $EN=$script:entradaE;
@@ -17437,7 +17491,7 @@ function Show-PainelEntrada {
             $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
             $foc=$false; foreach($c in $s.Controls){ if($c.Focused){ $foc=$true } }
             $p=New-EntradaRoundPath ([Drawing.RectangleF]::new(0.5,0.5,($s.Width-1.5),($s.Height-1.5))) 8
-            $pen=New-Object Drawing.Pen($(if($foc){[Drawing.Color]::FromArgb(40,36,38)}else{[Drawing.Color]::FromArgb(214,208,214)}),$(if($foc){1.6}else{1}))
+            $pen=New-Object Drawing.Pen($(if($foc){[Drawing.Color]::FromArgb(40,36,38)}else{[Drawing.Color]::FromArgb(195,212,228)}),$(if($foc){1.6}else{1}))
             try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose(); $p.Dispose() }
         })
         $tb=New-Object Windows.Forms.TextBox
@@ -17453,7 +17507,7 @@ function Show-PainelEntrada {
             $tb.Width=244
             $olho=New-Object Windows.Forms.Label
             $olho.Text='Show'; $olho.Font=New-Object Drawing.Font('Segoe UI',9)
-            $olho.ForeColor=[Drawing.Color]::FromArgb(150,52,96); $olho.BackColor=[Drawing.Color]::White
+            $olho.ForeColor=[Drawing.Color]::FromArgb(49,93,136); $olho.BackColor=[Drawing.Color]::White
             $olho.TextAlign='MiddleCenter'; $olho.Cursor='Hand'; $olho.SetBounds(262,9,46,22); $olho.Tag=$tb
             $olho.add_Click({ $t=$this.Tag; $t.UseSystemPasswordChar=!$t.UseSystemPasswordChar; $this.Text=$(if($t.UseSystemPasswordChar){'Show'}else{'Hide'}); $t.Focus() })
             $box.Controls.Add($olho)
@@ -17474,8 +17528,8 @@ function Show-PainelEntrada {
 
     $btn=New-Object Windows.Forms.Button
     $btn.FlatStyle='Flat'; $btn.FlatAppearance.BorderSize=0
-    $btn.BackColor=[Drawing.Color]::FromArgb(28,24,26); $btn.ForeColor=[Drawing.Color]::White
-    $btn.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(60,52,56)
+    $btn.BackColor=[Drawing.Color]::FromArgb(22,25,29); $btn.ForeColor=[Drawing.Color]::White
+    $btn.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(47,55,63)
     $btn.Font=New-Object Drawing.Font('Segoe UI Semibold',11); $btn.Cursor='Hand'
     $btn.add_SizeChanged({param($s,$e) $p=New-EntradaRoundPath ([Drawing.RectangleF]::new(0,0,$s.Width,$s.Height)) 8; $old=$s.Region; $s.Region=New-Object Drawing.Region($p); $p.Dispose(); if($old){$old.Dispose()} })
     $card.Controls.Add($btn)
@@ -17483,7 +17537,7 @@ function Show-PainelEntrada {
     # Link para trocar entre "entrar" e "criar conta".
     $link=New-Object Windows.Forms.Label
     $link.Font=New-Object Drawing.Font('Segoe UI',9.5)
-    $link.ForeColor=[Drawing.Color]::FromArgb(150,52,96); $link.BackColor=[Drawing.Color]::White
+    $link.ForeColor=[Drawing.Color]::FromArgb(49,93,136); $link.BackColor=[Drawing.Color]::White
     $link.TextAlign='MiddleCenter'; $link.Cursor='Hand'
     $link.add_MouseEnter({ $this.Font=New-Object Drawing.Font('Segoe UI',9.5,[Drawing.FontStyle]::Underline) })
     $link.add_MouseLeave({ $this.Font=New-Object Drawing.Font('Segoe UI',9.5) })
@@ -17781,15 +17835,15 @@ function htmlPDF(linhas,meta,marcas){
   var ab=marcas.ab?'<img class="ab" src="'+marcas.ab+'" alt="">':'<span class="abt">AB</span>',logo=marcas.logo?'<img class="logo" src="'+marcas.logo+'" alt="">':'';
   return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Agenda · '+esc(meta.profissionais)+' · '+esc(textoPeriodo(meta))+'</title><style>'+
   '@page{size:A4;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-  'body{margin:0;padding:24px 28px;font:12px "Segoe UI",Arial,sans-serif;color:#2e2230;background:#fff}'+
-  '.top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;border-radius:16px;background:linear-gradient(120deg,#3a1d2c,#72243e);color:#fff}'+
-  '.ab{height:34px;filter:invert(1)}.abt{font:600 26px Georgia,serif;letter-spacing:-2px}.top h1{margin:0;font:600 20px "Segoe UI";letter-spacing:.2px}.top p{margin:3px 0 0;color:#f3d9e3;font-size:12px}'+
-  '.quem{text-align:right;font-size:11px;color:#f3d9e3;line-height:1.5}.quem b{color:#fff;font-size:12px;display:block}'+
-  '.kp{display:flex;gap:10px;margin:14px 0 6px}.k{flex:1;border:1px solid #ecd9e2;border-radius:12px;padding:9px 12px;background:#fbf6f8}.k b{display:block;font-size:18px;color:#72243e}.k span{color:#8a7380;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}'+
-  'table{width:100%;border-collapse:collapse;margin-top:8px}th{text-align:left;color:#72243e;font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:7px 8px;border-bottom:2px solid #c9a262}'+
-  'td{padding:7px 8px;border-bottom:1px solid #f0e6eb;vertical-align:top}td.n{white-space:nowrap;font-variant-numeric:tabular-nums}tr{page-break-inside:avoid}'+
-  'tr.d td{background:#f9f1f6;color:#72243e;font-weight:700;padding:6px 8px;border-bottom:1px solid #ead7e2}.vazio{text-align:center;color:#8a7380;padding:24px}'+
-  'footer{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:8px;border-top:1px solid #e6d3dc;font-size:10px;color:#8a7380}footer .logo{height:18px;opacity:.75}footer .fr{margin-left:auto}@media print{body{padding:0}}'+
+  'body{margin:0;padding:24px 28px;font:12px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;background:#fff}'+
+  '.top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;border-radius:16px;background:linear-gradient(120deg,#1a2735,#315d88);color:#fff}'+
+  '.ab{height:34px;filter:invert(1)}.abt{font:600 26px Georgia,serif;letter-spacing:-2px}.top h1{margin:0;font:600 20px "Segoe UI Variable Text","Segoe UI";letter-spacing:.2px}.top p{margin:3px 0 0;color:#d6e1ec;font-size:12px}'+
+  '.quem{text-align:right;font-size:11px;color:#d6e1ec;line-height:1.5}.quem b{color:#fff;font-size:12px;display:block}'+
+  '.kp{display:flex;gap:10px;margin:14px 0 6px}.k{flex:1;border:1px solid #d3dfeb;border-radius:12px;padding:9px 12px;background:#f5f8fa}.k b{display:block;font-size:18px;color:#315d88}.k span{color:#6a7b8d;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}'+
+  'table{width:100%;border-collapse:collapse;margin-top:8px}th{text-align:left;color:#315d88;font-size:10px;text-transform:uppercase;letter-spacing:.08em;padding:7px 8px;border-bottom:2px solid #c9a262}'+
+  'td{padding:7px 8px;border-bottom:1px solid #e2eaf2;vertical-align:top}td.n{white-space:nowrap;font-variant-numeric:tabular-nums}tr{page-break-inside:avoid}'+
+  'tr.d td{background:#eff4f8;color:#315d88;font-weight:700;padding:6px 8px;border-bottom:1px solid #d1deea}.vazio{text-align:center;color:#6a7b8d;padding:24px}'+
+  'footer{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:8px;border-top:1px solid #ccdae8;font-size:10px;color:#6a7b8d}footer .logo{height:18px;opacity:.75}footer .fr{margin-left:auto}@media print{body{padding:0}}'+
   '</style></head><body><div class="top">'+ab+'<div><h1>Agenda por profissional</h1><p>'+esc(meta.profissionais)+' · '+esc(textoPeriodo(meta))+'</p></div><div class="quem">Painel ABUSER<b>'+esc(meta.usuario||'')+'</b></div></div>'+
   '<div class="kp"><div class="k"><b>'+linhas.length+'</b><span>Agendamentos</span></div><div class="k"><b>'+clientesDistintas(linhas)+'</b><span>Clientes</span></div><div class="k"><b>'+new Set(linhas.map(function(r){return r.dia;})).size+'</b><span>Dias com agenda</span></div></div>'+
   '<table><thead><tr><th>Horário</th><th>Cliente</th><th>Telefone</th><th>Procedimento</th>'+(varias?'<th>Profissional</th>':'')+'</tr></thead><tbody>'+corpo+'</tbody></table>'+
@@ -17805,14 +17859,14 @@ var doc=root.document;
 api.montar=function(box,diaInicial,aoFechar,rodape,filtros){
   filtros=filtros||{};
   var css=doc.createElement('style');css.textContent=
-  '.ea-f{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 12px}.ea-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#75626d}'+
-  '.ea-f input{width:130px}.ea-ms{position:relative}.ea-msb{min-width:250px;max-width:340px;text-align:left;margin:0;background:white;border:1px solid #d9cbd4;color:#30252b;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
-  '.ea-pop{position:absolute;z-index:5;top:100%;left:0;margin-top:4px;width:300px;max-height:300px;overflow:auto;background:white;border:1px solid #e3d3dc;border-radius:10px;box-shadow:0 12px 30px #3a1d2c30;padding:8px}'+
-  '.ea-pop input{width:100%;margin-bottom:6px}.ea-pop label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;color:#30252b;font-size:13px;cursor:pointer}.ea-pop label:hover{background:#f9f1f6}.ea-pop .ea-h{display:flex;gap:6px}.ea-pop .ea-h button{margin:0 0 6px;padding:5px 9px;font-size:12px}'+
-  '.ea-sum{padding:10px 14px;background:#fbf6f8;border-radius:10px;color:#6b4b5b;font-size:13px;white-space:pre-line;line-height:1.5}'+
-  '.ea-t{width:100%;border-collapse:collapse;margin:10px 0}.ea-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #ead7e2}.ea-t tr.d td{background:#f9f1f6;color:#72243e;font-weight:700;padding:6px 9px}.ea-t td.n{white-space:nowrap;font-variant-numeric:tabular-nums}.ea-ir{padding:3px 10px!important;font-size:12px!important;min-height:0!important}'+
-  '.ea-ck{width:16px;height:16px;margin:0;padding:0;accent-color:#72243e;cursor:pointer}.ea-t tr.sel td{background:#fdf6f9}.ea-t th:first-child,.ea-t td:first-child{width:28px}'+
-  '.ea-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid #f0e6eb;padding-top:6px}.ea-act .ea-x{margin-left:auto}';
+  '.ea-f{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 12px}.ea-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5a6978}'+
+  '.ea-f input{width:130px}.ea-ms{position:relative}.ea-msb{min-width:250px;max-width:340px;text-align:left;margin:0;background:white;border:1px solid #bfd1e2;color:#22292f;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+  '.ea-pop{position:absolute;z-index:5;top:100%;left:0;margin-top:4px;width:300px;max-height:300px;overflow:auto;background:white;border:1px solid #cbd9e7;border-radius:10px;box-shadow:0 12px 30px #1a273530;padding:8px}'+
+  '.ea-pop input{width:100%;margin-bottom:6px}.ea-pop label{display:flex;flex-direction:row;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;color:#22292f;font-size:13px;cursor:pointer}.ea-pop label:hover{background:#eff4f8}.ea-pop .ea-h{display:flex;gap:6px}.ea-pop .ea-h button{margin:0 0 6px;padding:5px 9px;font-size:12px}'+
+  '.ea-sum{padding:10px 14px;background:#f5f8fa;border-radius:10px;color:#445668;font-size:13px;white-space:pre-line;line-height:1.5}'+
+  '.ea-t{width:100%;border-collapse:collapse;margin:10px 0}.ea-t th{font-size:11px;text-transform:uppercase;letter-spacing:.05em;border-bottom:2px solid #d1deea}.ea-t tr.d td{background:#eff4f8;color:#315d88;font-weight:700;padding:6px 9px}.ea-t td.n{white-space:nowrap;font-variant-numeric:tabular-nums}.ea-ir{padding:3px 10px!important;font-size:12px!important;min-height:0!important}'+
+  '.ea-ck{width:16px;height:16px;margin:0;padding:0;accent-color:#315d88;cursor:pointer}.ea-t tr.sel td{background:#f5f8fb}.ea-t th:first-child,.ea-t td:first-child{width:28px}'+
+  '.ea-act{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border-top:1px solid #e2eaf2;padding-top:6px}.ea-act .ea-x{margin-left:auto}';
   box.appendChild(css);
   var disp=root.__painelDisponibilidade,controller=null,dados=null,meta=null;
   var f=doc.createElement('div');f.className='ea-f';box.appendChild(f);
@@ -18054,16 +18108,16 @@ $script:painelPacote['exportar-dia.js'] = @'
   }
   function open(){
     if(modal)modal.remove();modal=doc.createElement('div');modal.id='painelDayExportModal';modal.style.cssText='position:fixed;inset:0;z-index:2147483647;';
-    var shadow=modal.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}.back{position:fixed;inset:0;background:#241b25a8;padding:18px;display:grid;place-items:center;font:14px Segoe UI,Arial;color:#30252b}'+
-      '.box{background:white;border-radius:16px;width:min(960px,100%);height:min(860px,92vh);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px #3a1d2c40}'+
-      '.top{flex:none;display:flex;align-items:center;gap:14px;padding:14px 18px 14px 24px;background:linear-gradient(120deg,#3a1d2c,#72243e);color:white}.top img{height:30px;filter:invert(1)}.top b{display:block;font:600 19px Segoe UI}.top small{color:#f3d9e3;font-size:12px}'+
-      '.top .x{margin:0 0 0 auto;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffff22;color:white;font:400 18px Segoe UI;display:grid;place-items:center}.top .x:hover{background:#ffffff40}'+
-      '.tabs{flex:none;display:flex;gap:4px;padding:10px 24px 0;border-bottom:1px solid #eee}.tabs button{margin:0;border-radius:9px 9px 0 0;background:transparent;color:#8b6a7a;border-bottom:2px solid transparent}.tabs button[aria-selected=true]{background:#f9f1f6;color:#72243e;border-bottom-color:#72243e}'+
+    var shadow=modal.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}.back{position:fixed;inset:0;background:#191f24a8;padding:18px;display:grid;place-items:center;font:14px Segoe UI Variable Text,Segoe UI,Arial;color:#22292f}'+
+      '.box{background:white;border-radius:16px;width:min(960px,100%);height:min(860px,92vh);display:flex;flex-direction:column;overflow:hidden;box-shadow:0 18px 50px #1a273540}'+
+      '.top{flex:none;display:flex;align-items:center;gap:14px;padding:14px 18px 14px 24px;background:linear-gradient(120deg,#1a2735,#315d88);color:white}.top img{height:30px;filter:invert(1)}.top b{display:block;font:600 19px Segoe UI Variable Text,Segoe UI}.top small{color:#d6e1ec;font-size:12px}'+
+      '.top .x{margin:0 0 0 auto;width:36px;height:36px;padding:0;border-radius:50%;background:#ffffff22;color:white;font:400 18px Segoe UI Variable Text,Segoe UI;display:grid;place-items:center}.top .x:hover{background:#ffffff40}'+
+      '.tabs{flex:none;display:flex;gap:4px;padding:10px 24px 0;border-bottom:1px solid #eee}.tabs button{margin:0;border-radius:9px 9px 0 0;background:transparent;color:#627588;border-bottom:2px solid transparent}.tabs button[aria-selected=true]{background:#eff4f8;color:#315d88;border-bottom-color:#315d88}'+
       '.wrap{flex:1;min-height:0;display:flex;flex-direction:column}.wrap[hidden]{display:none}.pane{flex:1;min-height:0;overflow:auto;padding:14px 24px 16px}'+
-      '.foot{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 24px;border-top:1px solid #f0e6eb;background:#fffafc}.foot button{margin:0}.foot .cont{color:#72243e;font-weight:600;margin-right:4px}.foot .dir{margin-left:auto}'+
-      'h2{margin:0 0 8px;font-size:18px}p{color:#75626d;line-height:1.5;margin:0 0 10px}input{padding:9px;border:1px solid #d9cbd4;border-radius:6px;width:145px;font:15px Segoe UI}button{padding:10px 14px;margin:8px 6px 8px 0;border:0;border-radius:7px;background:#f7edf2;color:#72243e;cursor:pointer;font:600 14px Segoe UI}.primary{background:#72243e;color:white}button:disabled{opacity:.45;cursor:default}'+
-      'table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:8px;text-align:left;border-bottom:1px solid #eee}th{color:#72243e}.status{white-space:pre-line;color:#8b3a50;line-height:1.5}'+
-      'input[type=checkbox]{width:17px;height:17px;padding:0;margin:0;accent-color:#72243e;cursor:pointer}.ed{width:100%;padding:5px 7px;border:1px dashed #d9b9c8;border-radius:6px;background:#fffafc;font:14px Segoe UI}.ed.mud{border-color:#c9a262;background:#fffaf0}tr.fora td{color:#b9a9b2}tr.fora .ed{opacity:.5}.sv{display:flex;flex-wrap:wrap;gap:5px}.sv label{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid #ead7e2;border-radius:999px;background:#fbf4f8;font-size:12.5px;color:#4a3843;cursor:pointer;white-space:nowrap}.sv label b{font-variant-numeric:tabular-nums;color:#72243e}.sv label.off{background:#fff;color:#b9a9b2;text-decoration:line-through}.sv label.off b{color:#b9a9b2}.sv input[type=checkbox]{width:14px;height:14px}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;padding:10px 12px;border:1px solid #f0e3ea;border-radius:12px;background:#fdf8fb}.bar .t{font-weight:700;color:#72243e;margin-right:4px;font-size:13px}.bar button{margin:0;padding:5px 11px;font-size:12px;border-radius:999px}.bar .chip{background:#fff;border:1px solid #e3cdd8;color:#4a3843}.bar .chip.on{background:#72243e;border-color:#72243e;color:#fff}.bar .chip.meio{background:#f3dbe6;border-color:#c98aa6;color:#72243e}.bar .sep{width:1px;height:20px;background:#ead7e2;margin:0 4px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9a262;margin-right:5px}';shadow.appendChild(style);
+      '.foot{flex:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 24px;border-top:1px solid #e2eaf2;background:#fafbfd}.foot button{margin:0}.foot .cont{color:#315d88;font-weight:600;margin-right:4px}.foot .dir{margin-left:auto}'+
+      'h2{margin:0 0 8px;font-size:18px}p{color:#5a6978;line-height:1.5;margin:0 0 10px}input{padding:9px;border:1px solid #bfd1e2;border-radius:6px;width:145px;font:15px Segoe UI Variable Text,Segoe UI}button{padding:10px 14px;margin:8px 6px 8px 0;border:0;border-radius:7px;background:#ebf0f6;color:#315d88;cursor:pointer;font:600 14px Segoe UI Variable Text,Segoe UI}.primary{background:#315d88;color:white}button:disabled{opacity:.45;cursor:default}'+
+      'table{width:100%;border-collapse:collapse;margin:12px 0}th,td{padding:8px;text-align:left;border-bottom:1px solid #eee}th{color:#315d88}.status{white-space:pre-line;color:#8b3a50;line-height:1.5}'+
+      'input[type=checkbox]{width:17px;height:17px;padding:0;margin:0;accent-color:#315d88;cursor:pointer}.ed{width:100%;padding:5px 7px;border:1px dashed #b2c4d5;border-radius:6px;background:#fafbfd;font:14px Segoe UI Variable Text,Segoe UI}.ed.mud{border-color:#c9a262;background:#fffaf0}tr.fora td{color:#a3afba}tr.fora .ed{opacity:.5}.sv{display:flex;flex-wrap:wrap;gap:5px}.sv label{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border:1px solid #d1deea;border-radius:999px;background:#f3f6fa;font-size:12.5px;color:#343e49;cursor:pointer;white-space:nowrap}.sv label b{font-variant-numeric:tabular-nums;color:#315d88}.sv label.off{background:#fff;color:#a3afba;text-decoration:line-through}.sv label.off b{color:#a3afba}.sv input[type=checkbox]{width:14px;height:14px}.bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;padding:10px 12px;border:1px solid #dfe8f0;border-radius:12px;background:#f8fafc}.bar .t{font-weight:700;color:#315d88;margin-right:4px;font-size:13px}.bar button{margin:0;padding:5px 11px;font-size:12px;border-radius:999px}.bar .chip{background:#fff;border:1px solid #c5d5e5;color:#343e49}.bar .chip.on{background:#315d88;border-color:#315d88;color:#fff}.bar .chip.meio{background:#d8e3ed;border-color:#7da0c3;color:#315d88}.bar .sep{width:1px;height:20px;background:#d1deea;margin:0 4px}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c9a262;margin-right:5px}';shadow.appendChild(style);
     var back=doc.createElement('div');back.className='back';var box=doc.createElement('div');box.className='box';back.appendChild(box);shadow.appendChild(back);
     // Cabecalho Painel ABUSER (X fecha) + abas, cada uma com area que rola e rodape fixo de acoes.
     var outer=box,marcas=root.__painelMarcas||{},top=doc.createElement('div');top.className='top';if(marcas.ab){var abImg=doc.createElement('img');abImg.src=marcas.ab;abImg.alt='';top.appendChild(abImg);}var topT=doc.createElement('div'),topB=doc.createElement('b'),topS=doc.createElement('small');topB.textContent='Gestão agenda';topS.textContent='Painel ABUSER'+(root.__painelUsuarioNome?' · '+root.__painelUsuarioNome:'');topT.append(topB,topS);top.appendChild(topT);
@@ -18081,6 +18135,7 @@ $script:painelPacote['exportar-dia.js'] = @'
     var pD=painel();abas.push(aba('Dia para importação',pD,'dia',null));
     if(root.__painelVerificarAgenda)montarAba(root.__painelVerificarAgenda,'Verificar agenda','verificar');
     if(root.__painelQuemAgendouAba)montarAba(root.__painelQuemAgendouAba,'Quem agendou','quem');
+    if(root.__painelDashboardAba)montarAba(root.__painelDashboardAba,'Previsão','previsao');
     var ultimaAba='agenda';try{ultimaAba=root.localStorage.getItem('painelExportarAba')||'agenda';}catch(_){}
     (abas.find(function(a){return a.chave===ultimaAba;})||abas[0]).botao.click();box=pD.body;
     var heading=doc.createElement('h2');heading.textContent='Verificar e exportar o dia';box.appendChild(heading);
@@ -18171,13 +18226,13 @@ $script:painelPacote['exportar-dia.js'] = @'
   function mount(){
     var cal=calendar();if(!cal)return;var container=cal.closest('md-card-content')||cal.parentElement;
     var controls=doc.getElementById('painelDayExportControls');if(controls&&controls.parentElement!==container){controls.remove();controls=null;}
-    if(!controls){controls=doc.createElement('div');controls.id='painelDayExportControls';var button=doc.createElement('button');button.type='button';button.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid #d7bfcd;border-radius:7px;background:#f9f1f6;color:#72243e;font:600 13px Segoe UI,Arial;cursor:pointer;';button.onclick=open;controls.appendChild(button);var anchor=cal;while(anchor.parentElement!==container)anchor=anchor.parentElement;container.insertBefore(controls,anchor);}
+    if(!controls){controls=doc.createElement('div');controls.id='painelDayExportControls';var button=doc.createElement('button');button.type='button';button.style.cssText='margin:8px 0;padding:8px 12px;border:1px solid #b7c8d8;border-radius:7px;background:#eff4f8;color:#315d88;font:600 13px Segoe UI Variable Text,Segoe UI,Arial;cursor:pointer;';button.onclick=open;controls.appendChild(button);var anchor=cal;while(anchor.parentElement!==container)anchor=anchor.parentElement;container.insertBefore(controls,anchor);}
     var date=selectedDate(),label=date?'Gestão agenda · '+date:'Gestão agenda';if(controls.firstChild.textContent!==label)controls.firstChild.textContent=label;
     // Busca de cliente (Quem agendou): desligada a pedido em 21/12 (campo removido da Zelo).
     var qbVelho=controls.querySelector('[data-quem-busca]');if(qbVelho)qbVelho.remove();
     if(false&&root.__painelQuemAgendouAba&&!controls.querySelector('[data-quem-busca]')){
       var qb=doc.createElement('input');qb.type='search';qb.setAttribute('data-quem-busca','1');qb.placeholder='🔍 Buscar cliente (quantas vezes agendou)';qb.setAttribute('aria-label','Buscar cliente: quantas vezes agendou e quem marcou');
-      qb.style.cssText='display:block;box-sizing:border-box;width:100%;max-width:300px;margin:0 0 8px;padding:8px 12px;border:1px solid #d7bfcd;border-radius:999px;background:#fff;color:#30252b;font:13px Segoe UI,Arial;';
+      qb.style.cssText='display:block;box-sizing:border-box;width:100%;max-width:300px;margin:0 0 8px;padding:8px 12px;border:1px solid #b7c8d8;border-radius:999px;background:#fff;color:#22292f;font:13px Segoe UI Variable Text,Segoe UI,Arial;';
       ['keydown','keypress','keyup'].forEach(function(t){qb.addEventListener(t,function(e){e.stopPropagation();if(t==='keydown'&&e.key==='Enter'&&qb.value.trim()){e.preventDefault();root.__painelQuemBuscaPendente=qb.value.trim();try{root.localStorage.setItem('painelExportarAba','quem');}catch(_){}qb.value='';open();}});});
       controls.appendChild(qb);
     }
@@ -18454,9 +18509,9 @@ $script:painelPacote['exportar-publico.html'] = @'
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Selecionar público</title>
 <style>
-:root{color-scheme:light;--ink:#493546;--muted:#746674;--line:#e7dce5;--paper:#fff;--wash:#faf7fa;--rose:#7e435b;--rose-soft:#f5e9ef;--green:#376c4a;--green-soft:#edf5ef;--amber:#775723;--amber-soft:#fbf4e6;--radius:12px;font:14px "Segoe UI",Arial,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:#f7f5f7;color:var(--ink);font:14px "Segoe UI",Arial,sans-serif}main{max-width:1120px;margin:0 auto;padding:24px 26px 34px}h1{margin:0;font-size:25px;line-height:1.2;font-weight:650;letter-spacing:-.3px}h2{margin:0;font-size:16px;font-weight:650}p{margin:6px 0;color:var(--muted);line-height:1.5}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:20px}.eyebrow{font-size:12px;color:var(--rose);font-weight:650;margin-bottom:5px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:600 13px "Segoe UI",Arial,sans-serif;border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:var(--paper);color:var(--ink);cursor:pointer;min-height:38px}button:hover:not(:disabled){border-color:#c9aebe;background:#fffafd}button:focus-visible,input:focus-visible{outline:3px solid #c98bab;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--rose);border-color:var(--rose);color:#fff}.primary:hover:not(:disabled){background:#69364c;color:#fff}.quiet{background:var(--wash)}.layout{display:grid;grid-template-columns:minmax(270px,0.82fr) minmax(420px,1.45fr);gap:16px;align-items:start}.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:17px 18px}.upload{border-top:3px solid var(--rose)}.criteria{border-top:3px solid #8c6c83}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}.section-note{font-size:12px;color:var(--muted);line-height:1.45}.drop{margin-top:13px;padding:17px 14px;border:1px dashed #ceb9c9;border-radius:10px;background:#fdfafd;text-align:center}.drop strong{display:block;font-size:14px;margin-bottom:4px}.files{display:grid;gap:7px;margin-top:12px}.file{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;background:var(--wash);border-radius:8px}.file-name{min-width:0;overflow-wrap:anywhere;font-size:12px}.file-period{white-space:nowrap;font-size:12px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0}.stat{padding:11px 12px;background:var(--wash);border-radius:9px}.stat b{display:block;font-size:21px;line-height:1.1;font-weight:650}.stat span{display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.35}.stat.good{background:var(--green-soft);color:var(--green)}.stat.check{background:var(--amber-soft);color:var(--amber)}.period-groups{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:14px}.period-box{border:1px solid var(--line);border-radius:9px;padding:12px;min-height:124px}.period-box legend{font-weight:650;font-size:13px;padding:0}.periods{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.period-option{position:relative}.period-option input{position:absolute;opacity:0;width:1px;height:1px}.period-option label{display:block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}.period-option input:checked+label{background:var(--rose-soft);border-color:#c99eb5;color:#713d55;font-weight:650}.period-option input:disabled+label{opacity:.45;cursor:not-allowed}.empty{padding:13px;border-radius:8px;background:var(--wash);color:var(--muted);font-size:13px;line-height:1.5}.preview{margin-top:14px;overflow:hidden;border:1px solid var(--line);border-radius:9px}.preview-head{display:flex;justify-content:space-between;gap:12px;padding:11px 13px;background:var(--wash);font-weight:650;font-size:13px}.preview-body{max-height:228px;overflow:auto}.preview table{border-collapse:collapse;width:100%;font-size:12px}.preview th,.preview td{text-align:left;padding:8px 10px;border-top:1px solid #f0eaf0;vertical-align:top}.preview th{position:sticky;top:0;background:#fff;color:var(--muted);font-weight:600}.preview td:last-child{overflow-wrap:anywhere}.footer{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:15px}.status{min-height:20px;color:var(--muted);font-size:12px;line-height:1.45}.status.error{color:#a33b4b}.status.ok{color:var(--green)}.hint{padding:10px 12px;margin-top:12px;background:var(--green-soft);border-radius:8px;color:#3c6549;font-size:12px;line-height:1.5}.subtle{font-weight:400;color:var(--muted)}@media(max-width:800px){main{padding:18px}.layout{grid-template-columns:1fr}.period-groups{grid-template-columns:1fr}.head{display:block}.actions{margin-top:12px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:480px){main{padding:14px}.stats{grid-template-columns:1fr}.footer{align-items:stretch;flex-direction:column}}
-.retention{margin-top:16px;border-top:3px solid #713a58}.aging-controls{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:11px;margin-top:14px}.aging-controls label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}.aging-controls input,.aging-controls select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:14px "Segoe UI",Arial,sans-serif}.retention .stats{grid-template-columns:repeat(4,minmax(0,1fr))}.retention .stat:nth-child(1){background:#f5e9ef;color:#713a58}.retention-charts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.chart-card{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}.chart-card h3{margin:0;font-size:13px;font-weight:650}.chart-card p{font-size:12px;margin:4px 0 8px}.chart-card svg{display:block;width:100%;height:190px;overflow:visible}.retention-table-wrap{overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:9px}.retention-table{border-collapse:collapse;width:100%;min-width:780px;font-size:12px}.retention-table th,.retention-table td{padding:8px 9px;border-bottom:1px solid #f0eaf0;text-align:right;white-space:nowrap}.retention-table th:first-child,.retention-table td:first-child{text-align:left}.retention-table thead th{position:sticky;top:0;background:#713a58;color:white;font-weight:600;white-space:normal}.aging-preview{margin-top:15px}.aging-export{margin-top:12px}.aging-note{padding:10px 12px;margin:12px 0 0;background:var(--amber-soft);border-radius:8px;color:var(--amber);font-size:12px;line-height:1.5}@media(max-width:800px){.aging-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.retention-charts{grid-template-columns:1fr}}@media(max-width:480px){.aging-controls,.retention .stats{grid-template-columns:1fr}}
+:root{color-scheme:light;--ink:#313c48;--muted:#5d6c7b;--line:#d5e1ec;--paper:#fff;--wash:#f6f8fb;--rose:#3d5873;--rose-soft:#e6edf4;--green:#376c4a;--green-soft:#edf5ef;--amber:#775723;--amber-soft:#fbf4e6;--radius:12px;font:14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#f3f6f9;color:var(--ink);font:14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}main{max-width:1120px;margin:0 auto;padding:24px 26px 34px}h1{margin:0;font-size:25px;line-height:1.2;font-weight:650;letter-spacing:-.3px}h2{margin:0;font-size:16px;font-weight:650}p{margin:6px 0;color:var(--muted);line-height:1.5}.head{display:flex;justify-content:space-between;align-items:flex-start;gap:18px;margin-bottom:20px}.eyebrow{font-size:12px;color:var(--rose);font-weight:650;margin-bottom:5px}.actions{display:flex;gap:8px;flex-wrap:wrap}button{font:600 13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;border:1px solid var(--line);border-radius:9px;padding:9px 13px;background:var(--paper);color:var(--ink);cursor:pointer;min-height:38px}button:hover:not(:disabled){border-color:#a6b7c9;background:#fafbfd}button:focus-visible,input:focus-visible{outline:3px solid #7ea1c3;outline-offset:2px}button:disabled{opacity:.5;cursor:not-allowed}.primary{background:var(--rose);border-color:var(--rose);color:#fff}.primary:hover:not(:disabled){background:#31485f;color:#fff}.quiet{background:var(--wash)}.layout{display:grid;grid-template-columns:minmax(270px,0.82fr) minmax(420px,1.45fr);gap:16px;align-items:start}.panel{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:17px 18px}.upload{border-top:3px solid var(--rose)}.criteria{border-top:3px solid #65788a}.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:7px}.section-note{font-size:12px;color:var(--muted);line-height:1.45}.drop{margin-top:13px;padding:17px 14px;border:1px dashed #b3c1ce;border-radius:10px;background:#fafbfd;text-align:center}.drop strong{display:block;font-size:14px;margin-bottom:4px}.files{display:grid;gap:7px;margin-top:12px}.file{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;background:var(--wash);border-radius:8px}.file-name{min-width:0;overflow-wrap:anywhere;font-size:12px}.file-period{white-space:nowrap;font-size:12px;color:var(--muted)}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:17px 0}.stat{padding:11px 12px;background:var(--wash);border-radius:9px}.stat b{display:block;font-size:21px;line-height:1.1;font-weight:650}.stat span{display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.35}.stat.good{background:var(--green-soft);color:var(--green)}.stat.check{background:var(--amber-soft);color:var(--amber)}.period-groups{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:14px}.period-box{border:1px solid var(--line);border-radius:9px;padding:12px;min-height:124px}.period-box legend{font-weight:650;font-size:13px;padding:0}.periods{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}.period-option{position:relative}.period-option input{position:absolute;opacity:0;width:1px;height:1px}.period-option label{display:block;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font-size:12px;cursor:pointer}.period-option input:checked+label{background:var(--rose-soft);border-color:#94adc6;color:#385068;font-weight:650}.period-option input:disabled+label{opacity:.45;cursor:not-allowed}.empty{padding:13px;border-radius:8px;background:var(--wash);color:var(--muted);font-size:13px;line-height:1.5}.preview{margin-top:14px;overflow:hidden;border:1px solid var(--line);border-radius:9px}.preview-head{display:flex;justify-content:space-between;gap:12px;padding:11px 13px;background:var(--wash);font-weight:650;font-size:13px}.preview-body{max-height:228px;overflow:auto}.preview table{border-collapse:collapse;width:100%;font-size:12px}.preview th,.preview td{text-align:left;padding:8px 10px;border-top:1px solid #e6edf4;vertical-align:top}.preview th{position:sticky;top:0;background:#fff;color:var(--muted);font-weight:600}.preview td:last-child{overflow-wrap:anywhere}.footer{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:15px}.status{min-height:20px;color:var(--muted);font-size:12px;line-height:1.45}.status.error{color:#a33b4b}.status.ok{color:var(--green)}.hint{padding:10px 12px;margin-top:12px;background:var(--green-soft);border-radius:8px;color:#3c6549;font-size:12px;line-height:1.5}.subtle{font-weight:400;color:var(--muted)}@media(max-width:800px){main{padding:18px}.layout{grid-template-columns:1fr}.period-groups{grid-template-columns:1fr}.head{display:block}.actions{margin-top:12px}.stats{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:480px){main{padding:14px}.stats{grid-template-columns:1fr}.footer{align-items:stretch;flex-direction:column}}
+.retention{margin-top:16px;border-top:3px solid #354e67}.aging-controls{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:11px;margin-top:14px}.aging-controls label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--ink)}.aging-controls input,.aging-controls select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}.retention .stats{grid-template-columns:repeat(4,minmax(0,1fr))}.retention .stat:nth-child(1){background:#e6edf4;color:#354e67}.retention-charts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}.chart-card{min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:#fff}.chart-card h3{margin:0;font-size:13px;font-weight:650}.chart-card p{font-size:12px;margin:4px 0 8px}.chart-card svg{display:block;width:100%;height:190px;overflow:visible}.retention-table-wrap{overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:9px}.retention-table{border-collapse:collapse;width:100%;min-width:780px;font-size:12px}.retention-table th,.retention-table td{padding:8px 9px;border-bottom:1px solid #e6edf4;text-align:right;white-space:nowrap}.retention-table th:first-child,.retention-table td:first-child{text-align:left}.retention-table thead th{position:sticky;top:0;background:#354e67;color:white;font-weight:600;white-space:normal}.aging-preview{margin-top:15px}.aging-export{margin-top:12px}.aging-note{padding:10px 12px;margin:12px 0 0;background:var(--amber-soft);border-radius:8px;color:var(--amber);font-size:12px;line-height:1.5}@media(max-width:800px){.aging-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.retention-charts{grid-template-columns:1fr}}@media(max-width:480px){.aging-controls,.retention .stats{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -18526,7 +18581,7 @@ $script:painelPacote['exportar-publico.html'] = @'
   function monthRangeComplete(base,end,observed){var p=base.split('-'),d=new Date(Date.UTC(+p[0],+p[1]-1+1,1));while(d.toISOString().slice(0,7)<=end){if(!observed.has(d.toISOString().slice(0,7)))return false;d=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,1));}return true;}
   function monthlyAnalysis(){var observed=new Set(data.customers.map(function(c){return c.month;})),byMonth=new Map();data.customers.forEach(function(c){var set=byMonth.get(c.month);if(!set){set=new Map();byMonth.set(c.month,set);}set.set(clientKey(c),c);});var sorted=Array.from(observed).sort(),end=sorted.length?sorted[sorted.length-1]:'';return sorted.map(function(month){var current=byMonth.get(month)||new Map(),next=monthAfter(month),hasNext=observed.has(next),laterComplete=end>month&&monthRangeComplete(month,end,observed),nextSet=byMonth.get(next)||new Map(),returned=0,noNext=[],late=0,phoneLater=0;if(hasNext)current.forEach(function(_,key){if(nextSet.has(key))returned++;else noNext.push(key);});var laterKeys=new Set();if(laterComplete){sorted.filter(function(m){return m>month;}).forEach(function(m){(byMonth.get(m)||new Map()).forEach(function(_,key){laterKeys.add(key);});});noNext.forEach(function(key){if(laterKeys.has(key))late++;else if(/^m:55\d{10,11}$/.test(key))phoneLater++;});}var noLater=laterComplete?noNext.length-late:null;return {month:month,active:current.size,returned:hasNext?returned:null,noNext:hasNext?current.size-returned:null,pctNext:hasNext&&current.size?(current.size-returned)/current.size:null,late:hasNext&&laterComplete?late:null,noLater:noLater,pctLater:laterComplete&&current.size?noLater/current.size:null,phoneLater:laterComplete?phoneLater:null,observedLater:laterComplete};});}
   function pct(v){return v==null?'N/O':(v*100).toLocaleString('pt-BR',{maximumFractionDigits:1})+'%';}
-  function svgChart(items,mode){if(!items.length)return '<div class="empty">Carregue ao menos dois meses consecutivos para ver o gráfico.</div>';var width=560,height=190,left=34,right=16,top=18,bottom=35,innerW=width-left-right,innerH=height-top-bottom,values=items.map(function(x){return mode==='line'?x.pctNext:x.noLater;}).filter(function(v){return v!=null;});if(!values.length)return '<div class="empty">Os relatórios ainda não cobrem os meses necessários para este gráfico.</div>';var max=mode==='line'?1:Math.max.apply(null,values)||1,points=[],bars='',labels='';items.forEach(function(it,i){var x=left+(items.length===1?innerW/2:i*innerW/(items.length-1)),value=mode==='line'?it.pctNext:it.noLater;if(value!=null){var y=top+innerH-(value/max)*innerH;if(mode==='line'){points.push(x+','+y);bars+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#713a58"><title>'+esc(labelMonth(it.month))+': '+esc(pct(value))+'</title></circle>';}else{var bw=Math.max(9,Math.min(26,innerW/items.length*.52));bars+='<rect x="'+(x-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+(top+innerH-y)+'" rx="3" fill="#713a58"><title>'+esc(labelMonth(it.month))+': '+value.toLocaleString('pt-BR')+'</title></rect>';}}labels+='<text x="'+x+'" y="'+(height-9)+'" text-anchor="middle" font-size="10" fill="#746674">'+esc(it.month.slice(5))+'</text>';});var axis='<line x1="'+left+'" y1="'+(top+innerH)+'" x2="'+(width-right)+'" y2="'+(top+innerH)+'" stroke="#e7dce5"/><line x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+(top+innerH)+'" stroke="#e7dce5"/>';var path=mode==='line'&&points.length?'<polyline points="'+points.join(' ')+'" fill="none" stroke="#713a58" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>':'';return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+(mode==='line'?'Percentual sem retorno no mês seguinte':'Clientes sem atendimento posterior')+'">'+axis+path+bars+labels+'</svg>';}
+  function svgChart(items,mode){if(!items.length)return '<div class="empty">Carregue ao menos dois meses consecutivos para ver o gráfico.</div>';var width=560,height=190,left=34,right=16,top=18,bottom=35,innerW=width-left-right,innerH=height-top-bottom,values=items.map(function(x){return mode==='line'?x.pctNext:x.noLater;}).filter(function(v){return v!=null;});if(!values.length)return '<div class="empty">Os relatórios ainda não cobrem os meses necessários para este gráfico.</div>';var max=mode==='line'?1:Math.max.apply(null,values)||1,points=[],bars='',labels='';items.forEach(function(it,i){var x=left+(items.length===1?innerW/2:i*innerW/(items.length-1)),value=mode==='line'?it.pctNext:it.noLater;if(value!=null){var y=top+innerH-(value/max)*innerH;if(mode==='line'){points.push(x+','+y);bars+='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#354e67"><title>'+esc(labelMonth(it.month))+': '+esc(pct(value))+'</title></circle>';}else{var bw=Math.max(9,Math.min(26,innerW/items.length*.52));bars+='<rect x="'+(x-bw/2)+'" y="'+y+'" width="'+bw+'" height="'+(top+innerH-y)+'" rx="3" fill="#354e67"><title>'+esc(labelMonth(it.month))+': '+value.toLocaleString('pt-BR')+'</title></rect>';}}labels+='<text x="'+x+'" y="'+(height-9)+'" text-anchor="middle" font-size="10" fill="#5d6c7b">'+esc(it.month.slice(5))+'</text>';});var axis='<line x1="'+left+'" y1="'+(top+innerH)+'" x2="'+(width-right)+'" y2="'+(top+innerH)+'" stroke="#d5e1ec"/><line x1="'+left+'" y1="'+top+'" x2="'+left+'" y2="'+(top+innerH)+'" stroke="#d5e1ec"/>';var path=mode==='line'&&points.length?'<polyline points="'+points.join(' ')+'" fill="none" stroke="#354e67" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>':'';return '<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="'+(mode==='line'?'Percentual sem retorno no mês seguinte':'Clientes sem atendimento posterior')+'">'+axis+path+bars+labels+'</svg>';}
   function renderCohorts(){var rows=monthlyAnalysis(),body=document.getElementById('cohort-rows');if(!rows.length){body.innerHTML='<tr><td colspan="9" class="subtle">Importe relatórios para gerar a análise mensal.</td></tr>';document.getElementById('chart-next-month').innerHTML='';document.getElementById('chart-no-later').innerHTML='';return;}body.innerHTML=rows.map(function(x){return '<tr><td>'+esc(labelMonth(x.month))+'</td><td>'+x.active.toLocaleString('pt-BR')+'</td><td>'+(x.returned==null?'N/O':x.returned.toLocaleString('pt-BR'))+'</td><td>'+(x.noNext==null?'N/O':x.noNext.toLocaleString('pt-BR'))+'</td><td>'+pct(x.pctNext)+'</td><td>'+(x.late==null?'N/O':x.late.toLocaleString('pt-BR'))+'</td><td>'+(x.noLater==null?'N/O':x.noLater.toLocaleString('pt-BR'))+'</td><td>'+pct(x.pctLater)+'</td><td>'+(x.phoneLater==null?'N/O':x.phoneLater.toLocaleString('pt-BR'))+'</td></tr>';}).join('');document.getElementById('chart-next-month').innerHTML=svgChart(rows.filter(function(x){return x.pctNext!=null;}),'line');document.getElementById('chart-no-later').innerHTML=svgChart(rows.filter(function(x){return x.observedLater;}),'bar');}
   function initializeAging(){var clients=uniqueClients(),dates=clients.map(function(c){return c.lastVisit;}).filter(Boolean).sort(function(a,b){return a-b;}),min=dates[0],max=dates[dates.length-1],from=document.getElementById('age-from'),to=document.getElementById('age-to'),cut=document.getElementById('age-cutoff');if(!min||!max)return;from.value=dateValue(min);to.value=dateValue(max);cut.value=dateValue(max);from.min=dateValue(min);from.max=dateValue(max);to.min=dateValue(min);to.max=dateValue(max);cut.min=dateValue(min);cut.max=dateValue(max);document.getElementById('rank-from').value=dateValue(min);document.getElementById('rank-to').value=dateValue(max);document.getElementById('rank-from').min=dateValue(min);document.getElementById('rank-from').max=dateValue(max);document.getElementById('rank-to').min=dateValue(min);document.getElementById('rank-to').max=dateValue(max);cut.title='Última data de atendimento encontrada nos relatórios';document.getElementById('age-cutoff-label').textContent=dateValue(max).split('-').reverse().join('/');document.getElementById('coverage-note').textContent='Os relatórios carregados cobrem atendimentos até '+dateValue(max).split('-').reverse().join('/')+'. Para comparar clientes entre meses, importe todos os arquivos mensais desse período.';renderRanking();}
   function ageRows(minOverride){var from=isoDay(document.getElementById('age-from').value),to=isoDay(document.getElementById('age-to').value),cut=isoDay(document.getElementById('age-cutoff').value),min=minOverride==null?+document.getElementById('age-min').value:+minOverride;if(!from||!to||!cut||to<from)return [];return uniqueClients().map(function(c){var contactNote=(c.name||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase();if(/nao atender|nao chamar|nao ligar|nao mandar|falec/.test(contactNote))return null;if(!c.lastVisit||c.lastVisit<from||c.lastVisit>to||c.lastVisit>cut)return null;var days=daysBetween(c.lastVisit,cut);if(days<min)return null;var band=days<40?'30–39 dias':days<60?'40–59 dias':days<90?'60–89 dias':'90 dias ou mais';return {name:c.name,mobile:c.mobile,procedure:c.procedures.join('; '),lastVisit:dateValue(c.lastVisit),days:days,band:band,firstVisit:c.firstVisit?dateValue(c.firstVisit):'',months:c.months};}).filter(Boolean).sort(function(a,b){return b.days-a.days||a.name.localeCompare(b.name,'pt-BR');});}
@@ -18967,7 +19022,7 @@ async function until(get,message,guard){
 }
 function feedback(message){
  let toast=doc.querySelector('#painelFinalizarAviso');
- if(!toast){toast=doc.createElement('div');toast.id='painelFinalizarAviso';toast.setAttribute('role','status');toast.style.cssText='position:fixed;top:70px;right:18px;z-index:2147483647;padding:10px 14px;max-width:340px;background:#fff7fb;border:1px solid #dbbfd2;border-radius:9px;color:#6e3554;font:13px Segoe UI';doc.body.appendChild(toast);}
+ if(!toast){toast=doc.createElement('div');toast.id='painelFinalizarAviso';toast.setAttribute('role','status');toast.style.cssText='position:fixed;top:70px;right:18px;z-index:2147483647;padding:10px 14px;max-width:340px;background:#f7f9fb;border:1px solid #b5c9de;border-radius:9px;color:#304a64;font:13px Segoe UI Variable Text,Segoe UI';doc.body.appendChild(toast);}
  toast.textContent=message;root.setTimeout(()=>{if(toast.textContent===message)toast.remove();},4500);
 }
 function activeScope(){
@@ -19171,7 +19226,7 @@ function openPanel(){
  const host=doc.createElement('div');host.id='painelFinalizarLote';
  host.style.cssText='position:fixed;right:14px;top:74px;z-index:2147483601;width:min(410px,92vw)';
  const shadow=host.attachShadow({mode:'open'}),style=doc.createElement('style');
- style.textContent=':host{font:13px Segoe UI;color:#533548}section{padding:14px;background:#fff8fc;border:1px solid #e2c8d9;border-radius:12px;box-shadow:0 8px 25px #0002}h3,p{margin:0 0 8px}button,textarea{font:13px Segoe UI}button{margin:3px;padding:6px 9px;color:#783e60;background:white;border:1px solid #dec5d6;border-radius:7px;cursor:pointer}button:disabled{opacity:.5}textarea{box-sizing:border-box;width:100%;min-height:72px;padding:8px;border:1px solid #dec5d6;border-radius:7px;resize:vertical;color:#533548}.message-toggle{display:flex;gap:7px;align-items:center;margin:7px 0}.message-toggle input{width:16px;height:16px}ul{max-height:185px;overflow:auto;padding-left:22px}li{margin-bottom:4px}.danger{color:#a3254b}';
+ style.textContent=':host{font:13px Segoe UI Variable Text,Segoe UI;color:#2d4053}section{padding:14px;background:#f8fafc;border:1px solid #c0d1e3;border-radius:12px;box-shadow:0 8px 25px #0002}h3,p{margin:0 0 8px}button,textarea{font:13px Segoe UI Variable Text,Segoe UI}button{margin:3px;padding:6px 9px;color:#39546e;background:white;border:1px solid #bccee1;border-radius:7px;cursor:pointer}button:disabled{opacity:.5}textarea{box-sizing:border-box;width:100%;min-height:72px;padding:8px;border:1px solid #bccee1;border-radius:7px;resize:vertical;color:#2d4053}.message-toggle{display:flex;gap:7px;align-items:center;margin:7px 0}.message-toggle input{width:16px;height:16px}ul{max-height:185px;overflow:auto;padding-left:22px}li{margin-bottom:4px}.danger{color:#305a84}';
  shadow.appendChild(style);panel=doc.createElement('section');shadow.appendChild(panel);
  const title=doc.createElement('h3');title.textContent='Finalizar conversas';panel.appendChild(title);
  const hint=doc.createElement('p');hint.textContent='Individual: abra a conversa e use Ctrl+R. Em lote: escolha a lista, gere a prévia (só sem retorno da cliente OU todas da lista) e confirme. Sempre revise antes.';panel.appendChild(hint);
@@ -19244,7 +19299,7 @@ function openPanel(){
   host.remove();panel=null;preview=null;
  });
  status=doc.createElement('p');status.setAttribute('role','status');panel.appendChild(status);
- const agentFilter=doc.createElement('select');agentFilter.setAttribute('aria-label','Filtrar prévia por agente');agentFilter.style.cssText='box-sizing:border-box;width:100%;margin:5px 0;padding:7px;border:1px solid #dec5d6;border-radius:7px;color:#533548;background:white';agentFilter.hidden=true;panel.appendChild(agentFilter);
+ const agentFilter=doc.createElement('select');agentFilter.setAttribute('aria-label','Filtrar prévia por agente');agentFilter.style.cssText='box-sizing:border-box;width:100%;margin:5px 0;padding:7px;border:1px solid #bccee1;border-radius:7px;color:#2d4053;background:white';agentFilter.hidden=true;panel.appendChild(agentFilter);
  const items=doc.createElement('ul');panel.appendChild(items);
  function renderPreview(unknownCount=0){
   if(!preview)return;items.replaceChildren();
@@ -19361,8 +19416,8 @@ function ensureLauncherFinalizar(){
   let b=doc.getElementById('painelFinalizarLauncher');
   if(!b){
    b=doc.createElement('button');b.id='painelFinalizarLauncher';b.type='button';b.textContent='Finalizar conversas';
-   b.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483210;border:1px solid rgba(255,255,255,.22);background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;font:600 12.5px "Segoe UI",system-ui,sans-serif;letter-spacing:.015em;border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:0 8px 20px rgba(120,50,85,.32);transition:transform .16s ease,box-shadow .16s ease';
-   b.onmouseenter=()=>{b.style.transform='translateY(-1px)';b.style.boxShadow='0 11px 26px rgba(120,50,85,.42)';};b.onmouseleave=()=>{b.style.transform='';b.style.boxShadow='0 8px 20px rgba(120,50,85,.32)';};
+   b.style.cssText='position:fixed;left:14px;bottom:14px;z-index:2147483210;border:1px solid rgba(255,255,255,.22);background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;font:600 12.5px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;letter-spacing:.015em;border-radius:999px;padding:9px 16px;cursor:pointer;box-shadow:0 8px 20px rgba(45,77,108,.32);transition:transform .16s ease,box-shadow .16s ease';
+   b.onmouseenter=()=>{b.style.transform='translateY(-1px)';b.style.boxShadow='0 11px 26px rgba(45,77,108,.42)';};b.onmouseleave=()=>{b.style.transform='';b.style.boxShadow='0 8px 20px rgba(45,77,108,.32)';};
    b.onclick=()=>{try{openPanel();}catch(_){}};
    doc.body.appendChild(b);
   }
@@ -19400,32 +19455,32 @@ function nomeAtual(){try{var c=root.__painelHuggyContext&&root.__painelHuggyCont
 
 /* ---------- estilo ---------- */
 function css(){if(doc.getElementById('painelHistCss'))return;var s=doc.createElement('style');s.id='painelHistCss';s.textContent=
-'#painelHist{position:fixed;right:16px;top:70px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 86px);display:flex;flex-direction:column;z-index:2147483646;background:#fff;border-radius:16px;border:1px solid #eadbe3;box-shadow:0 18px 50px rgba(40,10,30,.25);font:13px/1.35 "Segoe UI",Arial,sans-serif;color:#2e2230;overflow:hidden}'+
-'#painelHist .ph{background:linear-gradient(135deg,#72243e,#9b3a63);color:#fff;padding:13px 16px;flex:none}#painelHist .ph b{font-size:15px;display:block;padding-right:28px}#painelHist .ph small{opacity:.85;font-size:12px}'+
+'#painelHist{position:fixed;right:16px;top:70px;width:min(440px,calc(100vw - 32px));max-height:calc(100vh - 86px);display:flex;flex-direction:column;z-index:2147483646;background:#fff;border-radius:16px;border:1px solid #d5e0ec;box-shadow:0 18px 50px rgba(12,22,33,.25);font:13px/1.35 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;overflow:hidden}'+
+'#painelHist .ph{background:linear-gradient(135deg,#315d88,#315d88);color:#fff;padding:13px 16px;flex:none}#painelHist .ph b{font-size:15px;display:block;padding-right:28px}#painelHist .ph small{opacity:.85;font-size:12px}'+
 '#painelHist .x{position:absolute;right:12px;top:10px;border:0;background:transparent;color:#fff;font-size:18px;cursor:pointer;opacity:.85}'+
-'#painelHist .kp{display:flex;gap:7px;padding:11px 13px;border-bottom:1px solid #f0e6eb;flex:none}#painelHist .k{flex:1;min-width:0;text-align:center;background:#faf5f8;border-radius:10px;padding:7px 3px}#painelHist .k b{display:block;color:#72243e;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .k span{font-size:10.5px;color:#777}'+
-'#painelHist .f{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px 4px;flex:none}#painelHist .ch{font:12px "Segoe UI";border:1px solid #e3d3dc;border-radius:12px;padding:3px 10px;color:#555;background:#fff;cursor:pointer}#painelHist .ch.on{background:#72243e;color:#fff;border-color:#72243e}#painelHist select.ch{padding:2px 6px;max-width:170px}'+
+'#painelHist .kp{display:flex;gap:7px;padding:11px 13px;border-bottom:1px solid #e2eaf2;flex:none}#painelHist .k{flex:1;min-width:0;text-align:center;background:#f4f7fa;border-radius:10px;padding:7px 3px}#painelHist .k b{display:block;color:#315d88;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .k span{font-size:10.5px;color:#777}'+
+'#painelHist .f{display:flex;flex-wrap:wrap;gap:6px;padding:10px 13px 4px;flex:none}#painelHist .ch{font:12px "Segoe UI Variable Text","Segoe UI";border:1px solid #cbd9e7;border-radius:12px;padding:3px 10px;color:#555;background:#fff;cursor:pointer}#painelHist .ch.on{background:#315d88;color:#fff;border-color:#315d88}#painelHist select.ch{padding:2px 6px;max-width:170px}'+
 '#painelHist .ls{padding:4px 13px 8px;overflow:auto;flex:1}#painelHist .mo{font-size:10.5px;font-weight:700;color:#999;letter-spacing:.5px;margin:10px 0 4px}'+
-'#painelHist .it{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;border:1px solid #f0e8ec;margin-bottom:6px}#painelHist .dt{min-width:46px;text-align:center;font-size:11px;color:#72243e;font-weight:700;line-height:1.15}#painelHist .dt i{display:block;font-style:normal;font-weight:400;color:#999;font-size:10px}'+
+'#painelHist .it{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:10px;border:1px solid #e3ebf3;margin-bottom:6px}#painelHist .dt{min-width:46px;text-align:center;font-size:11px;color:#315d88;font-weight:700;line-height:1.15}#painelHist .dt i{display:block;font-style:normal;font-weight:400;color:#999;font-size:10px}'+
 '#painelHist .sv{flex:1;min-width:0}#painelHist .sv b{font-weight:600}#painelHist .sv div{font-size:11.5px;color:#777;margin-top:2px}#painelHist .rt{display:flex;flex-direction:column;align-items:flex-end;gap:3px}'+
-'#painelHist .tg{font-size:10px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap}#painelHist .vl{font-size:12.5px;font-weight:700}#painelHist .cm{font:600 10.5px "Segoe UI";color:#72243e;border:1px solid #e3d3dc;border-radius:8px;padding:2px 7px;background:#fff;cursor:pointer;white-space:nowrap}#painelHist .cm:hover{background:#faf0f5}'+
-'#painelHist .ft{display:flex;gap:8px;padding:10px 13px;border-top:1px solid #f0e6eb;background:#fcf9fb;flex:none}#painelHist .bt{flex:1;border:1px solid #e3d3dc;background:#fff;border-radius:9px;padding:7px;font:600 12px "Segoe UI";color:#72243e;cursor:pointer}'+
-'#painelHist .msg{padding:26px 18px;text-align:center;color:#6b4b5b}#painelHist .av{margin:8px 13px 0;padding:7px 10px;border-radius:8px;background:#fff8e1;color:#7a5b00;font-size:12px}'+
-'#painelHist .spin{display:inline-block;width:16px;height:16px;border:2px solid #e3d3dc;border-top-color:#72243e;border-radius:50%;animation:phs 0.8s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes phs{to{transform:rotate(360deg)}}'+
-'#painelHist .ac{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}#painelHist .ab{font:600 11px "Segoe UI";border:1px solid #e3d3dc;border-radius:8px;padding:3px 8px;background:#fff;color:#72243e;cursor:pointer;white-space:nowrap}#painelHist .ab:hover{background:#faf0f5}#painelHist .ab.ok{color:#1e7b3c;border-color:#bfe3cb}#painelHist .ab.cx{color:#b23a4e;border-color:#f0c6cf}#painelHist .ab[disabled]{opacity:.55;cursor:default}'+
-'#painelHist .aj{font-size:10px;font-weight:700;color:#9b7486;background:#f6eef2;border-radius:8px;padding:1px 6px;margin-left:4px}#painelHist .cf{font-size:10px;font-weight:700;color:#1e7b3c}'+
-'#painelHist .sb{margin-top:7px;padding:8px 9px;border-radius:10px;background:#fbf4f7;border:1px solid #f0dce6;font-size:12px}#painelHist .sb.red{background:#fff4f0;border-color:#f0d2c6}#painelHist .sb b{color:#72243e}#painelHist .sb .lv{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #f0e3ea}#painelHist .sb .lv:first-of-type{border-top:0}#painelHist .sb .lv span{flex:1}#painelHist .sb small{color:#8a6f7e}'+
-'#painelHist .bu{display:flex;gap:6px;padding:9px 13px;border-bottom:1px solid #f0e6eb;background:#fcf9fb;flex:none}#painelHist .bu input{flex:1;min-width:0;border:1.5px solid #e3d3dc;border-radius:10px;padding:7px 10px;font:13px "Segoe UI";outline:none}#painelHist .bu input:focus{border-color:#9b3a63}#painelHist .bu button{border:0;border-radius:10px;padding:7px 12px;background:#72243e;color:#fff;font:600 12px "Segoe UI";cursor:pointer}'+
-'#painelHist .rc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #f0e8ec;border-radius:10px;padding:9px 10px;margin-bottom:6px;background:#fff;cursor:pointer;font:13px "Segoe UI";color:#2e2230}#painelHist .rc:hover{border-color:#d9a9bf;background:#fdf7fa}#painelHist .rc i{font-style:normal;color:#8a6f7e;font-size:11.5px;margin-left:auto}'+
-'[data-painel-historico]{font:700 11px "Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#72243e;background:#fff;box-shadow:inset 0 0 0 1px #d4537e}';
-(doc.head||doc.documentElement).appendChild(s);}
+'#painelHist .tg{font-size:10px;font-weight:700;border-radius:8px;padding:2px 7px;white-space:nowrap}#painelHist .vl{font-size:12.5px;font-weight:700}#painelHist .cm{font:600 10.5px "Segoe UI Variable Text","Segoe UI";color:#315d88;border:1px solid #cbd9e7;border-radius:8px;padding:2px 7px;background:#fff;cursor:pointer;white-space:nowrap}#painelHist .cm:hover{background:#eff3f8}'+
+'#painelHist .ft{display:flex;gap:8px;padding:10px 13px;border-top:1px solid #e2eaf2;background:#f8fafc;flex:none}#painelHist .bt{flex:1;border:1px solid #cbd9e7;background:#fff;border-radius:9px;padding:7px;font:600 12px "Segoe UI Variable Text","Segoe UI";color:#315d88;cursor:pointer}'+
+'#painelHist .msg{padding:26px 18px;text-align:center;color:#445668}#painelHist .av{margin:8px 13px 0;padding:7px 10px;border-radius:8px;background:#fff8e1;color:#7a5b00;font-size:12px}'+
+'#painelHist .spin{display:inline-block;width:16px;height:16px;border:2px solid #cbd9e7;border-top-color:#315d88;border-radius:50%;animation:phs 0.8s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes phs{to{transform:rotate(360deg)}}'+
+'#painelHist .ac{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}#painelHist .ab{font:600 11px "Segoe UI Variable Text","Segoe UI";border:1px solid #cbd9e7;border-radius:8px;padding:3px 8px;background:#fff;color:#315d88;cursor:pointer;white-space:nowrap}#painelHist .ab:hover{background:#eff3f8}#painelHist .ab.ok{color:#1e7b3c;border-color:#bfe3cb}#painelHist .ab.cx{color:#b23a4e;border-color:#f0c6cf}#painelHist .ab[disabled]{opacity:.55;cursor:default}'+
+'#painelHist .aj{font-size:10px;font-weight:700;color:#69829a;background:#ebf1f6;border-radius:8px;padding:1px 6px;margin-left:4px}#painelHist .cf{font-size:10px;font-weight:700;color:#1e7b3c}'+
+'#painelHist .sb{margin-top:7px;padding:8px 9px;border-radius:10px;background:#f3f6fa;border:1px solid #d8e3ed;font-size:12px}#painelHist .sb.red{background:#fff4f0;border-color:#f0d2c6}#painelHist .sb b{color:#315d88}#painelHist .sb .lv{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #dfe8f0}#painelHist .sb .lv:first-of-type{border-top:0}#painelHist .sb .lv span{flex:1}#painelHist .sb small{color:#687889}'+
+'#painelHist .bu{display:flex;gap:6px;padding:9px 13px;border-bottom:1px solid #e2eaf2;background:#f8fafc;flex:none}#painelHist .bu input{flex:1;min-width:0;border:1.5px solid #cbd9e7;border-radius:10px;padding:7px 10px;font:13px "Segoe UI Variable Text","Segoe UI";outline:none}#painelHist .bu input:focus{border-color:#315d88}#painelHist .bu button{border:0;border-radius:10px;padding:7px 12px;background:#315d88;color:#fff;font:600 12px "Segoe UI Variable Text","Segoe UI";cursor:pointer}'+
+'#painelHist .rc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #e3ebf3;border-radius:10px;padding:9px 10px;margin-bottom:6px;background:#fff;cursor:pointer;font:13px "Segoe UI Variable Text","Segoe UI";color:#1f272f}#painelHist .rc:hover{border-color:#9eb9d4;background:#f6f9fb}#painelHist .rc i{font-style:normal;color:#687889;font-size:11.5px;margin-left:auto}'+
+'[data-painel-historico]{font:700 11px "Segoe UI Variable Text","Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#315d88;background:#fff;box-shadow:inset 0 0 0 1px #4a84be}';
+if(root.__painelLinhaTempo)s.textContent+=root.__painelLinhaTempo.css;(doc.head||doc.documentElement).appendChild(s);}
 
 /* ---------- botao na etiqueta do telefone ---------- */
 function botao(){var bar=doc.getElementById('painelFone');if(!bar||bar.querySelector('[data-painel-historico]'))return;
   var b=doc.createElement('button');b.type='button';b.dataset.painelHistorico='true';b.textContent='🕘 Histórico';b.title='Ver todos os serviços desta cliente na Zelo (com valores)';
   b.addEventListener('pointerdown',function(e){e.stopPropagation();});
   b.addEventListener('dblclick',function(e){e.stopPropagation();});
-  b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(!e.isTrusted)return;abrir();});
+  b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(!e.isTrusted)return;vista='lista';abrir();});
   bar.appendChild(b);}
 
 /* ---------- quadro ---------- */
@@ -19436,6 +19491,13 @@ function fechar(){var el=doc.getElementById('painelHist');if(el)el.remove();atua
 function cab(titulo,sub){return '<div class="ph"><b>'+esc(titulo)+'</b><small>'+esc(sub)+'</small></div><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕</button>'+
   '<form class="bu" data-busca="1"><input data-q="1" placeholder="🔎 Buscar cliente por nome ou número" value="'+esc(buscaTxt)+'" autocomplete="off"><button type="submit">Buscar</button></form>';}
 var buscaTxt='',procuras={};
+// 22/12 (premium, fase 2): Linha do tempo (linha-tempo.js) e leitura do que ja foi buscado para o Atendimento Inteligente.
+var vista='lista',ltFiltro='tudo',ltAbertos={},ltMax=80,ouvintes=[];
+function avisar(o){ouvintes.forEach(function(f){try{f(o);}catch(_){}});}
+function dados(tel){var c=cache[tel];if(c)return {estado:'ok',r:c.r,em:c.t};if(carregando[tel]&&Date.now()-carregando[tel]<60000)return {estado:'lendo'};if(falhas[tel])return {estado:'erro',erro:falhas[tel].erro||''};return {estado:'nada'};}
+// Conversas da mesma cliente que o Placar ja guardou neste computador (so datas e quem atendeu, nunca o texto).
+function conversasHuggy(){try{if(root.__painelInsta||!atual||!atual.__auto)return [];var c=root.__painelHuggyContext&&root.__painelHuggyContext(),db=JSON.parse(root.localStorage.getItem('painelPlacarV1')||'null');if(!c||!c.id||!db||!db.conv)return [];
+  var eu=db.conv[String(c.id)];if(!eu)return [];return Object.keys(db.conv).map(function(k){return db.conv[k];}).filter(function(x){return x===eu||(eu.cl&&x.cl===eu.cl);}).map(function(x){return {cri:x.cri,ini:x.m&&x.m[0]&&x.m[0][0],agente:/^#/.test(x.agente||'')?'':x.agente||''};});}catch(_){return [];}}
 // 21/12: buscar qualquer cliente por nome ou numero (Instagram nao tem telefone; na Huggy serve para ver outra cliente).
 function buscar(q){q=String(q||'').trim();buscaTxt=q;if(!q)return;var d=digits(q);
   if(d.length>=8){if((d.length===12||d.length===13)&&d.indexOf('55')===0)d=d.slice(2);return carregarChave(d,{telefone:d},'');}
@@ -19460,7 +19522,7 @@ function abrir(){var tel=telefoneAtual(),nome=nomeAtual();
   if(!tel){var e0=caixa();atual=null;e0.innerHTML=cab('Histórico de serviços','')+'<div class="msg">'+(root.__painelInsta?'Digite o nome ou o número da cliente para ver o histórico, os próximos agendamentos e as confirmações.':'Não achei o telefone desta conversa. Busque a cliente pelo nome ou número.')+'</div>';var q0=e0.querySelector('[data-q]');if(q0)q0.focus();return;}
   buscaTxt='';
   filtro='tudo';servicoSel='';
-  var c=cache[tel];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__nome=nome;desenhar();return;}
+  var c=cache[tel];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__tel=tel;atual.__nome=nome;atual.__auto=true;delete atual.__conv;desenhar();return;}
   atual={__carregando:true,__tel:tel,__nome:nome,__auto:true};var meu=atual;
   var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
   pedir(tel,nome);
@@ -19473,7 +19535,8 @@ function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(
   if(r&&r.procura){if(procuras[r.pedido]==null)return;r.q=procuras[r.pedido];delete procuras[r.pedido];if(atual&&atual.__procurando&&atual.__q===r.q)listaProcura(r);return;}
   var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
   if(!r.erro){cache[tel]={t:Date.now(),r:r};delete falhas[tel];}
-  else{var fx=falhas[tel]||{n:0};fx.n++;fx.t=Date.now();falhas[tel]=fx;}
+  else{var fx=falhas[tel]||{n:0};fx.n++;fx.t=Date.now();fx.erro=r.erro;falhas[tel]=fx;}
+  avisar({tipo:'historico',tel:tel});
   if(!atual||!atual.__carregando||atual.__tel!==tel)return;
   r.__tel=tel;r.__nome=atual.__nome;r.__auto=atual.__auto;atual=r;desenhar();}
 
@@ -19502,8 +19565,12 @@ function desenhar(){var el=caixa(),r=atual;if(!r)return;
   resto.forEach(function(x){var d=dt(x.dia),m=d?MESES[d.getMonth()]+' '+d.getFullYear():'SEM DATA';if(m!==mesAtual){mesAtual=m;html+='<div class="mo">'+m+'</div>';}html+=linha(x);});
   if(!vis.length)html='<div class="msg">'+(itens.length?'Nada neste filtro.':'Nenhum serviço encontrado na Zelo para esta cliente.')+'</div>';
   var sub='Puxado da Zelo agora'+(s.primeiro?' · cliente desde '+br(s.primeiro).slice(3):'')+(r.clientes&&r.clientes.length>1?' · '+r.clientes.length+' cadastros com este telefone':'');
+  var LT=root.__painelLinhaTempo,abas=LT?'<div class="lt-v" role="group" aria-label="Como ver">'+[['lista','Lista'],['linha','Linha do tempo']].map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(vista===v[0]?'on':'')+'" aria-pressed="'+(vista===v[0])+'">'+v[1]+'</button>';}).join('')+'</div>':'';
+  if(LT&&vista==='linha'){f='';if(!r.__conv)r.__conv=conversasHuggy();html=LT.html({itens:itens,conversas:r.__conv,filtro:ltFiltro,abertos:ltAbertos,max:ltMax});}
+  kp+=abas;var ls0=el.querySelector('.ls'),sobe=ls0&&el.__vista===vista?ls0.scrollTop:0;el.__vista=vista;
   el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),sub)+kp+(r.aviso?'<div class="av">'+esc(r.aviso)+'</div>':'')+(!r.temValor&&itens.length?'<div class="av">A Zelo não mandou os valores nesta consulta.</div>':'')+f+'<div class="ls">'+html+'</div>'+
     '<div class="ft"><button class="bt" type="button" data-a="copiar">📋 Copiar resumo</button><button class="bt" type="button" data-a="ficha">↗ Abrir na Zelo</button></div>';
+  if(sobe){var ls1=el.querySelector('.ls');if(ls1)ls1.scrollTop=sobe;}
   function linha(x){var d=dt(x.dia),t=TAG[x.situacao]||[x.status||'—','#f2f2f2','#555'],i=itens.indexOf(x);
     return '<div class="it"><div class="dt">'+esc(x.dia?x.dia.slice(8,10)+'/'+x.dia.slice(5,7):'—')+'<i>'+esc((d?SEM[d.getDay()]:'')+' '+(x.hora||''))+'</i></div>'+
       '<div class="sv"><b>'+esc(x.servico)+'</b><div>'+esc(x.profissional||'')+(x.ajustado?'<span class="aj">↻ ajustado</span>':'')+(x.situacao==='agendado'&&x.confirmado?' <span class="cf">✓ confirmado</span>':'')+'</div></div>'+
@@ -19545,7 +19612,10 @@ function acaoAg(a,b){var x=atual.itens[+b.dataset.i];if(!x)return;var id=x.id,st
   if(a==='ag-trocar-sim'){var p=st.livres&&st.livres.lista&&st.livres.lista[+b.dataset.k];if(!p)return;x.__trocaPara=p.name;acEstado[id]={modo:'lendo',texto:'Abrindo a agenda da Zelo…'};desenhar();
     post(Object.assign({type:'historico-acao',acao:'trocar',novo:{id:p.id,name:p.name}},base));return;}
 }
-function acaoResposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}try{if(r&&root.__painelPrever&&root.__painelPrever.acaoResposta&&root.__painelPrever.acaoResposta(r))return;}catch(_){}if(!r||!atual||!atual.itens)return;
+function acaoResposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}if(r){
+  // O que ja foi lido acompanha a acao feita na Zelo, sem consultar de novo.
+  if(r.ok&&/^(confirmar|desconfirmar|cancelar)$/.test(r.acao))Object.keys(cache).forEach(function(k){(cache[k].r.itens||[]).forEach(function(y){if(String(y.id)!==String(r.id))return;if(r.acao==='cancelar'){y.situacao='cancelado';y.status='Cancelado';}else y.confirmado=r.acao==='confirmar';});});
+  avisar({tipo:'acao',r:r});}try{if(r&&root.__painelPrever&&root.__painelPrever.acaoResposta&&root.__painelPrever.acaoResposta(r))return;}catch(_){}if(!r||!atual||!atual.itens)return;
   var x=atual.itens.find(function(y){return String(y.id)===String(r.id);});if(!x){if(r.texto)aviso(r.texto);return;}
   if(r.acao==='imagem'){if(!r.ok)aviso(r.erro||'Não consegui abrir a câmera.');return;}
   if(!r.ok){acEstado[x.id]={modo:'erro',texto:'Não deu: '+(r.erro||'falhou')};return desenhar();}
@@ -19560,7 +19630,12 @@ function texto(){var r=atual;if(!r||!r.itens)return '';var s=resumo(r.itens),nom
   var l=['Histórico de '+nome,s.visitas+' visita(s)'+(s.ultima?' · última em '+br(s.ultima):'')+(s.total!=null?' · total '+brl(s.total):'')+(s.top?' · mais atende: '+s.top:'')];
   r.itens.slice(0,25).forEach(function(x){l.push('• '+br(x.dia)+(x.hora?' '+x.hora:'')+' · '+x.servico+(x.profissional?' com '+x.profissional:'')+' · '+((TAG[x.situacao]||[x.status])[0])+(x.valor!=null&&x.situacao!=='cancelado'?' · '+brl(x.valor):''));});
   return l.join('\n');}
-function onClick(e){var b=e.target&&e.target.closest&&e.target.closest('[data-a],[data-f]');if(!b||!e.isTrusted)return;e.stopPropagation();
+function onClick(e){var b=e.target&&e.target.closest&&e.target.closest('[data-a],[data-f],[data-v],[data-lt],[data-le],[data-lm]');if(!b||!e.isTrusted)return;e.stopPropagation();
+  var volta=function(q){desenhar();var x=Array.prototype.find.call(doc.querySelectorAll('#painelHist ['+q+']'),function(y){return y.getAttribute(q)===b.getAttribute(q);});if(x)x.focus({preventScroll:true});};
+  if(b.dataset.v){vista=b.dataset.v;return volta('data-v');}
+  if(b.dataset.lt){ltFiltro=b.dataset.lt;ltMax=80;return volta('data-lt');}
+  if(b.dataset.le){ltAbertos[b.dataset.le]=!ltAbertos[b.dataset.le];return volta('data-le');}
+  if(b.dataset.lm){ltMax+=80;return desenhar();}
   if(b.dataset.f){filtro=b.dataset.f;desenhar();return;}
   var a=b.dataset.a;
   if(a==='fechar')return fechar();
@@ -19574,10 +19649,13 @@ function onClick(e){var b=e.target&&e.target.closest&&e.target.closest('[data-a]
   if(a==='comanda'){var x=atual.itens[+b.dataset.i];if(!x)return;post({type:'historico-zelo-abrir',acao:'comanda',comanda:x.comanda||'',clienteId:x.clienteId,dia:x.dia,nome:nome});}
 }
 function aviso(t){try{var o=doc.getElementById('painelHistAviso');if(o)o.remove();var el=doc.createElement('div');el.id='painelHistAviso';el.setAttribute('role','status');
-  el.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#72243e;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px Segoe UI;box-shadow:0 4px 14px #0003;max-width:90vw';
+  el.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#315d88;color:#fff;border-radius:10px;padding:9px 14px;font:600 13px Segoe UI Variable Text,Segoe UI;box-shadow:0 4px 14px #0003;max-width:90vw';
   el.textContent=String(t||'');doc.body.appendChild(el);setTimeout(function(){if(el.isConnected)el.remove();},6000);}catch(_){}}
 
-root.__painelHistorico={resposta:resposta,aviso:aviso,abrir:abrir,acaoResposta:acaoResposta};
+root.__painelHistorico={resposta:resposta,aviso:aviso,abrir:function(){vista='lista';abrir();},acaoResposta:acaoResposta,
+  linha:function(){if(!root.__painelLinhaTempo)return this.abrir();vista='linha';ltFiltro='tudo';ltMax=80;ltAbertos={};abrir();},temLinha:function(){return !!root.__painelLinhaTempo;},
+  telefone:telefoneAtual,dados:dados,ouvir:function(f){if(typeof f==='function')ouvintes.push(f);},
+  reler:function(tel){delete cache[tel];delete carregando[tel];delete falhas[tel];pedir(tel,nomeAtual());}};
 doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&doc.getElementById('painelHist'))fechar();},true);
 // fecha ao trocar de conversa (o telefone mudou)
 var preTel='',preDesde=0,falhas={},autoFeito={};
@@ -19599,14 +19677,16 @@ $script:painelPacote['historico-zelo.js'] = @'
   /* 21/12 (2): conta TODAS as consultas /api/ desta janela da Zelo (do painel e da propria Zelo), somadas na janela de cima. */
   if(!w.__painelApiHook){w.__painelApiHook=1;try{
     var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
-    var conta=function(u){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;}catch(_){}};
-    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u);return o0.apply(this,arguments);};}
-    if(w.fetch){var f0=w.fetch;w.fetch=function(u){try{conta(u&&u.url||u);}catch(_){}return f0.apply(this,arguments);};}
+    /* 22/12: medicao (MEDIR_DESEMPENHO=nao desliga): leituras iguais feitas de novo em ate 10 min. Os enderecos ficam so na memoria da pagina. */
+    var repete=function(m,u,k){if((w.__painelZeloCfg||{}).medir!==true||String(m||'GET').toUpperCase()!=='GET')return;var R=alvo.__painelApiRep||(alvo.__painelApiRep={v:new Map(),n:0,c:{}}),now=Date.now(),a=R.v.get(u);if(a&&now-a<600000){R.n++;R.c[k]=(R.c[k]||0)+1;}R.v.delete(u);R.v.set(u,now);if(R.v.size>600)R.v.delete(R.v.keys().next().value);};
+    var conta=function(u,m){try{u=String(u||'');if(u.indexOf('/api/')<0)return;var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}});t.n++;var k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.c[k]=(t.c[k]||0)+1;repete(m,u,k);}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u,m);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u,o){try{conta(u&&u.url||u,o&&o.method||u&&u.method);}catch(_){}return f0.apply(this,arguments);};}
   }catch(_){}}
   if(w.__painelPorteiro)return;
   try{if(w.top&&w.top!==w&&w.top.__painelPorteiro){w.__painelPorteiro=w.top.__painelPorteiro;return;}}catch(_){}
   var cfg=w.__painelZeloCfg||{},LIM=Math.max(5,+cfg.lim||50),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
-  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false;
+  var KEY='painelZeloApiStamps',fila=[],ativos=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,cont={},tot=0,timer=null,avisouOff=false,med={n:0,s:0,x:0,f:0,e:0};
   function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
   function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(w.localStorage.getItem(KEY)||'[]')||[];}catch(_){a=[];}
     a=a.filter(function(t){return now-t<60000;});if(add){a.push(now);try{w.localStorage.setItem(KEY,JSON.stringify(a));}catch(_){}}return a;}
@@ -19617,6 +19697,7 @@ $script:painelPacote['historico-zelo.js'] = @'
   function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
     if(t0<freioAte||Date.now()<freioAte)return;
     freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
+  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-(j.t||t0);if(f>med.f)med.f=f;}
   function tick(){
     while(ativos<PAR&&fila.length){
       var now=Date.now(),k=proximo();
@@ -19626,18 +19707,22 @@ $script:painelPacote['historico-zelo.js'] = @'
       var a=marcas(false);if(a.length>=LIM)return agenda(60000-(now-a[0])+30);
       var j=fila.splice(k,1)[0];marcas(true);ativos++;ult=now;cont[j.tag]=(cont[j.tag]||0)+1;tot++;
       (function(j,t0){var p;try{p=Promise.resolve(j.fn());}catch(e){p=Promise.reject(e);}cutuca();
-        p.then(function(r){ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
-          function(e){ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
+        p.then(function(r){mede(t0,j,0);ativos--;erroMs=0;lenta(Date.now()-t0,t0,j.tag);j.ok(r);tick();},
+          function(e){mede(t0,j,1);ativos--;var st=e&&e.status;if(st==='demorou'||st===429||st>=500||st===-1){erroMs=Math.min(60000,(erroMs||2000)*2);erroAte=Date.now()+erroMs;log('erro/demora ('+st+'); pausa de '+Math.round(erroMs/1000)+' s');}j.no(e);tick();});
       })(j,now);
     }
   }
   function pedir(tag,fn,ctx){
     if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
-    return new Promise(function(ok,no){fila.push({tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
+    return new Promise(function(ok,no){fila.push({t:Date.now(),tag:tag||'?',fn:fn,ok:ok,no:no,ctx:ctx});tick();});
   }
   setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n)return;var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', ');
     var top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
-    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;},60000);
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
+    if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
+      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms, erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
+      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0};}
+  },60000);
   w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM};
 })(window);
 /* HISTORICO DA CLIENTE - lado da Zelo (19/12/2026). O PowerShell roda este arquivo na Zelo quando o botao
@@ -19685,9 +19770,12 @@ function situacao(r,dia,hoje){var s=(String(r.status||'')+' '+String(r.descricao
 // $http so anda com digest: cutuca o $rootScope enquanto espera (mesma tecnica do Placar).
 function pedidor(inj,ctx){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
-  return function(url,params,ms){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('historico',function(){var pz=http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
+  return function(url,params,ms){var P=window.__painelPorteiro,cx=ctx||{p:0};
+    /* 22/12: herda ctx (a prioridade pode mudar depois). So a busca da cliente fica guardada (10 min). */
+    if(P&&P.chave){cx=Object.create(cx);cx.g=1;if(url==='/api/clientes'){var ch=P.chave(url,params);cx.k=ch.k;cx.f=ch.f;cx.ttl=600000;cx.vale=function(d){return lista(d).length>0;};}}
+    return (P?P.pedir:function(t,f){return f();})('historico',function(){var pz=http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
     var tk=setInterval(function(){if(fim)return;cutuca();},150);
-    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});},ctx||{p:0});};}
+    return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});},cx);};}
 
 // Diagnostico (uma vez por abertura da Zelo): enderecos de API chamados enquanto a ficha da cliente ou as
 // comandas estao abertas (so o caminho, numeros trocados por #). Serve para achar a aba "Servicos".
@@ -19859,9 +19947,9 @@ async function acaoAgendamento(o,inj){
   }catch(e){var m=e&&(e.message||(e.status!=null?'A Zelo respondeu '+e.status:''))||'Falhou';log(acao+': '+String(m).slice(0,160));respAcao(o,{erro:String(m)});}
 }
 function avisoTroca(quem,antes,depois){try{var old=doc.getElementById('painelAvisoTroca');if(old)old.remove();var el=doc.createElement('div');el.id='painelAvisoTroca';el.setAttribute('role','status');
-  el.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483646;width:min(380px,calc(100vw - 28px));background:#fff;border:1px solid #e3c9d6;border-radius:14px;box-shadow:0 10px 30px #0003;font:14px Segoe UI;color:#3a1d2c;overflow:hidden';
+  el.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483646;width:min(380px,calc(100vw - 28px));background:#fff;border:1px solid #c1d2e3;border-radius:14px;box-shadow:0 10px 30px #0003;font:14px Segoe UI Variable Text,Segoe UI;color:#1a2735;overflow:hidden';
   function e(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
-  el.innerHTML='<div style="background:#72243e;color:#fff;padding:9px 14px;font-weight:700">⇄ Trocar profissional</div><div style="padding:10px 14px;line-height:1.5"><b>'+e(quem)+'</b><br>'+e(antes)+' → <b style="color:#2c7a4f">'+e(depois)+'</b><div style="font-size:12.5px;color:#6b4b5b;margin-top:6px">Abra o agendamento, troque a profissional e salve. O painel confere sozinho.</div></div><div style="text-align:right;padding:0 12px 10px"><button type="button" style="font:600 13px Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #d6b5c6;background:#fff;color:#72243e;cursor:pointer">Fechar</button></div>';
+  el.innerHTML='<div style="background:#315d88;color:#fff;padding:9px 14px;font-weight:700">⇄ Trocar profissional</div><div style="padding:10px 14px;line-height:1.5"><b>'+e(quem)+'</b><br>'+e(antes)+' → <b style="color:#2c7a4f">'+e(depois)+'</b><div style="font-size:12.5px;color:#445668;margin-top:6px">Abra o agendamento, troque a profissional e salve. O painel confere sozinho.</div></div><div style="text-align:right;padding:0 12px 10px"><button type="button" style="font:600 13px Segoe UI Variable Text,Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Fechar</button></div>';
   doc.body.appendChild(el);el.querySelector('button').addEventListener('click',function(){el.remove();});setTimeout(function(){if(el.isConnected)el.remove();},300000);}catch(_){}}
 function vigiarTroca(ped,o,chave){var t=setInterval(async function(){var pend=trocasPendentes[chave];if(!pend||Date.now()>pend.ate){clearInterval(t);delete trocasPendentes[chave];return;}
   try{var l=await releAg(ped,o),r=l.find(function(x){return String(x.id)===chave;})||l.find(function(x){var d=dataDe(x);return d.hora===o.hora&&x.profissional&&String(x.profissional.id)===pend.novoId;});
@@ -19887,11 +19975,11 @@ async function agendarGuiado(o,inj){
   }catch(e){log('agendar: '+String(e&&e.message||e).slice(0,160));post({type:'historico-acao-resposta',json:JSON.stringify({acao:'agendar',id:o.id,ok:false,erro:String(e&&e.message||e)})});}
 }
 function cartaoAgendar(d,aberto){try{var old=doc.getElementById('painelCartaoAgendar');if(old)old.remove();var el=doc.createElement('div');el.id='painelCartaoAgendar';el.setAttribute('role','dialog');el.setAttribute('aria-label','Dados do agendamento');
-  el.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483646;width:min(360px,calc(100vw - 28px));background:#fff;border:1px solid #e3c9d6;border-radius:14px;box-shadow:0 10px 30px #0003;font:13px Segoe UI;color:#3a1d2c;overflow:hidden';
+  el.style.cssText='position:fixed;right:14px;bottom:14px;z-index:2147483646;width:min(360px,calc(100vw - 28px));background:#fff;border:1px solid #c1d2e3;border-radius:14px;box-shadow:0 10px 30px #0003;font:13px Segoe UI Variable Text,Segoe UI;color:#1a2735;overflow:hidden';
   function e(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   var dia=String(d.dia||'').split('-').reverse().join('/'),linhas=[['Cliente',d.nome],['Telefone',d.telefone],['Serviço',d.servico],['Profissional',d.profissional&&d.profissional.name],['Dia',dia],['Horário',d.hora]];if(d.obs)linhas.push(['Observação',d.obs]);
-  el.innerHTML='<div style="background:#72243e;color:#fff;padding:9px 14px;font-weight:700">📅 Agendar na Zelo</div><div style="padding:8px 14px">'+linhas.filter(function(l){return l[1];}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #f4e6ed"><span style="width:80px;color:#8a6f7e;font-size:12px">'+l[0]+'</span><b style="flex:1">'+e(l[1])+'</b><button type="button" data-v="'+e(l[1])+'" style="font:600 11px Segoe UI;border:1px solid #e3c9d6;border-radius:7px;background:#fff;color:#72243e;cursor:pointer;padding:2px 7px">Copiar</button></div>';}).join('')+
-    '<div style="font-size:12px;color:#6b4b5b;margin-top:6px">'+(aberto?'Preencha o Novo Agendamento com estes dados e clique em Salvar.':'Clique no horário livre da coluna destacada, preencha com estes dados e salve.')+'</div></div><div style="text-align:right;padding:0 12px 10px"><button type="button" data-x style="font:600 13px Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #d6b5c6;background:#fff;color:#72243e;cursor:pointer">Fechar</button></div>';
+  el.innerHTML='<div style="background:#315d88;color:#fff;padding:9px 14px;font-weight:700">📅 Agendar na Zelo</div><div style="padding:8px 14px">'+linhas.filter(function(l){return l[1];}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #e3ebf2"><span style="width:80px;color:#687889;font-size:12px">'+l[0]+'</span><b style="flex:1">'+e(l[1])+'</b><button type="button" data-v="'+e(l[1])+'" style="font:600 11px Segoe UI Variable Text,Segoe UI;border:1px solid #c1d2e3;border-radius:7px;background:#fff;color:#315d88;cursor:pointer;padding:2px 7px">Copiar</button></div>';}).join('')+
+    '<div style="font-size:12px;color:#445668;margin-top:6px">'+(aberto?'Preencha o Novo Agendamento com estes dados e clique em Salvar.':'Clique no horário livre da coluna destacada, preencha com estes dados e salve.')+'</div></div><div style="text-align:right;padding:0 12px 10px"><button type="button" data-x style="font:600 13px Segoe UI Variable Text,Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Fechar</button></div>';
   doc.body.appendChild(el);el.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.hasAttribute('data-x')){el.remove();return;}try{root.navigator.clipboard.writeText(b.dataset.v);b.textContent='✓';setTimeout(function(){b.textContent='Copiar';},1200);}catch(_){}});
   setTimeout(function(){if(el.isConnected)el.remove();},900000);}catch(_){}}
 // ---------- abrir comanda / ficha na Zelo (melhor esforco) ----------
@@ -20361,10 +20449,10 @@ function Get-FlutPerfil([string]$url,$webOrigem){
 }
 function Get-FlutNomeSite([string]$url){
     $h=''; try{ $h=([uri]$url).Host -replace '^www\.','' }catch{}
-    if($h -match 'zelo\.tec\.br$'){ return @('Zelo',[Drawing.Color]::FromArgb(255,143,184)) }
+    if($h -match 'zelo\.tec\.br$'){ return @('Zelo',[Drawing.Color]::FromArgb(147,181,216)) }
     if($h -match 'huggy\.app$'){ return @('Huggy',[Drawing.Color]::FromArgb(180,160,255)) }
     if($h -match 'whatsapp'){ return @('WhatsApp',[Drawing.Color]::FromArgb(90,220,150)) }
-    if($h -match 'instagram'){ return @('Instagram',[Drawing.Color]::FromArgb(255,150,200)) }
+    if($h -match 'instagram'){ return @('Instagram',[Drawing.Color]::FromArgb(154,186,219)) }
     if(!$h){ return @('Site',[Drawing.Color]::FromArgb(150,200,255)) }
     if($h.Length -gt 18){ $h=$h.Substring(0,18)+'…' }
     return @($h,[Drawing.Color]::FromArgb(150,200,255))
@@ -20382,7 +20470,7 @@ function New-FlutBotao([string]$glyph,[string]$dica){
         $cor=if($s.Tag.On){[Drawing.Color]::FromArgb(201,164,92)}elseif($s.Tag.Hover){[Drawing.Color]::FromArgb(70,255,255,255)}else{[Drawing.Color]::FromArgb(30,255,255,255)}
         $p=New-NavBarRound ([Drawing.RectangleF]::new(1,1,($s.Width-2),($s.Height-2))) 7
         $br=New-Object Drawing.SolidBrush($cor); try{ $g.FillPath($br,$p) }finally{ $br.Dispose(); $p.Dispose() }
-        $ink=if($s.Tag.On){[Drawing.Color]::FromArgb(58,15,32)}else{[Drawing.Color]::White}
+        $ink=if($s.Tag.On){[Drawing.Color]::FromArgb(17,32,47)}else{[Drawing.Color]::White}
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Tag.Glyph,$script:flutGlyphFont,[Drawing.Rectangle]::new(0,0,$s.Width,$s.Height),$ink,([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))
     })
     $b.add_MouseEnter({param($s,$ev) $s.Tag.Hover=$true; $s.Invalidate() })
@@ -20452,7 +20540,7 @@ function Open-JanelaFlutuante([string]$url,$webOrigem=$null,[switch]$DigitarEnde
         $f.ShowInTaskbar=((Cfg 'JANELA_FLUTUANTE_ALT_TAB' 'sim') -match '^(?i)s')
         try{ if($form.Icon){ $f.Icon=$form.Icon } }catch{}
         $f.Bounds=$ret; $f.MinimumSize=[Drawing.Size]::new(380,260)
-        $f.BackColor=[Drawing.Color]::FromArgb(125,34,69)
+        $f.BackColor=[Drawing.Color]::FromArgb(39,76,114)
         $f.Padding=New-Object Windows.Forms.Padding(5)
         $f.Text='Janela flutuante'
         $j=@{Form=$f;Url=$url;Perfil=$perfil}
@@ -20464,7 +20552,7 @@ function Open-JanelaFlutuante([string]$url,$webOrigem=$null,[switch]$DigitarEnde
         Set-NavBarDoubleBuffer $barra
         $barra.add_Paint({param($s,$pe)
             $r=$s.ClientRectangle; if($r.Width -lt 2){ return }
-            $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(107,28,59),[Drawing.Color]::FromArgb(142,45,85),0.0)
+            $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(32,60,89),[Drawing.Color]::FromArgb(44,84,123),0.0)
             try{ $pe.Graphics.FillRectangle($lg,$r) }finally{ $lg.Dispose() }
         })
         $barra.add_MouseDown({param($s,$ev)
@@ -20513,11 +20601,11 @@ function Open-JanelaFlutuante([string]$url,$webOrigem=$null,[switch]$DigitarEnde
         $caixa.add_Paint({param($s,$pe)
             $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'
             $p=New-NavBarRound ([Drawing.RectangleF]::new(0.5,0.5,($s.Width-1.5),($s.Height-1.5))) 8
-            $br=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(84,40,58)); try{ $g.FillPath($br,$p) }finally{ $br.Dispose(); $p.Dispose() }
+            $br=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(36,56,76)); try{ $g.FillPath($br,$p) }finally{ $br.Dispose(); $p.Dispose() }
         })
         $end=New-Object Windows.Forms.TextBox
         $end.BorderStyle='None'; $end.Font=New-Object Drawing.Font('Segoe UI',9.5)
-        $end.BackColor=[Drawing.Color]::FromArgb(84,40,58); $end.ForeColor=[Drawing.Color]::White
+        $end.BackColor=[Drawing.Color]::FromArgb(36,56,76); $end.ForeColor=[Drawing.Color]::White
         $end.Tag=$j; $end.AccessibleName='Endereço da janela flutuante'
         $end.add_GotFocus({param($s,$ev) try{ $s.SelectAll() }catch{} })
         $end.add_KeyDown({param($s,$ev)
@@ -20643,7 +20731,7 @@ function Hide-FlutMinimizar($j){
         $nome=[string]$j.Chip.Tag.Text; if(!$nome){ $nome='Janela' }
         $p=New-Object Windows.Forms.Form
         $p.FormBorderStyle='None'; $p.StartPosition='Manual'; $p.ShowInTaskbar=$false
-        $p.BackColor=[Drawing.Color]::FromArgb(125,34,69); $p.Cursor='Hand'
+        $p.BackColor=[Drawing.Color]::FromArgb(39,76,114); $p.Cursor='Hand'
         $tw=[Windows.Forms.TextRenderer]::MeasureText($nome,$script:flutChipFont).Width
         $w=[Math]::Min(260,$tw+62); $h=40
         $n=0; foreach($x in @($script:flutJanelas)){ if($x -ne $j -and $x.Bolinha -and !$x.Bolinha.IsDisposed){ $n++ } }
@@ -20656,9 +20744,9 @@ function Hide-FlutMinimizar($j){
         $l.Tag=@{J=$j;Nome=$nome}
         Set-NavBarDoubleBuffer $l
         $l.add_Paint({param($s,$pe)
-            $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $g.Clear([Drawing.Color]::FromArgb(125,34,69))
+            $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $g.Clear([Drawing.Color]::FromArgb(39,76,114))
             $wb=New-Object Drawing.SolidBrush([Drawing.Color]::White); try{ $g.FillEllipse($wb,6,6,28,28) }finally{ $wb.Dispose() }
-            [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE8A7,$script:flutGlyphFont,[Drawing.Rectangle]::new(6,6,28,28),[Drawing.Color]::FromArgb(125,34,69),([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))
+            [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE8A7,$script:flutGlyphFont,[Drawing.Rectangle]::new(6,6,28,28),[Drawing.Color]::FromArgb(39,76,114),([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))
             [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Tag.Nome,$script:flutChipFont,[Drawing.Rectangle]::new(42,0,($s.Width-48),$s.Height),[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine,EndEllipsis'))
         })
         $l.add_Click({param($s,$ev) Show-FlutRestaurar $s.Tag.J })
@@ -20940,15 +21028,15 @@ root.__painelLivresMostrar=function(r){
     host.style.cssText='position:fixed;top:14px;left:50%;transform:translate(-50%,-6px);opacity:0;z-index:2147483646;transition:opacity .35s ease,transform .35s ease;';
     var sh=host.attachShadow({mode:'open'});
     var st=doc.createElement('style');
-    st.textContent='*{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif}'+
-      '.box{min-width:300px;max-width:min(560px,92vw);padding:12px 40px 12px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(250,244,248,.93));'+
-      'border:1px solid rgba(150,52,96,.22);box-shadow:0 10px 30px rgba(70,30,55,.18);backdrop-filter:blur(10px);color:#4a2b40;position:relative}'+
-      '.t{font-size:12px;color:#8a6a7e;letter-spacing:.2px}.t b{color:#963460;font-weight:600}'+
+    st.textContent='*{box-sizing:border-box;font-family:Segoe UI Variable Text,Segoe UI,Arial,sans-serif}'+
+      '.box{min-width:300px;max-width:min(560px,92vw);padding:12px 40px 12px 16px;border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(243,246,249,.93));'+
+      'border:1px solid rgba(49,93,136,.22);box-shadow:0 10px 30px rgba(27,45,64,.18);backdrop-filter:blur(10px);color:#263747;position:relative}'+
+      '.t{font-size:12px;color:#637588;letter-spacing:.2px}.t b{color:#315d88;font-weight:600}'+
       '.n{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}'+
-      '.c{padding:4px 10px;border-radius:999px;background:rgba(150,52,96,.09);border:1px solid rgba(150,52,96,.18);font-size:13.5px;font-weight:600;color:#5e2a49}'+
-      '.v{margin-top:6px;font-size:13px;color:#7a5a6e}.a{margin-top:6px;font-size:11.5px;color:#a0889a}'+
-      'button{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:#8a6a7e;font-size:16px;cursor:pointer;line-height:26px}'+
-      'button:hover{background:rgba(150,52,96,.1)}';
+      '.c{padding:4px 10px;border-radius:999px;background:rgba(49,93,136,.09);border:1px solid rgba(49,93,136,.18);font-size:13.5px;font-weight:600;color:#263e56}'+
+      '.v{margin-top:6px;font-size:13px;color:#536578}.a{margin-top:6px;font-size:11.5px;color:#8191a0}'+
+      'button{position:absolute;top:8px;right:8px;width:26px;height:26px;border:0;border-radius:50%;background:transparent;color:#637588;font-size:16px;cursor:pointer;line-height:26px}'+
+      'button:hover{background:rgba(49,93,136,.1)}';
     sh.appendChild(st);
     var box=doc.createElement('div');box.className='box';
     var t=doc.createElement('div');t.className='t';
@@ -21554,17 +21642,21 @@ function New-ModoSimplesBotao {
         $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
         $dark = [PainelTheme]::Dark
         $box = [Drawing.Rectangle]::new(0, 2, $s.Width-1, $s.Height-5)
-        $path = New-Painel2RoundPath $box 17
+        $path = New-Painel2RoundPath $box $(if($script:tpCabEscuro){8}else{17})
         try{
             if($script:modoSimples){
-                $fundo = [Drawing.Color]::FromArgb(57,40,53); $ink = [Drawing.Color]::White
+                $fundo = [Drawing.Color]::FromArgb(37,46,56); $ink = [Drawing.Color]::White
             } else {
-                $fundo = if($dark){[Drawing.Color]::FromArgb(36,31,42)}elseif($s.Tag.Hover){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(246,241,244)}
-                $ink = if($dark){[Drawing.Color]::FromArgb(225,214,224)}else{[Drawing.Color]::FromArgb(74,56,68)}
+                $fundo = if($dark){[Drawing.Color]::FromArgb(36,31,42)}elseif($s.Tag.Hover){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(238,243,248)}
+                $ink = if($dark){[Drawing.Color]::FromArgb(205,219,233)}else{[Drawing.Color]::FromArgb(52,62,73)}
             }
-            if($script:modoSimples -and $s.Tag.Hover){ $fundo = [Drawing.Color]::FromArgb(80,58,74) }
+            if($script:modoSimples -and $s.Tag.Hover){ $fundo = [Drawing.Color]::FromArgb(53,66,79) }
+            if($script:tpCabEscuro){
+                if($script:modoSimples){ $fundo = [Drawing.Color]::White; $ink = [Drawing.Color]::FromArgb(23,43,70) }
+                else { $fundo = [Drawing.Color]::FromArgb($(if($s.Tag.Hover){66}else{36}),255,255,255); $ink = [Drawing.Color]::White }
+            }
             $bf = New-Object Drawing.SolidBrush($fundo); $g.FillPath($bf,$path); $bf.Dispose()
-            if(-not $script:modoSimples){ $pe = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($pe,$path); $pe.Dispose() }
+            if(-not $script:modoSimples -and !$script:tpCabEscuro){ $pe = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($pe,$path); $pe.Dispose() }
             $glyph = if($script:modoSimples){ [string][char]0xE740 }else{ [string][char]0xE73F }
             $flags = [Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter,Left'
             [Windows.Forms.TextRenderer]::DrawText($g, $glyph, $script:simplesIcone, [Drawing.Rectangle]::new(14, $box.Y, 20, $box.Height), $ink, $flags)
@@ -21750,7 +21842,7 @@ $script:painelPacote['mover-painel.js'] = @'
   }, true);
   // Realce dos botoes no modo arrumar (contorno + cursor de mover). O proprio cadeado fica de fora.
   var btnEditStyle = document.createElement('style');
-  btnEditStyle.textContent = 'html.__painelBtnEdit button:not(#painelCadeadoMover),html.__painelBtnEdit [role="button"],html.__painelBtnEdit input[type="button"],html.__painelBtnEdit input[type="submit"],html.__painelBtnEdit input[type="reset"]{outline:2px dashed #c0609a!important;outline-offset:1px!important;cursor:move!important;}';
+  btnEditStyle.textContent = 'html.__painelBtnEdit button:not(#painelCadeadoMover),html.__painelBtnEdit [role="button"],html.__painelBtnEdit input[type="button"],html.__painelBtnEdit input[type="submit"],html.__painelBtnEdit input[type="reset"]{outline:2px dashed #5085ba!important;outline-offset:1px!important;cursor:move!important;}';
   try { (document.head || document.documentElement).appendChild(btnEditStyle); } catch (e) {}
 
   // Aplica uma posicao salva (left/top em px), anulando right/bottom do CSS original.
@@ -21787,8 +21879,8 @@ $script:painelPacote['mover-painel.js'] = @'
     var ov = document.createElement('div');
     ov.setAttribute('data-painel-mover', id);
     ov.style.cssText = 'position:fixed;left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width +
-      'px;height:' + r.height + 'px;z-index:2147483646;cursor:move;outline:2px dashed #c0609a;' +
-      'outline-offset:2px;background:rgba(192,96,154,0.08);border-radius:10px;';
+      'px;height:' + r.height + 'px;z-index:2147483646;cursor:move;outline:2px dashed #5085ba;' +
+      'outline-offset:2px;background:rgba(80,133,186,0.08);border-radius:10px;';
     ov.title = 'Arraste para reposicionar. Feche o cadeado para travar.';
     ov.addEventListener('mousedown', function (e) {
       e.preventDefault(); e.stopPropagation();
@@ -21835,17 +21927,17 @@ $script:painelPacote['mover-painel.js'] = @'
     lock.innerHTML = lockIcon(editMode); // aberto no modo arrumar / fechado travado
     lock.title = editMode ? 'Arrumando: arraste os paineis e botoes. Clique para TRAVAR.' : 'Reposicionar paineis e botoes (destravar)';
     lock.setAttribute('aria-label', lock.title);
-    lock.style.background = editMode ? 'linear-gradient(135deg,#bd5f84,#8f3f62)' : 'rgba(255,255,255,0.95)';
-    lock.style.color = editMode ? '#fff' : '#8f3f62';
-    lock.style.borderColor = editMode ? 'rgba(255,255,255,0.25)' : 'rgba(143,63,98,0.22)';
-    lock.style.boxShadow = editMode ? '0 6px 18px rgba(120,50,85,0.50)' : '0 4px 14px rgba(120,50,85,0.22)';
+    lock.style.background = editMode ? 'linear-gradient(135deg,#4d81b5,#315d88)' : 'rgba(255,255,255,0.95)';
+    lock.style.color = editMode ? '#fff' : '#315d88';
+    lock.style.borderColor = editMode ? 'rgba(255,255,255,0.25)' : 'rgba(49,93,136,0.22)';
+    lock.style.boxShadow = editMode ? '0 6px 18px rgba(45,77,108,0.50)' : '0 4px 14px rgba(45,77,108,0.22)';
     lock.style.opacity = editMode ? '1' : '0.9';
   }
   // Escondido por padrao. Aparece no topo (centro) quando a pessoa pesquisa "cadeado" no Ctrl+F.
   var LOCK_TOP = Math.round(14 / ZOOM), LOCK_BIG = Math.round(40 / ZOOM);
   LOCK_ICON = Math.round(19 / ZOOM);
   lock.style.cssText = 'position:fixed;left:50%;top:' + LOCK_TOP + 'px;transform:translateX(-50%);z-index:2147483647;width:' + LOCK_BIG + 'px;height:' + LOCK_BIG + 'px;' +
-    'border-radius:50%;border:1px solid rgba(143,63,98,0.22);line-height:0;cursor:pointer;backdrop-filter:blur(8px);' +
+    'border-radius:50%;border:1px solid rgba(49,93,136,0.22);line-height:0;cursor:pointer;backdrop-filter:blur(8px);' +
     'display:none;align-items:center;justify-content:center;padding:0;transition:opacity .25s,background .15s,box-shadow .15s;';
   lock.addEventListener('mouseenter', function () { if (!editMode) { lock.style.opacity = '1'; } });
   lock.addEventListener('mouseleave', function () { if (!editMode) { lock.style.opacity = '0.9'; } });
@@ -22031,8 +22123,8 @@ function etiqueta(id,nome){
   if(!e){
     e=doc.createElement('div'); e.setAttribute('data-painel-nomes','1');
     e.style.cssText='position:fixed;display:none;pointer-events:none;box-sizing:border-box;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;'+
-      'color:#fff;font-family:Segoe UI,Arial,sans-serif;font-weight:700;letter-spacing:.2px;text-align:center;'+
-      'background:linear-gradient(135deg,rgba(189,95,132,.96),rgba(143,63,98,.96));box-shadow:0 2px 6px rgba(80,30,55,.35);';
+      'color:#fff;font-family:Segoe UI Variable Text,Segoe UI,Arial,sans-serif;font-weight:700;letter-spacing:.2px;text-align:center;'+
+      'background:linear-gradient(135deg,rgba(77,129,181,.96),rgba(49,93,136,.96));box-shadow:0 2px 6px rgba(27,49,72,.35);';
     camada.appendChild(e); etiquetas[id]=e;
   }
   if(e.textContent!==nome)e.textContent=nome;
@@ -22481,7 +22573,7 @@ function Initialize-SocialNotice {
         $path.AddArc($w-$d-2,$h-$d-2,$d,$d,0,90)
         $path.AddArc(1,$h-$d-2,$d,$d,90,90)
         $path.CloseFigure()
-        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(223,198,213),1.4)
+        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(189,207,225),1.4)
         $g.DrawPath($pen,$path)
         $pen.Dispose(); $path.Dispose()
     })
@@ -22491,18 +22583,18 @@ function Initialize-SocialNotice {
     $title.Font=New-Object Drawing.Font('Segoe UI Semibold',10.5)
     $script:socialNoticeTitle=$title;$panel.Controls.Add($title)
     $preview=New-Object Windows.Forms.Label
-    $preview.SetBounds(12,31,316,18);$preview.AutoSize=$false;$preview.AutoEllipsis=$true;$preview.UseMnemonic=$false;$preview.ForeColor=[Drawing.Color]::FromArgb(96,84,98)
+    $preview.SetBounds(12,31,316,18);$preview.AutoSize=$false;$preview.AutoEllipsis=$true;$preview.UseMnemonic=$false;$preview.ForeColor=[Drawing.Color]::FromArgb(77,89,102)
     $preview.Font=New-Object Drawing.Font('Segoe UI',9)
     $script:socialNoticePreview=$preview;$panel.Controls.Add($preview)
     $channel=New-Object Windows.Forms.Label
-    $channel.SetBounds(12,53,250,16);$channel.AutoSize=$false;$channel.ForeColor=[Drawing.Color]::FromArgb(150,120,140)
+    $channel.SetBounds(12,53,250,16);$channel.AutoSize=$false;$channel.ForeColor=[Drawing.Color]::FromArgb(112,131,149)
     $channel.Font=New-Object Drawing.Font('Segoe UI',8)
     $script:socialNoticeChannel=$channel;$panel.Controls.Add($channel)
     $lock=New-Object Windows.Forms.Button
     $lock.SetBounds(306,8,24,24)
     $lock.FlatStyle='Flat';$lock.FlatAppearance.BorderSize=0
-    $lock.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(243,220,235)
-    $lock.BackColor=[Drawing.Color]::FromArgb(250,238,247);$lock.ForeColor=$pinkDark
+    $lock.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(217,228,238)
+    $lock.BackColor=[Drawing.Color]::FromArgb(237,242,247);$lock.ForeColor=$pinkDark
     $lock.TextAlign='MiddleCenter'
     $lock.Font=New-Object Drawing.Font('Segoe MDL2 Assets',11);$lock.UseMnemonic=$false;$lock.Cursor='Hand'
     $script:socialNoticeLockButton=$lock;$panel.Controls.Add($lock)
@@ -22517,8 +22609,8 @@ function Initialize-SocialNotice {
     $action=New-Object Windows.Forms.Button
     $action.SetBounds(278,50,50,20)
     $action.FlatStyle='Flat'
-    $action.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(228,204,216)
-    $action.BackColor=[Drawing.Color]::FromArgb(249,237,246)
+    $action.FlatAppearance.BorderColor=[Drawing.Color]::FromArgb(196,212,229)
+    $action.BackColor=[Drawing.Color]::FromArgb(236,241,246)
     $action.ForeColor=$pinkDark
     $action.Font=New-Object Drawing.Font('Segoe UI Semibold',8.5)
     $action.UseMnemonic=$false;$action.Cursor='Hand';$action.Text='Abrir'
@@ -22606,12 +22698,12 @@ function Initialize-SocialIndicators {
         # magenta); as demais ficam neutras. Assim bate o olho e ja se sabe quais sao as principais.
         $accent=$null
         switch -Regex ($ptxt){
-            '^Atendimento$' { $accent=[Drawing.Color]::FromArgb(182,88,124); break }
+            '^Atendimento$' { $accent=[Drawing.Color]::FromArgb(74,122,170); break }
             '^WhatsApp'     { $accent=[Drawing.Color]::FromArgb(37,160,100); break }
             '^Instagram$'   { $accent=[Drawing.Color]::FromArgb(193,53,132); break }
         }
         # Fundo: aba ativa em branco (no escuro, grafite claro); aba inativa num tom suave.
-        $bgColor=if($script:painelDark){if($selected){[Drawing.Color]::FromArgb(45,36,48)}else{[Drawing.Color]::FromArgb(31,28,36)}}else{if($selected){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(245,240,245)}}
+        $bgColor=if($script:painelDark){if($selected){[Drawing.Color]::FromArgb(45,36,48)}else{[Drawing.Color]::FromArgb(31,28,36)}}else{if($selected){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(237,242,247)}}
         # Aba-chave inativa recebe um leve banho da sua cor, para destacar sem poluir.
         if($accent -and -not $selected){
             $mix=if($script:painelDark){0.22}else{0.14}
@@ -22631,7 +22723,7 @@ function Initialize-SocialIndicators {
             if($selected){$color=$accent}
             else{$base=if($script:painelDark){[Drawing.Color]::FromArgb(150,140,150)}else{[Drawing.Color]::FromArgb(120,108,120)};$color=[Drawing.Color]::FromArgb([int](($accent.R+$base.R)/2),[int](($accent.G+$base.G)/2),[int](($accent.B+$base.B)/2))}
         } else {
-            $color=if($script:painelDark){if($selected){[Drawing.Color]::FromArgb(239,153,194)}else{[Drawing.Color]::FromArgb(227,213,226)}}else{if($selected){[Drawing.Color]::FromArgb(126,53,85)}else{[Drawing.Color]::FromArgb(89,76,93)}}
+            $color=if($script:painelDark){if($selected){[Drawing.Color]::FromArgb(149,183,217)}else{[Drawing.Color]::FromArgb(205,219,233)}}else{if($selected){[Drawing.Color]::FromArgb(39,76,114)}else{[Drawing.Color]::FromArgb(89,76,93)}}
         }
         # Abas (menos Atendimento) ganham um "x" para fechar; o texto recua para nao encostar.
         $closeavel = -not (Test-PainelAbaFixa $ptxt)
@@ -22642,7 +22734,7 @@ function Initialize-SocialIndicators {
         [Windows.Forms.TextRenderer]::DrawText($g,$disp,$s.Font,$textRect,$color,([Windows.Forms.TextFormatFlags]::VerticalCenter -bor [Windows.Forms.TextFormatFlags]::NoPrefix -bor [Windows.Forms.TextFormatFlags]::SingleLine))
         if($closeavel){
             $cs=13;$cr=New-Object Drawing.Rectangle(($r.Right-$cs-8),($r.Top+[int](($r.Height-$cs)/2)),$cs,$cs)
-            $xcol=if($script:painelDark){[Drawing.Color]::FromArgb(175,210,196,210)}else{[Drawing.Color]::FromArgb(165,120,104,118)}
+            $xcol=if($script:painelDark){[Drawing.Color]::FromArgb(175,193,201,210)}else{[Drawing.Color]::FromArgb(165,95,111,126)}
             $xp=New-Object Drawing.Pen($xcol,[single]1.5);$xp.StartCap='Round';$xp.EndCap='Round'
             $g.DrawLine($xp,[single]($cr.Left+2),[single]($cr.Top+2),[single]($cr.Right-2),[single]($cr.Bottom-2))
             $g.DrawLine($xp,[single]($cr.Right-2),[single]($cr.Top+2),[single]($cr.Left+2),[single]($cr.Bottom-2))
@@ -22881,20 +22973,20 @@ $script:painelPacote['ortografia-pro.js'] = @'
     Array.from(sp.getClientRects()).forEach(function(q){out.push({left:rect.left+(q.left-base.left)-el.scrollLeft,top:rect.top+(q.top-base.top)-el.scrollTop,width:q.width,height:q.height,right:rect.left+(q.right-base.left)-el.scrollLeft,bottom:rect.top+(q.bottom-base.top)-el.scrollTop});});
     return out.filter(function(q){return q.bottom>rect.top+1&&q.top<rect.bottom-1;});
   }
-  var CSS=':host{all:initial}*{box-sizing:border-box;font-family:"Segoe UI",Arial,sans-serif}'+
+  var CSS=':host{all:initial}*{box-sizing:border-box;font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
   '.sub{position:fixed;height:4px;pointer-events:none;background-repeat:repeat-x;background-size:6px 4px}'+
   '.err{background-image:linear-gradient(45deg,transparent 62%,#d23c5a 63%,#d23c5a 80%,transparent 81%),linear-gradient(135deg,transparent 12%,#d23c5a 13%,#d23c5a 30%,transparent 31%)}'+
   '.pun{background-image:linear-gradient(45deg,transparent 62%,#2f7de1 63%,#2f7de1 80%,transparent 81%),linear-gradient(135deg,transparent 12%,#2f7de1 13%,#2f7de1 30%,transparent 31%)}'+
-  '.pil{position:fixed;pointer-events:auto;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #e6cfdc;color:#72243e;border-radius:12px;padding:1px 8px;font-size:11px;font-weight:600;cursor:pointer;opacity:.85;box-shadow:0 1px 4px #3b223322;user-select:none}'+
+  '.pil{position:fixed;pointer-events:auto;display:flex;align-items:center;gap:4px;background:#fff;border:1px solid #c8d7e6;color:#315d88;border-radius:12px;padding:1px 8px;font-size:11px;font-weight:600;cursor:pointer;opacity:.85;box-shadow:0 1px 4px #1e2b3822;user-select:none}'+
   '.pil:hover{opacity:1}.pil .n{background:#d23c5a;color:#fff;border-radius:8px;padding:0 5px;font-size:10px}.pil .q{background:#2f7de1;color:#fff;border-radius:8px;padding:0 5px;font-size:10px}'+
-  '.pop{position:fixed;pointer-events:auto;background:#fff;border:1px solid #e2cbd8;border-radius:12px;box-shadow:0 10px 30px #3b223340;font-size:13px;color:#3b2233;min-width:220px;max-width:340px;overflow:hidden}'+
-  '.pop h4{margin:0;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#9a7088;padding:9px 12px 5px;font-weight:700}'+
-  '.o{padding:6px 12px;display:flex;justify-content:space-between;gap:10px;cursor:pointer}.o.on,.o:hover{background:#fbf1f5}.o b{font-weight:600}.o kbd{font:11px "Segoe UI";color:#a58899}'+
-  '.f{border-top:1px solid #f0e3ea;padding:7px 12px;font-size:12px;color:#8b6c7e;display:flex;justify-content:space-between;gap:12px}.f span{cursor:pointer}.f span:hover{color:#72243e;text-decoration:underline}'+
-  '.tags{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 9px}.tags+.tags{border-top:1px dashed #f0e3ea;padding-top:8px}.t{background:#f6edf2;border:1px solid #ecd5e1;border-radius:14px;padding:3px 9px;cursor:pointer}.t:hover,.t.on{background:#b3487f;color:#fff;border-color:#b3487f}'+
-  '.vazio{padding:4px 12px 10px;color:#8b6c7e;font-size:12px}'+
-  '.menu label{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}.menu label:hover{background:#fbf1f5}.aviso{padding:6px 12px 9px;font-size:11.5px;color:#a32020}'+
-  '.toast{position:fixed;pointer-events:auto;background:#fbf1f5;color:#72243e;border:1px solid #e7c6d3;border-radius:8px;padding:6px 10px;box-shadow:0 2px 10px #0002;font-size:12px;white-space:nowrap}.toast u{cursor:pointer;margin-left:6px}';
+  '.pop{position:fixed;pointer-events:auto;background:#fff;border:1px solid #c3d3e4;border-radius:12px;box-shadow:0 10px 30px #1e2b3840;font-size:13px;color:#1e2b38;min-width:220px;max-width:340px;overflow:hidden}'+
+  '.pop h4{margin:0;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#657f99;padding:9px 12px 5px;font-weight:700}'+
+  '.o{padding:6px 12px;display:flex;justify-content:space-between;gap:10px;cursor:pointer}.o.on,.o:hover{background:#f0f4f8}.o b{font-weight:600}.o kbd{font:11px "Segoe UI Variable Text","Segoe UI";color:#8092a4}'+
+  '.f{border-top:1px solid #dfe8f0;padding:7px 12px;font-size:12px;color:#657789;display:flex;justify-content:space-between;gap:12px}.f span{cursor:pointer}.f span:hover{color:#315d88;text-decoration:underline}'+
+  '.tags{display:flex;flex-wrap:wrap;gap:6px;padding:4px 12px 9px}.tags+.tags{border-top:1px dashed #dfe8f0;padding-top:8px}.t{background:#eaf0f6;border:1px solid #d0ddea;border-radius:14px;padding:3px 9px;cursor:pointer}.t:hover,.t.on{background:#4172a2;color:#fff;border-color:#4172a2}'+
+  '.vazio{padding:4px 12px 10px;color:#657789;font-size:12px}'+
+  '.menu label{display:flex;align-items:center;gap:8px;padding:5px 12px;cursor:pointer}.menu label:hover{background:#f0f4f8}.aviso{padding:6px 12px 9px;font-size:11.5px;color:#a32020}'+
+  '.toast{position:fixed;pointer-events:auto;background:#f0f4f8;color:#315d88;border:1px solid #bfd1e2;border-radius:8px;padding:6px 10px;box-shadow:0 2px 10px #0002;font-size:12px;white-space:nowrap}.toast u{cursor:pointer;margin-left:6px}';
   function criar(){
     if(host&&host.isConnected)return;
     host=doc.createElement('div');host.id='painelOrtografiaPro';host.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147483646;pointer-events:none';
@@ -23632,7 +23724,7 @@ function readRow(row){
 }
 function collectList(){var count=0,inQueue=queueOpen(),inAll=!inQueue&&allOpen();Array.from(doc.querySelectorAll('[data-test="chats-list"] [data-test="chatitem"],#inboxPanel [data-test="chatitem"]')).forEach(function(row){var record=readRow(row);if(!record)return;record.queue=inQueue;record.fromAll=inAll||!!records.get(record.id)?.fromAll;records.set(record.id,record);elements.set(record.id,row);count++;});while(records.size>600){var key=records.keys().next().value;records.delete(key);elements.delete(key);reviewed.delete(key);notes.delete(key);openedDetails.delete(key);}return count;}
 function collectCurrent(){try{var c=root.__painelHuggyContext&&root.__painelHuggyContext(),reader=root.__painelSummary;if(!c||!c.id||!reader)return;var snapshot=reader.collect(c);if(!snapshot.messages||!snapshot.messages.length)return;var last=snapshot.messages[snapshot.messages.length-1],id=String(c.id),record=records.get(id);if(!record){var matches=Array.from(records.values()).filter(r=>norm(r.name)===norm(c.name)&&norm(r.text).startsWith(norm(last.text).slice(0,80)));if(matches.length===1){id=matches[0].id;record=matches[0];}}if(record&&record.text){var a=norm(record.text).replace(/[^\p{L}\p{N}]/gu,''),b=norm(last.text).replace(/[^\p{L}\p{N}]/gu,'');if(a&&b&&!a.startsWith(b)&&!b.startsWith(a))return;}var signature=JSON.stringify(snapshot.messages);if(!record)record={id:id,name:c.name||'Cliente',observedAt:Date.now(),lastAt:NaN,signature:hash(last.text)};record.verifiedChatId=String(c.id);record.messages=snapshot.messages.slice(-80);record.unknown=snapshot.unknown;record.observedAt=Date.now();record.signature=hash(signature);records.set(id,record);}catch(_){}}
-function build(){host=doc.createElement('div');host.id='painelPendenciasHuggy';host.style.cssText='position:fixed;right:6px;top:42%;z-index:2147483600;display:none!important;';/* 07/12: aba lateral de Pendencias removida a pedido; leitura e alertas seguem funcionando */ui=host.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}[hidden]{display:none!important}.panel{font:12px Segoe UI;color:#55364d;background:#fcf6fb;border:1px solid #e2d2df;border-radius:9px;padding:4px}.bar{display:flex;flex-direction:column;align-items:stretch;gap:4px}.bar [data-toggle]{writing-mode:vertical-rl;min-height:88px;text-align:center}.bar [data-restore]{padding:5px}.tools button{max-width:100%}.bar button:first-child{flex:1;text-align:left;font-weight:600}.bar button,.tools button,.card button,select{font:12px Segoe UI;border:1px solid #e1cedc;background:white;color:#74415c;border-radius:7px;padding:6px;cursor:pointer}.dot{color:#b74665}.details{position:absolute;right:calc(100% + 6px);top:0;transform:translateY(-32%);width:min(350px,calc(100vw - 56px));max-height:min(56vh,440px);overflow:auto;overflow-wrap:anywhere;padding:8px;background:#fcf6fb;border:1px solid #e2d2df;border-radius:0 0 9px 9px;box-shadow:0 8px 22px #0002}.agents{margin:8px 0;padding:9px;border:1px solid #eadbe6;border-radius:9px;background:white;font-size:11px}.agents summary{cursor:pointer;font-weight:600}.agents p{margin:5px 0}.metric-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #f2e7ef;padding:5px 0}.metric-row strong{font-variant-numeric:tabular-nums;color:#7a3d60}.wait-metrics{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.wait-metrics span{padding:6px 8px;border-radius:7px;background:#fff1d9;color:#80521f}.wait-metrics span:last-child{background:#fbe3eb;color:#9b3151}.movement-bar{height:5px;border-radius:5px;background:#b27699;margin-bottom:4px}.actions{flex-wrap:wrap}.coverage,.status{font-size:11px;color:#7e6b78;line-height:1.45;margin:5px 0}.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.card{background:white;border:1px solid #e8dce5;border-left:3px solid #b8a3b9;border-radius:8px;padding:9px;margin-top:7px}.card.warning{border-left-color:#ce943c}.card.critical{border-left-color:#ce435d}.card.stale{opacity:.8}.card strong{display:block}.card p{margin:5px 0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}.meta{font-size:10px;color:#897383}.actions{display:flex;gap:5px}.excerpt{font-size:11px;color:#6f616b}.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}.type{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:10.5px;padding:3px 9px;border-radius:999px;background:#f2e7ef;color:#7a3d60;white-space:nowrap}.type.sev-critical{background:#fde7ec;color:#b32e4e}.type.sev-warning{background:#fbeecf;color:#8a5713}.type.sev-stale{background:#efe9ee;color:#8b7a87}.tbadge{font-size:12px;line-height:1}.time{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 9px;border-radius:999px;background:#eef1ee;color:#4f7a58;white-space:nowrap}.time.urgent{background:#fde7ec;color:#b32e4e}.card{border-left-width:4px}.card.critical{background:#fef7f8}.cname{font-size:13px}.reason{font-weight:600;color:#5b3a52}';ui.appendChild(style);
+function build(){host=doc.createElement('div');host.id='painelPendenciasHuggy';host.style.cssText='position:fixed;right:6px;top:42%;z-index:2147483600;display:none!important;';/* 07/12: aba lateral de Pendencias removida a pedido; leitura e alertas seguem funcionando */ui=host.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}[hidden]{display:none!important}.panel{font:12px Segoe UI Variable Text,Segoe UI;color:#2e4255;background:#f5f8fb;border:1px solid #cad8e7;border-radius:9px;padding:4px}.bar{display:flex;flex-direction:column;align-items:stretch;gap:4px}.bar [data-toggle]{writing-mode:vertical-rl;min-height:88px;text-align:center}.bar [data-restore]{padding:5px}.tools button{max-width:100%}.bar button:first-child{flex:1;text-align:left;font-weight:600}.bar button,.tools button,.card button,select{font:12px Segoe UI Variable Text,Segoe UI;border:1px solid #c5d5e5;background:white;color:#3a536d;border-radius:7px;padding:6px;cursor:pointer}.dot{color:#b74665}.details{position:absolute;right:calc(100% + 6px);top:0;transform:translateY(-32%);width:min(350px,calc(100vw - 56px));max-height:min(56vh,440px);overflow:auto;overflow-wrap:anywhere;padding:8px;background:#f5f8fb;border:1px solid #cad8e7;border-radius:0 0 9px 9px;box-shadow:0 8px 22px #0002}.agents{margin:8px 0;padding:9px;border:1px solid #d5e1ec;border-radius:9px;background:white;font-size:11px}.agents summary{cursor:pointer;font-weight:600}.agents p{margin:5px 0}.metric-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #e3ebf3;padding:5px 0}.metric-row strong{font-variant-numeric:tabular-nums;color:#385470}.wait-metrics{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.wait-metrics span{padding:6px 8px;border-radius:7px;background:#fff1d9;color:#80521f}.wait-metrics span:last-child{background:#e2eaf2;color:#305b85}.movement-bar{height:5px;border-radius:5px;background:#698cae;margin-bottom:4px}.actions{flex-wrap:wrap}.coverage,.status{font-size:11px;color:#627282;line-height:1.45;margin:5px 0}.tools{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.card{background:white;border:1px solid #d5e1ec;border-left:3px solid #9dabb9;border-radius:8px;padding:9px;margin-top:7px}.card.warning{border-left-color:#ce943c}.card.critical{border-left-color:#ce435d}.card.stale{opacity:.8}.card strong{display:block}.card p{margin:5px 0;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}.meta{font-size:10px;color:#6a7b8d}.actions{display:flex;gap:5px}.excerpt{font-size:11px;color:#586775}.chead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}.type{display:inline-flex;align-items:center;gap:5px;font-weight:650;font-size:10.5px;padding:3px 9px;border-radius:999px;background:#e3ebf3;color:#385470;white-space:nowrap}.type.sev-critical{background:#fde7ec;color:#b32e4e}.type.sev-warning{background:#fbeecf;color:#8a5713}.type.sev-stale{background:#e4ecf3;color:#6f8193}.tbadge{font-size:12px;line-height:1}.time{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums;padding:2px 9px;border-radius:999px;background:#eef1ee;color:#4f7a58;white-space:nowrap}.time.urgent{background:#fde7ec;color:#b32e4e}.card{border-left-width:4px}.card.critical{background:#fef7f8}.cname{font-size:13px}.reason{font-weight:600;color:#31465c}';ui.appendChild(style);
  var panel=doc.createElement('div');panel.className='panel';var bar=doc.createElement('div');bar.className='bar';var toggle=doc.createElement('button');toggle.dataset.toggle='';toggle.setAttribute('aria-live','polite');toggle.onclick=function(){expanded=!expanded;render(true);};bar.appendChild(toggle);
  var hide=doc.createElement('button');hide.dataset.hide='';hide.textContent='×';hide.setAttribute('aria-label','Ocultar barra de pendências');hide.title='Ocultar barra';hide.onclick=function(){railHidden=true;expanded=false;render(true);};bar.appendChild(hide);
  var restore=doc.createElement('button');restore.dataset.restore='';restore.textContent='◀';restore.setAttribute('aria-label','Mostrar barra de pendências');restore.title='Mostrar pendências';restore.onclick=function(){railHidden=false;render(true);};bar.appendChild(restore);var refresh=doc.createElement('button');refresh.textContent='Verificar lista';refresh.title='Percorre a lista atual sem abrir conversas';refresh.dataset.scan='';refresh.onclick=function(){if(scanning){scanning=false;return;}scanList();};panel.appendChild(bar);var details=doc.createElement('div');details.className='details';details.hidden=true;var coverage=doc.createElement('p');coverage.className='coverage';coverage.dataset.coverage='';details.appendChild(coverage);var metrics=doc.createElement('div');metrics.className='wait-metrics';var waitTitle=doc.createElement('strong');waitTitle.dataset.queueTitle='';var queueNote=doc.createElement('p');queueNote.dataset.queueNote='';queueNote.className='coverage';var openQueue=doc.createElement('button');openQueue.textContent='Abrir fila';openQueue.onclick=function(){doc.querySelector('[data-test="filter-WC-button"]')?.click();};details.append(waitTitle,metrics,queueNote);var tools=doc.createElement('div');tools.className='tools';tools.append(openQueue,refresh);var label=doc.createElement('label');label.textContent='Destacar espera após ';var select=doc.createElement('select');[5,15,20,30,60].forEach(function(v){var option=doc.createElement('option');option.value=v;option.textContent=v===60?'1 hora':v+' min';option.selected=v===threshold;select.appendChild(option);});select.onchange=function(){threshold=+select.value;try{root.localStorage.setItem('painel.pendencias.minutos',String(threshold));}catch(_){}render(true);};label.appendChild(select);tools.appendChild(label);
@@ -23662,22 +23754,22 @@ function build(){host=doc.createElement('div');host.id='painelPendenciasHuggy';h
  details.insertBefore(tools,queueSection);
  details.insertBefore(list,report);
  details.append(report,agents,movement,patterns,coverage);
- style.textContent+='.details{padding:12px;max-height:min(68vh,580px);background:#fffafdeb;backdrop-filter:blur(16px)}.list-heading{font-size:14px;font-weight:650;margin:0 0 9px}.agents>summary{margin-bottom:0}.agents[open]>summary{margin-bottom:8px}.tools{margin:0 0 6px}.tools select[aria-label="Situação"]{min-width:145px}.card{margin-top:9px;padding:10px}.card strong{font-size:12px}.wait-metrics{margin:6px 0}.wait-metrics span{padding:4px 6px}.coverage:last-child{border-top:1px solid #eadbe6;padding-top:6px}';
+ style.textContent+='.details{padding:12px;max-height:min(68vh,580px);background:#fafbfdeb;backdrop-filter:blur(16px)}.list-heading{font-size:14px;font-weight:650;margin:0 0 9px}.agents>summary{margin-bottom:0}.agents[open]>summary{margin-bottom:8px}.tools{margin:0 0 6px}.tools select[aria-label="Situação"]{min-width:145px}.card{margin-top:9px;padding:10px}.card strong{font-size:12px}.wait-metrics{margin:6px 0}.wait-metrics span{padding:4px 6px}.coverage:last-child{border-top:1px solid #d5e1ec;padding-top:6px}';
  // Visual refinado do painel de pendencias: secoes em cartao, titulos claros e faixas de tempo.
- style.textContent+='.details{padding:14px;border-radius:14px;border:1px solid #ecdbe6;box-shadow:0 14px 40px #2a1c281f}'+
-  '.list-heading{display:flex;align-items:center;gap:8px;color:#5b2f4e;font-size:15px;font-weight:700}'+
+ style.textContent+='.details{padding:14px;border-radius:14px;border:1px solid #d6e1ec;box-shadow:0 14px 40px #1921291f}'+
+  '.list-heading{display:flex;align-items:center;gap:8px;color:#2b4054;font-size:15px;font-weight:700}'+
   '.list-heading::before{content:"";width:4px;height:16px;border-radius:3px;background:#b74665}'+
-  '.agents{border:1px solid #efe1ea;border-radius:12px;background:#fffdfe;padding:11px 12px}'+
-  '.agents>summary{list-style:none;font-size:12.5px;font-weight:650;color:#6a3a58;display:flex;align-items:center;gap:6px}'+
+  '.agents{border:1px solid #dce6ef;border-radius:12px;background:#fffdfe;padding:11px 12px}'+
+  '.agents>summary{list-style:none;font-size:12.5px;font-weight:650;color:#354c63;display:flex;align-items:center;gap:6px}'+
   '.agents>summary::-webkit-details-marker{display:none}'+
-  '.agents>summary::before{content:"\\25B8";color:#b27699;font-size:10px}'+
+  '.agents>summary::before{content:"\\25B8";color:#698cae;font-size:10px}'+
   '.agents[open]>summary::before{content:"\\25BE"}'+
-  '.tools button,.tools select,.bar button:first-child{border-radius:9px;border:1px solid #e7d3e0;background:#fff}'+
-  '.tools button:hover{background:#f7ecf3}'+
-  '.metric-row{border-bottom:1px solid #f4ebf1;padding:6px 0}.metric-row strong{color:#7a3d60}'+
-  '.movement-bar{background:linear-gradient(90deg,#d98fb4,#b27699)}'+
+  '.tools button,.tools select,.bar button:first-child{border-radius:9px;border:1px solid #ccdae8;background:#fff}'+
+  '.tools button:hover{background:#eaf0f6}'+
+  '.metric-row{border-bottom:1px solid #e8eef5;padding:6px 0}.metric-row strong{color:#385470}'+
+  '.movement-bar{background:linear-gradient(90deg,#81a9d1,#698cae)}'+
   '.wait-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(74px,1fr));gap:6px;margin:9px 0}'+
-  '.wait-metrics .band{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:10px;background:#f4eef1;color:#6a5563;text-align:center}'+
+  '.wait-metrics .band{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 4px;border-radius:10px;background:#ebf0f6;color:#505d69;text-align:center}'+
   '.wait-metrics .band strong{font-size:16px;font-variant-numeric:tabular-nums;line-height:1;color:inherit}'+
   '.wait-metrics .band small{font-size:9.5px;line-height:1.1;opacity:.9}'+
   '.wait-metrics .band.warn{background:#fbeecf;color:#8a5713}.wait-metrics .band.crit{background:#fde7ec;color:#b32e4e}';
@@ -23695,7 +23787,7 @@ function render(force){
  var titleText='Pendências · '+attention.length+(semResposta?' · '+semResposta+' sem resposta':'')+(complaints?' · '+complaints+' reclamação(ões)':'');
  if(title.textContent!==titleText)title.textContent=titleText;
  title.title=customer+' aguardando cliente. Abra para conferir os dados analisados.';
- title.style.color=attention.some(a=>a.severity==='critical')?'#b32e4e':attention.some(a=>a.severity==='warning')?'#9b671b':'#74415c';
+ title.style.color=attention.some(a=>a.severity==='critical')?'#b32e4e':attention.some(a=>a.severity==='warning')?'#9b671b':'#3a536d';
  title.setAttribute('aria-expanded',String(expanded));
  ui.querySelector('[data-scan]').textContent=scanning?'Interromper':'Verificar lista';
  title.hidden=railHidden;ui.querySelector('[data-hide]').hidden=railHidden;ui.querySelector('[data-restore]').hidden=!railHidden;
@@ -23864,29 +23956,29 @@ api.sync=sync;api.scanList=scanList;api.listScroll=scrollHost;api.rowModel=model
 $script:painelPacote['portfolio-painel.ps1'] = @'
 # Aba interna do portfólio, com captura integral para copiar ou salvar.
 function Initialize-PortfolioTab($tab,[string]$url,[string]$dataPath){
-    $tab.BackColor=[Drawing.Color]::FromArgb(248,244,248)
+    $tab.BackColor=[Drawing.Color]::FromArgb(242,246,249)
     $head=New-Object Windows.Forms.Panel;$head.SetBounds(0,0,$tab.ClientSize.Width,64);$head.Anchor='Top,Left,Right'
-    $head.BackColor=[Drawing.Color]::FromArgb(248,244,248)
+    $head.BackColor=[Drawing.Color]::FromArgb(242,246,249)
     $title=New-Object Windows.Forms.Label;$title.Text='Portfólio e promoções'
-    $title.Font=New-Object Drawing.Font('Segoe UI Semibold',12);$title.ForeColor=[Drawing.Color]::FromArgb(66,46,62)
+    $title.Font=New-Object Drawing.Font('Segoe UI Semibold',12);$title.ForeColor=[Drawing.Color]::FromArgb(42,53,65)
     $title.SetBounds(18,7,370,24);$head.Controls.Add($title)
     $hint=New-Object Windows.Forms.Label
     $hint.Text='Veja as promoções e copie uma imagem completa para enviar à cliente.'
-    $hint.Font=New-Object Drawing.Font('Segoe UI',8.5);$hint.ForeColor=[Drawing.Color]::FromArgb(119,101,117)
+    $hint.Font=New-Object Drawing.Font('Segoe UI',8.5);$hint.ForeColor=[Drawing.Color]::FromArgb(93,108,123)
     $hint.SetBounds(19,33,600,19);$head.Controls.Add($hint)
     $copy=New-Object Windows.Forms.Button;$copy.Text='Copiar captura';$copy.SetBounds(($tab.ClientSize.Width-262),12,122,38)
     $copy.Anchor='Top,Right';$copy.FlatStyle='Flat';$copy.FlatAppearance.BorderSize=0
-    $copy.BackColor=[Drawing.Color]::FromArgb(83,57,76);$copy.ForeColor=[Drawing.Color]::White
+    $copy.BackColor=[Drawing.Color]::FromArgb(52,67,81);$copy.ForeColor=[Drawing.Color]::White
     $copy.Font=New-Object Drawing.Font('Segoe UI Semibold',9);$copy.Cursor='Hand';$copy.Enabled=$false;$head.Controls.Add($copy)
     $save=New-Object Windows.Forms.Button;$save.Text='Salvar captura';$save.SetBounds(($tab.ClientSize.Width-132),12,122,38)
     $save.Anchor='Top,Right';$save.FlatStyle='Flat';$save.FlatAppearance.BorderSize=0
-    $save.BackColor=[Drawing.Color]::FromArgb(239,229,237);$save.ForeColor=[Drawing.Color]::FromArgb(83,57,76)
+    $save.BackColor=[Drawing.Color]::FromArgb(224,233,241);$save.ForeColor=[Drawing.Color]::FromArgb(52,67,81)
     $save.Font=New-Object Drawing.Font('Segoe UI Semibold',9);$save.Cursor='Hand';$save.Enabled=$false;$head.Controls.Add($save)
     $status=New-Object Windows.Forms.Label;$status.SetBounds(12,($tab.ClientSize.Height-28),($tab.ClientSize.Width-24),22)
     $status.Anchor='Bottom,Left,Right';$status.Text='Clique em Portfólio para carregar as promoções.'
-    $status.ForeColor=[Drawing.Color]::FromArgb(119,101,117);$status.AutoEllipsis=$true
+    $status.ForeColor=[Drawing.Color]::FromArgb(93,108,123);$status.AutoEllipsis=$true
     $placeholder=New-Object Windows.Forms.Label;$placeholder.Text='O portfólio será carregado ao abrir esta aba.'
-    $placeholder.Font=New-Object Drawing.Font('Segoe UI',12);$placeholder.ForeColor=[Drawing.Color]::FromArgb(119,101,117)
+    $placeholder.Font=New-Object Drawing.Font('Segoe UI',12);$placeholder.ForeColor=[Drawing.Color]::FromArgb(93,108,123)
     $placeholder.TextAlign='MiddleCenter';$placeholder.SetBounds(0,64,$tab.ClientSize.Width,($tab.ClientSize.Height-92))
     $placeholder.Anchor='Top,Bottom,Left,Right'
     $tab.Controls.Add($placeholder);$tab.Controls.Add($head);$head.BringToFront();$tab.Controls.Add($status);$status.BringToFront()
@@ -24026,7 +24118,7 @@ $script:painelPacote['praticidade-zelo.js'] = @'
   },true);
   function showQuick(job){
     if(quick)quick.remove();quick=doc.createElement('button');quick.id='painelCopiarAposConfirmar';quick.type='button';quick.textContent='Copiar agendamento';
-    quick.style.cssText='position:fixed;top:12px;right:12px;z-index:2147483646;border:1px solid #b1597b;border-radius:8px;background:#fbf1f5;color:#72243e;padding:10px 14px;font:600 14px Segoe UI;cursor:pointer;box-shadow:0 3px 12px #0002;';
+    quick.style.cssText='position:fixed;top:12px;right:12px;z-index:2147483646;border:1px solid #4d79a4;border-radius:8px;background:#f0f4f8;color:#315d88;padding:10px 14px;font:600 14px Segoe UI Variable Text,Segoe UI;cursor:pointer;box-shadow:0 3px 12px #0002;';
     quick.onclick=function(){
       var capture=root.__painelAgendamentoCapture;if(!capture)return;
       try{if(job.row.element.isConnected&&capture.copyRow(job.row.element)){hideQuick();return;}capture.copyItems([job.row.data]);hideQuick();}catch(error){quick.textContent=error.message;}
@@ -24221,7 +24313,7 @@ var box=null;
 function ensureBox(){
   if(box&&box.isConnected)return box;
   box=doc.createElement('div'); box.id='painelPrecosBox';
-  box.style.cssText='position:fixed;z-index:2147483600;right:16px;bottom:104px;width:300px;background:#fff9fc;border:1px solid #e1c7d6;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:11px 13px;font:13px Segoe UI,Arial;color:#5b2749;';
+  box.style.cssText='position:fixed;z-index:2147483600;right:16px;bottom:104px;width:300px;background:#f9fbfc;border:1px solid #bed0e2;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:11px 13px;font:13px Segoe UI Variable Text,Segoe UI,Arial;color:#243b53;';
   doc.body.appendChild(box);
   return box;
 }
@@ -24232,30 +24324,30 @@ function render(matches,question){
   if(!matches.length&&!sugestao){ if(box){box.remove();box=null;} return; }
   var b=ensureBox(); b.replaceChildren();
   var head=doc.createElement('div'); head.style.cssText='display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;';
-  var title=doc.createElement('strong'); title.textContent=sugestao?'Sugestão de resposta':'Valores (a partir de)'; title.style.color='#812d50'; head.appendChild(title);
-  var x=doc.createElement('button'); x.textContent='×'; x.title='Fechar'; x.style.cssText='border:0;background:transparent;color:#9a7f90;cursor:pointer;font-size:16px;line-height:1;'; x.onclick=function(){ if(box){box.remove();box=null;} }; head.appendChild(x);
+  var title=doc.createElement('strong'); title.textContent=sugestao?'Sugestão de resposta':'Valores (a partir de)'; title.style.color='#274c72'; head.appendChild(title);
+  var x=doc.createElement('button'); x.textContent='×'; x.title='Fechar'; x.style.cssText='border:0;background:transparent;color:#788999;cursor:pointer;font-size:16px;line-height:1;'; x.onclick=function(){ if(box){box.remove();box=null;} }; head.appendChild(x);
   b.appendChild(head);
   // Bloco da sugestao pronta (pergunta de opcao OU valor + oferta), com botao "Inserir no chat".
   if(sugestao){
-    var qbox=doc.createElement('div'); qbox.style.cssText='background:#fdeef5;border:1px solid #efcadd;border-radius:9px;padding:9px 10px;margin-bottom:8px;';
-    var qtxt=doc.createElement('div'); qtxt.textContent=sugestao; qtxt.style.cssText='line-height:1.35;color:#6f2544;margin-bottom:8px;white-space:pre-wrap;'; qbox.appendChild(qtxt);
-    var qins=doc.createElement('button'); qins.textContent='Inserir no chat'; qins.style.cssText='border:0;border-radius:7px;background:#812d50;color:#fff;cursor:pointer;padding:6px 12px;font:12px Segoe UI;font-weight:600;';
+    var qbox=doc.createElement('div'); qbox.style.cssText='background:#eef2f7;border:1px solid #c6d6e6;border-radius:9px;padding:9px 10px;margin-bottom:8px;';
+    var qtxt=doc.createElement('div'); qtxt.textContent=sugestao; qtxt.style.cssText='line-height:1.35;color:#234261;margin-bottom:8px;white-space:pre-wrap;'; qbox.appendChild(qtxt);
+    var qins=doc.createElement('button'); qins.textContent='Inserir no chat'; qins.style.cssText='border:0;border-radius:7px;background:#274c72;color:#fff;cursor:pointer;padding:6px 12px;font:12px Segoe UI Variable Text,Segoe UI;font-weight:600;';
     qins.onclick=function(){ usarMensagem(sugestao); }; qbox.appendChild(qins);
     b.appendChild(qbox);
-    if(matches.length){ var ref=doc.createElement('div'); ref.textContent='Valores de referência (a partir de):'; ref.style.cssText='font-size:11px;color:#9a7f90;margin:2px 0 4px;'; b.appendChild(ref); }
+    if(matches.length){ var ref=doc.createElement('div'); ref.textContent='Valores de referência (a partir de):'; ref.style.cssText='font-size:11px;color:#788999;margin:2px 0 4px;'; b.appendChild(ref); }
   }
   matches.forEach(function(m){
     var row=doc.createElement('div'); row.style.cssText='display:flex;align-items:center;gap:6px;margin:5px 0;';
     var txt=doc.createElement('span'); txt.textContent=m.label+' · '+m.valor; txt.style.cssText='flex:1;line-height:1.3;'; row.appendChild(txt);
-    var copy=doc.createElement('button'); copy.textContent='Copiar'; copy.style.cssText='border:1px solid #dcc3d2;border-radius:7px;background:#fff;color:#7e2949;cursor:pointer;padding:4px 8px;font:12px Segoe UI;white-space:nowrap;';
+    var copy=doc.createElement('button'); copy.textContent='Copiar'; copy.style.cssText='border:1px solid #b9ccdf;border-radius:7px;background:#fff;color:#274c72;cursor:pointer;padding:4px 8px;font:12px Segoe UI Variable Text,Segoe UI;white-space:nowrap;';
     copy.onclick=function(){ try{navigator.clipboard.writeText(m.valor);}catch(_){} copy.textContent='Copiado'; setTimeout(function(){copy.textContent='Copiar';},1200); };
     row.appendChild(copy);
-    var ins=doc.createElement('button'); ins.textContent='Inserir'; ins.style.cssText='border:0;border-radius:7px;background:#812d50;color:#fff;cursor:pointer;padding:4px 8px;font:12px Segoe UI;white-space:nowrap;';
+    var ins=doc.createElement('button'); ins.textContent='Inserir'; ins.style.cssText='border:0;border-radius:7px;background:#274c72;color:#fff;cursor:pointer;padding:4px 8px;font:12px Segoe UI Variable Text,Segoe UI;white-space:nowrap;';
     ins.onclick=function(){ insertText(m.label+': a partir de '+m.valor); };
     row.appendChild(ins);
     b.appendChild(row);
   });
-  if(matches.length){ var foot=doc.createElement('div'); foot.textContent='Valores de referencia; o final depende de avaliacao, comprimento e volume.'; foot.style.cssText='font-size:11px;color:#9a7f90;margin-top:7px;line-height:1.3;'; b.appendChild(foot); }
+  if(matches.length){ var foot=doc.createElement('div'); foot.textContent='Valores de referencia; o final depende de avaliacao, comprimento e volume.'; foot.style.cssText='font-size:11px;color:#788999;margin-top:7px;line-height:1.3;'; b.appendChild(foot); }
 }
 var lastKey='';
 function tick(){
@@ -24269,7 +24361,9 @@ function tick(){
     lastKey=key; render(matches,question);
   }catch(_){}
 }
-root.__painelPrecosApi={findMatches:findMatches,valorDe:valorDe,norm:norm,perguntaPendente:perguntaPendente,variacoes:VARIACOES,mensagemValor:mensagemValor};
+root.__painelPrecosApi={servicos:PRECOS,combos:COMBOS,findMatches:findMatches,valorDe:valorDe,norm:norm,perguntaPendente:perguntaPendente,variacoes:VARIACOES,mensagemValor:mensagemValor};
+// 22/12: com o balao desligado (SUGESTAO_PRECOS_HUGGY=nao), o Atendimento Inteligente usa so as regras daqui.
+if(root.__painelPrecosSoApi)return;
 function start(){ if(!doc.body){ return setTimeout(start,500); } setInterval(function(){if(!doc.hidden)tick();},1500); }
 start();
 })(typeof window==='undefined'?null:window);
@@ -24393,7 +24487,7 @@ function New-SalonInlineForecast($card) {
         $points = [Drawing.PointF[]]@(for ($i=0; $i -lt $hours.Count; $i++) {
             New-Object Drawing.PointF (30 + $i*$step), (47 - 13*($hours[$i].Temperature-$range.Minimum)/$span)
         })
-        $ink = if($script:painelDark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(91,55,76)}
+        $ink = if($script:painelDark){[Drawing.Color]::FromArgb(227,235,243)}else{[Drawing.Color]::FromArgb(48,68,89)}
         $colorScale = [Drawing.Drawing2D.ColorBlend]::new($points.Length)
         $colorScale.Colors = [Drawing.Color[]]@($hours | ForEach-Object { Get-SalonTemperatureColor $_.Temperature })
         $colorScale.Positions = [single[]]@(for ($i=0; $i -lt $points.Length; $i++) { $i / ($points.Length-1) })
@@ -24457,11 +24551,11 @@ function Show-SalonForecast($owner, $data, $zone, [int]$selectedHour = 0) {
     $hours = @(Get-SalonForecastHours $data $zone)
     if (!$hours.Count) { return }
     Add-Type -AssemblyName System.Windows.Forms.DataVisualization
-    $theme = if($script:painelDark){[Drawing.Color]::FromArgb(29,27,35)}else{[Drawing.Color]::FromArgb(252,250,252)}
-    $surface = if($script:painelDark){[Drawing.Color]::FromArgb(46,40,46)}else{[Drawing.Color]::FromArgb(244,237,245)}
-    $ink = if($script:painelDark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(57,40,46)}
-    $muted = if($script:painelDark){[Drawing.Color]::FromArgb(199,181,200)}else{[Drawing.Color]::FromArgb(103,83,103)}
-    $accent = if($script:painelDark){[Drawing.Color]::FromArgb(239,153,194)}else{[Drawing.Color]::FromArgb(148,57,104)}
+    $theme = if($script:painelDark){[Drawing.Color]::FromArgb(29,27,35)}else{[Drawing.Color]::FromArgb(249,251,252)}
+    $surface = if($script:painelDark){[Drawing.Color]::FromArgb(37,43,48)}else{[Drawing.Color]::FromArgb(234,240,246)}
+    $ink = if($script:painelDark){[Drawing.Color]::FromArgb(227,235,243)}else{[Drawing.Color]::FromArgb(36,46,55)}
+    $muted = if($script:painelDark){[Drawing.Color]::FromArgb(176,188,200)}else{[Drawing.Color]::FromArgb(78,91,103)}
+    $accent = if($script:painelDark){[Drawing.Color]::FromArgb(149,183,217)}else{[Drawing.Color]::FromArgb(49,93,136)}
     $rainColor = if($script:painelDark){[Drawing.Color]::LightSkyBlue}else{[Drawing.Color]::SteelBlue}
     $windColor = if($script:painelDark){[Drawing.Color]::PaleGreen}else{[Drawing.Color]::SeaGreen}
     $window = New-Object Windows.Forms.Form
@@ -24587,25 +24681,25 @@ $script:painelPacote['quadro-painel.html'] = @'
      internet e sem bibliotecas de fora. Conversa com o painel por chrome.webview.postMessage. -->
 <style>
 :root{
-  --plum:#963460; --plum-soft:#F3E3EC; --ink:#4C3A47; --line:#E6DEE6; --black:#1D1B23; --white:#FFFFFF;
-  --glass:rgba(255,255,255,.86); --glass-line:rgba(150,52,96,.2);
-  --shadow:0 10px 30px rgba(57,40,53,.18),0 2px 6px rgba(57,40,53,.1);
+  --plum:#315d88; --plum-soft:#E0E8F1; --ink:#36414B; --line:#D7E2ED; --black:#1D1B23; --white:#FFFFFF;
+  --glass:rgba(255,255,255,.86); --glass-line:rgba(49,93,136,.2);
+  --shadow:0 10px 30px rgba(37,46,56,.18),0 2px 6px rgba(37,46,56,.1);
 }
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#FCF8F5;font-family:"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#F4F7FB;font-family:"Segoe UI Variable Text","Segoe UI",sans-serif;user-select:none;-webkit-user-select:none}
 #bg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
-#stage{position:fixed;inset:0;touch-action:none;box-shadow:inset 0 0 0 1.5px rgba(150,52,96,.45)}
+#stage{position:fixed;inset:0;touch-action:none;box-shadow:inset 0 0 0 1.5px rgba(49,93,136,.45)}
 #svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}
 #items{position:absolute;left:0;top:0}
 .item{position:absolute}
 .txt{font-family:"Segoe Print","Segoe UI",cursive;font-weight:700;white-space:pre;min-width:20px;outline:none;line-height:1.15}
-.note{width:190px;min-height:110px;padding:12px 14px 14px;border-radius:4px 4px 14px 4px;font-size:14px;line-height:1.4;color:#3B2B36;box-shadow:0 6px 16px rgba(57,40,53,.16),0 1px 2px rgba(57,40,53,.1);outline:none;white-space:pre-wrap;word-wrap:break-word}
-[contenteditable="true"]{cursor:text;box-shadow:0 0 0 2px var(--plum),0 6px 16px rgba(57,40,53,.14)!important;user-select:text;-webkit-user-select:text}
+.note{width:190px;min-height:110px;padding:12px 14px 14px;border-radius:4px 4px 14px 4px;font-size:14px;line-height:1.4;color:#28313A;box-shadow:0 6px 16px rgba(37,46,56,.16),0 1px 2px rgba(37,46,56,.1);outline:none;white-space:pre-wrap;word-wrap:break-word}
+[contenteditable="true"]{cursor:text;box-shadow:0 0 0 2px var(--plum),0 6px 16px rgba(37,46,56,.14)!important;user-select:text;-webkit-user-select:text}
 .dragging{opacity:.85}
 .tb{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:1px;padding:3px;border-radius:12px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.4);border:1px solid var(--glass-line);box-shadow:var(--shadow);z-index:5;white-space:nowrap}
 .tb button{width:28px;height:28px;border-radius:8px;border:0;background:transparent;color:var(--ink);display:grid;place-items:center;cursor:pointer;padding:0;font-family:inherit}
 .tb button svg{width:16px;height:16px}
-.tb button:hover{background:rgba(150,52,96,.08)}
+.tb button:hover{background:rgba(49,93,136,.08)}
 .tb button.on{background:var(--plum);color:var(--white)}
 .tb button.tg.on{background:var(--plum-soft);color:var(--plum)}
 .tb button:focus-visible{outline:2px solid var(--plum);outline-offset:1px}
@@ -24620,7 +24714,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#FCF8F5;font-family:"S
 .tb button.wide{width:auto;padding:0 10px;gap:6px;display:flex;align-items:center;font-size:12.5px;font-weight:600;color:var(--plum)}
 .tb button.wide svg{width:16px;height:16px}
 .tip{position:fixed;bottom:50px;background:var(--black);color:var(--white);font-size:12px;padding:4px 9px;border-radius:6px;pointer-events:none;opacity:0;transition:opacity .12s;z-index:6;white-space:nowrap;transform:translateX(-50%)}
-.info{position:fixed;top:8px;right:10px;display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 8px;border-radius:8px;background:var(--glass);border:1px solid var(--line);color:#8A7A86;z-index:5;opacity:.85}
+.info{position:fixed;top:8px;right:10px;display:flex;align-items:center;gap:6px;font-size:11px;padding:3px 8px;border-radius:8px;background:var(--glass);border:1px solid var(--line);color:#6F8192;z-index:5;opacity:.85}
 .info .dot{width:7px;height:7px;border-radius:50%;background:#25A064}
 .toast{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);background:var(--black);color:var(--white);font-size:13px;padding:7px 14px;border-radius:9px;z-index:8;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap}
 .toast.show{opacity:1}
@@ -24890,8 +24984,8 @@ function compor(){
     else if(e.t==='txt'){ctx.fillStyle=e.c;ctx.font='700 '+e.fs+'px '+HAND;ctx.textBaseline='top';String(e.text).split('\n').forEach((l,i)=>ctx.fillText(l,e.x,e.y+i*e.fs*1.15));}
     else if(e.t==='note'){
       const n=itemsEl.querySelector('[data-id="'+e.id+'"]');const w=n?n.offsetWidth:190,h=n?n.offsetHeight:110;
-      ctx.shadowColor='rgba(57,40,53,.18)';ctx.shadowBlur=14;ctx.shadowOffsetY=5;ctx.fillStyle=e.bg;rr(ctx,e.x,e.y,w,h,[4,4,14,4]);ctx.fill();
-      ctx.shadowColor='transparent';ctx.fillStyle='#3B2B36';ctx.font='14px "Segoe UI",sans-serif';ctx.textBaseline='top';
+      ctx.shadowColor='rgba(37,46,56,.18)';ctx.shadowBlur=14;ctx.shadowOffsetY=5;ctx.fillStyle=e.bg;rr(ctx,e.x,e.y,w,h,[4,4,14,4]);ctx.fill();
+      ctx.shadowColor='transparent';ctx.fillStyle='#28313A';ctx.font='14px "Segoe UI",sans-serif';ctx.textBaseline='top';
       wrapLines(ctx,e.text,w-28).forEach((l,i)=>ctx.fillText(l,e.x+14,e.y+12+i*19.6));
     }
     ctx.restore();
@@ -25027,7 +25121,7 @@ function Update-QuadroBotao {
     $b=$script:btnQuadro; if(!$b){ return }
     # Botao cheio ameixa com icone e texto "Quadro"; aberto, fica branco com "Fechar quadro".
     # So a canetinha: parada fica discreta; com o quadro aberto, fica ameixa (clique fecha).
-    $ameixa=[Drawing.Color]::FromArgb(150,52,96)
+    $ameixa=[Drawing.Color]::FromArgb(49,93,136)
     $b.Text=''
     $b.BackColor=[Drawing.Color]::Transparent
     $b.RestBorder=$false; $b.RestAlpha=0
@@ -25342,39 +25436,39 @@ function managementTips(groups,ranked,overall){
 // Funcao PURA: recebe os numeros ja calculados e devolve {css, html}. Sem rede, sem bibliotecas:
 // graficos em SVG/CSS para funcionar offline. Classes com prefixo rv- (nao colidem com a tela).
 //  dados = {setores:[{nome,prof,ag,part,media}], ranking:[{pos,nome,setor,count}], media}
-const RV_COR={'Manicure':'#b0446f','Cabeleireiro':'#6b4aa0','Design de unhas em gel':'#00968a','Design de sobrancelhas':'#c08526','Estética':'#3f78c0'};
+const RV_COR={'Manicure':'#3d6e9e','Cabeleireiro':'#6b4aa0','Design de unhas em gel':'#00968a','Design de sobrancelhas':'#c08526','Estética':'#3f78c0'};
 const RV_CURTO={'Design de unhas em gel':'Unhas em gel','Design de sobrancelhas':'Sobrancelhas','Administrativo e recepção':'Recepção','Setor não identificado':'Sem setor'};
-const RV_GRUPOS=[['alto','Acima da média','#2d6e55'],['faixa','Na faixa','#b9a3b1'],['baixo','Agenda fraca','#cf8f2f'],['zero','Sem agendamento','#a8324a']];
-function rvCor(setor){return RV_COR[setor]||'#8c7d86';}
+const RV_GRUPOS=[['alto','Acima da média','#2d6e55'],['faixa','Na faixa','#9dabb8'],['baixo','Agenda fraca','#cf8f2f'],['zero','Sem agendamento','#a8324a']];
+function rvCor(setor){return RV_COR[setor]||'#728394';}
 function rvCurto(setor){return RV_CURTO[setor]||setor;}
 function rvClasse(count,media){if(count===0)return 'zero';if(media>0&&count<media*.6)return 'baixo';if(media>0&&count>=media*1.2)return 'alto';return 'faixa';}
-const RV_CSS='.rv{font-family:"Segoe UI",Arial,sans-serif;color:#2e2230;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rv *{box-sizing:border-box}'+
-  '.rv-box{background:#ffffffeb;border:1px solid #ecdbe3;border-radius:18px;padding:16px 18px;margin:0 0 14px;break-inside:avoid-page}'+
-  '.rv-h{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;font:600 17px Georgia,"Times New Roman",serif;color:#5b1d36}.rv-h span{font:700 11px "Segoe UI",Arial;color:#b08a4e;letter-spacing:.1em}.rv-h small,.rv-h3 small{font:400 11px "Segoe UI",Arial;color:#9a8592}'+
-  '.rv-setores{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center}.rv-donut{width:160px;display:block}.rv-dn{font:600 28px Georgia,serif;text-anchor:middle;fill:#5b1d36}.rv-dl{font:10px "Segoe UI",Arial;text-anchor:middle;fill:#8a7380}'+
-  '.rv-shead{font-size:10.5px;color:#8f7a87;margin:0 0 4px;text-align:right}.rv-refk{display:inline-block;width:2px;height:10px;background:#2e2230;vertical-align:middle;margin:0 4px}'+
-  '.rv-srow{display:grid;grid-template-columns:minmax(150px,200px) 1fr 38px 86px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #f3e9ee}'+
-  '.rv-sn b{font-size:12.5px}.rv-sn small{display:block;color:#957f8c;font-size:10.5px;margin-left:15px}.rv-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:baseline}'+
-  '.rv-strack{position:relative;height:12px;background:#f4edf1;border-radius:4px}.rv-sfill{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}.rv-sref{position:absolute;top:-4px;bottom:-4px;width:2px;background:#2e2230}'+
+const RV_CSS='.rv{font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;-webkit-print-color-adjust:exact;print-color-adjust:exact}.rv *{box-sizing:border-box}'+
+  '.rv-box{background:#ffffffeb;border:1px solid #d5e1ec;border-radius:18px;padding:16px 18px;margin:0 0 14px;break-inside:avoid-page}'+
+  '.rv-h{display:flex;align-items:baseline;gap:10px;margin:0 0 12px;font:600 17px Georgia,"Times New Roman",serif;color:#172b46}.rv-h span{font:700 11px "Segoe UI Variable Text","Segoe UI",Arial;color:#b08a4e;letter-spacing:.1em}.rv-h small,.rv-h3 small{font:400 11px "Segoe UI Variable Text","Segoe UI",Arial;color:#7d8d9d}'+
+  '.rv-setores{display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center}.rv-donut{width:160px;display:block}.rv-dn{font:600 28px Georgia,serif;text-anchor:middle;fill:#172b46}.rv-dl{font:10px "Segoe UI Variable Text","Segoe UI",Arial;text-anchor:middle;fill:#6a7b8d}'+
+  '.rv-shead{font-size:10.5px;color:#708293;margin:0 0 4px;text-align:right}.rv-refk{display:inline-block;width:2px;height:10px;background:#1f272f;vertical-align:middle;margin:0 4px}'+
+  '.rv-srow{display:grid;grid-template-columns:minmax(150px,200px) 1fr 38px 86px;gap:10px;align-items:center;padding:6px 0;border-top:1px solid #e5ecf4}'+
+  '.rv-sn b{font-size:12.5px}.rv-sn small{display:block;color:#768798;font-size:10.5px;margin-left:15px}.rv-dot{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;vertical-align:baseline}'+
+  '.rv-strack{position:relative;height:12px;background:#eaf0f5;border-radius:4px}.rv-sfill{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0}.rv-sref{position:absolute;top:-4px;bottom:-4px;width:2px;background:#1f272f}'+
   '.rv-sval{font:600 14px Georgia,serif;text-align:right}.rv-pill{font-size:10.5px;font-weight:600;padding:3px 8px;border-radius:99px;text-align:center;white-space:nowrap}.rv-ok{background:#e7f3ec;color:#2d6e55}.rv-warn{background:#fbeedd;color:#9a5d12}'+
-  '.rv-g2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:12px}.rv-gc{border:1px solid #f0e2e9;background:#fffaf7;border-radius:14px;padding:12px 14px}'+
-  '.rv-h3{margin:0 0 10px;font-size:12.5px;font-weight:700;color:#5b1d36;letter-spacing:.02em}'+
+  '.rv-g2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:12px}.rv-gc{border:1px solid #dee7f0;background:#fffaf7;border-radius:14px;padding:12px 14px}'+
+  '.rv-h3{margin:0 0 10px;font-size:12.5px;font-weight:700;color:#172b46;letter-spacing:.02em}'+
   '.rv-eq{display:flex;gap:2px;height:30px;border-radius:8px;overflow:hidden}.rv-eq span{display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;min-width:18px}'+
-  '.rv-leg{list-style:none;padding:0;margin:9px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px;color:#6c5866}.rv-leg b{color:#2e2230}.rv-leg.rv-inline{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}'+
-  '.rv-one{margin:9px 0 0;font-size:11px;color:#8a6a7c;line-height:1.4}'+
-  '.rv-podium{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:6px;text-align:center}.rv-pod b{display:block;font:600 22px Georgia,serif;color:#5b1d36}.rv-pod small{display:block;font-size:10px;line-height:1.2;height:24px;overflow:hidden}.rv-pod em{font-size:9.5px;color:#9a8592;font-style:normal}'+
+  '.rv-leg{list-style:none;padding:0;margin:9px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px;color:#525f6d}.rv-leg b{color:#1f272f}.rv-leg.rv-inline{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px}'+
+  '.rv-one{margin:9px 0 0;font-size:11px;color:#637588;line-height:1.4}'+
+  '.rv-podium{display:grid;grid-template-columns:repeat(3,1fr);align-items:end;gap:6px;text-align:center}.rv-pod b{display:block;font:600 22px Georgia,serif;color:#172b46}.rv-pod small{display:block;font-size:10px;line-height:1.2;height:24px;overflow:hidden}.rv-pod em{font-size:9.5px;color:#7d8d9d;font-style:normal}'+
   '.rv-medal{display:inline-block;font-size:10px;font-weight:700;color:#fff;background:#b08a4e;border-radius:99px;padding:1px 7px}.rv-p1 .rv-medal{background:linear-gradient(135deg,#d9b46a,#a8792f)}'+
-  '.rv-step{margin-top:5px;border-radius:6px 6px 0 0;background:linear-gradient(#f1dbe5,#e8c9d7)}.rv-p1 .rv-step{height:44px;background:linear-gradient(#e9cf9a,#d6ae64)}.rv-p2 .rv-step{height:30px}.rv-p3 .rv-step{height:20px}'+
-  '.rv-pr{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:7px 0;border-top:1px solid #f3e7ed}.rv-pr:first-of-type{border-top:0}'+
-  '.rv-prh{font-weight:700;font-size:11.5px;display:flex;align-items:center;gap:6px}.rv-prh .rv-dot{margin:0}.rv-prh em{font-style:normal;font-size:10px;background:#f4e8ee;border-radius:99px;padding:0 6px;color:#7a5468}'+
+  '.rv-step{margin-top:5px;border-radius:6px 6px 0 0;background:linear-gradient(#d7e2ed,#c3d3e4)}.rv-p1 .rv-step{height:44px;background:linear-gradient(#e9cf9a,#d6ae64)}.rv-p2 .rv-step{height:30px}.rv-p3 .rv-step{height:20px}'+
+  '.rv-pr{display:grid;grid-template-columns:120px 1fr;gap:10px;padding:7px 0;border-top:1px solid #e4ebf3}.rv-pr:first-of-type{border-top:0}'+
+  '.rv-prh{font-weight:700;font-size:11.5px;display:flex;align-items:center;gap:6px}.rv-prh .rv-dot{margin:0}.rv-prh em{font-style:normal;font-size:10px;background:#e5ecf3;border-radius:99px;padding:0 6px;color:#4c6177}'+
   '.rv-chips{display:flex;flex-wrap:wrap;gap:5px}.rv-chip{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;background:#fff;border:1px solid #efd9c0;border-radius:99px;padding:2px 9px 2px 3px}.rv-chip b{background:#cf8f2f;color:#fff;border-radius:99px;min-width:18px;text-align:center;font-size:10px;padding:1px 4px}.rv-chip.rv-z{border-color:#ecc3cc}.rv-chip.rv-z b{background:#a8324a}'+
   '.rv-vazio{font-size:11.5px;color:#2d6e55}'+
   '.rv-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px}'+
-  '.rv-pc{position:relative;background:#fff;border:1px solid #efe2e8;border-radius:11px;padding:7px 8px 8px;break-inside:avoid}'+
-  '.rv-pt{display:flex;justify-content:space-between;align-items:flex-start}.rv-pos{font-size:9.5px;color:#a8949f;font-weight:600}.rv-num{font:600 23px/1 Georgia,serif;color:#5b1d36}'+
+  '.rv-pc{position:relative;background:#fff;border:1px solid #dde7f0;border-radius:11px;padding:7px 8px 8px;break-inside:avoid}'+
+  '.rv-pt{display:flex;justify-content:space-between;align-items:flex-start}.rv-pos{font-size:9.5px;color:#8d9ba9;font-weight:600}.rv-num{font:600 23px/1 Georgia,serif;color:#172b46}'+
   '.rv-pn{font-size:10.5px;font-weight:600;line-height:1.2;margin-top:3px;height:25px;overflow:hidden}'+
-  '.rv-ps{font-size:9.5px;color:#8e7a87;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-ps .rv-dot{width:7px;height:7px;border-radius:2px;margin-right:4px}'+
-  '.rv-pb{height:4px;background:#f3ecf0;border-radius:3px;margin-top:5px}.rv-pb span{display:block;height:100%;border-radius:3px}'+
+  '.rv-ps{font-size:9.5px;color:#708293;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rv-ps .rv-dot{width:7px;height:7px;border-radius:2px;margin-right:4px}'+
+  '.rv-pb{height:4px;background:#e8eff5;border-radius:3px;margin-top:5px}.rv-pb span{display:block;height:100%;border-radius:3px}'+
   '.rv-pc.rv-alto{border-top:3px solid #2d6e55}.rv-pc.rv-baixo{border-top:3px solid #cf8f2f;background:#fffaf3}.rv-pc.rv-zero{border-top:3px solid #a8324a;background:#fff6f7}.rv-pc.rv-zero .rv-num{color:#a8324a}'+
   '@media (max-width:640px){.rv-setores,.rv-g2{grid-template-columns:1fr}.rv-donut{margin:auto}.rv-srow{grid-template-columns:1fr 1fr 34px}.rv-srow .rv-pill{display:none}.rv-pr{grid-template-columns:1fr}}';
 function visualRelatorio(dados){
@@ -25391,7 +25485,7 @@ function visualRelatorio(dados){
     const smax=Math.max(media,...setores.map(s=>s.media))*1.15||1;
     let linhas='';
     setores.forEach(s=>{const ok=!(s.leitura==='Abaixo da média');linhas+='<div class="rv-srow" title="'+esc(s.nome)+': média '+s.media.toFixed(1)+' por profissional"><div class="rv-sn"><i class="rv-dot" style="background:'+rvCor(s.nome)+'"></i><b>'+esc(s.nome)+'</b><small>'+s.prof+' prof. · '+s.ag+' ag. · '+s.part+'%</small></div><div class="rv-strack"><span class="rv-sfill" style="width:'+(s.media/smax*100).toFixed(1)+'%;background:'+rvCor(s.nome)+'"></span><span class="rv-sref" style="left:'+(media/smax*100).toFixed(1)+'%"></span></div><div class="rv-sval">'+s.media.toFixed(1)+'</div><div class="rv-pill '+(ok?'rv-ok">✓ na faixa':'rv-warn">▼ abaixo')+'</div></div>';});
-    html+='<div class="rv-box"><div class="rv-h"><span>01</span>Setores</div><div class="rv-setores"><svg viewBox="0 0 160 160" class="rv-donut" role="img" aria-label="Participação de cada setor nos agendamentos"><circle r="'+R+'" cx="80" cy="80" fill="none" stroke="#f4edf1" stroke-width="22"/>'+arcos+'<text x="80" y="78" class="rv-dn">'+total+'</text><text x="80" y="97" class="rv-dl">agendamentos</text></svg><div><div class="rv-shead">Média por profissional <i class="rv-refk"></i>média geral '+media.toFixed(1)+'</div>'+linhas+'</div></div></div>';
+    html+='<div class="rv-box"><div class="rv-h"><span>01</span>Setores</div><div class="rv-setores"><svg viewBox="0 0 160 160" class="rv-donut" role="img" aria-label="Participação de cada setor nos agendamentos"><circle r="'+R+'" cx="80" cy="80" fill="none" stroke="#eaf0f5" stroke-width="22"/>'+arcos+'<text x="80" y="78" class="rv-dn">'+total+'</text><text x="80" y="97" class="rv-dl">agendamentos</text></svg><div><div class="rv-shead">Média por profissional <i class="rv-refk"></i>média geral '+media.toFixed(1)+'</div>'+linhas+'</div></div></div>';
   }
   // 02 Painel de gestao: as "dicas" em forma de grafico
   const cont={alto:0,faixa:0,baixo:0,zero:0};ranking.forEach(r=>cont[rvClasse(r.count,media)]++);
@@ -25416,7 +25510,7 @@ if(root)root.__painelSectorOfProfessional=sectorOfProfessional;
 const metrics=[['scheduled','Agendamentos'],['canceled','Cancelados'],['finished','Finalizados'],['attending','Em atendimento']];
 function mobileReport(report,period='Nenhum resumo importado'){
   const esc=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-  return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Painel do Salão</title><style>:root{color-scheme:light dark;--ink:#492e41;--glass:#fffbffb8;--edge:#dec9d7;--bg:#eee3ef}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(150deg,var(--bg),#cdb8cf);color:var(--ink);font:16px system-ui,sans-serif}main{width:min(100%,760px);margin:auto;padding:max(24px,env(safe-area-inset-top)) 16px 40px}section,nav{background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--edge);border-radius:20px;padding:18px;margin:14px 0}h1{margin:0;font-size:32px}h2{font-size:17px;margin:0 0 12px}small{font-weight:650;letter-spacing:.08em}p{line-height:1.45}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile,a{display:block;border:1px solid var(--edge);border-radius:12px;padding:12px;color:inherit}.tile strong{display:block;font-size:24px}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{text-decoration:none;text-align:center;font-weight:650}li{padding:7px 0;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){:root{--ink:#f4e8f4;--glass:#302735dc;--edge:#6f556a;--bg:#221925}body{background:linear-gradient(150deg,var(--bg),#473047)}}@media(min-width:620px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}</style><main><small>PAINEL DO SALÃO</small><h1>Agenda e atendimento</h1><nav aria-label="Abrir serviços"><a href="https://app.zelo.tec.br/">Zelo</a><a href="https://huggy.app/">Huggy</a></nav><section><h2>Resumo da agenda</h2><p>'+esc(period)+'</p><div class="tiles">'+metrics.map(([key,label])=>'<div class="tile"><strong>'+esc(report?.totals?.[key]??'—')+'</strong>'+label+'</div>').join('')+'</div><p>'+ (report?'Retrato exportado pelo Painel. Consulte o Zelo para ver mudanças posteriores.':'No computador, abra o relatório da agenda e escolha Exportar para iPhone para gerar um resumo com os números.')+'</p></section><section><h2>Agendamentos por autor</h2>'+(report?.authors?.length?'<ul>'+report.authors.map(([name,count])=>'<li>'+esc(name)+' · '+esc(count)+'</li>').join('')+'</ul>':'<p>Nenhuma contagem por autor disponível neste arquivo.</p>')+'</section></main></html>';
+  return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Painel do Salão</title><style>:root{color-scheme:light dark;--ink:#273849;--glass:#fffbffb8;--edge:#bfd1e2;--bg:#dfe7f0}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(150deg,var(--bg),#b2c0cf);color:var(--ink);font:16px system-ui,sans-serif}main{width:min(100%,760px);margin:auto;padding:max(24px,env(safe-area-inset-top)) 16px 40px}section,nav{background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--edge);border-radius:20px;padding:18px;margin:14px 0}h1{margin:0;font-size:32px}h2{font-size:17px;margin:0 0 12px}small{font-weight:650;letter-spacing:.08em}p{line-height:1.45}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile,a{display:block;border:1px solid var(--edge);border-radius:12px;padding:12px;color:inherit}.tile strong{display:block;font-size:24px}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{text-decoration:none;text-align:center;font-weight:650}li{padding:7px 0;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){:root{--ink:#e5ecf4;--glass:#302735dc;--edge:#505f6e;--bg:#221925}body{background:linear-gradient(150deg,var(--bg),#2c3946)}}@media(min-width:620px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}</style><main><small>PAINEL DO SALÃO</small><h1>Agenda e atendimento</h1><nav aria-label="Abrir serviços"><a href="https://app.zelo.tec.br/">Zelo</a><a href="https://huggy.app/">Huggy</a></nav><section><h2>Resumo da agenda</h2><p>'+esc(period)+'</p><div class="tiles">'+metrics.map(([key,label])=>'<div class="tile"><strong>'+esc(report?.totals?.[key]??'—')+'</strong>'+label+'</div>').join('')+'</div><p>'+ (report?'Retrato exportado pelo Painel. Consulte o Zelo para ver mudanças posteriores.':'No computador, abra o relatório da agenda e escolha Exportar para iPhone para gerar um resumo com os números.')+'</p></section><section><h2>Agendamentos por autor</h2>'+(report?.authors?.length?'<ul>'+report.authors.map(([name,count])=>'<li>'+esc(name)+' · '+esc(count)+'</li>').join('')+'</ul>':'<p>Nenhuma contagem por autor disponível neste arquivo.</p>')+'</section></main></html>';
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={summarize,authorOf,mobileReport,nextWeekDays,workloadAnalysis,sectorOfProfessional,professionalLabel,managementTips,belongsToDay,visualRelatorio};
 if(!root||root.top!==root||root.__painelRelatorios)return;
@@ -25649,13 +25743,13 @@ function authorInBubble(){
   }
   return name;
 }
-const tileStyle='.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.metrics div{background:light-dark(#fff9fd,#3a2b3d);padding:7px 3px;text-align:center;border-radius:8px}.metrics strong{display:block;font-size:19px}.metrics span{font-size:11px}';
+const tileStyle='.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:8px}.metrics div{background:light-dark(#f9fbfc,#3a2b3d);padding:7px 3px;text-align:center;border-radius:8px}.metrics strong{display:block;font-size:19px}.metrics span{font-size:11px}';
 function mountSummary(){
   let host=null,grid,title,creator,last='';
   function build(){
     host=doc.createElement('div');host.id='painelResumoAgenda';
     const shadow=host.attachShadow({mode:'open'});
-    shadow.innerHTML='<style>:host{color-scheme:light dark;position:fixed;top:14px;right:18px;z-index:2147483200;width:min(425px,calc(100vw - 28px));color:light-dark(#4b3043,#f5e6f2);font:13px Segoe UI}section{padding:10px;background:light-dark(#fff8fbe8,#28202ee8);backdrop-filter:blur(18px);border:1px solid light-dark(#ead5e2,#6c5368);border-radius:14px;box-shadow:0 6px 24px #4b304329}header{display:flex;align-items:center;gap:7px;cursor:grab;touch-action:none}header strong{flex:1}button{padding:5px 8px;border:1px solid light-dark(#e6cbdc,#705872);border-radius:7px;background:light-dark(#fff,#3c2d41);color:inherit;cursor:pointer}p{margin:6px 0 0}'+tileStyle+'</style><section><header><strong></strong><button type="button" data-report>Relatório</button><button type="button" data-collapse aria-expanded="true">Recolher</button></header><div data-body><div class="metrics"></div><p></p></div></section>';
+    shadow.innerHTML='<style>:host{color-scheme:light dark;position:fixed;top:14px;right:18px;z-index:2147483200;width:min(425px,calc(100vw - 28px));color:light-dark(#293a4c,#e4ebf3);font:13px Segoe UI Variable Text,Segoe UI}section{padding:10px;background:light-dark(#f8fafce8,#28202ee8);backdrop-filter:blur(18px);border:1px solid light-dark(#cfdcea,#4e5c6b);border-radius:14px;box-shadow:0 6px 24px #293a4c29}header{display:flex;align-items:center;gap:7px;cursor:grab;touch-action:none}header strong{flex:1}button{padding:5px 8px;border:1px solid light-dark(#c4d4e5,#526271);border-radius:7px;background:light-dark(#fff,#3c2d41);color:inherit;cursor:pointer}p{margin:6px 0 0}'+tileStyle+'</style><section><header><strong></strong><button type="button" data-report>Relatório</button><button type="button" data-collapse aria-expanded="true">Recolher</button></header><div data-body><div class="metrics"></div><p></p></div></section>';
     const header=shadow.querySelector('header'),collapse=shadow.querySelector('[data-collapse]'),body=shadow.querySelector('[data-body]');
     title=header.querySelector('strong');grid=shadow.querySelector('.metrics');creator=shadow.querySelector('p');
     shadow.querySelector('[data-report]').onclick=open;
@@ -25696,7 +25790,7 @@ function open(){
   if(doc.getElementById('painelRelatoriosZelo'))return;
   const host=doc.createElement('div');host.id='painelRelatoriosZelo';
   const shadow=host.attachShadow({mode:'open'}),style=doc.createElement('style');
-  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#1c293744;display:grid;place-items:center;font:14px Segoe UI;color:#263548}section{box-sizing:border-box;width:min(1120px,95vw);max-height:90vh;overflow:auto;background:#f7f9fc;padding:22px;border:1px solid #d7e0ea;border-radius:12px;box-shadow:0 18px 55px #101c2d35}header{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #dce4ed;padding-bottom:12px}h2{margin:0;color:#1f3550}h3{margin:20px 0 8px;color:#294766;font-size:15px}button,input{padding:8px 11px;margin:4px;border:1px solid #cbd7e4;border-radius:7px;background:white;color:#294766;cursor:pointer;font:inherit}input{cursor:text}button:hover{background:#edf3f9}button[aria-pressed=true]{background:#294766;border-color:#294766;color:white}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dce4ed}th,td{padding:8px;border-bottom:1px solid #e5ebf1;text-align:left}th{background:#eaf0f6;color:#294766;position:sticky;top:0}.tables{overflow:auto}.status{color:#294766;background:#edf3f9;border-radius:7px;padding:8px}.management-note{border-left:3px solid #64839f;background:#edf3f8;padding:10px 12px;color:#43586e;border-radius:0 7px 7px 0}.live-alert{padding:11px 13px;margin:12px 0;border:1px solid #efd6ae;border-radius:9px;background:#fff5e6;color:#80571c;font-weight:650;animation:softPulse 1.7s ease-in-out infinite}@keyframes softPulse{0%,100%{box-shadow:0 0 0 0 #ca984522}50%{box-shadow:0 0 0 4px #ca98450a}}.signal-low{color:#91621c;font-weight:650}.signal-high{color:#2d6e55;font-weight:650}p{line-height:1.45}';
+  style.textContent=':host{position:fixed;inset:0;z-index:2147483646;background:#1c293744;display:grid;place-items:center;font:14px Segoe UI Variable Text,Segoe UI;color:#263548}section{box-sizing:border-box;width:min(1120px,95vw);max-height:90vh;overflow:auto;background:#f7f9fc;padding:22px;border:1px solid #d7e0ea;border-radius:12px;box-shadow:0 18px 55px #101c2d35}header{display:flex;justify-content:space-between;gap:8px;align-items:center;border-bottom:1px solid #dce4ed;padding-bottom:12px}h2{margin:0;color:#1f3550}h3{margin:20px 0 8px;color:#294766;font-size:15px}button,input{padding:8px 11px;margin:4px;border:1px solid #cbd7e4;border-radius:7px;background:white;color:#294766;cursor:pointer;font:inherit}input{cursor:text}button:hover{background:#edf3f9}button[aria-pressed=true]{background:#294766;border-color:#294766;color:white}table{border-collapse:collapse;width:100%;background:white;border:1px solid #dce4ed}th,td{padding:8px;border-bottom:1px solid #e5ebf1;text-align:left}th{background:#eaf0f6;color:#294766;position:sticky;top:0}.tables{overflow:auto}.status{color:#294766;background:#edf3f9;border-radius:7px;padding:8px}.management-note{border-left:3px solid #64839f;background:#edf3f8;padding:10px 12px;color:#43586e;border-radius:0 7px 7px 0}.live-alert{padding:11px 13px;margin:12px 0;border:1px solid #efd6ae;border-radius:9px;background:#fff5e6;color:#80571c;font-weight:650;animation:softPulse 1.7s ease-in-out infinite}@keyframes softPulse{0%,100%{box-shadow:0 0 0 0 #ca984522}50%{box-shadow:0 0 0 4px #ca98450a}}.signal-low{color:#91621c;font-weight:650}.signal-high{color:#2d6e55;font-weight:650}p{line-height:1.45}';
   shadow.appendChild(style);
   const panel=doc.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Gestão e distribuição da agenda');
   const header=doc.createElement('header'),title=doc.createElement('h2');title.textContent='Análise da agenda';header.appendChild(title);
@@ -25766,27 +25860,27 @@ function open(){
   style.textContent+=tileStyle;
   status.className='status';status.setAttribute('role','status');tables.className='tables';panel.append(linhaPeriodo,buttons,weekWrap,linhaFiltros,ativosBar,summary,status,tables);
   const note=doc.createElement('p');note.textContent='Comparação baseada na quantidade de procedimentos agendados no Zelo. A participação do setor e o alerta de baixa agenda não medem duração, expediente ou capacidade; confira esses fatores antes de redistribuir. Cancelamentos reais e situação de comandas dependem da Base do dia sincronizada.';panel.appendChild(note);
-  style.textContent+='.rank-chart{max-height:360px;overflow:auto;padding:6px 10px;background:#fff;border:1px solid #dce4ed;border-radius:9px}.rank-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,2fr) 42px;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid #edf1f5}.rank-row:last-child{border-bottom:0}.rank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank-track{height:10px;background:#edf1f6;border-radius:99px;overflow:hidden}.rank-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#a97496,#73465f)}.rank-row.low .rank-fill{background:#d6a65c}.rank-count{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.rank-guidance{padding:10px 12px;border-radius:8px;background:#f0f5f9;color:#40556a;line-height:1.5}.rank-title{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rank-title small{font-weight:400;color:#718093}select{cursor:pointer}';
-  style.textContent+='.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.filtros-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:5px 0}.campo-lbl{font-size:13px;color:#51657c;font-weight:600}.weekdays{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}.wd{display:inline-flex;align-items:center;gap:4px;font-size:13px;background:#eef2f7;border:1px solid #d6e0ea;border-radius:999px;padding:3px 10px;cursor:pointer}.wd input{cursor:pointer;margin:0}.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#33465c;cursor:pointer}.ms{position:relative;display:inline-block}.ms-btn{min-width:160px;text-align:left}.ms-pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;width:260px;max-height:300px;overflow:auto;background:#fff;border:1px solid #cbd7e4;border-radius:10px;box-shadow:0 12px 30px #1b2a3b2e;padding:8px}.ms-head{display:flex;gap:6px;margin-bottom:6px}.ms-head button{flex:1;margin:0;padding:5px}.ms-item{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:6px;font-size:13.5px;cursor:pointer}.ms-item:hover{background:#eef3f9}.ms-item input{cursor:pointer;margin:0}.ms-vazio{font-size:12.5px;color:#7a8aa0;padding:6px 4px}.exp{background:#72243e;border-color:#72243e;color:#fff;font-weight:600}.exp:hover{background:#5d1c32}.exp:disabled{opacity:.45;cursor:default}';
-  style.textContent+='.rank-chart{padding:10px 12px}.rank-row{grid-template-columns:minmax(160px,1.3fr) minmax(150px,2.4fr) 48px;padding:7px 2px}.rank-track{height:14px;background:#f0eef2}.rank-fill{background:linear-gradient(90deg,#d4537e,#8f3f62)}.rank-row.low .rank-fill{background:linear-gradient(90deg,#e6b45a,#cf8f2f)}.rank-sector{font-size:11px;color:#8a7790;font-weight:600;margin:14px 0 2px}.info-setor{border-left:3px solid #c79bb3;background:#fbf2f7;padding:10px 12px;color:#6e3b56;border-radius:0 7px 7px 0;line-height:1.5;margin:10px 0}';
-  style.textContent+='.dicas{display:grid;gap:10px;margin:8px 0}.dica-grupo{border:1px solid #e6d7e0;border-radius:10px;padding:10px 12px;background:#fff}.dica-setor{font-size:12px;font-weight:700;color:#8a4668;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em}.dica{margin:5px 0;line-height:1.5;padding-left:12px;border-left:3px solid #cf8f2f}.dica-alta{border-left-color:#2d6e55}';
-  style.textContent+=':host{color:#33242d;background:#2a141f40}section{background:#fbf8fa;border-color:#eadde5;border-radius:16px;box-shadow:0 22px 60px #2a141f38}header{border-bottom-color:#eadde5;gap:10px}h2{color:#5d1c32;font-size:20px;flex:1}h3{color:#5d1c32}'+
-    'button,input{border-color:#e0cdd8;border-radius:10px;color:#5d1c32}button:hover{background:#f6ecf1}button[aria-pressed=true]{background:#7b2c55;border-color:#7b2c55;color:#fff}'+
-    'button:focus-visible,input:focus-visible{outline:2px solid #b0698d;outline-offset:1px}input[type=search]{min-width:230px}'+
-    '.acoes-topo{display:flex;gap:6px;align-items:center}.exp{background:#7b2c55;border-color:#7b2c55}.exp:hover{background:#65223f}.exp-claro{background:#fff;color:#7b2c55;border-color:#d9bccb}.exp-claro:hover{background:#f6ecf1}'+
-    '.status{background:#f4eaf0;color:#5d1c32;border-radius:10px}.wd{background:#f6eef2;border-color:#e6d3de}.wd:has(input:checked){background:#f1e1ea;border-color:#c99bb4;color:#5d1c32}'+
-    '.ms-btn.ms-ativo,input[type=search].busca-ativa{border-color:#7b2c55;background:#f8eef3;font-weight:600}'+
-    '.ms-busca{width:100%;box-sizing:border-box;margin:0 0 6px;min-width:0}.ms-item:hover{background:#f6ecf1}'+
-    '.ativos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}.ativos .rot{font-size:12px;font-weight:700;color:#8a4668;text-transform:uppercase;letter-spacing:.04em}.ativos .chip{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;background:#f1e1ea;color:#5d1c32;border:1px solid #dcb9cb;border-radius:999px;padding:3px 10px}.ativos .limpa{font-size:12.5px;padding:4px 10px;margin:0}'+
-    'th{background:#f3e8ee;color:#5d1c32}table{border-color:#eadde5;border-radius:10px}td,th{border-bottom-color:#f0e6ec}'+
+  style.textContent+='.rank-chart{max-height:360px;overflow:auto;padding:6px 10px;background:#fff;border:1px solid #dce4ed;border-radius:9px}.rank-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,2fr) 42px;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid #edf1f5}.rank-row:last-child{border-bottom:0}.rank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank-track{height:10px;background:#edf1f6;border-radius:99px;overflow:hidden}.rank-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#6488ab,#3c5670)}.rank-row.low .rank-fill{background:#d6a65c}.rank-count{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.rank-guidance{padding:10px 12px;border-radius:8px;background:#f0f5f9;color:#40556a;line-height:1.5}.rank-title{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rank-title small{font-weight:400;color:#718093}select{cursor:pointer}';
+  style.textContent+='.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.filtros-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:5px 0}.campo-lbl{font-size:13px;color:#51657c;font-weight:600}.weekdays{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}.wd{display:inline-flex;align-items:center;gap:4px;font-size:13px;background:#eef2f7;border:1px solid #d6e0ea;border-radius:999px;padding:3px 10px;cursor:pointer}.wd input{cursor:pointer;margin:0}.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#33465c;cursor:pointer}.ms{position:relative;display:inline-block}.ms-btn{min-width:160px;text-align:left}.ms-pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;width:260px;max-height:300px;overflow:auto;background:#fff;border:1px solid #cbd7e4;border-radius:10px;box-shadow:0 12px 30px #1b2a3b2e;padding:8px}.ms-head{display:flex;gap:6px;margin-bottom:6px}.ms-head button{flex:1;margin:0;padding:5px}.ms-item{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:6px;font-size:13.5px;cursor:pointer}.ms-item:hover{background:#eef3f9}.ms-item input{cursor:pointer;margin:0}.ms-vazio{font-size:12.5px;color:#7a8aa0;padding:6px 4px}.exp{background:#315d88;border-color:#315d88;color:#fff;font-weight:600}.exp:hover{background:#172b46}.exp:disabled{opacity:.45;cursor:default}';
+  style.textContent+='.rank-chart{padding:10px 12px}.rank-row{grid-template-columns:minmax(160px,1.3fr) minmax(150px,2.4fr) 48px;padding:7px 2px}.rank-track{height:14px;background:#f0eef2}.rank-fill{background:linear-gradient(90deg,#4a84be,#315d88)}.rank-row.low .rank-fill{background:linear-gradient(90deg,#e6b45a,#cf8f2f)}.rank-sector{font-size:11px;color:#8a7790;font-weight:600;margin:14px 0 2px}.info-setor{border-left:3px solid #91aac4;background:#f1f5f9;padding:10px 12px;color:#364e65;border-radius:0 7px 7px 0;line-height:1.5;margin:10px 0}';
+  style.textContent+='.dicas{display:grid;gap:10px;margin:8px 0}.dica-grupo{border:1px solid #d0ddea;border-radius:10px;padding:10px 12px;background:#fff}.dica-setor{font-size:12px;font-weight:700;color:#405f7e;margin-bottom:6px;text-transform:uppercase;letter-spacing:.03em}.dica{margin:5px 0;line-height:1.5;padding-left:12px;border-left:3px solid #cf8f2f}.dica-alta{border-left-color:#2d6e55}';
+  style.textContent+=':host{color:#212932;background:#121c2640}section{background:#f7f9fb;border-color:#d7e2ed;border-radius:16px;box-shadow:0 22px 60px #121c2638}header{border-bottom-color:#d7e2ed;gap:10px}h2{color:#172b46;font-size:20px;flex:1}h3{color:#172b46}'+
+    'button,input{border-color:#c4d4e4;border-radius:10px;color:#172b46}button:hover{background:#e9eff5}button[aria-pressed=true]{background:#274c72;border-color:#274c72;color:#fff}'+
+    'button:focus-visible,input:focus-visible{outline:2px solid #5c83a9;outline-offset:1px}input[type=search]{min-width:230px}'+
+    '.acoes-topo{display:flex;gap:6px;align-items:center}.exp{background:#274c72;border-color:#274c72}.exp:hover{background:#172b46}.exp-claro{background:#fff;color:#274c72;border-color:#b5c6d7}.exp-claro:hover{background:#e9eff5}'+
+    '.status{background:#e7eef4;color:#172b46;border-radius:10px}.wd{background:#ebf1f6;border-color:#ccdae8}.wd:has(input:checked){background:#dde6f0;border-color:#92abc4;color:#172b46}'+
+    '.ms-btn.ms-ativo,input[type=search].busca-ativa{border-color:#274c72;background:#ecf1f6;font-weight:600}'+
+    '.ms-busca{width:100%;box-sizing:border-box;margin:0 0 6px;min-width:0}.ms-item:hover{background:#e9eff5}'+
+    '.ativos{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0 2px}.ativos .rot{font-size:12px;font-weight:700;color:#405f7e;text-transform:uppercase;letter-spacing:.04em}.ativos .chip{display:inline-flex;gap:6px;align-items:center;font-size:12.5px;background:#dde6f0;color:#172b46;border:1px solid #b1c5d8;border-radius:999px;padding:3px 10px}.ativos .limpa{font-size:12.5px;padding:4px 10px;margin:0}'+
+    'th{background:#e5ecf3;color:#172b46}table{border-color:#d7e2ed;border-radius:10px}td,th{border-bottom-color:#e2eaf2}'+
     '.selo{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px}.selo-baixo{background:#fdf0dc;color:#8a5a12}.selo-ok{background:#e7f4ec;color:#22603f}'+
     '.aviso-ok{color:#22603f}';
   // Visual de gestao: estilos do relatorio + faixa com as marcas (logo do salao e AB Painel User).
-  style.textContent+=RV_CSS+'.rv-wrap{padding:14px;margin:4px 0 12px;border-radius:20px;background:#fbf7f5;background-image:radial-gradient(600px 260px at 100% 0,#f6dfe8 0,transparent 60%),radial-gradient(500px 300px at 0 100%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
-    '.rv-ctx{margin:2px 4px 6px;font-size:12px;color:#8a6a7c}'+
-    '.rv-marca{display:flex;align-items:center;gap:16px;margin:12px 0 4px;padding:12px 16px;border-radius:16px;background:linear-gradient(120deg,#fff,#fff6f9);border:1px solid #ecd9e2;position:relative}.rv-marca:after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#b0446f)}'+
-    '.rv-marca .rv-logo{height:34px}.rv-marca .rv-tit{flex:1;border-left:1px solid #e3cfd9;padding-left:16px}.rv-marca .rv-kick{display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#b08a4e;font-weight:700}.rv-marca .rv-tit b{font:600 19px Georgia,serif;color:#5b1d36}'+
-    '.rv-sig{display:flex;gap:8px;align-items:center;padding:7px 11px;border-radius:12px;background:#2f1b29;color:#f3e6ee}.rv-sig img{height:22px;filter:invert(1) sepia(.5) saturate(2) hue-rotate(-10deg) brightness(1.05)}.rv-sig b{display:block;font-size:11.5px;letter-spacing:.04em}.rv-sig span{font-size:10px;color:#d9bfcd}';
+  style.textContent+=RV_CSS+'.rv-wrap{padding:14px;margin:4px 0 12px;border-radius:20px;background:#fbf7f5;background-image:radial-gradient(600px 260px at 100% 0,#dde6f0 0,transparent 60%),radial-gradient(500px 300px at 0 100%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
+    '.rv-ctx{margin:2px 4px 6px;font-size:12px;color:#637588}'+
+    '.rv-marca{display:flex;align-items:center;gap:16px;margin:12px 0 4px;padding:12px 16px;border-radius:16px;background:linear-gradient(120deg,#fff,#f6f9fb);border:1px solid #d3dfeb;position:relative}.rv-marca:after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#3d6e9e)}'+
+    '.rv-marca .rv-logo{height:34px}.rv-marca .rv-tit{flex:1;border-left:1px solid #c7d6e6;padding-left:16px}.rv-marca .rv-kick{display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#b08a4e;font-weight:700}.rv-marca .rv-tit b{font:600 19px Georgia,serif;color:#172b46}'+
+    '.rv-sig{display:flex;gap:8px;align-items:center;padding:7px 11px;border-radius:12px;background:#18222d;color:#e3eaf2}.rv-sig img{height:22px;filter:invert(1) sepia(.5) saturate(2) hue-rotate(-10deg) brightness(1.05)}.rv-sig b{display:block;font-size:11.5px;letter-spacing:.04em}.rv-sig span{font-size:10px;color:#b4c8dd}';
   function marcaTopo(){
     const m=root.__painelMarcas||{},w=doc.createElement('div');w.className='rv-marca';
     if(m.logo){const i=doc.createElement('img');i.className='rv-logo';i.src=m.logo;i.alt='Aline Bianca Professional';w.appendChild(i);}
@@ -25996,18 +26090,18 @@ function open(){
     const f=filtrosTexto(),hoje=hojeStr(),sigImg=m.ab?'<img src="'+m.ab+'" alt="">':'';
     const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Análise da agenda · '+esc(R.periodo)+'</title><style>'+
       '@page{size:A4;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-      'body{margin:0;padding:26px 30px;font:12.5px "Segoe UI",Arial,sans-serif;color:#2e2230;background:#fbf7f5;background-image:radial-gradient(900px 420px at 100% -5%,#f6dfe8 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
+      'body{margin:0;padding:26px 30px;font:12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;background:#fbf7f5;background-image:radial-gradient(900px 420px at 100% -5%,#dde6f0 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
       '.wm{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0}.wm img{width:70%;opacity:.045}header,section,footer,.filt,.kpis,.rv{position:relative;z-index:1}'+
-      '.top{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:18px 22px;border-radius:18px;background:linear-gradient(120deg,#ffffffee,#fff6f9e6);border:1px solid #ecd9e2;box-shadow:0 10px 30px #6d2a4512;position:relative;overflow:hidden}'+
-      '.top:after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#b0446f)}.logo{height:44px;display:block}'+
-      '.htxt{border-left:1px solid #e3cfd9;padding-left:22px}.kick{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:#b08a4e;font-weight:700}h1{font:600 26px/1.1 Georgia,"Times New Roman",serif;margin:3px 0 2px;color:#5b1d36}.htxt p{margin:0;color:#7a6a74}'+
-      '.sig{display:flex;gap:9px;align-items:center;padding:8px 12px;border-radius:12px;background:#2f1b29;color:#f3e6ee}.sig img{height:26px;filter:invert(1) sepia(.5) saturate(2) hue-rotate(-10deg) brightness(1.05)}.sig b{display:block;font-size:12px;letter-spacing:.04em}.sig span{font-size:10.5px;color:#d9bfcd}'+
-      '.filt{margin:10px 4px 14px;color:#8a6a7c;font-size:11px}.kpis{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:10px;margin-bottom:14px}'+
-      '.k{background:#fffffff0;border:1px solid #ecdbe3;border-radius:14px;padding:12px 14px}.k b{display:block;font:600 26px/1 Georgia,serif;color:#5b1d36}.k span{font-size:11px;color:#86727f}.k.main{background:linear-gradient(135deg,#5b1d36,#8f3a5e);border:0;color:#fff}.k.main b{color:#fff;font-size:32px}.k.main span{color:#f0d7e2}'+
-      'footer{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 4px 0;border-top:1px solid #e6d3dc;font-size:10.5px;color:#8a7380}footer img{height:16px;opacity:.7}.fr{margin-left:auto;text-align:right}@media print{body{padding:0}}'+
+      '.top{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:18px 22px;border-radius:18px;background:linear-gradient(120deg,#ffffffee,#f6f9fbe6);border:1px solid #d3dfeb;box-shadow:0 10px 30px #26436112;position:relative;overflow:hidden}'+
+      '.top:after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#3d6e9e)}.logo{height:44px;display:block}'+
+      '.htxt{border-left:1px solid #c7d6e6;padding-left:22px}.kick{font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;color:#b08a4e;font-weight:700}h1{font:600 26px/1.1 Georgia,"Times New Roman",serif;margin:3px 0 2px;color:#172b46}.htxt p{margin:0;color:#617080}'+
+      '.sig{display:flex;gap:9px;align-items:center;padding:8px 12px;border-radius:12px;background:#18222d;color:#e3eaf2}.sig img{height:26px;filter:invert(1) sepia(.5) saturate(2) hue-rotate(-10deg) brightness(1.05)}.sig b{display:block;font-size:12px;letter-spacing:.04em}.sig span{font-size:10.5px;color:#b4c8dd}'+
+      '.filt{margin:10px 4px 14px;color:#637588;font-size:11px}.kpis{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:10px;margin-bottom:14px}'+
+      '.k{background:#fffffff0;border:1px solid #d5e1ec;border-radius:14px;padding:12px 14px}.k b{display:block;font:600 26px/1 Georgia,serif;color:#172b46}.k span{font-size:11px;color:#697a8b}.k.main{background:linear-gradient(135deg,#172b46,#345a81);border:0;color:#fff}.k.main b{color:#fff;font-size:32px}.k.main span{color:#d3dfeb}'+
+      'footer{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 4px 0;border-top:1px solid #ccdae8;font-size:10.5px;color:#6a7b8d}footer img{height:16px;opacity:.7}.fr{margin-left:auto;text-align:right}@media print{body{padding:0}}'+
       vis.css+'</style></head><body>'+
       (m.ab?'<div class="wm"><img src="'+m.ab+'" alt=""></div>':'')+
-      '<header class="top"><div>'+(m.logo?'<img class="logo" src="'+m.logo+'" alt="Aline Bianca Professional">':'<b style="font:600 18px Georgia;color:#5b1d36">Salão Aline Bianca</b>')+'</div>'+
+      '<header class="top"><div>'+(m.logo?'<img class="logo" src="'+m.logo+'" alt="Aline Bianca Professional">':'<b style="font:600 18px Georgia;color:#172b46">Salão Aline Bianca</b>')+'</div>'+
       '<div class="htxt"><span class="kick">Relatório de gestão</span><h1>Análise da agenda</h1><p>'+esc(R.periodo)+'</p></div>'+
       '<div class="sig">'+sigImg+'<div><b>AB Painel User</b><span>Blendo Anacleto</span></div></div></header>'+
       (f?'<div class="filt">'+esc(f)+'</div>':'<div class="filt"></div>')+
@@ -26174,7 +26268,7 @@ $script:painelPacote['resumo-huggy.js'] = @'
   api.configure=function(settings){clearTimeout(timer);pending=null;cache.clear();config={configured:!!settings.configured,auto:!!settings.auto};if(ui)status(config.configured?'IA configurada. Use Atualizar resumo.':'Configure a integração para ativar o resumo com IA.');sync();if(config.configured&&config.auto&&current&&current.messages.some(function(m){return m.role==='cliente';}))scheduleAuto();};
   function build(){
     host=doc.createElement('div');host.id='painelResumoHuggy';host.style.cssText='position:fixed;top:72px;right:14px;z-index:2147483644;max-width:calc(100vw - 28px);';ui=host.attachShadow({mode:'open'});
-    var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}button{font:600 13px Segoe UI;cursor:pointer;border:1px solid #d7b9c9;border-radius:9px;background:#fbf1f5;color:#72243e;padding:8px 11px}.card{width:340px;max-width:calc(100vw - 28px);background:#fff;border:1px solid #e2cdd8;border-radius:12px;box-shadow:0 8px 24px #30203825;padding:15px;margin-top:7px;font:14px/1.45 Segoe UI,Arial;color:#30252b;max-height:65vh;overflow:auto}.title{font-weight:700}.muted{font-size:12px;color:#806b77;margin:8px 0}.actions{display:flex;gap:6px;flex-wrap:wrap}p{white-space:pre-line;margin:3px 0 12px}strong{font-size:13px;color:#72243e}details p{font-size:12px;border-left:2px solid #dec4d2;padding-left:8px}.status{font-size:12px;margin:10px 0;color:#805168}';ui.appendChild(style);
+    var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}button{font:600 13px Segoe UI Variable Text,Segoe UI;cursor:pointer;border:1px solid #b1c3d5;border-radius:9px;background:#f0f4f8;color:#315d88;padding:8px 11px}.card{width:340px;max-width:calc(100vw - 28px);background:#fff;border:1px solid #c4d5e5;border-radius:12px;box-shadow:0 8px 24px #30203825;padding:15px;margin-top:7px;font:14px/1.45 Segoe UI Variable Text,Segoe UI,Arial;color:#22292f;max-height:65vh;overflow:auto}.title{font-weight:700}.muted{font-size:12px;color:#637383;margin:8px 0}.actions{display:flex;gap:6px;flex-wrap:wrap}p{white-space:pre-line;margin:3px 0 12px}strong{font-size:13px;color:#315d88}details p{font-size:12px;border-left:2px solid #bacde0;padding-left:8px}.status{font-size:12px;margin:10px 0;color:#44627f}';ui.appendChild(style);
     var toggle=doc.createElement('button');toggle.textContent='Resumo IA';toggle.onclick=function(){expanded=!expanded;card.hidden=!expanded;if(expanded)sync();};ui.appendChild(toggle);
     var card=doc.createElement('section');card.className='card';card.hidden=true;
     var title=doc.createElement('div');title.className='title';title.dataset.title='';card.appendChild(title);
@@ -26194,6 +26288,12 @@ $script:painelPacote['resumo-ia.ps1'] = @'
 # Integracao de resumo com OpenAI. Chave protegida no Windows; sem chave em JS/logs.
 $script:summaryJob=$null
 function Get-SummaryConfigPath { Join-Path $dataDir 'resumo-ia.config.json' }
+# 22/12: dados de clientes nao vao para servico externo. Com IA_EXTERNA diferente de sim (padrao), nenhum texto sai para
+# a OpenAI (resumo da conversa, texto elegante e assistente das abas). A chave ja salva continua guardada, sem uso.
+# Lido uma vez aqui: dentro das funcoes abaixo existe outro $cfg, que esconderia o do config.txt.
+$script:iaExternaLigada=((Cfg 'IA_EXTERNA' 'nao') -match '^(?i)s')
+function Test-IaExterna { return [bool]$script:iaExternaLigada }
+$script:iaBloqueadaTexto='IA externa desligada: os textos das clientes não saem do painel (IA_EXTERNA=nao no config.txt).'
 function Read-SummaryConfig([string]$path='') {
     $cfg=@{Model='gpt-5.4-mini';Key='';Auto=$false;Enabled=$false}
     if(-not $path){$path=Get-SummaryConfigPath}
@@ -26203,7 +26303,9 @@ function Read-SummaryConfig([string]$path='') {
             if($saved.model){$cfg.Model=[string]$saved.model};$cfg.Auto=[bool]$saved.auto;$cfg.Enabled=[bool]$saved.enabled
             if($saved.key){$secret=ConvertTo-SecureString ([string]$saved.key);$ptr=[Runtime.InteropServices.Marshal]::SecureStringToBSTR($secret);try{$cfg.Key=[Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)}finally{[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr);$secret.Dispose()}}
         }
-    }catch{$cfg.Enabled=$false};return $cfg
+    }catch{$cfg.Enabled=$false}
+    if(-not (Test-IaExterna)){$cfg.Key='';$cfg.Enabled=$false;$cfg.Auto=$false}
+    return $cfg
 }
 function Save-SummaryConfig([string]$key,[string]$model,[bool]$auto,[bool]$enabled,[string]$path='') {
     if(-not $path){$path=Get-SummaryConfigPath}
@@ -26221,8 +26323,9 @@ function Update-SummaryPublicConfig {
     try{[void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync("if(window.__painelSummary)window.__painelSummary.configure($json);")}catch{}
 }
 function Show-SummarySettings {
+    if(-not (Test-IaExterna)){[void][Windows.Forms.MessageBox]::Show($form,$script:iaBloqueadaTexto,'Painel do Salão');return}
     $cfg=Read-SummaryConfig
-    $dialog=New-Object Windows.Forms.Form;$dialog.Text='Configurar resumo com IA';$dialog.ClientSize=New-Object Drawing.Size(540,390);$dialog.StartPosition='CenterParent';$dialog.BackColor=[Drawing.Color]::FromArgb(249,243,247);$dialog.Font=New-Object Drawing.Font('Segoe UI',10)
+    $dialog=New-Object Windows.Forms.Form;$dialog.Text='Configurar resumo com IA';$dialog.ClientSize=New-Object Drawing.Size(540,390);$dialog.StartPosition='CenterParent';$dialog.BackColor=[Drawing.Color]::FromArgb(241,245,249);$dialog.Font=New-Object Drawing.Font('Segoe UI',10)
     $description=New-Object Windows.Forms.Label;$description.SetBounds(20,18,500,90);$description.Text='Serviço: OpenAI API. Os textos das mensagens identificadas serão enviados à OpenAI para gerar o resumo. A cobrança da API é separada da assinatura do ChatGPT. Nenhum envio é feito antes de salvar a configuração e pedir o resumo.';$dialog.Controls.Add($description)
     $keyLabel=New-Object Windows.Forms.Label;$keyLabel.Text='Chave da API (guardada com proteção do Windows)';$keyLabel.SetBounds(20,115,500,24);$dialog.Controls.Add($keyLabel)
     $keyBox=New-Object Windows.Forms.TextBox;$keyBox.SetBounds(20,143,500,28);$keyBox.UseSystemPasswordChar=$true;$dialog.Controls.Add($keyBox)
@@ -26282,7 +26385,7 @@ function Stop-SummaryJob {
 }
 function Start-SummaryRequest($request) {
     $cfg=Read-SummaryConfig
-    if(-not $cfg.Enabled -or -not $cfg.Key){Send-SummaryResult $request $null 'Configure a integração de IA antes de atualizar o resumo.';return}
+    if(-not $cfg.Enabled -or -not $cfg.Key){Send-SummaryResult $request $null $(if(Test-IaExterna){'Configure a integração de IA antes de atualizar o resumo.'}else{$script:iaBloqueadaTexto});return}
     try{
         $body=New-SummaryPayload $request $cfg.Model|ConvertTo-Json -Depth 20 -Compress
         Stop-SummaryJob
@@ -26430,9 +26533,9 @@ function injetarEstiloBarra(){
   st.textContent=
     '*{scrollbar-width:auto!important;}' +
     '*::-webkit-scrollbar{height:14px!important;width:12px!important;}' +
-    '*::-webkit-scrollbar-thumb{background:#c0609a!important;border-radius:10px!important;border:3px solid rgba(0,0,0,0)!important;background-clip:padding-box!important;}' +
-    '*::-webkit-scrollbar-thumb:hover{background:#a84f86!important;}' +
-    '*::-webkit-scrollbar-track{background:rgba(120,50,85,.08)!important;}' +
+    '*::-webkit-scrollbar-thumb{background:#5085ba!important;border-radius:10px!important;border:3px solid rgba(0,0,0,0)!important;background-clip:padding-box!important;}' +
+    '*::-webkit-scrollbar-thumb:hover{background:#49719a!important;}' +
+    '*::-webkit-scrollbar-track{background:rgba(45,77,108,.08)!important;}' +
     '[data-painel-rolavel]{scrollbar-width:auto!important;}';
   try{ (doc.head||doc.documentElement).appendChild(st); }catch(_){}
 }
@@ -26529,12 +26632,12 @@ function criarUma(lugar){
   var barra=doc.createElement('div'); barra.id=lugar==='topo'?'painelBarraRolagemTopo':'painelBarraRolagem'; barra.setAttribute('data-painel-rolagem','1');
   barra.title='Arraste a parte escura para ver as outras profissionais';
   barra.style.cssText='position:fixed;z-index:2147483600;display:none;height:'+pxb(16)+'px;border-radius:'+pxb(10)+'px;'+
-    'background:rgba(120,50,85,.12);box-shadow:0 1px 5px rgba(120,50,85,.25);box-sizing:border-box;cursor:grab;pointer-events:none;';
+    'background:rgba(45,77,108,.12);box-shadow:0 1px 5px rgba(45,77,108,.25);box-sizing:border-box;cursor:grab;pointer-events:none;';
   // Preciso (09/12): o trilho rosa fica por cima da agenda; agora o clique passa por ele e chega no
   // agendamento embaixo. So o polegar (a parte escura) continua pegando o mouse para arrastar.
   var polegar=doc.createElement('div'); polegar.setAttribute('data-painel-rolagem','1');
   polegar.style.cssText='position:absolute;top:'+pxb(2)+'px;height:'+pxb(12)+'px;width:'+pxb(60)+'px;left:'+pxb(2)+'px;'+
-    'border-radius:'+pxb(8)+'px;background:linear-gradient(135deg,#bd5f84,#8f3f62);cursor:grab;box-shadow:0 1px 3px rgba(120,50,85,.4);pointer-events:auto;';
+    'border-radius:'+pxb(8)+'px;background:linear-gradient(135deg,#4d81b5,#315d88);cursor:grab;box-shadow:0 1px 3px rgba(45,77,108,.4);pointer-events:auto;';
   polegar.title='Arraste para ver as outras profissionais';
   barra.appendChild(polegar);
   try{ doc.body.appendChild(barra); }catch(_){}
@@ -27253,7 +27356,7 @@ function Show-SegAprovarArquivos($owner,$lista){
     $d=New-SegDialogo 'Painel do Salão · arquivos alterados' 560 430
     [void](Add-SegRotulo $d 'Arquivos do painel mudaram desde a última vez que ele abriu:' 20 14 520 26)
     $tx=New-Object Windows.Forms.TextBox; $tx.Multiline=$true; $tx.ReadOnly=$true; $tx.ScrollBars='Vertical'; $tx.SetBounds(20,44,520,170)
-    $tx.Text=(@($lista) -join "`r`n"); $tx.BackColor=[Drawing.Color]::FromArgb(248,246,247); [void]$d.Controls.Add($tx)
+    $tx.Text=(@($lista) -join "`r`n"); $tx.BackColor=[Drawing.Color]::FromArgb(244,247,250); [void]$d.Controls.Add($tx)
     [void](Add-SegRotulo $d 'Se foi uma atualização do painel, um líder aprova com a senha. Se ninguém reconhece a mudança, feche e avise o líder.' 20 222 520 50)
     [void](Add-SegRotulo $d 'Senha de líder' 20 278 520 24)
     $t=Add-SegCaixa $d 20 304 520 $true
@@ -27613,27 +27716,27 @@ $script:painelPacote['tarefas-painel.html'] = @'
 <title>Minhas tarefas</title>
 <style>
   :root{
-    --bg:#faf6fa; --card:#ffffff; --ink:#4b3043; --muted:#8a7684; --line:#ece1ea;
-    --plum:#7a3d60; --plum-soft:#f4e9f0; --accent:#b0557f; --done:#9aa0a6;
-    --amber:#8a5713; --amber-soft:#fbeecf; --shadow:0 2px 10px rgba(120,60,100,.08);
+    --bg:#f5f8fa; --card:#ffffff; --ink:#293a4c; --muted:#6c7e8f; --line:#dce5ef;
+    --plum:#385470; --plum-soft:#e6edf4; --accent:#4b77a2; --done:#9aa0a6;
+    --amber:#8a5713; --amber-soft:#fbeecf; --shadow:0 2px 10px rgba(55,83,111,.08);
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{background:var(--bg);color:var(--ink);font:14px "Segoe UI",system-ui,sans-serif;padding:16px 18px 28px}
+  body{background:var(--bg);color:var(--ink);font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;padding:16px 18px 28px}
   h1{font-size:20px;margin:0;font-weight:650;color:var(--plum)}
   .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
   .wrap{max-width:860px;margin:0 auto}
   .addbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:var(--card);border:1px solid var(--line);
           border-radius:12px;padding:10px;margin:14px 0 6px;box-shadow:var(--shadow)}
   .addbar input[type=text]{flex:1 1 240px;min-width:160px}
-  input,textarea,select,button{font:14px "Segoe UI",system-ui,sans-serif;color:var(--ink)}
+  input,textarea,select,button{font:14px "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--ink)}
   input[type=text],input[type=date]{border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#fff}
   input[type=text]:focus,input[type=date]:focus,textarea:focus{outline:2px solid var(--plum-soft);border-color:var(--accent)}
   .cli{display:flex;align-items:center;gap:5px;border:1px dashed var(--line);border-radius:9px;padding:6px 9px;background:#fff;color:var(--muted)}
   .cli input{border:none;outline:none;width:120px;background:transparent;color:var(--ink)}
   .btn{border:none;border-radius:9px;padding:9px 14px;cursor:pointer;font-weight:600}
   .btn-main{background:var(--plum);color:#fff}
-  .btn-main:hover{background:#683351}
+  .btn-main:hover{background:#2f475f}
   .counts{display:flex;gap:14px;margin:12px 2px 2px;color:var(--muted);font-size:12.5px}
   .counts b{color:var(--plum)}
   .group{margin-top:16px}
@@ -27642,7 +27745,7 @@ $script:painelPacote['tarefas-painel.html'] = @'
   ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
   li.task{display:flex;align-items:flex-start;gap:10px;background:var(--card);border:1px solid var(--line);
           border-left:4px solid var(--accent);border-radius:11px;padding:11px 12px;box-shadow:var(--shadow)}
-  li.task.hoje{border-left-color:#c0567f}
+  li.task.hoje{border-left-color:#447db7}
   li.task.atrasada{border-left-color:#c23a56;background:#fef6f7}
   li.task.feita{border-left-color:#cdd2d6;opacity:.7}
   .chk{appearance:none;width:20px;height:20px;border:2px solid var(--accent);border-radius:6px;cursor:pointer;margin-top:1px;flex:none;position:relative}
@@ -27657,7 +27760,7 @@ $script:painelPacote['tarefas-painel.html'] = @'
   .tag.data.urg{background:#fde7ec;color:#b32e4e}
   .tag.cli{background:#f0eaf7;color:#5b3a86}
   .del{border:none;background:transparent;color:#c99;cursor:pointer;font-size:18px;line-height:1;padding:2px 6px;border-radius:7px;flex:none}
-  .del:hover{background:#f6e7ee;color:#b23}
+  .del:hover{background:#e4ecf3;color:#b23}
   .empty{color:var(--muted);text-align:center;padding:26px;border:1px dashed var(--line);border-radius:12px;margin-top:14px}
   .diario{margin-top:22px}
   .diario textarea{width:100%;min-height:90px;border:1px solid var(--line);border-radius:12px;padding:12px;resize:vertical;background:var(--card);box-shadow:var(--shadow);line-height:1.5}
@@ -27825,6 +27928,29 @@ function Get-TelaTextoModo([string]$m){
     switch($m){ 'huggy' { 'Só Huggy (Alt+2)' } 'zelo' { 'Só Zelo (Alt+3)' } default { 'Dividir a tela: Huggy e Zelo (Alt+1)' } }
 }
 
+# 22/12 (premium, fase 2): com a coluna Atendimento Inteligente aberta, o lado da Huggy ganha a largura dela e devolve ao
+# recolher. $script:ctxExtra guarda quanto foi somado (parte da largura), para a proporcao salva nao crescer sozinha.
+function Set-PainelContextoLargura([int]$px){
+    if($script:modoSimples){ return }
+    $w = $split.Width
+    if($w -lt 900){ return }
+    $dividida = (-not $script:telaModo -or $script:telaModo -eq 'dividida')
+    $d = if($dividida){ $split.SplitterDistance / [double]$w }else{ $script:telaRatio }
+    if(-not $d){ return }
+    $h = if($huggyRight){ 1 - [double]$d }else{ [double]$d }
+    $base = $h - [double]$script:ctxExtra
+    if($base -lt 0.15){ $base = $h }
+    $novo = $base
+    if($px -gt 0){ $novo = [Math]::Max($base, [Math]::Min(0.6, $base + ([Math]::Min($px, 800) / [double]$w))) }
+    $script:ctxExtra = $novo - $base
+    if([Math]::Abs($novo - $h) -lt 0.002){ return }
+    $r = if($huggyRight){ 1 - $novo }else{ $novo }
+    if($dividida){
+        $split.SplitterDistance = [int][Math]::Max(240, [Math]::Min($w - 240 - $split.SplitterWidth, $w * $r))
+        try{ $split.Invalidate() }catch{}
+    } else { $script:telaRatio = $r }
+}
+
 function Restore-TelaLado {
     $p = $script:telaPreso
     if($p){
@@ -27907,7 +28033,7 @@ function Show-TelaFaixa($pane, [string]$lado){
             $pen = New-Object Drawing.Pen([PainelTheme]::Edge)
             try{ $g.DrawRectangle($pen, 0, 0, $s.Width-1, $s.Height-1) }finally{ $pen.Dispose() }
             $lado = [string]$s.Tag
-            $ink = if($dark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(57,40,53)}
+            $ink = if($dark){[Drawing.Color]::FromArgb(227,235,243)}else{[Drawing.Color]::FromArgb(37,46,56)}
             $acc = [PainelTheme]::Accent
             $cx = [int]($s.Width/2)
             # seta "abrir" no topo
@@ -28002,13 +28128,16 @@ function New-TelaSeletor {
         $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'
         $dark = [PainelTheme]::Dark
         $W = $s.Width; $H = $s.Height
-        $fundo = if($dark){[Drawing.Color]::FromArgb(36,31,42)}else{[Drawing.Color]::FromArgb(246,241,244)}
+        $fundo = if($dark){[Drawing.Color]::FromArgb(36,31,42)}else{[Drawing.Color]::FromArgb(238,243,248)}
+        if($script:tpCabEscuro){ $fundo = [Drawing.Color]::FromArgb(36,255,255,255) }
         $box = [Drawing.Rectangle]::new(0, 0, $W-1, $H-2)
-        $path = New-Painel2RoundPath $box 13
+        $path = New-Painel2RoundPath $box $(if($script:tpCabEscuro){10}else{13})
         $bf = New-Object Drawing.SolidBrush($fundo); $g.FillPath($bf,$path); $bf.Dispose()
-        $pe = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($pe,$path); $pe.Dispose(); $path.Dispose()
-        $ink = if($dark){[Drawing.Color]::FromArgb(225,214,224)}else{[Drawing.Color]::FromArgb(74,56,68)}
+        if(!$script:tpCabEscuro){ $pe = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($pe,$path); $pe.Dispose() }
+        $path.Dispose()
+        $ink = if($dark){[Drawing.Color]::FromArgb(205,219,233)}else{[Drawing.Color]::FromArgb(52,62,73)}
         $acc = [PainelTheme]::Accent
+        if($script:tpCabEscuro){ $ink = [Drawing.Color]::FromArgb(213,223,234); $acc = [Drawing.Color]::White }
         $flags = [Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter,Left'
         $rects = $script:telaSegRects
         for($i = 0; $i -lt 3; $i++){
@@ -28016,13 +28145,15 @@ function New-TelaSeletor {
             $sel = ($m -eq $script:telaModo)
             $seg = $rects[$i]
             if($sel -or $i -eq $script:telaHover){
-                $sp = New-Painel2RoundPath $seg 10
+                $sp = New-Painel2RoundPath $seg $(if($script:tpCabEscuro){8}else{10})
                 $cf = if($sel){ $acc }elseif($dark){ [Drawing.Color]::FromArgb(56,48,62) }else{ [Drawing.Color]::White }
+                if($script:tpCabEscuro -and -not $sel){ $cf = [Drawing.Color]::FromArgb(36,255,255,255) }
                 $sb = New-Object Drawing.SolidBrush($cf); $g.FillPath($sb,$sp); $sb.Dispose()
-                if(-not $sel){ $sp2 = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($sp2,$sp); $sp2.Dispose() }
+                if(-not $sel -and !$script:tpCabEscuro){ $sp2 = New-Object Drawing.Pen([PainelTheme]::Edge); $g.DrawPath($sp2,$sp); $sp2.Dispose() }
                 $sp.Dispose()
             }
             $cor = if($sel){ [Drawing.Color]::White }else{ $ink }
+            if($script:tpCabEscuro -and $sel){ $cor = [Drawing.Color]::FromArgb(23,43,70) }
             # icone: moldura com duas partes; a parte que fica na tela vai cheia
             $iw = 20; $ih = 14
             $ix = $seg.X + 12; $iy = $seg.Y + [int](($seg.Height - $ih)/2)
@@ -28269,8 +28400,8 @@ function criarBalao(){
   if(balao||!doc.body)return;
   balao=doc.createElement('div'); balao.id='painelTelAgenda'; balao.setAttribute('data-painel-tel','1');
   balao.style.cssText='position:fixed;z-index:2147483640;display:none;flex-direction:column;gap:9px;max-width:460px;'+
-    'background:#fff;border:1px solid rgba(143,63,98,.28);border-radius:11px;box-shadow:0 8px 24px rgba(120,50,85,.3);'+
-    'padding:13px 16px;font:17px "Segoe UI",system-ui;color:#4a1f33;';
+    'background:#fff;border:1px solid rgba(49,93,136,.28);border-radius:11px;box-shadow:0 8px 24px rgba(45,77,108,.3);'+
+    'padding:13px 16px;font:17px "Segoe UI Variable Text","Segoe UI",system-ui;color:#1c2f42;';
   corpoEl=doc.createElement('div'); corpoEl.style.cssText='display:flex;flex-direction:column;gap:3px;line-height:1.35;';
   botoesEl=doc.createElement('div'); botoesEl.style.cssText='display:flex;gap:8px;flex-wrap:wrap;pointer-events:auto;';
   // Preciso (09/12): o balao nao "rouba" o clique. So os botoes de copiar recebem o mouse; o resto
@@ -28286,8 +28417,8 @@ function criarBalao(){
 function linha(txt,estilo){ var s=doc.createElement('span'); s.textContent=txt; s.style.cssText=estilo||''; return s; }
 function botao(rotulo,textoCopia){
   var b=doc.createElement('button'); b.type='button'; b.textContent=rotulo;
-  b.style.cssText='border:none;border-radius:7px;background:linear-gradient(135deg,#bd5f84,#8f3f62);color:#fff;'+
-    'font:600 15px "Segoe UI";padding:7px 13px;cursor:pointer;white-space:nowrap;';
+  b.style.cssText='border:none;border-radius:7px;background:linear-gradient(135deg,#4d81b5,#315d88);color:#fff;'+
+    'font:600 15px "Segoe UI Variable Text","Segoe UI";padding:7px 13px;cursor:pointer;white-space:nowrap;';
   b.addEventListener('click',function(e){ e.preventDefault(); e.stopPropagation();
     if(copiar(textoCopia)){ var o=b.textContent; b.textContent='Copiado!'; setTimeout(function(){ try{ b.textContent=o; }catch(_){ } },1200); }
   },true);
@@ -28297,11 +28428,11 @@ function render(d,anchor,preferBelow){
   criarBalao(); if(!balao||!d)return;
   dadosAtual=d;
   corpoEl.replaceChildren(); botoesEl.replaceChildren();
-  if(d.nome)corpoEl.appendChild(linha(d.nome,'font-weight:700;font-size:19px;color:#5d1c32;'));
-  if(d.tel)corpoEl.appendChild(linha(fmt(d.tel),'font-weight:700;font-size:20px;color:#8f3f62;'));
-  if(d.proc)corpoEl.appendChild(linha(d.proc,'color:#5a4450;'));
+  if(d.nome)corpoEl.appendChild(linha(d.nome,'font-weight:700;font-size:19px;color:#172b46;'));
+  if(d.tel)corpoEl.appendChild(linha(fmt(d.tel),'font-weight:700;font-size:20px;color:#315d88;'));
+  if(d.proc)corpoEl.appendChild(linha(d.proc,'color:#3f4c58;'));
   var sh=[d.status,d.horario].filter(Boolean).join(' · ');
-  if(sh)corpoEl.appendChild(linha(sh,'color:#8a6f7c;font-size:15px;'));
+  if(sh)corpoEl.appendChild(linha(sh,'color:#677889;font-size:15px;'));
   if(d.tel)botoesEl.appendChild(botao('Copiar telefone',fmt(d.tel)));
   if(d.nome)botoesEl.appendChild(botao('Copiar nome',d.nome));
   botoesEl.appendChild(botao('Copiar agendamento',montarAgendamentoTexto(d)));
@@ -28434,9 +28565,9 @@ function mostrarPill(txt,desfazer,ms){
   esconderPill();
   var el=alvo&&alvo.isConnected?alvo:acharComposer();if(!el)return;
   pill=doc.createElement('div');pill.id='painelCorrecaoPill';
-  pill.style.cssText='position:fixed;z-index:2147483600;display:flex;align-items:center;gap:8px;font:600 12px "Segoe UI",system-ui;background:#fff;color:#7b2c55;border:1px solid #e3c9d7;border-radius:999px;padding:4px 6px 4px 12px;box-shadow:0 4px 14px rgba(120,40,80,.14);';
+  pill.style.cssText='position:fixed;z-index:2147483600;display:flex;align-items:center;gap:8px;font:600 12px "Segoe UI Variable Text","Segoe UI",system-ui;background:#fff;color:#274c72;border:1px solid #c1d2e3;border-radius:999px;padding:4px 6px 4px 12px;box-shadow:0 4px 14px rgba(38,72,106,.14);';
   var s=doc.createElement('span');s.textContent=txt;pill.appendChild(s);
-  if(desfazer){var b=doc.createElement('button');b.type='button';b.textContent='Desfazer';b.style.cssText='font:600 12px "Segoe UI";border:0;border-radius:999px;background:#7b2c55;color:#fff;padding:3px 10px;cursor:pointer;';
+  if(desfazer){var b=doc.createElement('button');b.type='button';b.textContent='Desfazer';b.style.cssText='font:600 12px "Segoe UI Variable Text","Segoe UI";border:0;border-radius:999px;background:#274c72;color:#fff;padding:3px 10px;cursor:pointer;';
     b.addEventListener('mousedown',function(e){e.preventDefault();});b.addEventListener('click',function(){desfazer();esconderPill();});pill.appendChild(b);}
   else pill.style.paddingRight='12px';
   doc.body.appendChild(pill);
@@ -28875,11 +29006,11 @@ function htmlPDF(P,meta,marcas){
   var n=function(g){return C.filter(function(c){return c.grav===g||(g==='conferir'&&c.grav==='incerto');}).length;};
   var ab=marcas.ab?'<img class="ab" src="'+marcas.ab+'" alt="">':'<span class="abt">AB</span>',logo=marcas.logo?'<img class="logo" src="'+marcas.logo+'" alt="">':'';
   return '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Verificação da agenda · '+esc(meta.periodo)+'</title><style>'+
-  '@page{size:A4;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;padding:24px 28px;font:12px "Segoe UI",Arial,sans-serif;color:#2e2230}'+
-  '.top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;border-radius:16px;background:linear-gradient(120deg,#3a1d2c,#72243e);color:#fff}.ab{height:34px;filter:invert(1)}.abt{font:600 26px Georgia,serif}.top h1{margin:0;font:600 20px "Segoe UI"}.top p{margin:3px 0 0;color:#f3d9e3}.quem{text-align:right;font-size:11px;color:#f3d9e3;line-height:1.5}.quem b{color:#fff;display:block;font-size:12px}'+
-  '.kp{display:flex;gap:10px;margin:14px 0 4px}.k{flex:1;border:1px solid #ecd9e2;border-radius:12px;padding:9px 12px;background:#fbf6f8}.k b{display:block;font-size:18px}.k span{color:#8a7380;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}'+
-  'h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin:16px 0 6px;color:#72243e;border-bottom:1px solid #ecd9e2;padding-bottom:3px}.c{border:1px solid #f0e3ea;border-left:4px solid;border-radius:8px;padding:7px 11px;margin-bottom:6px;page-break-inside:avoid}.c b{display:block;font-size:12.5px}.c span{display:block;color:#6b5563;font-size:11px;margin-top:2px}.c span.it{color:#2e2230;font-size:12px}.c span.ac{color:#6b5563;font-style:italic}.c i{float:right;font:600 10px Segoe UI;border:1px solid;border-radius:10px;padding:1px 8px;font-style:normal}.c b small{font-weight:400;color:#6b5563}.vazio{text-align:center;color:#8a7380;padding:30px}'+
-  'footer{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:8px;border-top:1px solid #e6d3dc;font-size:10px;color:#8a7380}footer .logo{height:18px;opacity:.75}footer .fr{margin-left:auto}@media print{body{padding:0}}</style></head><body>'+
+  '@page{size:A4;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;padding:24px 28px;font:12px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f}'+
+  '.top{display:grid;grid-template-columns:auto 1fr auto;gap:18px;align-items:center;padding:16px 20px;border-radius:16px;background:linear-gradient(120deg,#1a2735,#315d88);color:#fff}.ab{height:34px;filter:invert(1)}.abt{font:600 26px Georgia,serif}.top h1{margin:0;font:600 20px "Segoe UI Variable Text","Segoe UI"}.top p{margin:3px 0 0;color:#d6e1ec}.quem{text-align:right;font-size:11px;color:#d6e1ec;line-height:1.5}.quem b{color:#fff;display:block;font-size:12px}'+
+  '.kp{display:flex;gap:10px;margin:14px 0 4px}.k{flex:1;border:1px solid #d3dfeb;border-radius:12px;padding:9px 12px;background:#f5f8fa}.k b{display:block;font-size:18px}.k span{color:#6a7b8d;font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}'+
+  'h2{font-size:12px;text-transform:uppercase;letter-spacing:.1em;margin:16px 0 6px;color:#315d88;border-bottom:1px solid #d3dfeb;padding-bottom:3px}.c{border:1px solid #dfe8f0;border-left:4px solid;border-radius:8px;padding:7px 11px;margin-bottom:6px;page-break-inside:avoid}.c b{display:block;font-size:12.5px}.c span{display:block;color:#505d6a;font-size:11px;margin-top:2px}.c span.it{color:#1f272f;font-size:12px}.c span.ac{color:#505d6a;font-style:italic}.c i{float:right;font:600 10px Segoe UI Variable Text,Segoe UI;border:1px solid;border-radius:10px;padding:1px 8px;font-style:normal}.c b small{font-weight:400;color:#505d6a}.vazio{text-align:center;color:#6a7b8d;padding:30px}'+
+  'footer{display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:8px;border-top:1px solid #ccdae8;font-size:10px;color:#6a7b8d}footer .logo{height:18px;opacity:.75}footer .fr{margin-left:auto}@media print{body{padding:0}}</style></head><body>'+
   '<div class="top">'+ab+'<div><h1>Verificação da agenda</h1><p>'+esc(meta.periodo)+(meta.profissionais?' · '+esc(meta.profissionais):'')+'</p></div><div class="quem">Painel ABUSER<b>'+esc(meta.usuario||'')+'</b></div></div>'+
   '<div class="kp"><div class="k"><b style="color:#c0392b">'+n('erro')+'</b><span>Críticos</span></div><div class="k"><b style="color:#b07d16">'+(n('conferir')+n('aviso'))+'</b><span>Alertas</span></div></div>'+corpo+
   '<footer>'+logo+'<span>Gerado em '+esc(meta.gerado)+' por '+esc(meta.usuario||'Painel ABUSER')+'</span><span class="fr">Somente leitura: confira e corrija na Zelo</span></footer>'+
@@ -28921,22 +29052,22 @@ function periodo(de,ate){var a=parseDia(de),b=parseDia(ate);if(!a||!b)throw Erro
 api.montar=function(box,dia0,aoFechar,rodape,filtros){
   filtros=filtros||{};
   var css=doc.createElement('style');css.textContent=
-  '.va-f{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 10px}.va-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#75626d}.va-f input{width:130px}.va-f select{padding:9px;border:1px solid #d9cbd4;border-radius:6px;font:14px Segoe UI;min-width:220px;background:white}'+
-  '.va-sum{padding:10px 14px;background:#fbf6f8;border-radius:10px;color:#6b4b5b;font-size:13px;white-space:pre-line;line-height:1.5}'+
-  '.va-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.va-c{padding:5px 11px;border-radius:20px;font-size:12px;font-weight:600;border:0;margin:0;cursor:pointer}.va-c.erro{background:#fde8e6;color:#a3302a}.va-c.conferir{background:#fdf1dc;color:#8a5a12}.va-c.aviso{background:#e8eef8;color:#3f5f8f}.va-c.incerto{background:#f1edf0;color:#6f6069}.va-card.incerto{border-left-color:#a99aa3}.va-card small.it{color:#2e2230;font-variant-numeric:tabular-nums}.va-c[aria-pressed=false]{opacity:.45}.va-c.lnk{background:none;color:#72243e;text-decoration:underline;padding:5px 4px}'+
-  '.va-sec{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font:700 12px Segoe UI;letter-spacing:.08em;text-transform:uppercase;color:#8b6a7a}'+
-  '.va-card{display:flex;gap:12px;align-items:center;border:1px solid #f0e3ea;border-left:4px solid #c0392b;border-radius:10px;padding:9px 12px;margin-bottom:8px}.va-card.conferir{border-left-color:#d49a2a}.va-card.aviso{border-left-color:#5b7fb5}.va-card.sel{background:#fdf6f9}.va-card.ok{opacity:.55}'+
-  '.va-card b{display:block;font-size:14px}.va-card small{display:block;color:#7b6472;font-size:12.5px;margin-top:2px;line-height:1.4}.va-card .acts{margin-left:auto;display:flex;gap:6px;flex:none}.va-card .acts button{margin:0;padding:6px 10px;font-size:12px}'+
-  '.va-card{align-items:flex-start}.va-card .va-ck{margin-top:3px}.va-tx{flex:1;min-width:0}.va-h{display:flex;align-items:center;gap:10px}.va-h b{flex:1}.va-bd{font:600 11px Segoe UI;padding:2px 11px;border-radius:12px;border:1px solid;flex:none}.va-bd.erro{color:#a3302a;background:#fde8e6;border-color:#e9a39d}.va-bd.conferir{color:#8a5a12;background:#fdf1dc;border-color:#ecc98a}.va-bd.aviso{color:#3f5f8f;background:#e8eef8;border-color:#a9bde0}.va-card small.ac{color:#6b5563;font-style:italic;margin-top:4px}.va-card small.it{font-size:13px}.va-card .acts2{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.va-card .acts2 button{margin:0;padding:6px 12px;font-size:12px}.va-dia{color:#72243e;border-bottom:1px solid #f0e3ea;padding-bottom:4px}.va-sel{padding:5px 8px;border:1px solid #d9cbd4;border-radius:20px;font:600 12px Segoe UI;color:#72243e;background:#f4e6ee}.va-res{margin-top:14px}.va-res .lin{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#6b5563;padding:4px 0}.va-res .lin button{margin:0;padding:4px 10px;font-size:12px}'+
-  '.va-ck{width:17px;height:17px;margin:0;accent-color:#72243e;cursor:pointer;flex:none}'+
-  '.va-rtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.va-rtop b{flex:1;min-width:140px;font-size:14px}.va-leg{display:inline-flex;gap:12px;font-size:12px;color:#75626d;align-items:center}.va-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.va-dot.erro{background:#a3302a}.va-dot.conferir{background:#c08a1e}'+
-  '.va-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.va-g{border:1px solid #ead7e2;border-radius:10px;padding:8px 11px;background:#fff;min-width:0}.va-gh{display:flex!important;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#72243e;padding-bottom:6px;border-bottom:1px solid #f0e3ea;margin:0 0 4px!important}.va-gh .cnt{margin-left:auto;font-weight:500;color:#8b6a7a;font-size:12px}'+
-  '.va-regras label.va-r{display:flex;align-items:flex-start;gap:8px;margin:0;padding:4px 0;font-size:13px}.va-r .nm{flex:1;min-width:0}.va-r .nm small{display:block;color:#a99aa3;font-size:11px}.va-r.off .nm{color:#a99aa3}.va-r .va-dot{margin-top:5px}.va-novo{font:700 10px Segoe UI;color:#72243e;background:#f4e6ee;border-radius:6px;padding:1px 5px;margin-left:5px}'+
-  '.va-regras .lin{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-top:1px solid #f0e3ea;padding-top:10px;margin-top:10px}.va-regras .lin label{margin:0}.va-regras .lin button{margin:0}'+
-  '.va-listas{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.va-listas label{display:flex!important;flex-direction:column;align-items:stretch!important;gap:4px;margin:0!important;font-size:12.5px;color:#5c4452;font-weight:600}.va-listas textarea{min-height:88px;font:13px Segoe UI;padding:6px 8px;border:1px solid #d9cbd4;border-radius:8px;resize:vertical}.va-listas small{font-weight:400;color:#8b6a7a}'+
-  '.va-ajuda{border:1px solid #ead7e2;border-radius:12px;padding:10px 14px;margin:0 0 10px;background:#fffafc;font-size:13px;color:#4a3542}.va-ajuda dt{font-weight:600;margin-top:6px}.va-ajuda dd{margin:0;color:#75626d}.va-ajuda h4{margin:8px 0 2px;color:#72243e;font-size:12px;text-transform:uppercase;letter-spacing:.06em}'+
-  '.va-gr{font:500 11px Segoe UI;color:#7b6472;background:#f4e6ee;border-radius:10px;padding:2px 8px;flex:none}.va-card small.log{color:#2f7a4f;font-size:11.5px;font-style:normal}'+
-  '.va-regras{border:1px solid #ead7e2;border-radius:12px;padding:12px 14px;margin:0 0 10px;background:#fffafc}.va-regras label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-size:13px}.va-regras input[type=number],.va-regras input[type=text]{width:70px;padding:5px}.va-regras .lin{margin-top:8px;color:#75626d;font-size:12.5px}';
+  '.va-f{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:4px 0 10px}.va-f label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5a6978}.va-f input{width:130px}.va-f select{padding:9px;border:1px solid #bfd1e2;border-radius:6px;font:14px Segoe UI Variable Text,Segoe UI;min-width:220px;background:white}'+
+  '.va-sum{padding:10px 14px;background:#f5f8fa;border-radius:10px;color:#445668;font-size:13px;white-space:pre-line;line-height:1.5}'+
+  '.va-chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}.va-c{padding:5px 11px;border-radius:20px;font-size:12px;font-weight:600;border:0;margin:0;cursor:pointer}.va-c.erro{background:#fde8e6;color:#a3302a}.va-c.conferir{background:#fdf1dc;color:#8a5a12}.va-c.aviso{background:#e8eef8;color:#3f5f8f}.va-c.incerto{background:#e9eff5;color:#586674}.va-card.incerto{border-left-color:#92a0ad}.va-card small.it{color:#1f272f;font-variant-numeric:tabular-nums}.va-c[aria-pressed=false]{opacity:.45}.va-c.lnk{background:none;color:#315d88;text-decoration:underline;padding:5px 4px}'+
+  '.va-sec{display:flex;align-items:center;gap:8px;margin:14px 0 6px;font:700 12px Segoe UI Variable Text,Segoe UI;letter-spacing:.08em;text-transform:uppercase;color:#627588}'+
+  '.va-card{display:flex;gap:12px;align-items:center;border:1px solid #dfe8f0;border-left:4px solid #c0392b;border-radius:10px;padding:9px 12px;margin-bottom:8px}.va-card.conferir{border-left-color:#d49a2a}.va-card.aviso{border-left-color:#5b7fb5}.va-card.sel{background:#f5f8fb}.va-card.ok{opacity:.55}'+
+  '.va-card b{display:block;font-size:14px}.va-card small{display:block;color:#5d6c7b;font-size:12.5px;margin-top:2px;line-height:1.4}.va-card .acts{margin-left:auto;display:flex;gap:6px;flex:none}.va-card .acts button{margin:0;padding:6px 10px;font-size:12px}'+
+  '.va-card{align-items:flex-start}.va-card .va-ck{margin-top:3px}.va-tx{flex:1;min-width:0}.va-h{display:flex;align-items:center;gap:10px}.va-h b{flex:1}.va-bd{font:600 11px Segoe UI Variable Text,Segoe UI;padding:2px 11px;border-radius:12px;border:1px solid;flex:none}.va-bd.erro{color:#a3302a;background:#fde8e6;border-color:#e9a39d}.va-bd.conferir{color:#8a5a12;background:#fdf1dc;border-color:#ecc98a}.va-bd.aviso{color:#3f5f8f;background:#e8eef8;border-color:#a9bde0}.va-card small.ac{color:#505d6a;font-style:italic;margin-top:4px}.va-card small.it{font-size:13px}.va-card .acts2{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}.va-card .acts2 button{margin:0;padding:6px 12px;font-size:12px}.va-dia{color:#315d88;border-bottom:1px solid #dfe8f0;padding-bottom:4px}.va-sel{padding:5px 8px;border:1px solid #bfd1e2;border-radius:20px;font:600 12px Segoe UI Variable Text,Segoe UI;color:#315d88;background:#e3ebf2}.va-res{margin-top:14px}.va-res .lin{display:flex;gap:10px;align-items:center;font-size:12.5px;color:#505d6a;padding:4px 0}.va-res .lin button{margin:0;padding:4px 10px;font-size:12px}'+
+  '.va-ck{width:17px;height:17px;margin:0;accent-color:#315d88;cursor:pointer;flex:none}'+
+  '.va-rtop{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}.va-rtop b{flex:1;min-width:140px;font-size:14px}.va-leg{display:inline-flex;gap:12px;font-size:12px;color:#5a6978;align-items:center}.va-dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.va-dot.erro{background:#a3302a}.va-dot.conferir{background:#c08a1e}'+
+  '.va-grupos{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}.va-g{border:1px solid #d1deea;border-radius:10px;padding:8px 11px;background:#fff;min-width:0}.va-gh{display:flex!important;align-items:center;gap:8px;font-weight:700;font-size:13px;color:#315d88;padding-bottom:6px;border-bottom:1px solid #dfe8f0;margin:0 0 4px!important}.va-gh .cnt{margin-left:auto;font-weight:500;color:#627588;font-size:12px}'+
+  '.va-regras label.va-r{display:flex;align-items:flex-start;gap:8px;margin:0;padding:4px 0;font-size:13px}.va-r .nm{flex:1;min-width:0}.va-r .nm small{display:block;color:#92a0ad;font-size:11px}.va-r.off .nm{color:#92a0ad}.va-r .va-dot{margin-top:5px}.va-novo{font:700 10px Segoe UI Variable Text,Segoe UI;color:#315d88;background:#e3ebf2;border-radius:6px;padding:1px 5px;margin-left:5px}'+
+  '.va-regras .lin{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;border-top:1px solid #dfe8f0;padding-top:10px;margin-top:10px}.va-regras .lin label{margin:0}.va-regras .lin button{margin:0}'+
+  '.va-listas{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}.va-listas label{display:flex!important;flex-direction:column;align-items:stretch!important;gap:4px;margin:0!important;font-size:12.5px;color:#3f4c5a;font-weight:600}.va-listas textarea{min-height:88px;font:13px Segoe UI Variable Text,Segoe UI;padding:6px 8px;border:1px solid #bfd1e2;border-radius:8px;resize:vertical}.va-listas small{font-weight:400;color:#627588}'+
+  '.va-ajuda{border:1px solid #d1deea;border-radius:12px;padding:10px 14px;margin:0 0 10px;background:#fafbfd;font-size:13px;color:#303c48}.va-ajuda dt{font-weight:600;margin-top:6px}.va-ajuda dd{margin:0;color:#5a6978}.va-ajuda h4{margin:8px 0 2px;color:#315d88;font-size:12px;text-transform:uppercase;letter-spacing:.06em}'+
+  '.va-gr{font:500 11px Segoe UI Variable Text,Segoe UI;color:#5d6c7b;background:#e3ebf2;border-radius:10px;padding:2px 8px;flex:none}.va-card small.log{color:#2f7a4f;font-size:11.5px;font-style:normal}'+
+  '.va-regras{border:1px solid #d1deea;border-radius:12px;padding:12px 14px;margin:0 0 10px;background:#fafbfd}.va-regras label{display:inline-flex;gap:6px;align-items:center;margin:4px 14px 4px 0;font-size:13px}.va-regras input[type=number],.va-regras input[type=text]{width:70px;padding:5px}.va-regras .lin{margin-top:8px;color:#5a6978;font-size:12.5px}';
   box.appendChild(css);
   var disp=root.__painelDisponibilidade,controller=null,dados=null,lendo=false,falhas=[],modo='',resultado=null,regras=lerLS('painelVerificarRegras',null)||JSON.parse(JSON.stringify(REGRAS_PADRAO));
   regras.ativos=Object.assign({},REGRAS_PADRAO.ativos,regras.ativos||{});
@@ -29151,7 +29282,7 @@ function Set-Painel2DoubleBuffer($c){
     try{ $c.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($c,$true,$null) }catch{}
 }
 function Get-Painel2TabAccent([string]$t){
-    if($t -eq 'Atendimento'){ return [Drawing.Color]::FromArgb(150,52,96) }
+    if($t -eq 'Atendimento'){ return [Drawing.Color]::FromArgb(49,93,136) }
     if($t -like 'WhatsApp*'){ return [Drawing.Color]::FromArgb(37,160,100) }
     if($t -eq 'Instagram'){ return [Drawing.Color]::FromArgb(206,64,140) }
     return $null
@@ -29177,7 +29308,7 @@ function Measure-Painel2Tabs {
     # Modo simples (11/12): duas abas fixas "Huggy" e "Zelo" (Modo = lado mostrado em tela inteira) e,
     # depois delas, so alguma aba que uma ferramenta abrir (com x para fechar).
     if($script:modoSimples){
-        foreach($ms in @(@{M='huggy';T='Huggy · Atendimento';A=[Drawing.Color]::FromArgb(150,52,96)},@{M='zelo';T='Zelo · Agenda';A=[Drawing.Color]::FromArgb(29,49,72)})){
+        foreach($ms in @(@{M='huggy';T='Huggy · Atendimento';A=[Drawing.Color]::FromArgb(49,93,136)},@{M='zelo';T='Zelo · Agenda';A=[Drawing.Color]::FromArgb(29,49,72)})){
             $tw=[Windows.Forms.TextRenderer]::MeasureText($ms.T,$script:headerTabsFontBold,[Drawing.Size]::new(4000,100),[Windows.Forms.TextFormatFlags]::NoPrefix).Width
             $extra=if($ms.M -eq 'huggy'){34}else{0}
             $w=14+16+$tw+$extra+16
@@ -29191,6 +29322,7 @@ function Measure-Painel2Tabs {
         if($script:modoSimples -and $t -eq 'Atendimento'){ continue }
         $disp=$t
         try{ if(Get-Command Get-PainelLocalizedText -ErrorAction SilentlyContinue){ $disp=Get-PainelLocalizedText $t } }catch{}
+        if($t -eq 'Lista de Espera' -and $script:espVagasN -gt 0){ $disp+=' · '+$script:espVagasN }   # clientes com horario agora
         $tw=[Windows.Forms.TextRenderer]::MeasureText($disp,$script:headerTabsFontBold,[Drawing.Size]::new(4000,100),[Windows.Forms.TextFormatFlags]::NoPrefix).Width
         $accent=Get-Painel2TabAccent $t
         $close=$true
@@ -29340,13 +29472,14 @@ function Initialize-Painel2Clock {
         $dark=[PainelTheme]::Dark
         $t=$script:g2ClockText; if(!$t){ return }
         $flags=[Windows.Forms.TextFormatFlags]'Right,VerticalCenter,NoPrefix,SingleLine'
-        $ink=if($dark){[Drawing.Color]::FromArgb(242,232,240)}else{[Drawing.Color]::FromArgb(58,42,60)}
-        $soft=if($dark){[Drawing.Color]::FromArgb(188,174,190)}else{[Drawing.Color]::FromArgb(120,108,120)}
+        $ink=if($dark){[Drawing.Color]::FromArgb(228,236,243)}else{[Drawing.Color]::FromArgb(38,48,59)}
+        $soft=if($dark){[Drawing.Color]::FromArgb(169,180,190)}else{[Drawing.Color]::FromArgb(120,108,120)}
+        if($script:tpCabEscuro){ $ink=[Drawing.Color]::White; $soft=[Drawing.Color]::FromArgb(183,198,214) }
         $w=$s.Width-14
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$t.Hora,$script:g2ClockFontHora,[Drawing.Rectangle]::new(0,0,$w,25),$ink,$flags)
         [Windows.Forms.TextRenderer]::DrawText($g,[string]$t.Data,$script:g2ClockFontData,[Drawing.Rectangle]::new(0,24,$w,18),$soft,$flags)
         # Divisoria fina separando o relogio dos botoes do cabecalho.
-        $pen=New-Object Drawing.Pen([PainelTheme]::Edge)
+        $pen=New-Object Drawing.Pen($(if($script:tpCabEscuro){[Drawing.Color]::FromArgb(56,255,255,255)}else{[PainelTheme]::Edge}))
         try{$g.DrawLine($pen,($s.Width-1),8,($s.Width-1),($s.Height-8))}finally{$pen.Dispose()}
     })
     try{ $tipBar.SetToolTip($cp,[string]$script:g2ClockText.Longa) }catch{}
@@ -29403,7 +29536,7 @@ function New-Painel2WaitData([string]$nome,[string]$canal,$age,$item){
     $band=if($urgente){2}elseif($null -ne $age -and $age -ge 20){1}else{0}
     if ($band -eq 2) { $bg=[Drawing.Color]::FromArgb(253,236,240); $edge=[Drawing.Color]::FromArgb(242,196,206); $ink=[Drawing.Color]::FromArgb(176,20,48) }
     elseif ($band -eq 1) { $bg=[Drawing.Color]::FromArgb(255,246,228); $edge=[Drawing.Color]::FromArgb(240,216,166); $ink=[Drawing.Color]::FromArgb(138,90,18) }
-    else { $bg=[Drawing.Color]::White; $edge=[Drawing.Color]::FromArgb(226,218,224); $ink=[Drawing.Color]::FromArgb(73,59,66) }
+    else { $bg=[Drawing.Color]::White; $edge=[Drawing.Color]::FromArgb(209,222,234); $ink=[Drawing.Color]::FromArgb(55,64,73) }
     $badgeColor=switch -Regex ($canal) { '^WhatsApp' { [Drawing.Color]::FromArgb(37,160,100) } '^Instagram' { [Drawing.Color]::FromArgb(200,52,132) } '^Messenger' { [Drawing.Color]::FromArgb(60,110,220) } default { [Drawing.Color]::FromArgb(126,104,140) } }
     return @{Item=$item;Nome=$nome;Canal=$canal;Tempo=$tempo;Urgente=$urgente;Band=$band;Bg=$bg;Edge=$edge;Ink=$ink;Badge=$badgeColor;NameW=$nameW;BadgeW=$badgeW;TimeW=$timeW;W=$w}
 }
@@ -29411,7 +29544,7 @@ function Draw-Painel2WaitChip($g,$d,[int]$x0,[int]$y0,[int]$h){
     $f=$script:waitChipFonts
     $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
     $bg=$d.Bg;$edge=$d.Edge;$ink=$d.Ink
-    if([PainelTheme]::Dark){ $bg=[Drawing.Color]::FromArgb(58,46,56); $edge=[Drawing.Color]::FromArgb(84,70,82); if(!$d.Urgente){ $ink=[Drawing.Color]::FromArgb(241,231,240) } else { $ink=[Drawing.Color]::FromArgb(255,150,170) } }
+    if([PainelTheme]::Dark){ $bg=[Drawing.Color]::FromArgb(43,50,57); $edge=[Drawing.Color]::FromArgb(65,75,86); if(!$d.Urgente){ $ink=[Drawing.Color]::FromArgb(227,235,243) } else { $ink=[Drawing.Color]::FromArgb(255,150,170) } }
     $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($x0,$y0,([int]$d.W-1),($h-1))) 7
     $b=New-Object Drawing.SolidBrush($bg);try{$g.FillPath($b,$p)}finally{$b.Dispose()}
     $pen=New-Object Drawing.Pen($edge);try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
@@ -29588,9 +29721,9 @@ function Set-Painel2AcoesK([double]$k,[switch]$Force){
     if(!$Force -and [Math]::Abs($k-[double]$script:acoesK) -lt 0.001){ return }
     $script:acoesK=$k
     if($Force){
-        $tFore=[Drawing.Color]::FromArgb(112,82,100)
-        $tGlyph=[Drawing.Color]::FromArgb(186,128,158)
-        $tEdge=[Drawing.Color]::FromArgb(60,150,52,96)
+        $tFore=[Drawing.Color]::FromArgb(75,93,110)
+        $tGlyph=[Drawing.Color]::FromArgb(116,148,180)
+        $tEdge=[Drawing.Color]::FromArgb(60,49,93,136)
         foreach($c in @(Get-Painel2AcoesControles)){
             try{
                 if($c.BackColor -ne [Drawing.Color]::Transparent){ $c.BackColor=[Drawing.Color]::Transparent }
@@ -29600,7 +29733,7 @@ function Set-Painel2AcoesK([double]$k,[switch]$Force){
                 if($c.RestEdge -ne $tEdge){ $c.RestEdge=$tEdge }
             }catch{}
         }
-        if($lblAcoes){ $lblAcoes.ForeColor=[Drawing.Color]::FromArgb(140,104,124) }
+        if($lblAcoes){ $lblAcoes.ForeColor=[Drawing.Color]::FromArgb(96,117,137) }
     }
     # Botoes so aparecem com o vidro 100% pronto e somem antes do vidro esmaecer:
     # assim o fundo atras deles nunca fica desatualizado (era o "bugado" durante a transicao).
@@ -29830,6 +29963,33 @@ function Get-Painel2ZrSer {
     if(!$script:zrSer){ Add-Type -AssemblyName System.Web.Extensions; $script:zrSer=New-Object Web.Script.Serialization.JavaScriptSerializer; $script:zrSer.MaxJsonLength=[int]::MaxValue }
     return $script:zrSer
 }
+# 21/12: o JavaScriptSerializer entrava em circulo nos objetos embrulhados pelo PowerShell (PSObject) e o
+# historico nunca era gravado. Este gravador tira o embrulho antes de escrever.
+function ConvertTo-Painel2ZrJson($o){
+    if(-not ('Painel2ZrJson' -as [type])){
+        Add-Type -TypeDefinition @'
+using System; using System.Collections; using System.Globalization; using System.Management.Automation; using System.Text;
+public static class Painel2ZrJson {
+    public static string Texto(object o){ StringBuilder b=new StringBuilder(); W(b,o,0); return b.ToString(); }
+    static void S(StringBuilder b,string s){ b.Append('"'); foreach(char c in s){ if(c=='"'||c=='\\'){ b.Append('\\').Append(c); } else if(c<' '||c=='\u2028'||c=='\u2029'){ b.Append("\\u").Append(((int)c).ToString("x4")); } else { b.Append(c); } } b.Append('"'); }
+    static void W(StringBuilder b,object o,int n){
+        if(n>12){ b.Append("null"); return; }
+        PSObject p=o as PSObject; if(p!=null){ o=p.BaseObject; }
+        if(o==null){ b.Append("null"); return; }
+        if(o is string){ S(b,(string)o); return; }
+        if(o is bool){ b.Append((bool)o?"true":"false"); return; }
+        IDictionary d=o as IDictionary;
+        if(d!=null){ b.Append('{'); bool f=true; foreach(DictionaryEntry e in d){ if(!f){ b.Append(','); } f=false; S(b,Convert.ToString(e.Key,CultureInfo.InvariantCulture)); b.Append(':'); W(b,e.Value,n+1); } b.Append('}'); return; }
+        IEnumerable l=o as IEnumerable;
+        if(l!=null){ b.Append('['); bool f=true; foreach(object x in l){ if(!f){ b.Append(','); } f=false; W(b,x,n+1); } b.Append(']'); return; }
+        if(o is int||o is long||o is double||o is decimal){ b.Append(Convert.ToString(o,CultureInfo.InvariantCulture)); return; }
+        S(b,Convert.ToString(o,CultureInfo.InvariantCulture));
+    }
+}
+#PAINEL#'@
+    }
+    return [Painel2ZrJson]::Texto($o)
+}
 function ConvertTo-Painel2ZrHash($o){
     if($o -is [Collections.IDictionary]){ $h=@{}; foreach($k in @($o.Keys)){ $h[[string]$k]=ConvertTo-Painel2ZrHash $o[$k] }; return $h }
     if($o -is [Collections.IEnumerable] -and -not ($o -is [string])){ $l=New-Object Collections.ArrayList; foreach($x in $o){ [void]$l.Add((ConvertTo-Painel2ZrHash $x)) }; return ,$l }
@@ -29862,7 +30022,7 @@ function Save-Painel2ZrHistorico([switch]$Agora){
     if(!$script:zrSujo){ return }
     if(!$Agora -and ([datetime]::Now-$script:zrSalvoEm).TotalSeconds -lt 30){ return }
     try{
-        $txt=(Get-Painel2ZrSer).Serialize($script:zr)
+        $txt=''; try{ $txt=ConvertTo-Painel2ZrJson $script:zr }catch{ $txt=ConvertTo-Json -InputObject $script:zr -Depth 8 -Compress }
         $f=Get-Painel2ZrArquivo; $tmp=$f+'.tmp'
         [IO.File]::WriteAllText($tmp,$txt,(New-Object Text.UTF8Encoding $false))
         if([IO.File]::Exists($f)){ [IO.File]::Delete($f) }; [IO.File]::Move($tmp,$f)
@@ -30074,7 +30234,7 @@ function Show-Painel2ZrPopup([string]$k,[Drawing.Rectangle]$pill,$st){
             $g=$e.Graphics;$g.SmoothingMode='AntiAlias';$g.TextRenderingHint='ClearTypeGridFit'
             $dark=[PainelTheme]::Dark; $fo=$script:zrPopFonts
             $bg=if($dark){[Drawing.Color]::FromArgb(34,30,40)}else{[Drawing.Color]::FromArgb(255,255,255)}
-            $ink=if($dark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(45,36,48)}
+            $ink=if($dark){[Drawing.Color]::FromArgb(227,235,243)}else{[Drawing.Color]::FromArgb(45,36,48)}
             $soft=if($dark){[Drawing.Color]::FromArgb(176,166,180)}else{[Drawing.Color]::FromArgb(118,108,120)}
             $line=if($dark){[Drawing.Color]::FromArgb(58,52,64)}else{[Drawing.Color]::FromArgb(236,232,238)}
             $acc=if($script:zrPopK -eq 'conf'){[Drawing.Color]::FromArgb(31,140,88)}else{[Drawing.Color]::FromArgb(200,62,78)}
@@ -30184,8 +30344,8 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
         try{$g.DrawLine($edgePen,0,($s.Height-1),$s.Width,($s.Height-1))}finally{$edgePen.Dispose()}
         $st=$s.Tag; $r=$st.Resumo;if(!$r){return}
         $f=$script:zeloResumoFonts
-        $ink=if($dark){[Drawing.Color]::FromArgb(241,231,240)}else{[Drawing.Color]::FromArgb(57,40,53)}
-        $soft=if($dark){[Drawing.Color]::FromArgb(190,178,190)}else{[Drawing.Color]::FromArgb(110,98,108)}
+        $ink=if($dark){[Drawing.Color]::FromArgb(227,235,243)}else{[Drawing.Color]::FromArgb(37,46,56)}
+        $soft=if($dark){[Drawing.Color]::FromArgb(173,183,193)}else{[Drawing.Color]::FromArgb(110,98,108)}
         $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
         [Windows.Forms.TextRenderer]::DrawText($g,$r.Titulo,$f.Title,[Drawing.Rectangle]::new(16,0,($s.Width-32),$s.Height),$ink,$flags)
         $x=$s.Width-14
@@ -30217,7 +30377,7 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
                 $bg=[Drawing.Color]::FromArgb($alpha,$tom)
                 $pc=[Drawing.Color]::FromArgb($(if($hover -or $aberto){170}else{90}),$tom)
             } else {
-                $bg=if($dark){[Drawing.Color]::FromArgb(52,45,58)}else{[Drawing.Color]::FromArgb(250,248,249)}
+                $bg=if($dark){[Drawing.Color]::FromArgb(52,45,58)}else{[Drawing.Color]::FromArgb(246,249,251)}
                 $pc=[PainelTheme]::Edge
             }
             $b=New-Object Drawing.SolidBrush($bg)
@@ -30381,11 +30541,11 @@ function Initialize-Painel2Visual {
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         $dark=[PainelTheme]::Dark
         $circle=[Drawing.Rectangle]::new(2,5,36,36)
-        $fill=if($dark){[Drawing.Color]::FromArgb(78,50,68)}else{[Drawing.Color]::FromArgb(238,218,229)}
+        $fill=if($dark){[Drawing.Color]::FromArgb(42,60,78)}else{[Drawing.Color]::FromArgb(213,225,236)}
         $b=New-Object Drawing.SolidBrush($fill);try{$g.FillEllipse($b,$circle)}finally{$b.Dispose()}
         $words=@(([string]$script:g2Name.Text).Trim() -split '\s+' | Where-Object { $_ })
         $ini=(@($words | Select-Object -First 2 | ForEach-Object { $_.Substring(0,1).ToUpperInvariant() }) -join '')
-        $col=if($dark){[Drawing.Color]::FromArgb(239,153,194)}else{[Drawing.Color]::FromArgb(126,53,85)}
+        $col=if($dark){[Drawing.Color]::FromArgb(149,183,217)}else{[Drawing.Color]::FromArgb(39,76,114)}
         $f=New-Object Drawing.Font('Segoe UI Semibold',10)
         try{[Windows.Forms.TextRenderer]::DrawText($g,$ini,$f,$circle,$col,([Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'))}finally{$f.Dispose()}
     })
@@ -30424,8 +30584,8 @@ function Initialize-Painel2Visual {
             else { $selected=($it.Page -eq $sel);$hover=($script:headerTabsHover -eq $it.Page) }
             if($selected -or $hover){
                 if($selected -and $it.Accent){ $c=[Drawing.Color]::FromArgb($(if($dark){80}else{30}),$it.Accent) }
-                elseif($selected){ $c=if($dark){[Drawing.Color]::FromArgb(66,58,74)}else{[Drawing.Color]::FromArgb(240,234,239)} }
-                else { $c=if($dark){[Drawing.Color]::FromArgb(56,49,63)}else{[Drawing.Color]::FromArgb(247,243,246)} }
+                elseif($selected){ $c=if($dark){[Drawing.Color]::FromArgb(66,58,74)}else{[Drawing.Color]::FromArgb(230,237,244)} }
+                else { $c=if($dark){[Drawing.Color]::FromArgb(56,49,63)}else{[Drawing.Color]::FromArgb(241,245,249)} }
                 $pp=New-Painel2RoundPath $r 10
                 $bb=New-Object Drawing.SolidBrush($c);try{$g.FillPath($bb,$pp)}finally{$bb.Dispose();$pp.Dispose()}
             }
@@ -30440,8 +30600,8 @@ function Initialize-Painel2Visual {
                 $x+=16
             }
             if($it.Accent -and $selected){ $tc=$it.Accent; if($dark){ $tc=[Drawing.Color]::FromArgb([Math]::Min(255,$tc.R+70),[Math]::Min(255,$tc.G+70),[Math]::Min(255,$tc.B+70)) } }
-            elseif($selected){ $tc=if($dark){[Drawing.Color]::FromArgb(239,153,194)}else{[Drawing.Color]::FromArgb(126,53,85)} }
-            else { $tc=if($dark){[Drawing.Color]::FromArgb(222,210,222)}else{[Drawing.Color]::FromArgb(89,76,93)} }
+            elseif($selected){ $tc=if($dark){[Drawing.Color]::FromArgb(149,183,217)}else{[Drawing.Color]::FromArgb(39,76,114)} }
+            else { $tc=if($dark){[Drawing.Color]::FromArgb(200,215,230)}else{[Drawing.Color]::FromArgb(89,76,93)} }
             $font=if($selected){$script:headerTabsFontBold}else{$script:headerTabsFont}
             $tr=[Drawing.Rectangle]::new($x,$r.Y,($it.TextWidth+4),$r.Height)
             [Windows.Forms.TextRenderer]::DrawText($g,$it.Text,$font,$tr,$tc,([Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'))
@@ -30461,7 +30621,7 @@ function Initialize-Painel2Visual {
             }
             if($it.Close){
                 $cr=$it.CloseRect;$ccx=$cr.X+[int]($cr.Width/2)
-                $xc=if($dark){[Drawing.Color]::FromArgb(170,210,196,210)}else{[Drawing.Color]::FromArgb(150,120,104,118)}
+                $xc=if($dark){[Drawing.Color]::FromArgb(170,193,201,210)}else{[Drawing.Color]::FromArgb(150,95,111,126)}
                 $xp=New-Object Drawing.Pen($xc,[single]1.5);$xp.StartCap='Round';$xp.EndCap='Round'
                 try{
                     $g.DrawLine($xp,[single]($ccx-4),[single]($cy-4),[single]($ccx+4),[single]($cy+4))
@@ -30519,7 +30679,7 @@ function Initialize-Painel2Visual {
         for($i=3;$i -ge 1;$i--){
             $sr=[Drawing.Rectangle]::new((2-$i+1),(1+$i),($s.Width-5+2*$i-2),($s.Height-6))
             $sp=New-Painel2RoundPath $sr (12+$i)
-            $sb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(9,60,30,48))
+            $sb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(9,27,41,55))
             try{$g.FillPath($sb,$sp)}finally{$sb.Dispose();$sp.Dispose()}
         }
         $outer=[Drawing.Rectangle]::new(2,1,($s.Width-5),($s.Height-5))
@@ -30527,7 +30687,7 @@ function Initialize-Painel2Visual {
         $c1=if($dark){[Drawing.Color]::FromArgb(52,45,59)}else{[Drawing.Color]::White}
         $c2=if($dark){[Drawing.Color]::FromArgb(46,40,53)}else{[Drawing.Color]::White}
         $gb=New-Object Drawing.Drawing2D.LinearGradientBrush($outer,$c1,$c2,[single]90);try{$g.FillPath($gb,$p)}finally{$gb.Dispose()}
-        $pen=New-Object Drawing.Pen($(if($dark){[Drawing.Color]::FromArgb(84,70,82)}else{[Drawing.Color]::FromArgb(70,150,52,96)}));try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
+        $pen=New-Object Drawing.Pen($(if($dark){[Drawing.Color]::FromArgb(65,75,86)}else{[Drawing.Color]::FromArgb(70,49,93,136)}));try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
     })
     $script:alertRow=$row
     $bar.Controls.Add($row)
@@ -30598,13 +30758,13 @@ function Initialize-Painel2Visual {
     $more=New-Object Windows.Forms.Label
     $more.AutoSize=$false; $more.Visible=$false; $more.Cursor='Hand'; $more.UseMnemonic=$false
     $more.Font=New-Object Drawing.Font('Segoe UI Semibold',10)
-    $more.BackColor=[Drawing.Color]::Transparent; $more.ForeColor=[Drawing.Color]::FromArgb(150,52,96)
+    $more.BackColor=[Drawing.Color]::Transparent; $more.ForeColor=[Drawing.Color]::FromArgb(49,93,136)
     $more.TextAlign='MiddleCenter'
     $more.add_Paint({param($s,$e)
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         $r=[Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))
         $p=New-Painel2RoundPath $r 7
-        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(214,180,198));try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
+        $pen=New-Object Drawing.Pen($(if($script:tpLigado){[Drawing.Color]::FromArgb(120,255,255,255)}else{[Drawing.Color]::FromArgb(173,192,211)}));try{$g.DrawPath($pen,$p)}finally{$pen.Dispose();$p.Dispose()}
     })
     $more.add_Click({param($s,$e)
         $menu=New-Object Windows.Forms.ContextMenuStrip
@@ -30661,7 +30821,7 @@ function Initialize-Painel2Visual {
     try{ if(Test-Path -LiteralPath $faixaFile){ [IO.File]::WriteAllText($faixaFile,'visivel') } }catch{}
     $hide=New-Object PainelGlassButton
     $hide.MinimalChrome=$true; $hide.RestBorder=$true; $hide.FlatStyle='Flat'; $hide.FlatAppearance.BorderSize=0
-    $hide.BackColor=[Drawing.Color]::White; $hide.ForeColor=[Drawing.Color]::FromArgb(150,52,96)
+    $hide.BackColor=[Drawing.Color]::White; $hide.ForeColor=[Drawing.Color]::FromArgb(49,93,136)
     $hide.Font=New-Object Drawing.Font('Segoe UI',9); $hide.Text=''; $hide.Glyph=[string][char]0xE70E; $hide.Cursor='Hand'
     $hide.AccessibleName='Esconder a faixa de clientes esperando'
     if($tipBar){ $tipBar.SetToolTip($hide,$hide.AccessibleName) }
@@ -30669,7 +30829,7 @@ function Initialize-Painel2Visual {
     $row.Controls.Add($hide)
     $show=New-Object PainelGlassButton
     $show.MinimalChrome=$true; $show.RestBorder=$true; $show.FlatStyle='Flat'; $show.FlatAppearance.BorderSize=0
-    $show.BackColor=[Drawing.Color]::White; $show.ForeColor=[Drawing.Color]::FromArgb(150,52,96)
+    $show.BackColor=[Drawing.Color]::White; $show.ForeColor=[Drawing.Color]::FromArgb(49,93,136)
     $show.Font=New-Object Drawing.Font('Segoe UI Semibold',10.5); $show.Glyph=[string][char]0xEA8F; $show.Text='Esperando'; $show.Cursor='Hand'
     $show.Visible=$false; $show.Anchor='Top,Left'
     $show.AccessibleName='Mostrar a faixa de clientes esperando'
@@ -30689,7 +30849,8 @@ function Initialize-Painel2Visual {
             $n=[int]$script:alertWaitCount
             $t=if($n -gt 0){'Esperando · '+$n}else{'Esperando'}
             if($script:alertShowBtn.Text -ne $t){ $script:alertShowBtn.Text=$t; if($script:alertRowHidden){ Update-Painel2Header } }
-            $script:alertShowBtn.ForeColor=if($n -gt 0 -and $script:alertEsperaCritica){[Drawing.Color]::FromArgb(176,20,48)}else{[Drawing.Color]::FromArgb(150,52,96)}
+            if($script:tpCabEscuro){ $script:alertShowBtn.ForeColor=if($n -gt 0 -and $script:alertEsperaCritica){[Drawing.Color]::FromArgb(255,176,181)}else{[Drawing.Color]::White} }
+            else { $script:alertShowBtn.ForeColor=if($n -gt 0 -and $script:alertEsperaCritica){[Drawing.Color]::FromArgb(176,20,48)}else{[Drawing.Color]::FromArgb(49,93,136)} }
         }
     }) }
     # Botao de som (so o icone): liga e desliga o som dos alertas; a escolha fica salva.
@@ -30697,7 +30858,7 @@ function Initialize-Painel2Visual {
     try{ if(Test-Path -LiteralPath $somFile){ $script:alertSom=([IO.File]::ReadAllText($somFile).Trim() -ne 'nao') } }catch{}
     $snd=New-Object PainelGlassButton
     $snd.MinimalChrome=$true; $snd.RestBorder=$true; $snd.FlatStyle='Flat'; $snd.FlatAppearance.BorderSize=0
-    $snd.BackColor=[Drawing.Color]::White; $snd.ForeColor=[Drawing.Color]::FromArgb(150,52,96)
+    $snd.BackColor=[Drawing.Color]::White; $snd.ForeColor=[Drawing.Color]::FromArgb(49,93,136)
     $snd.Font=New-Object Drawing.Font('Segoe UI',9); $snd.Cursor='Hand'; $snd.Text=''
     $script:alertSoundBtn=$snd
     $script:painel2SoundRefresh={
@@ -30733,12 +30894,12 @@ function Initialize-Painel2Visual {
         for($i=4;$i -ge 1;$i--){
             $sr=[Drawing.Rectangle]::new(($r.X-$i),($r.Y-$i+3),($r.Width+2*$i),($r.Height+2*$i))
             $sp=New-Painel2RoundPath $sr (18+$i)
-            $sb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](7*$fa),60,30,48))
+            $sb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](7*$fa),27,41,55))
             try{$g.FillPath($sb,$sp)}finally{$sb.Dispose();$sp.Dispose()}
         }
         $p=New-Painel2RoundPath $r 18
         # vidro fosco claro: leitoso, brilho no topo, borda clara + fio ameixa leve
-        $fr=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb([int](170*$fa),255,255,255),[Drawing.Color]::FromArgb([int](120*$fa),246,238,243),[single]90)
+        $fr=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb([int](170*$fa),255,255,255),[Drawing.Color]::FromArgb([int](120*$fa),235,241,246),[single]90)
         try{$g.FillPath($fr,$p)}finally{$fr.Dispose()}
         $hl=[Drawing.Rectangle]::new(($r.X+1),($r.Y+1),($r.Width-2),[int]($r.Height/2))
         $hp=New-Painel2RoundPath $hl 17
@@ -30748,7 +30909,7 @@ function Initialize-Painel2Visual {
         try{$g.DrawPath($pen,$p)}finally{$pen.Dispose()}
         $or=[Drawing.Rectangle]::new(($r.X-1),($r.Y-1),($r.Width+2),($r.Height+2))
         $op=New-Painel2RoundPath $or 19
-        $pen2=New-Object Drawing.Pen([Drawing.Color]::FromArgb([int](46*$fa),150,52,96))
+        $pen2=New-Object Drawing.Pen([Drawing.Color]::FromArgb([int](46*$fa),49,93,136))
         try{$g.DrawPath($pen2,$op)}finally{$pen2.Dispose();$op.Dispose()}
         $p.Dispose()
     })
@@ -30760,7 +30921,7 @@ function Initialize-Painel2Visual {
     $mais=New-Object PainelGlassButton
     $mais.MinimalChrome=$true; $mais.FlatRest=$false
     $mais.FlatStyle='Flat'; $mais.FlatAppearance.BorderSize=0
-    $mais.BackColor=[Drawing.Color]::Transparent; $mais.ForeColor=[Drawing.Color]::FromArgb(250,244,247)
+    $mais.BackColor=[Drawing.Color]::Transparent; $mais.ForeColor=[Drawing.Color]::FromArgb(243,246,249)
     $mais.Font=$script:acoesFont; $mais.AutoSize=$true; $mais.UseMnemonic=$false
     $mais.Glyph=[string][char]0xE712; $mais.GlyphColor=[Drawing.Color]::FromArgb(233,201,168)
     $mais.Padding=New-Object Windows.Forms.Padding(6,0,8,0); $mais.Height=34; $mais.Cursor='Hand'
@@ -30787,10 +30948,10 @@ function Initialize-Painel2Visual {
     $script:acoesToggleFonts=@{G=(New-Object Drawing.Font('Segoe MDL2 Assets',9));T=(New-Object Drawing.Font('Segoe UI Semibold',9))}
     $tg.add_Paint({param($s,$e)
         $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
-        $ink=[Drawing.Color]::FromArgb(112,82,100); $gl=[Drawing.Color]::FromArgb(186,128,158)
+        $ink=[Drawing.Color]::FromArgb(75,93,110); $gl=[Drawing.Color]::FromArgb(116,148,180)
         $f=$script:acoesToggleFonts
         $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'
-        if($s.Tag.Hover){ $hb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(26,150,52,96)); try{ if($script:acoesOcultas){ $hp=New-Painel2RoundPath ([Drawing.Rectangle]::new(1,1,($s.Width-3),($s.Height-3))) 10; $g.FillPath($hb,$hp); $hp.Dispose() } else { $g.FillEllipse($hb,2,2,($s.Width-5),($s.Height-5)) } }finally{ $hb.Dispose() } }
+        if($s.Tag.Hover){ $hb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(26,49,93,136)); try{ if($script:acoesOcultas){ $hp=New-Painel2RoundPath ([Drawing.Rectangle]::new(1,1,($s.Width-3),($s.Height-3))) 10; $g.FillPath($hb,$hp); $hp.Dispose() } else { $g.FillEllipse($hb,2,2,($s.Width-5),($s.Height-5)) } }finally{ $hb.Dispose() } }
         if($script:acoesOcultas){
             $t='Ações rápidas'; $tw=[Windows.Forms.TextRenderer]::MeasureText($t,$f.T).Width
             $x=[int](($s.Width-($tw+18))/2)
@@ -30852,12 +31013,14 @@ public static class PainelTheme {
     public static bool Minimal;
     // Aurora Oceano vidro claro (18/12, so no painel gestao; VISUAL_AURORA=nao desliga): vidro fosco claro com brilho azul sutil.
     public static bool Aurora;
+    // Versao premium (22/12/2026, VISUAL_PREMIUM=nao desliga): azul profundo #172B46 / #315D88. Valores tambem em tema-premium.ps1.
+    public static bool Premium;
     public static string IconFont="Segoe MDL2 Assets";
-    public static Color Surface { get {if(Aurora)return Color.FromArgb(238,243,249);if(Minimal)return Dark?Color.FromArgb(14,14,16):Color.FromArgb(246,246,247);return Elegance?(Dark?Color.FromArgb(23,21,27):Color.FromArgb(247,244,246)):(Dark?Color.FromArgb(29,27,35):Color.FromArgb(252,248,245));} }
-    public static Color Ink { get {if(Aurora)return Color.FromArgb(20,33,58);if(Minimal)return Dark?Color.FromArgb(244,244,245):Color.FromArgb(17,17,20);return Elegance?(Dark?Color.FromArgb(242,236,241):Color.FromArgb(42,32,40)):(Dark?Color.FromArgb(241,231,240):Color.FromArgb(57,40,53));} }
-    public static Color Edge { get {if(Aurora)return Color.FromArgb(222,229,239);if(Minimal)return Dark?Color.FromArgb(40,40,46):Color.FromArgb(230,230,234);return Elegance?(Dark?Color.FromArgb(50,44,56):Color.FromArgb(236,230,235)):(Dark?Color.FromArgb(67,60,74):Color.FromArgb(230,222,230));} }
-    public static Color Soft { get {if(Aurora)return Color.FromArgb(232,244,253);if(Minimal)return Dark?Color.FromArgb(48,32,42):Color.FromArgb(245,238,242);return Dark?Color.FromArgb(58,38,50):Color.FromArgb(244,232,238);} }
-    public static Color Accent { get {if(Aurora)return Color.FromArgb(2,132,199);return Elegance?(Dark?Color.FromArgb(229,155,192):Color.FromArgb(142,58,98)):(Dark?Color.FromArgb(239,153,194):Color.FromArgb(148,57,104));} }
+    public static Color Surface { get {if(Premium&&!Dark)return Color.FromArgb(234,240,246);if(Aurora)return Color.FromArgb(238,243,249);if(Minimal)return Dark?Color.FromArgb(14,14,16):Color.FromArgb(246,246,247);return Elegance?(Dark?Color.FromArgb(23,21,27):Color.FromArgb(247,244,246)):(Dark?Color.FromArgb(29,27,35):Color.FromArgb(252,248,245));} }
+    public static Color Ink { get {if(Premium&&!Dark)return Color.FromArgb(38,53,72);if(Aurora)return Color.FromArgb(20,33,58);if(Minimal)return Dark?Color.FromArgb(244,244,245):Color.FromArgb(17,17,20);return Elegance?(Dark?Color.FromArgb(242,236,241):Color.FromArgb(42,32,40)):(Dark?Color.FromArgb(241,231,240):Color.FromArgb(57,40,53));} }
+    public static Color Edge { get {if(Premium&&!Dark)return Color.FromArgb(220,228,237);if(Aurora)return Color.FromArgb(222,229,239);if(Minimal)return Dark?Color.FromArgb(40,40,46):Color.FromArgb(230,230,234);return Elegance?(Dark?Color.FromArgb(50,44,56):Color.FromArgb(236,230,235)):(Dark?Color.FromArgb(67,60,74):Color.FromArgb(230,222,230));} }
+    public static Color Soft { get {if(Premium&&!Dark)return Color.FromArgb(227,236,245);if(Aurora)return Color.FromArgb(232,244,253);if(Minimal)return Dark?Color.FromArgb(48,32,42):Color.FromArgb(245,238,242);return Dark?Color.FromArgb(58,38,50):Color.FromArgb(244,232,238);} }
+    public static Color Accent { get {if(Premium&&!Dark)return Color.FromArgb(49,93,136);if(Aurora)return Color.FromArgb(2,132,199);return Elegance?(Dark?Color.FromArgb(229,155,192):Color.FromArgb(142,58,98)):(Dark?Color.FromArgb(239,153,194):Color.FromArgb(148,57,104));} }
     public static void Apply(Control c){
         if(c.GetType().Name=="WebView2")return;
         Colors light=original.GetValue(c,key=>new Colors(key));
@@ -30904,6 +31067,8 @@ public class PainelGlassButton : Button {
     public bool MinimalChrome {get;set;}
     public bool FlatRest {get;set;}
     public bool RestBorder {get;set;}
+    // Premium: botao em cima do cabecalho escuro (sem caixa; veu branco ao passar o mouse).
+    public bool SobreEscuro {get;set;}
     public Color RestEdge {get;set;}
     public int RestAlpha {get;set;}
     public string Glyph {get;set;}
@@ -30949,8 +31114,9 @@ public class PainelGlassButton : Button {
             }else{
                 fill=down?Blend(BackColor,PainelTheme.Accent,.24f):hv?Blend(BackColor,PainelTheme.Accent,.11f*h):BackColor;
             }
+            if(SobreEscuro)fill=Color.FromArgb(down?66:(int)(40*h),255,255,255);
             using(var brush=new SolidBrush(fill))g.FillPath(brush,p);
-            bool drawBorder=FlatRest?(hv||down):(!MinimalChrome||RestBorder||!RestEdge.IsEmpty||hv||down);
+            bool drawBorder=!SobreEscuro&&(FlatRest?(hv||down):(!MinimalChrome||RestBorder||!RestEdge.IsEmpty||hv||down));
             if(drawBorder){Color pc=(MinimalChrome||FlatRest)?((hv||down)?(RestEdge.IsEmpty?Color.FromArgb(135,PainelTheme.Edge):Color.FromArgb(Math.Min(255,RestEdge.A+70),RestEdge)):(!RestEdge.IsEmpty?RestEdge:Color.FromArgb(RestBorder?255:0,PainelTheme.Edge))):PainelTheme.Edge;
                 if(PainelTheme.Elegance&&RestBorder&&!down)pc=Blend(PainelTheme.Edge,PainelTheme.Accent,.35f*h);
                 using(var pen=new Pen(pc))g.DrawPath(pen,p);}
@@ -30964,7 +31130,7 @@ public class PainelGlassButton : Button {
             Size ts=txt.Length==0?Size.Empty:TextRenderer.MeasureText(g,txt,Font,new Size(int.MaxValue,int.MaxValue),TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine);
             int gw=18,gap=txt.Length==0?0:6,total=gw+gap+ts.Width,x0=Math.Max(2,(Width-total)/2);
             Color gc=!Enabled?SystemColors.GrayText:(GlyphColor.IsEmpty?ForeColor:GlyphColor);
-            if(PainelTheme.Elegance&&Enabled&&hv&&!(BackColor.A>200&&BackColor.GetBrightness()<.5f))gc=Blend(gc,PainelTheme.Accent,h);
+            if(PainelTheme.Elegance&&!SobreEscuro&&Enabled&&hv&&!(BackColor.A>200&&BackColor.GetBrightness()<.5f))gc=Blend(gc,PainelTheme.Accent,h);
             TextRenderer.DrawText(g,Glyph,GlyphFont(),new Rectangle(x0,0,gw,Height),gc,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine);
             if(txt.Length>0)TextRenderer.DrawText(g,txt,Font,new Rectangle(x0+gw+gap,0,ts.Width+4,Height),textColor,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine);
         }
@@ -31214,7 +31380,7 @@ function setStatus(text){if(ui){ui.querySelector('[data-status]').textContent=te
 function nativeVoice(el,id){el.focus();if(el.tagName==='TEXTAREA'||el.tagName==='INPUT'){el.setSelectionRange(el.value.length,el.value.length);}else{var sel=root.getSelection(),range=doc.createRange();range.selectNodeContents(el);range.collapse(false);sel.removeAllRanges();sel.addRange(range);}pending={el:el,id:id||'',side:side,received:false};var request=pending;setTimeout(function(){if(pending===request&&!request.received)setStatus('Não houve retorno do ditado. Clique no campo e pressione Windows + H.');},3000);setStatus('Use o ditado do Windows. Ative “Pontuação automática” na engrenagem. O envio continua manual.');if(root.chrome&&root.chrome.webview)root.chrome.webview.postMessage(JSON.stringify({type:'ditado-voz',side:side}));else setStatus('Abra pelo Painel do Salão ou use Windows + H neste campo.');}
 api.prepareNative=function(token){if(!pending||!pending.el.isConnected){setStatus('O campo mudou. Clique novamente no microfone.');return;}if(side==='huggy'){var current=getEditor();if(!current||current.id!==pending.id||current.el!==pending.el)return;}pending.el.focus();if(doc.activeElement!==pending.el){setStatus("O campo perdeu o foco. Clique no microfone novamente.");return;}root.chrome.webview.postMessage(JSON.stringify({type:'ditado-voz-pronto',side:side,token:token}));};
 api.nativeResult=function(message){if(pending)pending.received=true;setStatus(message||'');if(ui&&side==='huggy')ui.querySelector('[data-status]').hidden=!message;};
-function build(){host=doc.createElement('div');host.id='painelVoice';ui=host.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}[hidden]{display:none!important}.wrap{font:12px Segoe UI;color:#65344e;background:#fff9fce8;backdrop-filter:blur(15px);border:1px solid #e1cbd9;border-radius:10px;padding:7px;box-shadow:0 3px 12px #0001}button,select,input{font:12px Segoe UI;border:1px solid #ddc9d6;border-radius:7px;padding:7px;background:white;color:#69354f}button{cursor:pointer}button:hover{background:#f7e9f2}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.status{font-size:11px;color:#776572;margin-top:5px;max-width:440px}.mic{border-radius:50%;width:32px;height:32px;padding:5px}.mic svg{width:18px;height:18px;fill:currentColor}.huggy{padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none}.huggy .mic{width:28px;height:28px;padding:5px;background:#fff9fcbd;border-color:#eadce6}.huggy .mic:hover,.huggy .mic:focus-visible{background:#f7e9f2}.huggy .mic svg{width:14px;height:14px}input{flex:1 0 calc(100% - 42px);min-width:0;height:39px;font-size:13px}select{max-width:180px}.matches{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;max-height:min(38vh,340px);overflow:auto}.matches button{width:100%;text-align:left;line-height:1.4}.matches strong,.matches span{display:block}.matches span{color:#776572;margin-top:3px}:host([data-expanded]){position:fixed!important;top:7vh;left:50%;transform:translateX(-50%);z-index:2147483645;width:min(660px,94vw)}:host([data-expanded]) .matches{max-height:60vh}.status{max-height:75px;overflow:auto}';ui.appendChild(style);var wrap=doc.createElement('div');wrap.className=side==='huggy'?'wrap huggy':'wrap';var row=doc.createElement('div');row.className='row';var mic=doc.createElement('button');mic.className='mic';mic.title=side==='huggy'?'Ditar mensagem — não envia':'Ditar comando de agenda';mic.setAttribute('aria-label',mic.title);mic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V21h4v2H7v-2h4v-2.07A7 7 0 0 1 5 12z"/></svg>';row.appendChild(mic);wrap.appendChild(row);var status=doc.createElement('div');status.dataset.status='';status.className='status';status.hidden=side==='huggy';if(side==='huggy')status.style.cssText='position:absolute;bottom:calc(100% + 6px);left:0;width:280px;padding:9px;background:#fff9fc;border:1px solid #e1cbd9;border-radius:8px;';wrap.style.position='relative';wrap.appendChild(status);ui.appendChild(wrap);
+function build(){host=doc.createElement('div');host.id='painelVoice';ui=host.attachShadow({mode:'open'});var style=doc.createElement('style');style.textContent='*{box-sizing:border-box}[hidden]{display:none!important}.wrap{font:12px Segoe UI Variable Text,Segoe UI;color:#30465c;background:#f9fbfce8;backdrop-filter:blur(15px);border:1px solid #c2d3e4;border-radius:10px;padding:7px;box-shadow:0 3px 12px #0001}button,select,input{font:12px Segoe UI Variable Text,Segoe UI;border:1px solid #bfd1e2;border-radius:7px;padding:7px;background:white;color:#304860}button{cursor:pointer}button:hover{background:#e7eef4}.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.status{font-size:11px;color:#5d6c7b;margin-top:5px;max-width:440px}.mic{border-radius:50%;width:32px;height:32px;padding:5px}.mic svg{width:18px;height:18px;fill:currentColor}.huggy{padding:0;border:0;background:transparent;box-shadow:none;backdrop-filter:none}.huggy .mic{width:28px;height:28px;padding:5px;background:#f9fbfcbd;border-color:#d6e1ed}.huggy .mic:hover,.huggy .mic:focus-visible{background:#e7eef4}.huggy .mic svg{width:14px;height:14px}input{flex:1 0 calc(100% - 42px);min-width:0;height:39px;font-size:13px}select{max-width:180px}.matches{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;max-height:min(38vh,340px);overflow:auto}.matches button{width:100%;text-align:left;line-height:1.4}.matches strong,.matches span{display:block}.matches span{color:#5d6c7b;margin-top:3px}:host([data-expanded]){position:fixed!important;top:7vh;left:50%;transform:translateX(-50%);z-index:2147483645;width:min(660px,94vw)}:host([data-expanded]) .matches{max-height:60vh}.status{max-height:75px;overflow:auto}';ui.appendChild(style);var wrap=doc.createElement('div');wrap.className=side==='huggy'?'wrap huggy':'wrap';var row=doc.createElement('div');row.className='row';var mic=doc.createElement('button');mic.className='mic';mic.title=side==='huggy'?'Ditar mensagem — não envia':'Ditar comando de agenda';mic.setAttribute('aria-label',mic.title);mic.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10h2v2a5 5 0 0 0 10 0v-2h2v2a7 7 0 0 1-6 6.93V21h4v2H7v-2h4v-2.07A7 7 0 0 1 5 12z"/></svg>';row.appendChild(mic);wrap.appendChild(row);var status=doc.createElement('div');status.dataset.status='';status.className='status';status.hidden=side==='huggy';if(side==='huggy')status.style.cssText='position:absolute;bottom:calc(100% + 6px);left:0;width:280px;padding:9px;background:#f9fbfc;border:1px solid #c2d3e4;border-radius:8px;';wrap.style.position='relative';wrap.appendChild(status);ui.appendChild(wrap);
  if(side==='huggy'){mic.onclick=function(){var target=getEditor();if(!target){setStatus('Abra o campo de mensagem da conversa.');status.hidden=false;return;}status.hidden=false;nativeVoice(target.el,target.id);};}
  else{var command=doc.createElement('input');command.placeholder='Ex.: manicure disponível hoje às 15h';command.setAttribute('aria-label','Comando de voz para a agenda');row.appendChild(command);var category=doc.createElement('select');category.setAttribute('aria-label','Categoria');[['','Todas as categorias'],['cabelo','Cabeleireiros'],['sobrancelhas','Sobrancelhas'],['cilios','Cílios'],['gel','Gel'],['unhas','Unhas (todas)'],['manicure','Manicure'],['pedicure','Pedicure'],['podologia','Podologia'],['estetica','Estética']].forEach(function(pair){var option=doc.createElement('option');option.value=pair[0];option.textContent=pair[1];category.appendChild(option);});row.appendChild(category);var go=doc.createElement('button');go.textContent='Buscar na agenda';row.appendChild(go);var reports=doc.createElement('button');reports.textContent='Relatórios';reports.onclick=function(){if(root.__painelRelatorios)root.__painelRelatorios.open();};row.appendChild(reports);
  var copy=doc.createElement('button');copy.textContent='Copiar resultados';copy.dataset.copyAgenda='';copy.disabled=true;row.appendChild(copy);
@@ -31281,7 +31447,7 @@ function resultHours(person,hour){
  return hour?'Às '+hour+' · a conferir':'Horário a conferir na agenda';
 }
 function bindSearch(){Array.from(doc.querySelectorAll('input[ng-model*="qNomeFilter"],input[data-ng-model*="qNomeFilter"],input[placeholder*="profission" i],input[aria-label*="profission" i]')).forEach(function(input){if(input.__painelVoiceSearch)return;input.__painelVoiceSearch=true;var wait=null;input.addEventListener('input',function(){clearTimeout(wait);wait=setTimeout(function(){if(!input.value.trim())return;ui.querySelector('input').value=input.value;ui.querySelector('select').value='';navigate(input.value,'',ui.querySelector('.matches'));},450);});});}
-function focusSlot(hour,person){if(!hour)return true;var matches=Array.from(doc.querySelectorAll('[data-time],[data-hour],time,th,td,[class*="hour"],[class*="hora"]')).filter(function(el){var value=String(el.getAttribute('data-time')||el.getAttribute('data-hour')||el.textContent||'').trim().replace(/h/,':');return visible(el)&&(value===hour||value===hour.replace(':00',''));});if(matches.length>1&&person){var scoped=matches.filter(function(el){var column=el.closest('[data-professional-id],[data-profissional-id]');return column&&String(column.getAttribute('data-professional-id')||column.getAttribute('data-profissional-id'))===String(person.id);});if(scoped.length===1)matches=scoped;}if(matches.length!==1)return false;var el=matches[0],before=el.style.outline;el.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});el.style.outline='3px solid #b1597b';setTimeout(function(){el.style.outline=before;},7000);return true;}
+function focusSlot(hour,person){if(!hour)return true;var matches=Array.from(doc.querySelectorAll('[data-time],[data-hour],time,th,td,[class*="hour"],[class*="hora"]')).filter(function(el){var value=String(el.getAttribute('data-time')||el.getAttribute('data-hour')||el.textContent||'').trim().replace(/h/,':');return visible(el)&&(value===hour||value===hour.replace(':00',''));});if(matches.length>1&&person){var scoped=matches.filter(function(el){var column=el.closest('[data-professional-id],[data-profissional-id]');return column&&String(column.getAttribute('data-professional-id')||column.getAttribute('data-profissional-id'))===String(person.id);});if(scoped.length===1)matches=scoped;}if(matches.length!==1)return false;var el=matches[0],before=el.style.outline;el.scrollIntoView({block:'center',inline:'nearest',behavior:'smooth'});el.style.outline='3px solid #4d79a4';setTimeout(function(){el.style.outline=before;},7000);return true;}
 async function chooseNative(kind,name){
  var aliases=kind==='category'?{cabelo:/cabeleir|cabelo/,sobrancelhas:/sobrancelh/,cilios:/cilio/,gel:/gel/,manicure:/manicur|\bmani?\b|^unhas$/,pedicure:/pedicur|\bped\b|^unhas$/,unhas:/unhas|manicur|pedicur|\bman\b|\bped\b/,podologia:/podolog/,estetica:/estetic/}[name]:null;
  function matches(text){
@@ -31541,7 +31707,7 @@ $script:painelPacote['zoom-huggy.js'] = @'
   function botao(rotulo, titulo, acao){
     var b = doc.createElement('button');
     b.type = 'button'; b.textContent = rotulo; b.title = titulo;
-    b.style.cssText = 'all:unset;cursor:pointer;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:13px;background:#fde7ef;color:#b0285b;font:700 16px/26px Segoe UI,Arial,sans-serif;padding:0 6px;';
+    b.style.cssText = 'all:unset;cursor:pointer;min-width:26px;height:26px;line-height:26px;text-align:center;border-radius:13px;background:#e7edf4;color:#346290;font:700 16px/26px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;padding:0 6px;';
     b.addEventListener('mousedown', function(e){ e.preventDefault(); e.stopPropagation(); }, true);
     b.addEventListener('click', function(e){ e.preventDefault(); e.stopPropagation(); acao(); manter(); }, true);
     return b;
@@ -31554,7 +31720,7 @@ $script:painelPacote['zoom-huggy.js'] = @'
     caixa = doc.createElement('div');
     caixa.id = 'painelHuggyZoom';
     caixa.setAttribute('data-painel-mover', '');
-    caixa.style.cssText = 'position:fixed;top:10px;right:14px;z-index:2147483646;display:none;align-items:center;gap:8px;padding:6px 10px;background:#fff;border:1px solid #f3b6cc;border-radius:18px;box-shadow:0 6px 20px rgba(120,20,60,.18);font:600 14px Segoe UI,Arial,sans-serif;color:#5b1733;zoom:calc(1/var(--painel-hz,1));';
+    caixa.style.cssText = 'position:fixed;top:10px;right:14px;z-index:2147483646;display:none;align-items:center;gap:8px;padding:6px 10px;background:#fff;border:1px solid #b5c9de;border-radius:18px;box-shadow:0 6px 20px rgba(34,64,94,.18);font:600 14px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#172b46;zoom:calc(1/var(--painel-hz,1));';
     txt = doc.createElement('span'); txt.style.cssText = 'min-width:44px;text-align:center;';
     var r = botao('Redefinir', 'Voltar ao tamanho padrão (Ctrl 0)', function(){ pedir(0); });
     r.style.fontSize = '12px'; r.style.padding = '0 10px';
@@ -31931,7 +32097,7 @@ function New-GemBolinha {
             $vb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(16,163,127))
             try{ foreach($k in 0..2){ $g.FillEllipse($vb,($bx+5+$k*5),($by+6),3.4,3.4) } }finally{ $vb.Dispose() }
             # borda suave
-            $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(70,40,60,90),1.2); try{ $g.DrawEllipse($pn,0.8,0.8,($w-2.6),($w-2.6)) }finally{ $pn.Dispose() }
+            $pn=New-Object Drawing.Pen([Drawing.Color]::FromArgb(36,51,66,90),1.2); try{ $g.DrawEllipse($pn,0.8,0.8,($w-2.6),($w-2.6)) }finally{ $pn.Dispose() }
         }catch{}
     })
     $b.add_MouseEnter({param($s,$ev) try{ $script:gemFade.Stop(); $s.Opacity=1.0; if($script:gemBolaRecolhida -and !$s.Tag.Down){ Set-GemBolaRecolhida $false } }catch{} })
@@ -32292,7 +32458,7 @@ $script:painelPacote['chatgpt-historico.js'] = @'
   function el(tag, cls, txt){ var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
   var CSS = [
     ':host{all:initial}',
-    '.fundo{position:fixed;inset:0;z-index:2147483647;background:#f6f8fbf2;backdrop-filter:blur(6px);font-family:"Segoe UI",system-ui,sans-serif;color:#1f2d3a;display:flex;flex-direction:column}',
+    '.fundo{position:fixed;inset:0;z-index:2147483647;background:#f6f8fbf2;backdrop-filter:blur(6px);font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:#1f2d3a;display:flex;flex-direction:column}',
     '.topo{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e3e8ee;background:#fff}',
     '.topo b{flex:1;font-size:15px}',
     '.bt{border:0;background:#eef2f7;color:#1f2d3a;border-radius:16px;padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit}',
@@ -32509,8 +32675,8 @@ root.__painelPreverRespostas.push(function(js){var r;try{r=typeof js==='string'?
 
 // ---------------- pilula embaixo do balao ----------------
 function cssPill(){if(doc.getElementById('painelPreverCss'))return;var s=doc.createElement('style');s.id='painelPreverCss';s.textContent=
- '.painelPrevPill{display:inline-flex;align-items:center;gap:7px;margin:6px 0 2px;padding:5px 12px;border-radius:999px;border:0;cursor:pointer;font:600 12px Segoe UI,Arial;color:#fff;background:linear-gradient(135deg,#b4577f,#8d3b60);box-shadow:0 3px 10px #8d3b6033;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
- '.painelPrevPill:hover{filter:brightness(1.08)}.painelPrevPill i{font-style:normal;background:#fff;border-radius:999px;padding:0 7px;font-size:11px}.painelPrevPill i.ok{color:#2c7a4f}.painelPrevPill i.no{color:#b23a4e}.painelPrevPill i.sp{color:#8d3b60}';
+ '.painelPrevPill{display:inline-flex;align-items:center;gap:7px;margin:6px 0 2px;padding:5px 12px;border-radius:999px;border:0;cursor:pointer;font:600 12px Segoe UI Variable Text,Segoe UI,Arial;color:#fff;background:linear-gradient(135deg,#4b79a8,#315d88);box-shadow:0 3px 10px #315d8833;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+ '.painelPrevPill:hover{filter:brightness(1.08)}.painelPrevPill i{font-style:normal;background:#fff;border-radius:999px;padding:0 7px;font-size:11px}.painelPrevPill i.ok{color:#2c7a4f}.painelPrevPill i.no{color:#b23a4e}.painelPrevPill i.sp{color:#315d88}';
  doc.head.appendChild(s);}
 function rotuloDia(dia){var d=deBr(dia);return d?SEM3[d.getDay()]+' '+dia.slice(0,5):dia;}
 function textoPill(p,r){var a=['📅 '+(p.nomes[0]?primeiroNome(p.nomes[0])+' · ':'')+(p.dia?rotuloDia(p.dia):'hoje')+(p.hora?' · '+p.hora:'')];
@@ -32535,10 +32701,11 @@ function varrer(){if(root.__painelInsta)return;
 }
 
 // ---------------- quadro "Previa das agendas" ----------------
+function janelaSalva(){try{return localStorage.getItem('painelPreverJanela')==='1';}catch(_){return false;}}
 function fechar(){if(painel){painel.host.remove();painel=null;}est=null;}
 function abrir(texto,p,extra){
   extra=extra||{};
-  if(!painel){var host=doc.createElement('div');host.id='painelPrever';var sh=host.attachShadow({mode:'open'});var st=doc.createElement('style');st.textContent=css();sh.appendChild(st);var cx=doc.createElement('div');cx.className='cx';cx.setAttribute('role','dialog');cx.setAttribute('aria-label','Prévia das agendas');sh.appendChild(cx);doc.body.appendChild(host);
+  if(!painel){var host=doc.createElement('div');host.id='painelPrever';var sh=host.attachShadow({mode:'open'});var st=doc.createElement('style');st.textContent=css();sh.appendChild(st);var cx=doc.createElement('div');cx.className='cx'+(janelaSalva()?'':' full');cx.setAttribute('role','dialog');cx.setAttribute('aria-label','Prévia das agendas');sh.appendChild(cx);doc.body.appendChild(host);
     painel={host:host,sh:sh,cx:cx};cx.addEventListener('click',onClick);cx.addEventListener('input',onInput);cx.addEventListener('change',onInput);arrastavel(cx);
     sh.addEventListener('keydown',function(e){if(e.key==='Escape'){if(e.__painelPv)return;e.__painelPv=1;e.preventDefault();e.stopPropagation();if(est&&est.agendando){est.agendando='';est.agHora='';return desenhar();}if(est&&est.pop){est.pop=null;est.cancelando='';return desenhar();}fechar();return;}
       if((e.key==='ArrowDown'||e.key==='ArrowUp')&&est&&est.__ordem&&est.__ordem.length&&!/^(INPUT|SELECT|TEXTAREA)$/.test((e.composedPath()[0]||{}).tagName||'')){e.preventDefault();var o=est.__ordem,i=o.indexOf(est.selAtual);i=Math.max(0,Math.min(o.length-1,i+(e.key==='ArrowDown'?1:-1)));est.selK=o[i];est.agendando='';desenhar();var on=painel&&painel.sh.querySelector('.pf.on');if(on){on.focus();on.scrollIntoView({block:'nearest'});}}});}
@@ -32572,73 +32739,90 @@ function resposta(v,r){var e=r.entendi,h=horaFala(e.hora),d=diaFala(e.dia),ped=v
   if(liv.length)return saudacao()+'! 😊 '+d.charAt(0).toUpperCase()+d.slice(1)+' às '+h+' temos '+listaNomes(liv)+' '+(liv.length>1?'disponíveis':'disponível')+'. Com quem prefere?';
   return saudacao()+'! 😊 Às '+h+' '+d+' não temos horário livre. Posso ver outro horário pra você?';}
 function desenhar(){try{desenhar0();}catch(e){plog('erro ao desenhar: '+String(e&&e.message||e).slice(0,160));if(painel)painel.cx.innerHTML='<div class="msg">Não consegui montar a prévia ('+esc(e&&e.message||e)+').<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button> <button class="bt" type="button" data-a="fechar">Fechar</button></div>';}}
-function css(){return ':host{all:initial}*{box-sizing:border-box;font-family:Segoe UI,Arial,sans-serif}button{font-family:inherit}'+
- '.cx{position:fixed;top:56px;right:14px;width:min(1150px,calc(100vw - 28px));max-height:calc(100vh - 70px);display:flex;flex-direction:column;background:#fff;border:1px solid #ecd9e3;border-radius:20px;box-shadow:0 18px 50px #4a1b3055;color:#3a1d2c;font-size:13px;z-index:2147483646;overflow:hidden}'+
- '.hd{background:linear-gradient(120deg,#72243e,#a4436b);color:#fff;padding:9px 14px;cursor:move;flex:none}.t1{display:flex;align-items:center;gap:8px}.t1 b{font-size:16.5px}.x{margin-left:6px;flex:none;background:#ffffff26;border:0;border-radius:8px;padding:4px 10px;color:#fff;cursor:pointer;font-size:12px}'+
- '.ped{flex:1;min-width:0;margin:0 0 0 8px;background:#ffffff1f;border-radius:12px;padding:6px 10px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ped .c{background:#fff;color:#72243e;border-radius:99px;padding:2px 9px;font-weight:600}.ped .w{background:#ffd98a;color:#6b4a00;border-radius:99px;padding:2px 9px;font-weight:600}'+
+function css(){return ':host{all:initial}*{box-sizing:border-box;font-family:Segoe UI Variable Text,Segoe UI,Arial,sans-serif}button{font-family:inherit}'+
+ '.cx{position:fixed;top:56px;right:14px;width:min(1150px,calc(100vw - 28px));max-height:calc(100vh - 70px);display:flex;flex-direction:column;background:#fff;border:1px solid #d4e0eb;border-radius:20px;box-shadow:0 18px 50px #182d4255;color:#1a2735;font-size:13px;z-index:2147483646;overflow:hidden}'+
+ '.hd{background:linear-gradient(120deg,#315d88,#315d88);color:#fff;padding:9px 14px;cursor:move;flex:none}.t1{display:flex;align-items:center;gap:8px}.t1 b{font-size:16.5px}.x{margin-left:6px;flex:none;background:#ffffff26;border:0;border-radius:8px;padding:4px 10px;color:#fff;cursor:pointer;font-size:12px}'+
+ '.ped{flex:1;min-width:0;margin:0 0 0 8px;background:#ffffff1f;border-radius:12px;padding:6px 10px;font-size:12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.ped .c{background:#fff;color:#315d88;border-radius:99px;padding:2px 9px;font-weight:600}.ped .w{background:#ffd98a;color:#6b4a00;border-radius:99px;padding:2px 9px;font-weight:600}'+
  '.ped .ed0{margin-left:auto;background:#ffffff26;border:0;color:#fff;border-radius:8px;padding:3px 9px;cursor:pointer;font-size:12px}'+
- '.ed{display:none;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}.ed.on{display:flex}.ed input{border:0;border-radius:7px;padding:5px 7px;font-size:12px;width:96px}.ed .ok2{background:#fff;color:#72243e;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer}'+
+ '.ed{display:none;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap;font-size:12px}.ed.on{display:flex}.ed input{border:0;border-radius:7px;padding:5px 7px;font-size:12px;width:96px}.ed .ok2{background:#fff;color:#315d88;border:0;border-radius:8px;padding:5px 12px;font-weight:700;cursor:pointer}'+
  '.bar{display:flex;gap:8px;padding:8px 14px 4px;align-items:center;flex-wrap:wrap;position:relative;flex:none}'+
- '.s{flex:1;min-width:150px;border:1.5px solid #e2c8d6;border-radius:12px;padding:8px 11px;color:#3a1d2c;background:#fdf8fb;font-size:13px;outline:none}.s:focus{border-color:#a4436b;background:#fff}'+
- '.sel{border:1.5px solid #e2c8d6;border-radius:12px;padding:7px 9px;font-weight:600;color:#72243e;background:#fff;font-size:12.5px;max-width:170px}'+
- '.seg{display:flex;background:#f7eef3;border-radius:10px;padding:3px}.seg button{border:0;background:none;cursor:pointer;padding:5px 10px;border-radius:8px;color:#8a5a70;font-weight:600;font-size:12px}.seg .on{background:#fff;color:#72243e;box-shadow:0 1px 3px #0002}'+
- '.add{border:1.5px dashed #c98aa7;border-radius:10px;padding:5px 10px;font-weight:600;color:#72243e;background:#fff;cursor:pointer;font-size:12px}'+
- '.dd{position:absolute;right:16px;top:48px;width:340px;max-height:320px;overflow:auto;background:#fff;border:1px solid #ecd0de;border-radius:12px;box-shadow:0 12px 30px #0003;padding:8px;z-index:3}.dd input[type=search]{width:100%;border:1px solid #e3c9d6;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12px}'+
- '.dd label{display:flex;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer}.dd label:hover{background:#f6e6ee}.dd small{color:#8a6f7e;white-space:nowrap}.dd label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
- '.days{display:flex;gap:6px;padding:2px 14px 8px;border-bottom:1px solid #f1e3ea;flex:none;overflow-x:auto}.d{border:0;border-radius:12px;padding:5px 11px;background:#f7eef3;color:#72243e;font-weight:600;text-align:center;line-height:1.15;cursor:pointer;font-size:12.5px;flex:none}.d small{display:block;font-weight:400;font-size:10.5px;color:#9b7486}.d.on{background:#72243e;color:#fff}.d.on small{color:#f3d6e3}.d.nv{padding:5px 9px}'+
+ '.s{flex:1;min-width:150px;border:1.5px solid #c0d1e3;border-radius:12px;padding:8px 11px;color:#1a2735;background:#f8fafc;font-size:13px;outline:none}.s:focus{border-color:#315d88;background:#fff}'+
+ '.sel{border:1.5px solid #c0d1e3;border-radius:12px;padding:7px 9px;font-weight:600;color:#315d88;background:#fff;font-size:12.5px;max-width:170px}'+
+ '.seg{display:flex;background:#ecf1f6;border-radius:10px;padding:3px}.seg button{border:0;background:none;cursor:pointer;padding:5px 10px;border-radius:8px;color:#4b6b8b;font-weight:600;font-size:12px}.seg .on{background:#fff;color:#315d88;box-shadow:0 1px 3px #0002}'+
+ '.add{border:1.5px dashed #7da0c3;border-radius:10px;padding:5px 10px;font-weight:600;color:#315d88;background:#fff;cursor:pointer;font-size:12px}'+
+ '.dd{position:absolute;right:16px;top:48px;width:340px;max-height:320px;overflow:auto;background:#fff;border:1px solid #cbd9e8;border-radius:12px;box-shadow:0 12px 30px #0003;padding:8px;z-index:3}.dd input[type=search]{width:100%;border:1px solid #c1d2e3;border-radius:8px;padding:6px 8px;margin-bottom:6px;font-size:12px}'+
+ '.dd label{display:flex;justify-content:space-between;gap:6px;padding:5px 6px;border-radius:6px;cursor:pointer}.dd label:hover{background:#e4ebf3}.dd small{color:#687889;white-space:nowrap}.dd label span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+ '.days{display:flex;gap:6px;padding:2px 14px 8px;border-bottom:1px solid #dfe8f1;flex:none;overflow-x:auto}.d{border:0;border-radius:12px;padding:5px 11px;background:#ecf1f6;color:#315d88;font-weight:600;text-align:center;line-height:1.15;cursor:pointer;font-size:12.5px;flex:none}.d small{display:block;font-weight:400;font-size:10.5px;color:#69829a}.d.on{background:#315d88;color:#fff}.d.on small{color:#d3dfeb}.d.nv{padding:5px 9px}'+
  '.body{display:flex;flex:1;min-height:240px;overflow:hidden;position:relative}'+
  '.gw{flex:1;overflow:auto;position:relative;background:#fff}.gg{display:flex;position:relative;align-items:flex-start}'+
- '.gt{width:54px;flex:none;position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid #f1e3ea}.gh0{height:58px;position:sticky;top:0;background:#fff;z-index:5;border-bottom:1px solid #ecd9e3}.hh{border-top:1px solid #f4e8ee;font-size:10.5px;color:#b59aa8;text-align:right;padding:2px 6px 0 0}.hh.cheia{border-top-color:#e8d3de;color:#5a3346;font-weight:700;font-size:12px}'+
- '.gc{flex:1 0 150px;min-width:150px;border-right:1px solid #f1e3ea}.gc.pd{background:#fff8fb}'+
- '.gh{height:58px;position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #ecd9e3;display:flex;align-items:center;gap:6px;padding:0 6px}.gc.pd .gh{background:#fbeef4;box-shadow:inset 0 -3px 0 #a4436b}.gh .av{width:26px;height:26px;font-size:10.5px}'+
- '.ghn{flex:1;min-width:0;line-height:1.15}.ghn b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghn small{display:block;font-size:10px;color:#9b7486;white-space:nowrap}.ghn em{font-style:normal;font-size:9.5px;background:#a4436b;color:#fff;border-radius:99px;padding:1px 6px;vertical-align:1px}'+
- '.cs{display:inline-block;margin:2px 0 1px;font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap}.cs.ok{background:#e3effc;color:#1d4f7c}.cs.no{background:#fde4ea;color:#b0294f}.cs.cz{background:#f1ecef;color:#7b6370}'+
+ '.gt{width:54px;flex:none;position:sticky;left:0;z-index:4;background:#fff;border-right:1px solid #dfe8f1}.gh0{height:58px;position:sticky;top:0;background:#fff;z-index:5;border-bottom:1px solid #d4e0eb}.hh{border-top:1px solid #e5ecf3;font-size:10.5px;color:#92a3b4;text-align:right;padding:2px 6px 0 0}.hh.cheia{border-top-color:#ccdae8;color:#2d4154;font-weight:700;font-size:12px}'+
+ '.gc{flex:1 0 150px;min-width:150px;border-right:1px solid #dfe8f1}.gc.pd{background:#f8fafc}'+
+ '.gh{height:58px;position:sticky;top:0;z-index:3;background:#fff;border-bottom:1px solid #d4e0eb;display:flex;align-items:center;gap:6px;padding:0 6px}.gc.pd .gh{background:#edf2f7;box-shadow:inset 0 -3px 0 #315d88}.gh .av{width:26px;height:26px;font-size:10.5px}'+
+ '.ghn{flex:1;min-width:0;line-height:1.15}.ghn b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ghn small{display:block;font-size:10px;color:#69829a;white-space:nowrap}.ghn em{font-style:normal;font-size:9.5px;background:#315d88;color:#fff;border-radius:99px;padding:1px 6px;vertical-align:1px}'+
+ '.cs{display:inline-block;margin:2px 0 1px;font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 7px;white-space:nowrap}.cs.ok{background:#e3effc;color:#1d4f7c}.cs.no{background:#fde4ea;color:#b0294f}.cs.cz{background:#e8eef5;color:#5c6b7a}'+
  '.gc.pisca .gh{animation:pi 1.3s}@keyframes pi{0%,60%{background:#e3effc}}'+
  '.rs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:7px 14px;background:#f7fbff;border-top:1px solid #e3eef9;border-bottom:1px solid #e3eef9;font-size:12.5px;flex:none}.rs>b{color:#1d4f7c;margin-right:4px}.rs .rh{color:#7d8a99;font-size:12px}'+
  '.rp{font-weight:700;border-radius:99px;padding:3px 10px}.rp.ok{background:#1d6fb8;color:#fff}.rp.no{background:#b0294f;color:#fff}.rl{font-weight:700;color:#1d4f7c;margin-left:4px}.ro{font-weight:700;color:#b0294f;margin-left:8px}'+
  '.rn{border:1px solid #b9d6f0;background:#fff;color:#1d4f7c;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:600;cursor:pointer}.rn:hover{background:#e3effc}'+
- '.gi{border:0;background:#f7eef3;color:#72243e;border-radius:7px;width:22px;height:22px;cursor:pointer;font-size:12px;flex:none;padding:0}.gi:hover{background:#ecd0de}'+
- '.gbody{position:relative;cursor:copy;background:repeating-linear-gradient(#fff 0,#fff 43px,#f4e8ee 43px,#f4e8ee 44px)}'+
- '.gb{position:absolute;left:3px;right:3px;border:0;border-left:4px solid #c45b84;background:#fbe4ee;border-radius:7px;padding:2px 6px;text-align:left;color:#4a1b30;cursor:pointer;overflow:hidden;font-size:11.5px;line-height:1.25;z-index:1;display:block}'+
- '.gb b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;padding-right:12px}.gb span{display:block;color:#8a5a70;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gb i{position:absolute;right:4px;top:3px;font-style:normal;color:#fff;background:#2f9e63;border-radius:50%;width:15px;height:15px;font-size:10px;display:grid;place-items:center;font-weight:700}'+
- '.gb:hover{filter:brightness(.97);box-shadow:0 2px 8px #4a1b3022}.gb.conf{border-left-color:#2f9e63;background:#dff3e7}.gb.bl{border-left-color:#bdb3b9;background:repeating-linear-gradient(135deg,#f1edf0 0,#f1edf0 6px,#e8e2e6 6px,#e8e2e6 12px);color:#6b5862;cursor:default}.gb.canc{opacity:.45;text-decoration:line-through}.gb.on{outline:2px solid #72243e;z-index:2}'+
- '.gb i.sp{width:10px;height:10px;border:2px solid #e3c9d6;border-top-color:#8d3b60;border-radius:50%;animation:g 1s linear infinite}'+
+ '.gi{border:0;background:#ecf1f6;color:#315d88;border-radius:7px;width:22px;height:22px;cursor:pointer;font-size:12px;flex:none;padding:0}.gi:hover{background:#cbd9e8}'+
+ '.gbody{position:relative;cursor:copy;background:repeating-linear-gradient(#fff 0,#fff 43px,#e5ecf3 43px,#e5ecf3 44px)}'+
+ '.gb{position:absolute;left:3px;right:3px;border:0;border-left:4px solid #4782bd;background:#e3ebf3;border-radius:7px;padding:2px 6px;text-align:left;color:#182d42;cursor:pointer;overflow:hidden;font-size:11.5px;line-height:1.25;z-index:1;display:block}'+
+ '.gb b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11.5px;padding-right:12px}.gb span{display:block;color:#4b6b8b;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gb i{position:absolute;right:4px;top:3px;font-style:normal;color:#fff;background:#2f9e63;border-radius:50%;width:15px;height:15px;font-size:10px;display:grid;place-items:center;font-weight:700}'+
+ '.gb:hover{filter:brightness(.97);box-shadow:0 2px 8px #182d4222}.gb.conf{border-left-color:#2f9e63;background:#dff3e7}.gb.bl{border-left-color:#adb7c1;background:repeating-linear-gradient(135deg,#e9eff5 0,#e9eff5 6px,#dbe5ef 6px,#dbe5ef 12px);color:#515f6c;cursor:default}.gb.canc{opacity:.45;text-decoration:line-through}.gb.on{outline:2px solid #315d88;z-index:2}'+
+ '.gb i.sp{width:10px;height:10px;border:2px solid #c1d2e3;border-top-color:#315d88;border-radius:50%;animation:g 1s linear infinite}'+
  '.gf{position:absolute;left:3px;right:3px;border:1.5px dashed #5b8fd6;background:#f1f7fe;color:#1d4f7c;border-radius:7px;font-weight:700;font-size:11.5px;cursor:pointer;z-index:1;line-height:1.2}.gf small{display:block;font-weight:500;font-size:10px;color:#5b7fa6}.gf:hover{background:#e3effc;border-style:solid}'+
- '.gbody:hover{background:repeating-linear-gradient(#fcfdff 0,#fcfdff 43px,#f4e8ee 43px,#f4e8ee 44px)}'+
- '.gp{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(135deg,#f6f1f400 0,#f6f1f400 6px,#ece3e888 6px,#ece3e888 8px);pointer-events:none;z-index:0}'+
+ '.gbody:hover{background:repeating-linear-gradient(#fcfdff 0,#fcfdff 43px,#e5ecf3 43px,#e5ecf3 44px)}'+
+ '.gp{position:absolute;left:0;right:0;top:0;background:repeating-linear-gradient(135deg,#eef3f800 0,#eef3f800 6px,#dde7f088 6px,#dde7f088 8px);pointer-events:none;z-index:0}'+
  '.gn{position:absolute;left:54px;right:0;height:0;border-top:2px solid #e0335f;z-index:2;pointer-events:none}.gn span{position:absolute;left:4px;top:-9px;background:#e0335f;color:#fff;border-radius:6px;padding:0 6px;font-size:10px;font-weight:700}'+
- '.pop{position:absolute;left:4px;width:250px;background:#fff;border:1px solid #e2c8d6;border-radius:12px;box-shadow:0 12px 28px #4a1b3040;padding:9px 10px;z-index:6;cursor:default;font-size:12px}.px{position:absolute;right:6px;top:5px;border:0;background:none;color:#9b7486;cursor:pointer;font-size:12px}'+
- '.ps{color:#8a5a70;font-size:11.5px;margin:3px 0 7px}.pa{display:flex;gap:5px;flex-wrap:wrap;align-items:center}'+
- '.lg{display:flex;gap:14px;align-items:center;padding:6px 16px;border-top:1px solid #f1e3ea;font-size:11px;color:#8a6f7e;flex:none;flex-wrap:wrap}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}.l1{background:#fbe4ee;border-left:3px solid #c45b84}.l2{background:#dff3e7;border-left:3px solid #2f9e63}.l3{background:#f1f7fe;border:1.5px dashed #5b8fd6}.l4{background:repeating-linear-gradient(135deg,#f1edf0 0,#f1edf0 3px,#ddd5da 3px,#ddd5da 5px)}.l5{height:2px!important;background:#e0335f;border-radius:0!important}.lg .nota{margin-left:auto;width:auto;font-size:10.5px}'+
- '.mdl{position:absolute;inset:0;background:#3a1d2c55;display:grid;place-items:center;z-index:8;border-radius:20px}.mdc{width:min(520px,92%);display:flex}'+
- '.list{width:270px;flex:none;border-right:1px solid #f1e3ea;padding:10px;background:#fdf9fb;overflow:auto}'+
- '.pf{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:14px;margin-bottom:6px;background:#fff;border:1px solid #f0e2ea;cursor:pointer;width:100%;text-align:left;color:inherit}.pf:hover{border-color:#d9a9bf}'+
- '.pf.on{border:1.5px solid #a4436b;box-shadow:0 4px 14px #a4436b26}.pf .tx{flex:1;min-width:0}'+
+ '.pop{position:absolute;left:4px;width:250px;background:#fff;border:1px solid #c0d1e3;border-radius:12px;box-shadow:0 12px 28px #182d4240;padding:9px 10px;z-index:6;cursor:default;font-size:12px}.px{position:absolute;right:6px;top:5px;border:0;background:none;color:#69829a;cursor:pointer;font-size:12px}'+
+ '.ps{color:#4b6b8b;font-size:11.5px;margin:3px 0 7px}.pa{display:flex;gap:5px;flex-wrap:wrap;align-items:center}'+
+ '.lg{display:flex;gap:14px;align-items:center;padding:6px 16px;border-top:1px solid #dfe8f1;font-size:11px;color:#687889;flex:none;flex-wrap:wrap}.lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-2px}.l1{background:#e3ebf3;border-left:3px solid #4782bd}.l2{background:#dff3e7;border-left:3px solid #2f9e63}.l3{background:#f1f7fe;border:1.5px dashed #5b8fd6}.l4{background:repeating-linear-gradient(135deg,#e9eff5 0,#e9eff5 3px,#cad9e7 3px,#cad9e7 5px)}.l5{height:2px!important;background:#e0335f;border-radius:0!important}.lg .nota{margin-left:auto;width:auto;font-size:10.5px}'+
+ '.mdl{position:absolute;inset:0;background:#1a273555;display:grid;place-items:center;z-index:8;border-radius:20px}.mdc{width:min(520px,92%);display:flex}'+
+ '.list{width:270px;flex:none;border-right:1px solid #dfe8f1;padding:10px;background:#f8fafc;overflow:auto}'+
+ '.pf{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:14px;margin-bottom:6px;background:#fff;border:1px solid #dee7f0;cursor:pointer;width:100%;text-align:left;color:inherit}.pf:hover{border-color:#9eb9d4}'+
+ '.pf.on{border:1.5px solid #315d88;box-shadow:0 4px 14px #315d8826}.pf .tx{flex:1;min-width:0}'+
  '.fr{font-size:11px;color:#22784a;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}.hr{border:1.5px solid #9fd8b6;border-radius:12px;padding:7px 9px;font-weight:700;color:#22784a;background:#f6fcf8;font-size:12.5px}'+
  '.av{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#fff;font-size:12px;flex:none}'+
- '.pf .n{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf .m{font-size:10.5px;color:#9b7486;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
- '.st{font-size:10.5px;font-weight:700;border-radius:99px;padding:3px 8px;white-space:nowrap;flex:none}.liv{background:#e3f5ea;color:#22784a}.ocu{background:#fbe3e8;color:#b0294f}.neu{background:#f1ecef;color:#7b6370}'+
- '.mini{height:5px;border-radius:9px;background:#e3f5ea;margin-top:5px;position:relative;overflow:hidden}.mini i{position:absolute;top:0;bottom:0;background:#e79bb4}.mini i.bl{background:#cfc6cb}.mini u{position:absolute;top:-1px;bottom:-1px;width:2px;background:#e0335f}'+
+ '.pf .n{font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pf .m{font-size:10.5px;color:#69829a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+ '.st{font-size:10.5px;font-weight:700;border-radius:99px;padding:3px 8px;white-space:nowrap;flex:none}.liv{background:#e3f5ea;color:#22784a}.ocu{background:#fbe3e8;color:#b0294f}.neu{background:#e8eef5;color:#5c6b7a}'+
+ '.mini{height:5px;border-radius:9px;background:#e3f5ea;margin-top:5px;position:relative;overflow:hidden}.mini i{position:absolute;top:0;bottom:0;background:#91b4d7}.mini i.bl{background:#c2c9d1}.mini u{position:absolute;top:-1px;bottom:-1px;width:2px;background:#e0335f}'+
  '.det{flex:1;padding:12px 16px;overflow:auto;min-width:0}'+
- '.dh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.dh b{font-size:15.5px}.dh .m{color:#9b7486;font-size:12px}.dh .st{margin-left:auto}'+
- '.row{display:flex;gap:10px;align-items:stretch;margin-bottom:6px}.h{width:42px;flex:none;color:#9b7486;font-weight:600;font-size:12px;padding-top:9px;text-align:right}'+
- '.ag{flex:1;min-width:0;border-radius:12px;padding:7px 10px;background:#fbeff4;border-left:4px solid #c45b84;display:flex;align-items:center;gap:8px;flex-wrap:wrap}'+
- '.ag .cn{font-weight:700}.ag .sv{color:#8a5a70;font-size:12px}.ag.conf{border-left-color:#2f9e63;background:#eef8f2}.ag.bl{border-left-color:#bdb3b9;background:#f4f1f3;color:#7b6370}.ag.canc{opacity:.55}'+
- '.tag{font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:4px}.tok{background:#d7f0e1;color:#22784a}.tno{background:#fbe3e8;color:#b0294f}.tlo{background:#f1ecef;color:#7b6370}'+
- '.ac{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap}.b{border-radius:9px;padding:5px 9px;font-weight:600;font-size:12px;border:1px solid #e2c8d6;background:#fff;color:#72243e;cursor:pointer}'+
- '.b.g{border-color:#9fd8b6;color:#22784a}.b.r{border-color:#f0b3c4;color:#b0294f}.b.rr{background:#b0294f;color:#fff;border-color:#b0294f}.b.p{background:#72243e;color:#fff;border-color:#72243e}.b.gg{background:#22784a;color:#fff;border-color:#22784a}'+
+ '.dh{display:flex;align-items:center;gap:10px;margin-bottom:10px}.dh b{font-size:15.5px}.dh .m{color:#69829a;font-size:12px}.dh .st{margin-left:auto}'+
+ '.row{display:flex;gap:10px;align-items:stretch;margin-bottom:6px}.h{width:42px;flex:none;color:#69829a;font-weight:600;font-size:12px;padding-top:9px;text-align:right}'+
+ '.ag{flex:1;min-width:0;border-radius:12px;padding:7px 10px;background:#eef3f7;border-left:4px solid #4782bd;display:flex;align-items:center;gap:8px;flex-wrap:wrap}'+
+ '.ag .cn{font-weight:700}.ag .sv{color:#4b6b8b;font-size:12px}.ag.conf{border-left-color:#2f9e63;background:#eef8f2}.ag.bl{border-left-color:#adb7c1;background:#eef2f7;color:#5c6b7a}.ag.canc{opacity:.55}'+
+ '.tag{font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px;margin-left:4px}.tok{background:#d7f0e1;color:#22784a}.tno{background:#fbe3e8;color:#b0294f}.tlo{background:#e8eef5;color:#5c6b7a}'+
+ '.ac{margin-left:auto;display:flex;gap:5px;align-items:center;flex-wrap:wrap}.b{border-radius:9px;padding:5px 9px;font-weight:600;font-size:12px;border:1px solid #c0d1e3;background:#fff;color:#315d88;cursor:pointer}'+
+ '.b.g{border-color:#9fd8b6;color:#22784a}.b.r{border-color:#f0b3c4;color:#b0294f}.b.rr{background:#b0294f;color:#fff;border-color:#b0294f}.b.p{background:#315d88;color:#fff;border-color:#315d88}.b.gg{background:#22784a;color:#fff;border-color:#22784a}'+
  '.confm{background:#fff4f6;border:1px solid #f0b3c4;border-radius:10px;padding:4px 8px;color:#b0294f;font-weight:600;font-size:12px}'+
  '.free{flex:1;border-radius:12px;padding:7px 10px;border:1.5px dashed #9fd8b6;background:#f6fcf8;color:#22784a;font-weight:600;display:flex;align-items:center;gap:8px}.free small{font-weight:400;color:#5d9c78}.free .b{margin-left:auto}'+
  '.now{position:relative;height:14px;margin:0 0 4px 52px}.now i{position:absolute;left:0;right:0;top:6px;height:2px;background:#e0335f}.now span{position:absolute;right:0;top:-5px;background:#fff;padding:0 4px;font-size:10.5px;color:#e0335f;font-weight:700}'+
  '.form{flex:1;min-width:0;border-radius:14px;border:1.5px solid #2f9e63;background:#fff;box-shadow:0 8px 24px #22784a22;padding:10px 12px}.form .ft2{font-weight:700;color:#22784a;margin-bottom:8px}'+
- '.gr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{display:block;font-size:11px;color:#9b7486;margin-bottom:2px}.f input,.f select{width:100%;border:1.5px solid #e2c8d6;border-radius:10px;padding:6px 8px;font-weight:600;font-size:12.5px;color:#3a1d2c;background:#fff;outline:none}.f input:focus,.f select:focus{border-color:#2f9e63}'+
- '.fo{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}.fo small{color:#9b7486;font-size:11px;flex:1;min-width:160px}'+
+ '.gr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.f label{display:block;font-size:11px;color:#69829a;margin-bottom:2px}.f input,.f select{width:100%;border:1.5px solid #c0d1e3;border-radius:10px;padding:6px 8px;font-weight:600;font-size:12.5px;color:#1a2735;background:#fff;outline:none}.f input:focus,.f select:focus{border-color:#2f9e63}'+
+ '.fo{display:flex;gap:8px;margin-top:10px;align-items:center;flex-wrap:wrap}.fo small{color:#69829a;font-size:11px;flex:1;min-width:160px}'+
  '.okb{margin:0 14px 6px;padding:5px 10px!important;font-size:12.5px;flex:none;background:#eef8f2;border:1px solid #9fd8b6;border-radius:12px;padding:8px 10px;color:#22784a;font-weight:600;display:flex;gap:6px;align-items:center;flex-wrap:wrap}'+
- '.vz{color:#8a6f7e;padding:16px 4px;line-height:1.6}'+
- '.resp{margin:0;border-top:1px solid #f1e3ea;background:#fdf6f9;padding:9px 16px;display:flex;gap:10px;align-items:center;flex:none;flex-wrap:wrap}.resp p{margin:0;flex:1;min-width:240px;font-size:12.5px;line-height:1.45}'+
- '.nota{font-size:10.5px;color:#9a8592;width:100%}'+
- '.msg{padding:22px 18px;color:#6b4b5b}.spin{display:inline-block;width:12px;height:12px;border:2px solid #e3c9d6;border-top-color:#8d3b60;border-radius:50%;animation:g 1s linear infinite;margin-right:8px;vertical-align:-2px}@keyframes g{to{transform:rotate(360deg)}}'+
- '.toast{position:absolute;right:16px;bottom:84px;background:#22784a;color:#fff;border-radius:12px;padding:8px 14px;font-weight:600;box-shadow:0 8px 20px #0003;z-index:5;max-width:70%}.toast.e{background:#b0294f}';}
+ '.vz{color:#687889;padding:16px 4px;line-height:1.6}'+
+ '.resp{margin:0;border-top:1px solid #dfe8f1;background:#f5f8fb;padding:9px 16px;display:flex;gap:10px;align-items:center;flex:none;flex-wrap:wrap}.resp p{margin:0;flex:1;min-width:240px;font-size:12.5px;line-height:1.45}'+
+ '.nota{font-size:10.5px;color:#7d8d9d;width:100%}'+
+ '.msg{padding:22px 18px;color:#445668}.spin{display:inline-block;width:12px;height:12px;border:2px solid #c1d2e3;border-top-color:#315d88;border-radius:50%;animation:g 1s linear infinite;margin-right:8px;vertical-align:-2px}@keyframes g{to{transform:rotate(360deg)}}'+
+ '.toast{position:absolute;right:16px;bottom:84px;background:#22784a;color:#fff;border-radius:12px;padding:8px 14px;font-weight:600;box-shadow:0 8px 20px #0003;z-index:5;max-width:70%}.toast.e{background:#b0294f}'+
+ '.cx.full{top:10px;left:10px;right:10px;bottom:10px;width:auto;max-height:none}.cx.full .hd{cursor:default}.cx{font-size:14px}'+
+ '.hd .x{font-size:13px;padding:5px 11px}.t1 b{font-size:18px}.ped{font-size:13px}.s,.sel,.hr{font-size:14px}.d{font-size:13.5px}.d small{font-size:11.5px}'+
+ '.rs{display:block;padding:12px 16px 10px;background:#f5f9fe;border-top:1px solid #dfeaf6;border-bottom:1px solid #dfeaf6;flex:none}'+
+ '.rt{font-size:17px;font-weight:700;color:#1d4f7c;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rt .n{background:#1d6fb8;color:#fff;border-radius:99px;padding:2px 13px;font-size:15px}.rt .o{background:#fde4ea;color:#b0294f;border-radius:99px;padding:2px 11px;font-size:13.5px}.rt .rh,.rs .rh{font-size:13px;font-weight:400;color:#5b6b7c}'+
+ '.so{margin-left:auto;font-size:13.5px;font-weight:600;color:#3a4a5c;display:flex;gap:7px;align-items:center;cursor:pointer}.so input{width:16px;height:16px;accent-color:#1d6fb8}'+
+ '.cards{display:flex;gap:10px;margin-top:10px;overflow-x:auto;padding-bottom:4px}'+
+ '.card{flex:none;width:215px;background:#fff;border:2px solid #b9d6f0;border-radius:16px;padding:9px 11px;display:flex;flex-direction:column;gap:5px}.card.cp{border-color:#1d6fb8;box-shadow:0 6px 16px #1d6fb833}'+
+ '.ct{display:flex;gap:9px;align-items:center;cursor:pointer}.ct b{font-size:15.5px}.ct small{display:block;font-size:12px;color:#7d8a99}.ct .av{width:34px;height:34px;font-size:12.5px}.tg{font-size:10.5px;background:#315d88;color:#fff;border-radius:99px;padding:1px 7px;margin-left:5px;vertical-align:2px}'+
+ '.card .lv{font-size:14.5px;font-weight:700;color:#1d4f7c}.card .ag{border:0;border-radius:10px;background:#1d6fb8;color:#fff;font-weight:700;font-size:13.5px;padding:7px;cursor:pointer}.card .ag:hover{background:#155a96}'+
+ '.lg{border-top:0;border-bottom:1px solid #dfe8f1;font-size:13px;color:#263039;gap:16px;padding:7px 16px}.lg b{color:#315d88}.lg i{width:20px;height:14px;margin-right:6px}'+
+ '.gt{width:70px}.gh0{height:64px}.hh{font-size:11.5px;padding:3px 9px 0 0}.hh.cheia{font-size:14.5px}'+
+ '.gc{flex:1 0 220px;min-width:220px}.gh{height:64px;gap:9px;padding:0 10px}.gh .av{width:34px;height:34px;font-size:12.5px}.ghn b{font-size:15px}.ghn small{font-size:11.5px}.cs{font-size:12px;padding:2px 9px}.cs.ok{background:#1d6fb8;color:#fff}'+
+ '.gc.lv .gh{background:#f2f8fe}.gbody{background:repeating-linear-gradient(#fff 0,#fff 63px,#e2eaf2 63px,#e2eaf2 64px)}.gbody:hover{background:repeating-linear-gradient(#fcfdff 0,#fcfdff 63px,#e2eaf2 63px,#e2eaf2 64px)}'+
+ '.gb{left:6px;right:6px;border-radius:9px;padding:5px 9px;font-size:13.5px;border-left-width:5px}.gb b{font-size:14px}.gb span{font-size:12.5px}.gb i{width:17px;height:17px;font-size:11px;top:5px;right:6px}'+
+ '.gf{left:6px;right:6px;border-width:2px;border-radius:9px;font-size:14.5px}.gf small{font-size:12px}'+
+ '.gn{left:70px;border-top-width:3px}.gn span{font-size:12px;top:-11px;padding:1px 9px;border-radius:7px}'+
+ '.pop{width:270px;font-size:13.5px;padding:11px 13px}.resp p{font-size:14px}';}
 var CORES=['#a4436b','#5b8fd6','#d68a3c','#3fa37a','#8a63c9','#c9576b','#2f8fa3','#b7863a','#6d7fb8','#4f9a5a'];
 function cor(n){var h=0;n=String(n||'');for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return CORES[h%CORES.length];}
 function iniciais(n){var c=curto(n).split(' ');return ((c[0]||'').charAt(0)+(c[1]||'').charAt(0)).toUpperCase()||'?';}
@@ -32693,7 +32877,7 @@ function desenhar0(){
   var chips=(e0.pedidaNome?'<span class="c">'+esc(curto(e0.pedidaNome))+'</span>':est.nomes[0]?'<span class="w" title="Não achei essa profissional na agenda deste dia">“'+esc(e0.naoAchou||est.nomes[0])+'”'+(r&&r.ok?' não está na agenda':'')+'</span>':'')+
     (e0.servico?'<span class="c">'+esc(e0.servico)+(e0.dur?' · '+e0.dur+' min':'')+'</span>':'')+'<span class="c">'+esc(SEM3[dd.getDay()]+' '+est.dia.slice(0,5))+(est.hora?' · '+est.hora:'')+'</span>'+
     (est.semanaDiferente&&deBr(est.dia)?'<span class="w" title="Confira com a cliente">ela disse '+esc(est.semanaDiferente)+', mas '+esc(est.dia.slice(0,5))+' é '+esc(SEM[dd.getDay()])+'</span>':'');
-  var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><div class="ped">'+(est.texto?'Pedido da cliente:':'Agenda:')+' '+chips+'<button class="ed0" type="button" data-a="editar">corrigir ✎</button></div><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div>'+
+  var hd='<div class="hd"><div class="t1"><span>📅</span><b>Agenda rápida</b><div class="ped">'+(est.texto?'Pedido da cliente:':'Agenda:')+' '+chips+'<button class="ed0" type="button" data-a="editar">corrigir ✎</button></div><button class="x" type="button" data-a="tela" title="Alternar entre tela cheia e janela">⤢ '+(painel.cx.classList.contains('full')?'Janela':'Tela cheia')+'</button><button class="x" type="button" data-a="fechar" title="Fechar (Esc)">✕ Esc</button></div>'+
     '<div class="ed'+(est.editar?' on':'')+'">Dia <input data-i="dia" value="'+esc(est.dia)+'" placeholder="dd/mm/aaaa"> Hora <input data-i="hora" value="'+esc(est.hora)+'" placeholder="hh:mm" style="width:64px"> Profissional <input data-i="nome" value="'+esc(e0.pedidaNome?primeiroNome(e0.pedidaNome):(est.nomes[0]||''))+'" style="width:120px"><button class="ok2" type="button" data-a="aplicar">Ver</button></div></div>';
   var h0=hojeMeio(),dias='<button class="d nv" type="button" data-a="dia" data-d="-1" title="Dia anterior">‹</button>';
   for(var i=0;i<7;i++){var di=new Date(h0);di.setDate(di.getDate()+i);var ds=ddmmaaaa(di);dias+='<button class="d'+(ds===est.dia?' on':'')+'" type="button" data-a="diaSet" data-v="'+ds+'">'+(i===0?'Hoje':i===1?'Amanhã':SEM3[di.getDay()])+'<small>'+(i<2?SEM3[di.getDay()]+' ':'')+ds.slice(0,5)+'</small></button>';}
@@ -32714,10 +32898,13 @@ function desenhar0(){
     '<button class="add" type="button" data-a="dd" title="Escolher agendas para comparar">＋ Agenda</button>'+ddHtml+'</div>';
   var lista=v.lista;if(est.modo==='livres'&&!e.hora&&!est.buscaProf)lista=lista.filter(function(x){return x.key===e.pedida||x.perto.length||x.livres&&x.livres.length;});
   est.__ordem=[];
-  var PH=44,abre=min(r.abre),fecha=min(r.fecha),altura=Math.round((fecha-abre)/30*PH),Y=function(m){return Math.round((m-abre)/30*PH);};
+  if(est.soLivres==null){try{est.soLivres=localStorage.getItem('painelPreverSoLivres')!=='0';}catch(_){est.soLivres=true;}}
+  var setTodos=r.profs.filter(function(x){return !setAtual||x.setor===setAtual||x.key===e.pedida;});
+  if(Number.isFinite(hm)&&!est.buscaProf){if(est.soLivres)lista=lista.filter(function(x){return x.key===e.pedida||x.status==='livre'||x.status==='vazia';});else if(est.modo==='livres'){lista=lista.slice();setTodos.forEach(function(x){if(lista.indexOf(x)<0)lista.push(x);});}}
+  var PH=64,abre=min(r.abre),fecha=min(r.fecha),altura=Math.round((fecha-abre)/30*PH),Y=function(m){return Math.round((m-abre)/30*PH);};
   var horas='';for(var t=abre;t<fecha;t+=30)horas+='<div class="hh'+(t%60?'':' cheia')+'" style="height:'+PH+'px"><span>'+hhmm(t)+'</span></div>';
   var corte=ehHoje(est.dia)?agoraMin():-1;
-  var GH=58;
+  var GH=64;
   var cols=lista.map(function(x){var main=x.key===e.pedida,its=x.itens.slice(),blk='';
     its.forEach(function(it){var a=min(it.de),b=min(it.ate);if(!Number.isFinite(a))return;if(!Number.isFinite(b)||b<=a)b=a+30;a=Math.max(a,abre);b=Math.min(b,fecha);if(b<=a)return;
       var ac=acoesPend[it.id]||{},conf=it.confirmado&&!ac.cancelado,can=!!ac.cancelado,h=Math.max(18,Y(b)-Y(a)-3);
@@ -32726,12 +32913,12 @@ function desenhar0(){
       if(est.pop===it.id)blk+=popCliente(it,x,Y(b)+4);});
     if(Number.isFinite(hm)&&(x.status==='livre'||x.status==='vazia')){var d=x.dur||30;var gq=blocos(x,r).find(function(o){return o.tipo==='livre'&&hm>=o.ini&&hm<min(o.ate);}),hh2=Math.max(22,Y(hm+d)-Y(hm)-4);blk+='<button type="button" class="gf" data-a="vago" data-k="'+esc(x.key)+'" data-m="'+hm+'" title="Livre: clique para agendar" style="top:'+(Y(hm)+2)+'px;height:'+hh2+'px">＋ Agendar '+esc(e.hora)+(gq&&hh2>34?'<small>livre até '+esc(gq.ate)+'</small>':'')+'</button>';}
     if(corte>abre)blk+='<div class="gp" style="height:'+Math.max(0,Y(Math.min(corte,fecha)))+'px"></div>';
-    return '<div class="gc'+(main?' pd':'')+'" data-k="'+esc(x.key)+'"><div class="gh" title="'+esc(x.name+' · '+x.setor)+'">'+avatar(x)+'<div class="ghn"><b>'+esc(primeiroNome(x.name))+(main?' <em>pedida</em>':'')+'</b>'+stCol(x,e)+'<small>'+x.clientes+' cliente'+(x.clientes===1?'':'s')+' no dia</small></div><button type="button" class="gi" data-a="ir" data-k="'+esc(x.key)+'" title="Abrir a agenda dela na Zelo">↗</button></div>'+
+    return '<div class="gc'+(main?' pd':'')+(Number.isFinite(hm)&&(x.status==='livre'||x.status==='vazia')?' lv':'')+'" data-k="'+esc(x.key)+'"><div class="gh" title="'+esc(x.name+' · '+x.setor)+'">'+avatar(x)+'<div class="ghn"><b>'+esc(primeiroNome(x.name))+(main?' <em>pedida</em>':'')+'</b>'+stCol(x,e)+'<small>'+x.clientes+' cliente'+(x.clientes===1?'':'s')+' no dia</small></div><button type="button" class="gi" data-a="ir" data-k="'+esc(x.key)+'" title="Abrir a agenda dela na Zelo">↗</button></div>'+
       '<div class="gbody" data-a="col" data-k="'+esc(x.key)+'" style="height:'+altura+'px">'+blk+'</div></div>';}).join('');
-  var linha=Number.isFinite(hm)&&hm>=abre&&hm<=fecha?'<div class="gn" style="top:'+(GH+Y(hm))+'px"><span>'+esc(e.hora)+' pedido</span></div>':'';
-  var grade=lista.length?'<div class="gw"><div class="gg" style="min-width:'+(54+lista.length*150)+'px"><div class="gt"><div class="gh0"></div>'+horas+'</div>'+cols+linha+'</div></div>':
+  var linha=Number.isFinite(hm)&&hm>=abre&&hm<=fecha?'<div class="gn" style="top:'+(GH+Y(hm))+'px"><span>'+esc(e.hora)+' · horário pedido</span></div>':'';
+  var grade=lista.length?'<div class="gw"><div class="gg" style="min-width:'+(70+lista.length*220)+'px"><div class="gt"><div class="gh0"></div>'+horas+'</div>'+cols+linha+'</div></div>':
     '<div class="vz" style="padding:24px">'+(est.buscaProf?'Nenhuma profissional com “'+esc(est.buscaProf)+'” neste dia.':est.modo==='livres'&&e.hora?'Ninguém livre às '+esc(e.hora)+(setAtual?' em '+esc(setAtual):'')+'. <button class="b" type="button" data-a="modo" data-m="setor">Ver todas</button>':'Ninguém para mostrar. Use a busca ou ＋ Agenda.')+'</div>';
-  var rs=resumoTopo(lista,e);
+  var rs=resumoTopo(lista,e,setTodos);
   var leg0='<div class="lg"><span><i class="l1"></i>agendado</span><span><i class="l2"></i>confirmado</span><span><i class="l3"></i>livre no horário pedido</span></div>';
   var okb=est.agendado?'<div class="okb">✓ '+esc(est.agendado.texto||'Pronto')+' <button class="b" type="button" data-a="ag-imagem">📷 Mandar imagem</button><button class="b" type="button" data-a="ag-copiar">Copiar confirmação</button><button class="b" type="button" data-a="ag-ok">OK</button></div>':'';
   var modal='';if(est.agendando){var mx=r.profs.find(function(y){return y.key===est.agendando;}),lv=mx?blocos(mx,r).filter(function(o){return o.tipo==='livre';}):[],mo=lv.find(function(o){return o.ini===est.agIni;})||lv[0];
@@ -32739,12 +32926,12 @@ function desenhar0(){
   var txt=resposta(v,r);
   var nota=(r.velho?'⟳ Mostrando o que já estava lido há '+Math.max(1,Math.round((Date.now()-r.lidoEm)/60000))+' min; atualizando…':r.origem==='cache'?'Lido da Zelo há '+Math.max(1,Math.round((Date.now()-r.lidoEm)/60000))+' min':'Lido da Zelo agora')+' · livres como na agenda da Zelo';
   var gw0=painel.sh.querySelector('.gw'),sT=gw0?gw0.scrollTop:null,sL=gw0?gw0.scrollLeft:0,chave=est.dia+'|'+(r.entendi&&r.entendi.hora);
-  var leg='<div class="lg"><span class="lx"><i class="l1"></i>Agendada</span><span class="lx"><i class="l2"></i>✓ Confirmada</span><span class="lx"><i class="l3"></i>Livre (clique para agendar)</span><span class="lx"><i class="l4"></i>Bloqueio</span>'+(Number.isFinite(hm)?'<span class="lx"><i class="l5"></i>Horário pedido</span>':'')+'<span class="nota">'+esc(nota)+'</span></div>';
-  cx.innerHTML=hd+bar+dias+okb+rs+'<div class="body">'+grade+'</div>'+leg+
+  var leg='<div class="lg"><b>Como ler:</b><span class="lx"><i class="l3"></i>Livre: clique para agendar</span><span class="lx"><i class="l1"></i>Cliente agendada</span><span class="lx"><i class="l2"></i>Cliente confirmada ✓</span><span class="lx"><i class="l4"></i>Bloqueio</span>'+(Number.isFinite(hm)?'<span class="lx"><i class="l5"></i>Horário que a cliente pediu</span>':'')+'</div>';
+  cx.innerHTML=hd+bar+dias+okb+rs+leg+'<div class="body">'+grade+'</div>'+
     '<div class="resp">'+(txt?'<p><b>Resposta pronta:</b> <span data-r>'+esc(txt)+'</span></p><button class="b p" type="button" data-a="copiar">Copiar</button>':'')+
-    '<button class="b" type="button" data-a="atualizar" title="Ler a Zelo de novo">↻</button></div>'+modal+
+    '<button class="b" type="button" data-a="atualizar" title="Ler a Zelo de novo">↻</button><div class="nota">'+esc(nota)+'</div></div>'+modal+
     (est.toast?'<div class="toast'+(est.toast.erro?' e':'')+'">'+esc(est.toast.t)+'</div>':'');
-  var gw=painel.sh.querySelector('.gw');if(gw){if(sT!=null&&est.__rolou===chave){gw.scrollTop=sT;gw.scrollLeft=sL;}else{est.__rolou=chave;var alvo=Number.isFinite(hm)?hm-60:(corte>abre?corte-30:8*60);gw.scrollTop=Math.max(0,Y(alvo));}}
+  var gw=painel.sh.querySelector('.gw');if(gw){if(sT!=null&&est.__rolou===chave){gw.scrollTop=sT;gw.scrollLeft=sL;}else{est.__rolou=chave;var alvo=Number.isFinite(hm)?hm-45:(corte>abre?corte-30:8*60);gw.scrollTop=Math.max(0,Y(alvo));}}
   if(est.focoBusca){var bp=painel.sh.querySelector('[data-i=buscaProf]');if(bp){bp.focus();try{bp.setSelectionRange(bp.value.length,bp.value.length);}catch(_){}}}
   var bi=painel.sh.querySelector('[data-i=busca]');if(bi&&est.dd){bi.focus();try{bi.setSelectionRange(bi.value.length,bi.value.length);}catch(_){}}
   if(est.agendando){var fn=painel.sh.querySelector('[data-f=nome]');if(fn&&!est.__focoForm){est.__focoForm=1;fn.focus();}}
@@ -32757,13 +32944,20 @@ function stCol(x,e){if(!e.hora)return x.status==='vazia'?'<span class="cs cz">Se
   if(x.status==='passou')return '<span class="cs cz">Horário já passou</span>';
   if(x.status==='fora')return '<span class="cs cz">Fora do expediente</span>';
   return '<span class="cs cz">Conferir na Zelo</span>';}
-function resumoTopo(lista,e){var dd=deBr(est.dia)||hojeMeio(),dtx=(ehHoje(est.dia)?'Hoje':SEM3[dd.getDay()].charAt(0).toUpperCase()+SEM3[dd.getDay()].slice(1))+' '+est.dia.slice(0,5);
-  if(!e.hora)return '<div class="rs"><b>📅 '+esc(dtx)+'</b><span>'+lista.length+' agenda'+(lista.length===1?'':'s')+' na tela.</span><span class="rh">Para ver quem pode atender, escolha um horário em <b>⏰ Livres às</b>.</span></div>';
-  var liv=lista.filter(function(x){return x.status==='livre'||x.status==='vazia';}),oc=lista.filter(function(x){return x.status==='ocupada';}),ped=lista.find(function(x){return x.key===e.pedida;}),h='';
-  if(ped)h+='<span class="rp '+(ped.status==='livre'||ped.status==='vazia'?'ok':'no')+'">'+esc(primeiroNome(ped.name))+(ped.status==='livre'||ped.status==='vazia'?' está livre ✓':ped.status==='ocupada'?' está ocupada ✕':' · '+stTxt(ped)[0])+'</span>';
-  h+='<span class="rl">'+liv.length+' livre'+(liv.length===1?'':'s')+'</span>'+liv.filter(function(x){return x!==ped;}).slice(0,8).map(function(x){return '<button type="button" class="rn" data-a="foco" data-k="'+esc(x.key)+'" title="Ir até a coluna dela">'+esc(primeiroNome(x.name))+'</button>';}).join('')+(liv.length>9?'<span class="rh">+'+(liv.length-9)+'</span>':'');
-  if(oc.length)h+='<span class="ro">'+oc.length+' ocupada'+(oc.length===1?'':'s')+'</span>';
-  return '<div class="rs"><b>⏰ '+esc(dtx)+' às '+esc(e.hora)+'</b>'+h+'</div>';}
+function resumoTopo(lista,e,todos){var dd=deBr(est.dia)||hojeMeio(),dtx=(ehHoje(est.dia)?'Hoje, ':'')+SEMANA_LONGA[dd.getDay()]+' '+est.dia.slice(0,5);
+  if(!e.hora)return '<div class="rs"><div class="rt">📅 '+esc(dtx)+'<span class="rh">'+lista.length+' agenda'+(lista.length===1?'':'s')+' na tela · para ver quem pode atender, escolha um horário em <b>⏰ Livres às</b>.</span></div></div>';
+  todos=todos||lista;var liv=todos.filter(function(x){return x.status==='livre'||x.status==='vazia';}),oc=todos.filter(function(x){return x.status==='ocupada';}),ped=r0().profs.find(function(x){return x.key===e.pedida;});
+  if(ped&&(ped.status==='livre'||ped.status==='vazia')){liv=liv.filter(function(x){return x!==ped;});liv.unshift(ped);}
+  var hm=min(e.hora),h='<div class="rt">⏰ '+esc(dtx)+', às '+esc(e.hora)+'<span class="n">'+liv.length+' livre'+(liv.length===1?'':'s')+'</span>'+(oc.length?'<span class="o">'+oc.length+' ocupada'+(oc.length===1?'':'s')+'</span>':'')+
+    (ped&&ped.status==='ocupada'?'<span class="o">'+esc(primeiroNome(ped.name))+' (pedida) está ocupada</span>':'')+
+    '<label class="so"><input type="checkbox" data-i="soLivres"'+(est.soLivres?' checked':'')+'> Mostrar só quem está livre</label></div>';
+  if(!liv.length)return '<div class="rs">'+h+'<div class="rh" style="margin-top:6px">Ninguém livre neste horário'+(est.setorSel||e.setor?' neste setor':'')+'. Troque o horário em ⏰ ou o setor.</div></div>';
+  h+='<div class="cards">'+liv.slice(0,30).map(function(x){var g=blocos(x,r0()).find(function(o){return o.tipo==='livre'&&hm>=o.ini&&hm<min(o.ate);});var de=g?hhmm(Math.max(hm,g.ini)):e.hora,ate=g?g.ate:'';
+    return '<div class="card'+(x.key===e.pedida?' cp':'')+'"><div class="ct" data-a="foco" data-k="'+esc(x.key)+'" title="Ver a coluna dela na agenda">'+avatar(x)+'<div><b>'+esc(primeiroNome(x.name))+'</b>'+(x.key===e.pedida?'<span class="tg">pedida</span>':'')+'<small>'+x.clientes+' cliente'+(x.clientes===1?'':'s')+' no dia</small></div></div>'+
+      '<div class="lv">✓ Livre '+esc(de)+(ate?' – '+esc(ate):'')+'</div><button type="button" class="ag" data-a="vago" data-k="'+esc(x.key)+'" data-m="'+hm+'">＋ Agendar às '+esc(e.hora)+'</button></div>';}).join('')+'</div>';
+  return '<div class="rs">'+h+'</div>';}
+function r0(){return est&&est.res&&est.res.ok?est.res:{profs:[],abre:'08:00',fecha:'21:00'};}
+var SEMANA_LONGA=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
 function popCliente(it,x,top){var ac=acoesPend[it.id]||{},conf=it.confirmado&&!ac.cancelado,can=!!ac.cancelado,acs='';
   if(it.id&&!ac.lendo&&!can){if(est.cancelando===it.id)acs='<div class="confm">Cancelar mesmo?</div><button class="b" type="button" data-a="canc-nao">Não</button><button class="b rr" type="button" data-a="canc-sim" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">Sim, cancelar</button>';
     else acs=(conf?'<button class="b" type="button" data-a="desconf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">↺ Tirar confirmação</button>':'<button class="b g" type="button" data-a="conf" data-id="'+esc(it.id)+'" data-k="'+esc(x.key)+'">✓ Confirmar</button>')+
@@ -32790,6 +32984,7 @@ function acaoResp(r){var id=String(r.id||'');if(r.acao==='agendar'){if(!est){avi
 function avisoP(t){try{if(root.__painelHistorico&&root.__painelHistorico.aviso)return root.__painelHistorico.aviso(t);}catch(_){}}
 function onInput(e){var t=e.target;if(!est)return;
   if(t.dataset&&t.dataset.f){est.form=est.form||{};est.form[t.dataset.f]=t.value;return;}
+  if(t.dataset&&t.dataset.i==='soLivres'){if(e.type!=='change')return;est.soLivres=t.checked;try{localStorage.setItem('painelPreverSoLivres',t.checked?'1':'0');}catch(_){}return desenhar();}
   if(t.dataset&&t.dataset.i==='horaSel'&&e.type==='change'){est.hora=t.value;est.modo='livres';est.modoFixo=true;est.agendando='';return carregar();}
   if(t.dataset&&t.dataset.i==='setor'&&e.type==='change'){est.setorSel=t.value;if(est.modo==='escolhidas'&&!(est.res&&est.res.entendi.pedida))est.modo='setor';desenhar();return;}
   if(t.dataset&&t.dataset.i==='busca'){est.busca=t.value;desenhar();return;}
@@ -32832,7 +33027,8 @@ function onClick(e){if(!e.isTrusted||!est)return;var b=e.target.closest('[data-a
     if(!gv){toast('Horário ocupado na agenda da '+primeiroNome(xv.name)+'.',true);return;}
     var hsv=gv.hs.filter(function(h){return min(h)<=mm;});est.agHora=a==='vago'&&gv.hs.indexOf(hhmm(mm))>=0?hhmm(mm):(hsv[hsv.length-1]||gv.hs[0]);
     est.agendando=xv.key;est.agIni=gv.ini;est.form={};est.__focoForm=0;return desenhar();}
-  if(a==='foco'){e.stopPropagation();var gw=painel.sh.querySelector('.gw'),cl=painel.sh.querySelector('.gc[data-k="'+(root.CSS&&CSS.escape?CSS.escape(b.dataset.k):b.dataset.k)+'"]');if(gw&&cl){gw.scrollTo({left:Math.max(0,cl.offsetLeft-60),behavior:'smooth'});cl.classList.add('pisca');setTimeout(function(){cl.classList.remove('pisca');},1400);}return;}
+  if(a==='tela'){var cf=painel.cx,cheia=!cf.classList.contains('full');cf.classList.toggle('full',cheia);cf.style.left=cf.style.top=cf.style.right='';try{localStorage.setItem('painelPreverJanela',cheia?'0':'1');}catch(_){}return desenhar();}
+  if(a==='foco'){e.stopPropagation();var gw=painel.sh.querySelector('.gw'),cl=painel.sh.querySelector('.gc[data-k="'+(root.CSS&&CSS.escape?CSS.escape(b.dataset.k):b.dataset.k)+'"]');if(gw&&cl){gw.scrollTo({left:Math.max(0,cl.offsetLeft-76),behavior:'smooth'});cl.classList.add('pisca');setTimeout(function(){cl.classList.remove('pisca');},1400);}return;}
   if(a==='img1'){e.stopPropagation();var ii=null;(r&&r.ok?r.profs:[]).forEach(function(x){x.itens.forEach(function(y){if(y.id===b.dataset.id)ii=y;});});if(!ii)return;
     post({type:'historico-acao',acao:'imagem',id:'prever-img',itens:[{nome:ii.cliente||'Cliente',procedimento:ii.servico||'',data:est.dia,hora:ii.de,status:ii.confirmado?'Confirmado':'Agendado'}]});toast('Abrindo a câmera da Zelo…');return;}
   if(a==='agendar-ir'){e.stopPropagation();var px=r.profs.find(function(y){return y.key===b.dataset.k;});if(!px)return;var f=function(n){var q=painel.sh.querySelector('[data-f='+n+']');return q?q.value.trim():'';};
@@ -32840,7 +33036,7 @@ function onClick(e){if(!e.isTrusted||!est)return;var b=e.target.closest('[data-a
     est.agPend={key:px.key,dados:dados};post({type:'historico-acao',acao:'agendar',id:'agendar',dados:dados});est.agendando='';toast('Abrindo o Novo Agendamento na Zelo…');return;}
   if(a==='copiar'){var t=painel.sh.querySelector('[data-r]');var s=t?t.textContent:'';try{root.navigator.clipboard.writeText(s);b.textContent='✓ Copiado';setTimeout(function(){if(b.isConnected)b.textContent='Copiar resposta';},1600);}catch(_){}return;}
 }
-function arrastavel(cx){var ini=null;cx.addEventListener('mousedown',function(e){var h=e.target.closest('.hd');if(!h||e.target.closest('button'))return;var r=cx.getBoundingClientRect();ini={x:e.clientX,y:e.clientY,l:r.left,t:r.top};e.preventDefault();});
+function arrastavel(cx){var ini=null;cx.addEventListener('mousedown',function(e){var h=e.target.closest('.hd');if(!h||e.target.closest('button')||cx.classList.contains('full'))return;var r=cx.getBoundingClientRect();ini={x:e.clientX,y:e.clientY,l:r.left,t:r.top};e.preventDefault();});
   doc.addEventListener('mousemove',function(e){if(!ini)return;cx.style.left=Math.max(0,ini.l+e.clientX-ini.x)+'px';cx.style.top=Math.max(0,ini.t+e.clientY-ini.y)+'px';cx.style.right='auto';});
   doc.addEventListener('mouseup',function(){ini=null;});}
 
@@ -32848,7 +33044,7 @@ doc.addEventListener('keydown',function(e){if(e.key==='Escape'&&painel){if(e.__p
 /* 20/12: botao "📅 Agenda" na etiqueta do telefone: abre a previa rapida (pedido da ultima mensagem da cliente, ou hoje). */
 function botaoAgenda(){var bar=doc.getElementById('painelFone');if(!bar||bar.querySelector('[data-painel-prever]'))return;
   var b=doc.createElement('button');b.type='button';b.dataset.painelPrever='true';b.textContent='📅 Agenda';b.title='Prévia rápida da agenda da Zelo';
-  b.style.cssText='font:700 11px "Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;margin-left:4px;color:#fff;background:#8d3b60';
+  b.style.cssText='font:700 11px "Segoe UI Variable Text","Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;margin-left:4px;color:#fff;background:#315d88';
   b.addEventListener('pointerdown',function(e){e.stopPropagation();});b.addEventListener('dblclick',function(e){e.stopPropagation();});
   b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(!e.isTrusted)return;
     var p=null,t='';if(root.__painelInsta){var sel=String(root.getSelection&&root.getSelection()||'').trim();if(sel.length>3){var q0=lerPedido(sel);t=sel;if(q0.ok)p=q0;}return abrir(t,p||{dia:ddmmaaaa(hojeMeio()),hora:'',nomes:[]});}
@@ -32871,8 +33067,8 @@ if(root.__painelInstaBarra)return;root.__painelInstaBarra=1;
 var doc=root.document;
 function montar(){if(!doc.body||doc.getElementById('painelFone'))return;
   var st=doc.getElementById('painelInstaCss');if(!st){st=doc.createElement('style');st.id='painelInstaCss';st.textContent=
-    '#painelFone.painelInsta{position:fixed;z-index:2147483645;top:10px;right:240px;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 9px;border-radius:999px;background:#fff;border:1px solid #e7c6d5;box-shadow:0 6px 18px rgba(80,20,50,.18);font:700 11px "Segoe UI",Arial,sans-serif;color:#72243e;cursor:grab;user-select:none}'+
-    '#painelFone.painelInsta>span{padding-right:3px}#painelFone.painelInsta button{font:700 11px "Segoe UI";border-radius:999px!important;padding:4px 9px!important}';(doc.head||doc.documentElement).appendChild(st);}
+    '#painelFone.painelInsta{position:fixed;z-index:2147483645;top:10px;right:240px;display:flex;align-items:center;gap:4px;padding:4px 6px 4px 9px;border-radius:999px;background:#fff;border:1px solid #bfd1e2;box-shadow:0 6px 18px rgba(24,45,66,.18);font:700 11px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#315d88;cursor:grab;user-select:none}'+
+    '#painelFone.painelInsta>span{padding-right:3px}#painelFone.painelInsta button{font:700 11px "Segoe UI Variable Text","Segoe UI";border-radius:999px!important;padding:4px 9px!important}';(doc.head||doc.documentElement).appendChild(st);}
   var b=doc.createElement('div');b.id='painelFone';b.className='painelInsta';b.title='Agenda e Histórico da Zelo (arraste para mudar de lugar). Dica: selecione a mensagem da cliente antes de clicar em Agenda.';
   var s=doc.createElement('span');s.textContent='Zelo';b.appendChild(s);
   try{var pos=JSON.parse(root.localStorage.getItem('painelInstaBarraPos')||'null');if(pos&&pos.l>=0&&pos.t>=0){b.style.left=Math.min(pos.l,root.innerWidth-120)+'px';b.style.top=Math.min(pos.t,root.innerHeight-40)+'px';b.style.right='auto';}}catch(_){}
@@ -32916,15 +33112,15 @@ function chaveSrc(src){return String(src||'').replace(/[?#].*$/,'').slice(-160);
 var ultimoPlay=null;
 try{var _play=root.HTMLMediaElement.prototype.play;root.HTMLMediaElement.prototype.play=function(){try{ultimoPlay={el:this,t:Date.now()};}catch(_){}return _play.apply(this,arguments);};}catch(_){}
 
-var CSS='.pTrBar{display:flex;align-items:center;gap:6px;margin:4px 0 2px;font:600 12.5px "Segoe UI",Arial,sans-serif}'+
-'.pTrBtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;border:1px solid #d9a5bf;color:#8a2a55;background:#fff;border-radius:999px;padding:3px 11px;font:600 12.5px "Segoe UI",Arial,sans-serif;line-height:18px}'+
-'.pTrBtn:hover{background:#fbe9f1}.pTrBtn.p{background:#8a2a55;color:#fff;border-color:#8a2a55}.pTrBtn.p:hover{background:#74204a}'+
-'.pTrBox{background:#fff;border-left:4px solid #8a2a55;border-radius:10px;padding:10px 12px;margin:6px 0 4px;max-width:440px;font:14px/1.45 "Segoe UI",Arial,sans-serif;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.1);white-space:pre-wrap;user-select:text}'+
-'.pTrH{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#8a2a55;font-weight:700;margin-bottom:5px}.pTrH span+span{color:#999;font-weight:400}'+
-'.pTrA{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.pTrMsg{color:#555;font:13px "Segoe UI",Arial,sans-serif}.pTrErr{color:#b3261e}'+
-'.pTrProg{height:4px;background:#eee;border-radius:2px;margin-top:6px;width:260px;overflow:hidden}.pTrProg i{display:block;height:4px;width:0;background:#8a2a55;border-radius:2px;transition:width .4s}'+
+var CSS='.pTrBar{display:flex;align-items:center;gap:6px;margin:4px 0 2px;font:600 12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
+'.pTrBtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;border:1px solid #9ab7d4;color:#315d88;background:#fff;border-radius:999px;padding:3px 11px;font:600 12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;line-height:18px}'+
+'.pTrBtn:hover{background:#e8eef5}.pTrBtn.p{background:#315d88;color:#fff;border-color:#315d88}.pTrBtn.p:hover{background:#234362}'+
+'.pTrBox{background:#fff;border-left:4px solid #315d88;border-radius:10px;padding:10px 12px;margin:6px 0 4px;max-width:440px;font:14px/1.45 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#222;box-shadow:0 1px 3px rgba(0,0,0,.1);white-space:pre-wrap;user-select:text}'+
+'.pTrH{display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#315d88;font-weight:700;margin-bottom:5px}.pTrH span+span{color:#999;font-weight:400}'+
+'.pTrA{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.pTrMsg{color:#555;font:13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}.pTrErr{color:#b3261e}'+
+'.pTrProg{height:4px;background:#eee;border-radius:2px;margin-top:6px;width:260px;overflow:hidden}.pTrProg i{display:block;height:4px;width:0;background:#315d88;border-radius:2px;transition:width .4s}'+
 '.pTrProg.ind i{width:35%;animation:pTrInd 1.2s infinite linear}@keyframes pTrInd{0%{margin-left:-35%}100%{margin-left:100%}}'+
-'#pRuidoPill{position:fixed;z-index:2147483000;right:18px;bottom:86px;display:none;align-items:center;gap:6px;background:#e7f6ee;color:#13784a;border:1px solid #9fd8b9;border-radius:999px;padding:5px 12px;font:600 12.5px "Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12);user-select:none}'+
+'#pRuidoPill{position:fixed;z-index:2147483000;right:18px;bottom:86px;display:none;align-items:center;gap:6px;background:#e7f6ee;color:#13784a;border:1px solid #9fd8b9;border-radius:999px;padding:5px 12px;font:600 12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.12);user-select:none}'+
 '#pRuidoPill.off{background:#f3f3f3;color:#666;border-color:#ccc}#pRuidoPill small{font-weight:400;opacity:.8}';
 function css(){if(doc.getElementById('pTrCss')||!doc.head)return;var s=doc.createElement('style');s.id='pTrCss';s.textContent=CSS;doc.head.appendChild(s);}
 
@@ -33383,6 +33579,2357 @@ function Step-Transcrever {
 }
 
 '@
+$script:painelPacote['dashboard-zelo.js'] = @'
+/* PREVISAO DO SALAO (aba "Previsão" da Gestão agenda, 21/12/2026). So na Gestao. Somente leitura.
+   Fase 1: leitura unica da agenda (90 dias para tras + 35 para a frente), aos poucos e pelo porteiro,
+           guardada no IndexedDB desta Zelo (painelDashboard). Nada sai do PC.
+   Fase 2: horario de maior procura, taxa de cancelamento e clientes recorrentes.
+   Fases seguintes: previsao (usa a data em que cada horario foi marcado) e taxa de agendamentos.
+   Linha guardada: [id, clienteId, cliente, minuto do dia, status, criado em (aaaa-mm-ddThh:mm), setor, servico, fim do telefone] */
+(function(root){
+'use strict';
+if(!root||!root.document||root.__painelDashboardAba)return;
+var doc=root.document,api={},ATRAS=90,FRENTE=35,LIGA='painelDashLigado',CANC='painelDashCanc',INICIO='painelDashInicio';
+var SETORES=['Manicure','Cabelo','Gel','Sobrancelha','Estética','Outros'],DS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+var LISTA='AGENDADO,AGUARDANDO,EM_ATENDIMENTO,PAGO,FALTOU';
+root.__painelDashboardAba=api;
+function log(m){try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Previsao: '+m}));}catch(_){}}
+function ls(k,v){try{if(v!==undefined)root.localStorage.setItem(k,v);return root.localStorage.getItem(k);}catch(_){return null;}}
+function pad(n){return String(n).padStart(2,'0');}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function num(s){return Math.round(Date.parse(s.slice(0,10)+'T00:00:00Z')/86400000);}
+function dia(n){return new Date(n*86400000).toISOString().slice(0,10);}
+function semana(s){return new Date(s+'T00:00:00Z').getUTCDay();}
+// Janela escondida: o navegador segura os temporizadores (ate 1 por minuto). O relogio num Worker continua.
+var relogio=null,rel={},relN=0;
+try{relogio=new root.Worker(root.URL.createObjectURL(new root.Blob(['onmessage=function(e){setTimeout(function(){postMessage(e.data[0]);},e.data[1]);}'],{type:'text/javascript'})));relogio.onmessage=function(e){var f=rel[e.data];delete rel[e.data];if(f)f();};relogio.onerror=function(){relogio=null;Object.keys(rel).forEach(function(k){var f=rel[k];delete rel[k];f();});};}catch(_){relogio=null;}
+function espera(ms){return new Promise(function(r){if(!relogio){setTimeout(r,ms);return;}var k=++relN;rel[k]=r;relogio.postMessage([k,ms]);});}
+function norm(v){return String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();}
+
+/* ---------- calculos (sem tela e sem rede, testaveis) ---------- */
+function setorDe(prof,serv){
+  var m=/\(([^)]+)\)\s*$/.exec(prof||''),l=[m?norm(m[1]):'',norm(serv)];
+  for(var i=0;i<2;i++){var s=l[i];if(!s)continue;
+    if(/gel/.test(s))return 2;if(/sobranc|cilio/.test(s))return 3;if(/manic|pedic|unha|esmalt/.test(s))return 0;
+    if(/cabel|escov|corte|color|hair|mecha|progress|hidrata|luzes|tintur/.test(s))return 1;if(/estet|depil|massag|limpeza|drenag/.test(s))return 4;}
+  return 5;
+}
+function criadoDe(v){var s=String(v||''),m=/^(\d{2})\/(\d{2})\/(\d{4})\s*(\d{1,2}:\d{2})?/.exec(s);if(m)return m[3]+'-'+m[2]+'-'+m[1]+'T'+(m[4]||'00:00').padStart(5,'0');return /^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,16):'';}
+function linhaDe(it){
+  if(!it||it.id==null||!it.cliente||it.cliente.id==null)return null;
+  var st=norm(String(it.status||'')+' '+String(it.descricaoStatus||'')).toUpperCase(),h=/T(\d{2}):(\d{2})/.exec(String(it.dataHora||''));
+  if(!h||/BLOQUEIO|FILA_ESPERA|FILA DE ESPERA/.test(st))return null;
+  var c=/CANCEL|EXCLU|DESMARC/.test(st)?'C':/FALT|NAO.?COMPAR/.test(st)?'F':'V',sv=String(it.servico&&it.servico.nome||'').trim().slice(0,60);
+  var d=String(it.cliente.nomeTelefone||'').replace(/\D/g,'');
+  return [it.id,it.cliente.id,String(it.cliente.nome||'').trim().slice(0,60),+h[1]*60+(+h[2]),c,criadoDe(it.dataCriacaoFormatado),setorDe(it.profissional&&it.profissional.nomeAgenda,sv),sv,d.length>=10?d.slice(-8):''];
+}
+// Compara a leitura nova de um dia com a anterior: o que sumiu e candidato a cancelado.
+// Quem so mudou de dia reaparece com o mesmo id e sai da conta em resumir().
+function sumidos(antes,agora){
+  if(!antes||!antes.length)return [];var tem={};agora.forEach(function(r){tem[r[0]]=1;});
+  var f=antes.filter(function(r){return !tem[r[0]]&&r[4]!=='C';});
+  return f.length>8&&f.length>antes.length*.4?[]:f;
+}
+function mediana(a){if(!a.length)return 0;a=a.slice().sort(function(x,y){return x-y;});var q=a.length>>1;return a.length%2?a[q]:(a[q-1]+a[q])/2;}
+/* dias={iso:{t,v:[linhas],c:[linhas canceladas]}}; op={hoje,setor(-1 todos),cancApi,inicio} */
+function resumir(dias,op){
+  var hoje=op.hoje,H=num(hoje),S=op.setor,valido={},chaves=Object.keys(dias).sort(),r={};
+  // Mesmo id em dois dias (remarcado): vale a leitura mais nova.
+  chaves.forEach(function(d){(dias[d].v||[]).forEach(function(x){var a=valido[x[0]];if(!a||dias[a].t<dias[d].t)valido[x[0]]=d;});});
+  function vale(x,d){return valido[x[0]]===d&&(S<0||x[6]===S);}
+  // proximos dias ja marcados
+  r.prox=[];for(var i=1;i<=14;i++){var pd=dia(H+i),di=dias[pd];if(di){var q=di.v.filter(function(x){return x[4]!=='F'&&vale(x,pd);}).length;r.prox.push({d:pd,n:q});}else r.prox.push({d:pd,n:null});}
+  r.prox7=0;r.prox7lidos=0;r.prox.slice(0,7).forEach(function(x){if(x.n!=null){r.prox7+=x.n;r.prox7lidos++;}});
+  var pass=chaves.filter(function(d){return d<hoje&&num(d)>=H-ATRAS;});
+  // procura: media por dia da semana e hora, so nos dias em que houve agenda
+  var g={},abertos={},hMin=24,hMax=0;
+  pass.forEach(function(d){var w=semana(d),l=dias[d].v.filter(function(x){return vale(x,d);}),todos=dias[d].v.length;if(todos<10)return;abertos[w]=(abertos[w]||0)+1;
+    l.forEach(function(x){var h=Math.floor(x[3]/60);g[w+'|'+h]=(g[w+'|'+h]||0)+1;if(h<hMin)hMin=h;if(h>hMax)hMax=h;});});
+  r.diasSem=[1,2,3,4,5,6,0].filter(function(w){return abertos[w];});r.horas=[];r.pico=null;r.calmo=null;
+  for(var h=hMin;h<=hMax;h++){var ln={h:h,v:r.diasSem.map(function(w){return (g[w+'|'+h]||0)/abertos[w];})};r.horas.push(ln);}
+  r.horas.forEach(function(ln){ln.v.forEach(function(v,j){if(!r.pico||v>r.pico.v)r.pico={v:v,w:r.diasSem[j],h:ln.h};});});
+  // horario mais calmo: so conta hora que funciona de verdade naquele dia (>= 25% do pico do dia)
+  r.diasSem.forEach(function(w,j){var mx=Math.max.apply(null,r.horas.map(function(l){return l.v[j];}));r.horas.forEach(function(l){var v=l.v[j];if(v>=mx*.25&&v>0&&(!r.calmo||v<r.calmo.v))r.calmo={v:v,w:w,h:l.h};});});
+  // cancelamento: cancelados + faltas / total marcado. Sem os cancelados antigos da Zelo, so vale depois da 1a leitura.
+  var porCli={},base=pass.filter(function(d){return op.cancApi||(op.inicio&&d>=op.inicio);});
+  chaves.forEach(function(d){dias[d].v.forEach(function(x){if(valido[x[0]]!==d)return;(porCli[x[1]]||(porCli[x[1]]=[])).push([num(d),x[7],x[5],x[0]]);});});
+  function remarcou(x,d){var n=num(d);return (porCli[x[1]]||[]).some(function(y){return y[3]!==x[0]&&y[2]&&x[5]&&y[2]>=x[5]&&y[2].slice(0,10)<=d&&(y[0]===n||(y[1]===x[7]&&Math.abs(y[0]-n)<=7));});}
+  var sem={},ant=[[0,0],[0,0],[0,0],[0,0]],T=0,C=0,F=0,R=0;
+  base.forEach(function(d){var k=Math.floor((H-1-num(d))/7),o=sem[k]||(sem[k]=[0,0]),visto={};
+    function soma(x,c){var a=x[5]?num(d)-num(x[5]):-1,b=a<0?-1:a<1?0:a<4?1:a<8?2:3;T++;o[0]++;if(c){o[1]++;}if(b>=0){ant[b][0]++;if(c)ant[b][1]++;}}
+    dias[d].v.forEach(function(x){if(!vale(x,d))return;var f=x[4]==='F';if(f)F++;soma(x,f);});
+    (dias[d].c||[]).forEach(function(x){var rp=x[1]+'|'+x[7];if(visto[rp]||valido[x[0]]||(S>=0&&x[6]!==S))return;visto[rp]=1;if(remarcou(x,d)){R++;return;}C++;soma(x,true);});});
+  r.canc={total:T,cancelados:C,faltas:F,remarcados:R,taxa:T?(C+F)/T:null,dias:base.length,semanas:[],ant:ant.map(function(a){return a[0]>=20?a[1]/a[0]:null;})};
+  for(var s=11;s>=0;s--){var o=sem[s];r.canc.semanas.push(o&&o[0]>=20?o[1]/o[0]:null);}
+  // recorrentes: dias diferentes em que a cliente veio
+  var vis={},serv={},fut={};
+  chaves.forEach(function(d){dias[d].v.forEach(function(x){if(valido[x[0]]!==d||x[4]==='F')return;if(d>=hoje){fut[x[1]]=1;return;}
+    if(num(d)<H-ATRAS||(S>=0&&x[6]!==S))return;(vis[x[1]]||(vis[x[1]]={}))[d]=1;
+    var k=x[1]+'|'+x[7];if(x[7]){var e=serv[k]||(serv[k]={id:x[1],nome:x[2],servico:x[7],d:{}});e.d[num(d)]=1;}});});
+  r.rec={uma:0,duas:0,quatro:0,total:0};Object.keys(vis).forEach(function(k){var n=Object.keys(vis[k]).length;r.rec.total++;if(n<2)r.rec.uma++;else if(n<4)r.rec.duas++;else r.rec.quatro++;});
+  var por={};Object.keys(serv).forEach(function(k){var x=serv[k];if(fut[x.id])return;var ds=Object.keys(x.d).map(Number).sort(function(a,b){return a-b;});if(ds.length<3)return;
+    var gs=[];for(var i=1;i<ds.length;i++)gs.push(ds[i]-ds[i-1]);var cada=Math.round(mediana(gs));if(cada<5)return;var atraso=H-ds[ds.length-1]-cada;
+    if(atraso<Math.max(2,Math.round(cada*.15))||atraso>Math.max(30,cada))return;
+    var c={nome:x.nome,servico:x.servico,cada:cada,atraso:atraso,visitas:ds.length,ultima:dia(ds[ds.length-1])};if(!por[x.id]||c.visitas>por[x.id].visitas)por[x.id]=c;});
+  r.volta=Object.keys(por).map(function(k){return por[k];}).sort(function(a,b){return b.visitas-a.visitas||a.atraso-b.atraso;});
+  r.lidos=pass.length;return r;
+}
+api.calc={resumir:resumir,linhaDe:linhaDe,sumidos:sumidos,setorDe:setorDe};
+
+/* ---------- guarda no PC ---------- */
+function bd(){return new Promise(function(ok,no){var q=root.indexedDB.open('painelDashboard',1);q.onupgradeneeded=function(){q.result.createObjectStore('dias');};q.onsuccess=function(){ok(q.result);};q.onerror=function(){no(q.error);};});}
+function op(b,modo,f){return new Promise(function(ok,no){var t=b.transaction('dias',modo),q=f(t.objectStore('dias'));t.oncomplete=function(){ok(q&&q.result);};t.onerror=t.onabort=function(){no(t.error);};});}
+async function tudo(){var b=await bd();try{var ks=await op(b,'readonly',function(s){return s.getAllKeys();}),vs=await op(b,'readonly',function(s){return s.getAll();}),o={};ks.forEach(function(k,i){o[k]=vs[i];});return o;}finally{b.close();}}
+
+/* ---------- leitura da Zelo ---------- */
+var E={ativo:false,erro:'',dias:null,versao:0,faltam:null,aviso:[]};
+function avisar(){E.versao++;E.aviso.slice().forEach(function(f){try{f();}catch(_){}});}
+function injDe(w){try{var d=w.document;if(!w.angular)return null;var i=w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector();if(i)return i;var els=d.querySelectorAll('[ng-app],[data-ng-app],.ng-scope');for(var k=0;k<els.length&&k<40;k++){i=w.angular.element(els[k]).injector();if(i)return i;}}catch(_){}return null;}
+function injector(){var i=injDe(root);if(i)return i;try{if(root.parent&&root.parent!==root){i=injDe(root.parent);if(i)return i;}}catch(_){}var fs=doc.querySelectorAll('iframe');for(var k=0;k<fs.length;k++){try{i=injDe(fs[k].contentWindow);if(i)return i;}catch(_){}}return null;}
+var CAMPOS=['id,dataHora,status,descricaoStatus,dataCriacaoFormatado,cliente(id,nome,nomeTelefone),servico(id,nome),profissional(id,nomeAgenda)','id,dataHora,status,descricaoStatus,dataCriacaoFormatado,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)'],forma=0,rpp=200,ultMs=0;
+function pedir(d,pg,lista){
+  var inj=injector();if(!inj)return Promise.reject({status:'sem Zelo'});var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+  var f=function(){var t0=Date.now(),fim=false,tk=setInterval(function(){if(!fim)try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}},400);
+    var ph=http.get('/api/agendamentos/horarios',{params:{data:d+'T00:00:00',dataFinal:d+'T23:59:59',servicoId:0,profissionalId:0,fields:CAMPOS[forma],statusList:lista,ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp}});try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}
+    return Promise.race([ph,espera(30000).then(function(){throw {status:'demorou'};})])
+      .then(function(r){fim=true;clearInterval(tk);ultMs=Date.now()-t0;var c=r&&r.data&&r.data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(r&&r.data)?r.data:[];},function(e){fim=true;clearInterval(tk);throw e;});};
+  return root.__painelPorteiro?root.__painelPorteiro.pedir('previsao',f,{p:2,g:1}):f();
+}
+function ligado(v){if(v!=null)ls(LIGA,v?'1':'0');return ls(LIGA)==='1';}
+/* Ritmo: descansa pelo menos o tempo que a Zelo levou para responder e deixa folga no limite por minuto
+   para as outras ferramentas (historico, agenda rapida, confirmacao). */
+function usadas(){try{var n=Date.now();return (JSON.parse(ls('painelZeloApiStamps')||'[]')||[]).filter(function(t){return n-t<60000;}).length;}catch(_){return 0;}}
+function pausa(){if(root.__painelDashPausa!=null)return espera(root.__painelDashPausa);
+  var lim=root.__painelPorteiro&&root.__painelPorteiro.limite||50;return espera(usadas()>=lim*.7?4000:Math.min(8000,Math.max(1200,ultMs)));}
+async function lerLista(d,lista){
+  var out=[],falhas=0;
+  for(var pg=1;pg<=60;pg++){
+    if(!ligado())throw {status:'parado'};
+    var l;try{l=await pedir(d,pg,lista);falhas=0;}
+    catch(e){var st=e&&e.status;
+      if(st===400&&forma<CAMPOS.length-1){forma++;log('Zelo recusou os campos; tentando sem o telefone');pg=0;out=[];await pausa();continue;}
+      if(st==='demorou'&&rpp>50){rpp=rpp/2;log('a Zelo demorou; pedindo de '+rpp+' em '+rpp);pg=0;out=[];await pausa();continue;}
+      throw e;}
+    out=out.concat(l);var cheia=l.length>=rpp;await pausa();if(!cheia)break;
+  }
+  // Pagina lenta: diminui a partir do proximo dia (mudar no meio pularia linhas).
+  if(ultMs>6000&&rpp>100){rpp=100;log('paginas lentas; pedindo de 100 em 100');}
+  return out;
+}
+function cancInfo(){try{return JSON.parse(ls(CANC)||'null')||{e:'?',vazios:0,erros:0};}catch(_){return {e:'?',vazios:0,erros:0};}}
+/* A Zelo pode ou nao devolver os cancelados antigos. Descobre sozinho: 'sim' quando vier um cancelado,
+   'nao' depois de 5 dias cheios sem nenhum ou 2 recusas. */
+async function lerCancelados(d,qtd){
+  var ci=cancInfo();if(ci.e==='nao')return null;
+  var l;try{l=await lerLista(d,'CANCELADO');}
+  catch(e){if(e&&(e.status==='parado'||e.status==='desligado'))throw e;if(ci.e==='?'&&(e.status===400||e.status===500)){ci.erros++;if(ci.erros>=2){ci.e='nao';log('cancelados antigos: a Zelo recusou ('+e.status+')');}ls(CANC,JSON.stringify(ci));return null;}throw e;}
+  var c=l.map(linhaDe).filter(function(r){return r&&r[4]==='C';});
+  if(ci.e==='?'){if(c.length){ci.e='sim';log('cancelados antigos: a Zelo devolve ('+c.length+' em '+d+')');}else if(qtd>=50){ci.vazios++;if(ci.vazios>=5||l.length){ci.e='nao';log('cancelados antigos: a Zelo nao devolve ('+l.length+' linha(s) sem status de cancelado)');}}ls(CANC,JSON.stringify(ci));}
+  return c;
+}
+function fimDoDia(d){return new Date(d+'T23:59:59').getTime();}
+function precisa(d,m,H){
+  if(!m)return true;var f=num(d)-H,id=Date.now()-m.t;
+  if(f<0)return m.t<=fimDoDia(d);
+  return id>(f<=1?2:f<=7?6:24)*3600000;
+}
+function filaDe(dias){
+  var H=num(iso(new Date())),a=[],b=[],c=[];
+  // primeiro o que ja serve: proximos 7 dias e ultimas 4 semanas
+  var i;for(i=0;i<=7;i++)a.push(dia(H+i));for(i=1;i<=28;i++)a.push(dia(H-i));for(i=8;i<=14;i++)b.push(dia(H+i));for(i=29;i<=ATRAS;i++)b.push(dia(H-i));for(i=15;i<=FRENTE;i++)c.push(dia(H+i));
+  return a.concat(b,c).filter(function(d){return precisa(d,dias[d],H);});
+}
+/* Uma janela da Zelo por vez (dentro do painel ou separada). A trava do navegador solta sozinha quando a
+   janela recarrega ou fecha, e a outra continua de onde parou na mesma hora. */
+var naFila=false,volta0=null;
+// Tela de login ou sessao caida: larga a trava e tenta de novo em 1 minuto.
+function semConta(){E.semZelo=true;if(!volta0)volta0=setTimeout(function(){volta0=null;ciclo();},root.__painelDashPausa!=null?300:60000);avisar();}
+async function ciclo(){
+  if(E.ativo||!ligado())return;if(root.__painelPorteiro&&root.__painelPorteiro.desligado){E.erro='As consultas do painel à Zelo estão desligadas (ZELO_AUTOMACOES=nao no config.txt).';avisar();return;}
+  if(!injector()||/bemvindo|login/i.test(root.location.pathname+root.location.hash)){semConta();return;}E.semZelo=false;
+  var lk=root.navigator&&root.navigator.locks;if(!lk)return trabalhar();
+  var fiz=await lk.request('painelDash',{ifAvailable:true},function(l){return l?trabalhar().then(function(){return true;}):false;});
+  if(fiz)return;E.outra=true;avisar();
+  if(!naFila){naFila=true;lk.request('painelDash',function(){naFila=false;return ligado()?trabalhar():null;}).catch(function(){naFila=false;});}
+}
+async function trabalhar(){
+  E.outra=false;E.semZelo=false;E.ativo=true;E.erro='';var b=null,seguidas=0,lidos=0;
+  try{
+    if(!ls(INICIO))ls(INICIO,iso(new Date()));
+    E.dias=await tudo();b=await bd();
+    var lim=dia(num(iso(new Date()))-ATRAS-5);for(var k in E.dias)if(k<lim){delete E.dias[k];await op(b,'readwrite',(function(x){return function(s){return s.delete(x);};})(k));}
+    var fila=filaDe(E.dias);E.faltam=fila.length;var ini0=Date.now();if(fila.length)log('faltam '+fila.length+' dia(s) para ler');avisar();
+    while(fila.length&&ligado()){
+      var d=fila[0];
+      try{
+        var hoje=iso(new Date()),junta=d<=hoje&&cancInfo().e==='sim',lt=(await lerLista(d,junta?LISTA+',CANCELADO':LISTA)).map(linhaDe).filter(Boolean),l=lt.filter(function(r){return r[4]!=='C';}),an=E.dias[d];
+        if(!l.length&&an&&an.v.length>20)throw {status:'vazio inesperado'};
+        var c=junta?lt.filter(function(r){return r[4]==='C';}):l.length&&d<=hoje?await lerCancelados(d,l.length):null;
+        // cancelados da Zelo + os que o painel viu sumir desde a leitura anterior
+        var junto=(an&&an.c||[]).concat(c||[],an?sumidos(an.v,l):[]),vi={};junto=junto.filter(function(x){if(vi[x[0]])return false;vi[x[0]]=1;return true;});
+        var reg={t:Date.now(),v:l,c:junto};await op(b,'readwrite',function(s){return s.put(reg,d);});E.dias[d]=reg;fila.shift();seguidas=0;lidos++;E.porDia=(Date.now()-ini0)/lidos;E.faltam=fila.length;avisar();if(lidos%10===0)log(lidos+' dia(s) lidos, faltam '+fila.length+'; '+Math.round(E.porDia/1000)+' s por dia');
+      }catch(e){
+        var st=e&&e.status;if(st==='parado')break;if(st===401||st===403||st==='sem Zelo'){log('sem conta aberta nesta Zelo ('+st+')');semConta();break;}
+        if(st==='desligado'){E.erro='As consultas do painel à Zelo estão desligadas.';break;}
+        seguidas++;log(d+' falhou ('+(st||e&&e.message||e)+')');
+        if(seguidas>=4){E.erro='A Zelo parou de responder. O painel tenta de novo em 30 minutos.';break;}
+        await espera(root.__painelDashPausa!=null?root.__painelDashPausa:60000);
+      }
+    }
+    if(lidos){log(lidos+' dia(s) lidos agora, faltam '+fila.length);var z=resumir(E.dias,{hoje:iso(new Date()),setor:-1,cancApi:cancInfo().e==='sim',inicio:ls(INICIO)}),k0=z.canc;log('resumo: '+z.lidos+' dias passados; marcados '+k0.total+', cancelados '+k0.cancelados+', faltas '+k0.faltas+', remarcados '+k0.remarcados+'; clientes '+z.rec.total+' (1x '+z.rec.uma+', 2-3x '+z.rec.duas+', 4x+ '+z.rec.quatro+'); voltar '+z.volta.length);}
+  }catch(e){E.erro='Não consegui guardar a agenda ('+(e&&e.message||e)+').';log(E.erro);}
+  try{if(b)b.close();}catch(_){}
+  E.ativo=false;avisar();
+}
+api.ciclo=ciclo;api.estado=E;api.ligado=ligado;
+setTimeout(ciclo,root.__painelDashPausa!=null?200:12000);setInterval(ciclo,1800000);
+
+/* ---------- tela ---------- */
+var CSS='.dp{color:#14213a;font:14px Segoe UI Variable Text,Segoe UI,Arial}.dp p{color:#52617a;margin:2px 0 0;font-size:12.5px}.dp h3{font:600 15px Segoe UI Variable Text,Segoe UI;margin:0;color:#14213a}.dp h4{font:600 13px Segoe UI Variable Text,Segoe UI;margin:14px 0 6px}'+
+'.dp-t{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}.dp select,.dp button{font:600 13px Segoe UI Variable Text,Segoe UI;margin:0;padding:8px 12px;border:1px solid #c5d4e5;border-radius:9px;background:#fff;color:#14213a;cursor:pointer}.dp button.pr{background:#315d88;border-color:#315d88;color:#fff}.dp :focus-visible{outline:3px solid #38bdf8;outline-offset:1px}'+
+'.dp-l{display:flex;gap:12px;align-items:center;background:#eaf4fd;border-radius:12px;padding:10px 14px;margin-bottom:12px}.dp-l>div{flex:1;min-width:0}.dp-l i{display:block;height:6px;border-radius:3px;background:#cce3fd;margin-top:7px;overflow:hidden}.dp-l i b{display:block;height:100%;background:#315d88}.dp-l.er{background:#fdf0e8}'+
+'.dp-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:10px}.dp-c{background:#fff;border:1px solid #dbe5f0;border-radius:14px;padding:14px;min-width:0}.dp-k b{display:block;font:650 26px/1.25 Segoe UI Variable Text,Segoe UI}.dp-k span{font-size:12.5px;color:#52617a}'+
+'.dp-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:10px}.dp svg{display:block;width:100%;overflow:visible}.dp svg text{font:12px Segoe UI Variable Text,Segoe UI;fill:#52617a}.dp svg .v{fill:#14213a;font-weight:600}'+
+'.dp-h{display:grid;gap:2px;margin-top:8px;font-size:12px}.dp-h span{color:#52617a;text-align:center;line-height:20px}.dp-h div{height:20px;line-height:20px;border-radius:4px;text-align:center}'+
+'.dp-b{display:grid;grid-template-columns:104px minmax(0,1fr) 48px;gap:8px;align-items:center;margin:6px 0;font-size:13px}.dp-b i{display:block;height:13px;background:#315d88;border-radius:0 4px 4px 0}'+
+'.dp-s{display:flex;gap:2px;height:28px;margin:10px 0 8px}.dp-s div{border-radius:4px;font:600 12.5px/28px Segoe UI Variable Text,Segoe UI;padding-left:7px;overflow:hidden;min-width:3px}.dp-lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:#52617a}.dp-lg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}'+
+'.dp-v{max-height:250px;overflow:auto}.dp table{margin:4px 0}.dp th,.dp td{padding:6px 8px 6px 0;font-size:13px;border-bottom:1px solid #e4ecf5;color:#14213a}.dp th{color:#52617a;font-size:12px}.dp td small{display:block;color:#52617a}.dp .n{text-align:right}'+
+#PAINEL#'@media(max-width:820px){.dp-k{grid-template-columns:repeat(2,minmax(0,1fr))}.dp-g{grid-template-columns:minmax(0,1fr)}}';
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function N(n){return Math.round(n).toLocaleString('pt-BR');}
+function P(v){return (v*100).toFixed(1).replace('.',',')+'%';}
+function curto(d){return DS[semana(d)].toLowerCase()+' '+d.slice(8)+'/'+d.slice(5,7);}
+var CORES=['#e8f2fd','#cce3fd','#9dc8f7','#6aabf1','#338ced','#2370cd','#0f4a96'];
+function cor(q){var i=Math.min(6,Math.floor(q*6.999));return 'background:'+CORES[i]+';color:'+(i>4?'#fff':'#14213a');}
+function barrasDias(l){
+  var W=420,H=190,mx=Math.max.apply(null,l.map(function(x){return x.n||0;}).concat([1]))*1.12,bx=W/l.length,b=Math.min(24,bx*.6),s='';
+  l.forEach(function(x,i){var c=bx*(i+.5),y=150-(x.n||0)/mx*140;
+    if(x.n==null)s+='<text x="'+c+'" y="145" text-anchor="middle">…</text>';
+    else s+='<path d="M'+(c-b/2)+' 150V'+Math.min(150,y+4)+'q0-4 4-4h'+(b-8)+'q4 0 4 4V150z" fill="#315d88"'+(x.n?'':' opacity="0"')+'/><text class="v" text-anchor="middle" x="'+c+'" y="'+(y-5)+'">'+N(x.n)+'</text>';
+    var p=curto(x.d).split(' ');s+='<text text-anchor="middle" x="'+c+'" y="167">'+p[0]+'</text><text text-anchor="middle" x="'+c+'" y="182">'+p[1].slice(0,2)+'</text><rect x="'+(c-bx/2)+'" y="0" width="'+bx+'" height="185" fill="transparent"><title>'+esc(curto(x.d))+': '+(x.n==null?'ainda não lido':N(x.n)+' marcados')+'</title></rect>';});
+  return '<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Agendamentos já marcados por dia"><line x1="0" x2="'+W+'" y1="150" y2="150" stroke="#c5d4e5"/>'+s+'</svg>';
+}
+function linhaSemanas(v){
+  var tem=v.map(function(x,i){return [i,x];}).filter(function(p){return p[1]!=null;});if(tem.length<2)return '<p>A evolução por semana aparece com pelo menos 2 semanas lidas.</p>';
+  var W=420,mx=Math.max.apply(null,tem.map(function(p){return p[1];}))*1.15||1,X=function(i){return 8+i*(W-70)/11;},Y=function(x){return 88-x/mx*78;},u=tem[tem.length-1];
+  return '<svg viewBox="0 0 '+W+' 112" role="img" aria-label="Taxa de cancelamento por semana"><line x1="0" x2="'+W+'" y1="88" y2="88" stroke="#dbe5f0"/><polyline fill="none" stroke="#315d88" stroke-width="2" stroke-linejoin="round" points="'+tem.map(function(p){return X(p[0])+','+Y(p[1]);}).join(' ')+'"/>'+
+    tem.map(function(p){return '<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="'+(p===u?5:3)+'" fill="#315d88"><title>'+(p[0]===11?'Últimos 7 dias':'Há '+(11-p[0])+' semana(s)')+': '+P(p[1])+'</title></circle>';}).join('')+
+    '<text class="v" x="'+(X(u[0])+10)+'" y="'+(Y(u[1])+4)+'">'+P(u[1])+'</text><text x="0" y="106">há 12 semanas</text><text x="'+X(11)+'" y="106" text-anchor="middle">agora</text></svg>';
+}
+function telaDe(r,setor,ci,inicio){
+  var k=r.canc,semC=k.taxa==null||(ci!=='sim'&&k.dias<7),rec=r.rec,h='';
+  h+='<div class="dp-k"><div class="dp-c"><span>Próximos 7 dias</span><b>'+(r.prox7lidos?N(r.prox7):'…')+'</b><span>já marcados'+(r.prox7lidos<7&&r.prox7lidos?' ('+r.prox7lidos+' de 7 dias lidos)':'')+'</span></div>'+
+    '<div class="dp-c"><span>Maior procura</span><b>'+(r.pico?DS[r.pico.w]+' '+r.pico.h+'h':'…')+'</b><span>'+(r.pico?'média de '+N(r.pico.v)+' atendimentos':'lendo a agenda')+'</span></div>'+
+    '<div class="dp-c"><span>Cancelamento</span><b>'+(semC?'…':P(k.taxa))+'</b><span>'+(semC?'juntando dados':N(k.cancelados)+' cancelados e '+N(k.faltas)+' faltas')+'</span></div>'+
+    '<div class="dp-c"><span>Clientes recorrentes</span><b>'+(rec.total?P((rec.duas+rec.quatro)/rec.total):'…')+'</b><span>'+(rec.total?N(rec.duas+rec.quatro)+' de '+N(rec.total)+' clientes':'lendo a agenda')+'</span></div></div>';
+  h+='<div class="dp-g"><div class="dp-c"><h3>Já marcados nos próximos dias</h3><p>A previsão do que ainda deve entrar chega na próxima fase.</p>'+barrasDias(r.prox.filter(function(x){return semana(x.d)!==0||x.n;}).slice(0,10))+'</div><div class="dp-c"><h3>Horário de maior procura</h3>';
+  if(r.pico&&r.horas.length){var mx=r.pico.v||1;h+='<p>Média de atendimentos que começam em cada hora.</p><div class="dp-h" style="grid-template-columns:36px repeat('+r.diasSem.length+',minmax(0,1fr))"><span></span>'+r.diasSem.map(function(w){return '<span>'+DS[w]+'</span>';}).join('')+
+    r.horas.map(function(l){return '<span>'+l.h+'h</span>'+l.v.map(function(v,j){return '<div style="'+cor(v/mx)+'" title="'+DS[r.diasSem[j]]+' às '+l.h+'h: '+v.toFixed(1).replace('.',',')+'">'+(v>=1?N(v):v>0?'<1':'')+'</div>';}).join('');}).join('')+'</div>'+
+    (r.calmo&&r.calmo.v<r.pico.v?'<p style="margin-top:8px">Mais espaço: '+DS[r.calmo.w].toLowerCase()+' às '+r.calmo.h+'h.</p>':'');}
+  else h+='<p>Aparece quando os primeiros dias passados forem lidos.</p>';
+  h+='</div></div><div class="dp-g"><div class="dp-c"><h3>Taxa de cancelamento</h3>';
+  if(semC)h+='<p>'+(ci==='nao'?'A Zelo não entrega os cancelamentos antigos. O painel começou a contar em '+esc(inicio.slice(8)+'/'+inicio.slice(5,7))+' e mostra a taxa depois de 7 dias.':'Aparece quando os primeiros dias passados forem lidos.')+'</p>';
+  else{var am=Math.max.apply(null,k.ant.map(function(v){return v||0;}).concat([.001]));h+='<p>Cancelados e faltas sobre o total marcado, em '+k.dias+' dias.'+(k.remarcados?' '+N(k.remarcados)+' remarcados ficaram fora.':'')+'</p>'+linhaSemanas(k.semanas)+'<h4>Por antecedência de quem marcou</h4>'+
+    ['No mesmo dia','1 a 3 dias','4 a 7 dias','8 dias ou mais'].map(function(t,i){var v=k.ant[i];return '<div class="dp-b"><span>'+t+'</span><div><i style="width:'+(v==null?0:v/am*100)+'%"></i></div><b>'+(v==null?'–':P(v))+'</b></div>';}).join('');}
+  h+='</div><div class="dp-c"><h3>Clientes recorrentes</h3>';
+  if(rec.total){var R=[['Vieram 1 vez',rec.uma,'#cce3fd','#14213a'],['2 ou 3 vezes',rec.duas,'#6aabf1','#14213a'],['4 vezes ou mais',rec.quatro,'#0f4a96','#fff']];
+    h+='<p>'+N(rec.total)+' clientes em '+r.lidos+' dias lidos.</p><div class="dp-s">'+R.filter(function(x){return x[1];}).map(function(x){var q=x[1]/rec.total;return '<div style="flex:'+x[1]+' 0 0;background:'+x[2]+';color:'+x[3]+'" title="'+x[0]+': '+N(x[1])+'">'+(q>=.12?Math.round(q*100)+'%':'')+'</div>';}).join('')+'</div><div class="dp-lg">'+R.map(function(x){return '<span><i style="background:'+x[2]+'"></i>'+x[0]+' ('+N(x[1])+')</span>';}).join('')+'</div>';
+    h+='<h4>Na hora de voltar'+(r.volta.length?' ('+N(r.volta.length)+')':'')+'</h4>';
+    h+=r.volta.length?'<p>Passaram do intervalo normal e não têm horário nos próximos '+FRENTE+' dias.</p><div class="dp-v"><table><tr><th>Cliente</th><th>Costume</th><th class="n">Atraso</th></tr>'+r.volta.slice(0,40).map(function(v){return '<tr><td>'+esc(v.nome)+'<small>'+esc(v.servico)+'</small></td><td>a cada '+v.cada+' dias</td><td class="n">'+v.atraso+' dias</td></tr>';}).join('')+'</table></div>':'<p>Ninguém por enquanto. É preciso ter 3 visitas do mesmo serviço nos dias lidos.</p>';}
+  else h+='<p>Aparece quando os primeiros dias passados forem lidos.</p>';
+  return h+'</div></div>';
+}
+api.telaDe=telaDe;
+api.montar=function(box,dia0,fechar,rodape){
+  var st=doc.createElement('style');st.textContent=CSS;var el=doc.createElement('div');el.className='dp';box.append(st,el);
+  el.innerHTML='<div class="dp-t"><div><h3 style="font-size:20px">Previsão do salão</h3><p></p></div><label>Setor <select></select></label></div><div class="dp-l" role="status"><div></div><button type="button"></button></div><div></div>';
+  var sel=el.querySelector('select'),cx=el.querySelector('.dp-l'),txt=cx.firstChild,bt=cx.querySelector('button'),corpo=el.lastChild,visivel=false,tm=null,vivo=true;
+  if(rodape){var rp=doc.createElement('span');rp.className='cont';rp.textContent='Os dados ficam só neste PC.';rodape.appendChild(rp);}
+  ['Todos'].concat(SETORES).forEach(function(s,i){var o=doc.createElement('option');o.value=i-1;o.textContent=s;sel.appendChild(o);});
+  sel.onchange=desenhar;
+  bt.onclick=function(){if(ligado()&&!E.erro){ligado(false);avisar();}else{ligado(true);E.erro='';ciclo();}desenhar();};
+  function status(){
+    var on=ligado(),tot=ATRAS+FRENTE+1,H=num(iso(new Date())),f=E.dias?filaDe(E.dias).length:tot,novos=0;
+    if(E.dias)for(var i=-ATRAS;i<=FRENTE;i++)if(!E.dias[dia(H+i)])novos++;if(!E.dias)novos=tot;
+    var ok=tot-novos,min=Math.max(1,Math.ceil(f*(E.porDia||12000)/60000));cx.className='dp-l'+(E.erro?' er':'');cx.style.display='';
+    if(E.erro){txt.textContent=E.erro;bt.textContent='Tentar de novo';bt.className='pr';}
+    else if(!on){txt.innerHTML='<b>'+(ok?'Leitura pausada em '+ok+' de '+tot+' dias.':'Primeira leitura da agenda.')+'</b><p>O painel lê 90 dias para trás e 35 para a frente, começando pelo que é mais recente. Os primeiros números saem em poucos minutos. '+(f?'A leitura toda leva cerca de '+(min>=60?Math.floor(min/60)+'h'+pad(min%60):min+' min')+', com a Zelo aberta. ':'')+'Você pode continuar trabalhando.</p>';bt.textContent=ok?'Continuar':'Começar a leitura';bt.className='pr';}
+    else if(novos){txt.innerHTML='Lendo a agenda: '+ok+' de '+tot+' dias.'+(E.outra?' A leitura está acontecendo na outra janela da Zelo.':E.semZelo?' Entre na sua conta da Zelo para continuar.':' Os números abaixo já valem para os dias lidos.'+(E.porDia?' Faltam cerca de '+min+' min.':''))+'<i><b style="width:'+ok/tot*100+'%"></b></i>';bt.textContent='Pausar';bt.className='';}
+    else cx.style.display='none';
+  }
+  function desenhar(){
+    if(!vivo)return;status();
+    if(!E.dias||!Object.keys(E.dias).length){corpo.innerHTML='';return;}
+    var ci=cancInfo().e,ini=ls(INICIO)||iso(new Date()),rol=corpo.querySelector('.dp-v'),y=rol?rol.scrollTop:0;
+    try{corpo.innerHTML=telaDe(resumir(E.dias,{hoje:iso(new Date()),setor:+sel.value,cancApi:ci==='sim',inicio:ini}),+sel.value,ci,ini);}catch(e){corpo.textContent='Não consegui montar a tela: '+e.message;log('tela: '+e.message);}
+    var n=corpo.querySelector('.dp-v');if(n)n.scrollTop=y;
+    var u=0;for(var k in E.dias)if(E.dias[k].t>u)u=E.dias[k].t;el.querySelector('.dp-t p').textContent='Última leitura da Zelo: '+new Date(u).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.';
+  }
+  function mudou(){if(visivel&&!tm)tm=setTimeout(function(){tm=null;desenhar();},root.__painelDashPausa!=null?50:4000);}
+  E.aviso.push(mudou);
+  // lendo na outra janela: acompanha o que ela ja guardou
+  var acomp=setInterval(function(){if(visivel&&!E.ativo&&E.outra&&ligado())tudo().then(function(d){if(!E.ativo){E.dias=d;desenhar();}}).catch(function(){});},root.__painelDashPausa!=null?150:6000);
+  return {mostrar:function(){visivel=true;desenhar();
+      // relê do PC: a outra janela da Zelo pode ter lido mais dias
+      if(!E.ativo)tudo().then(function(d){E.dias=d;desenhar();if(ligado())ciclo();}).catch(function(e){E.erro='Não consegui abrir os dados guardados ('+(e&&e.message||e)+').';desenhar();});},
+    parar:function(){vivo=false;visivel=false;clearTimeout(tm);clearInterval(acomp);E.aviso=E.aviso.filter(function(f){return f!==mudou;});}};
+};
+})(typeof window==='undefined'?null:window);
+
+'@
+$script:painelPacote['destaque-painel.ps1'] = @'
+# =====================================================================================
+# Painel mais limpo + "Esperando" em destaque (22/12/2026, mockup aprovado em 21-22/12).
+# Carregado DEPOIS do Elegance/Minimal/Aurora (sobrepoe as funcoes dos cartoes do Esperando).
+#  1. Faixa "Esperando": com alguem esperando, a faixa fica colorida (azul; vermelha se alguem passou
+#     de 30 min), "Esperando · N" grande e cartoes brancos com nome em negrito e minutos fortes.
+#  2. Cabecalho limpo: so as abas principais (ABAS_PRINCIPAIS) + a aba aberta; o resto vai para
+#     "Mais". Clima, idioma e quadro saem do cabecalho e vao para o menu (botao de 3 tracos).
+#  3. Zelo maior: feito na abertura (migracao unica em PainelNavegador.ps1: Huggy 34%, zoom >= 0,9).
+#  4. Acoes rapidas: Ctrl+Espaco mostra/esconde (escondidas = so o botao "Acoes rapidas").
+# Desligar tudo: VISUAL_DESTAQUE=nao. So o cabecalho: CABECALHO_LIMPO=nao. Erros: registros\destaque-erro.txt.
+# =====================================================================================
+
+# Guarda as versoes atuais ANTES de este arquivo trocar as funcoes (os wrappers chamam as originais).
+$script:dqMedirAbasOriginal=${function:Measure-Painel2Tabs}
+$script:dqCabecalhoOriginal=${function:Update-Painel2Header}
+
+function Write-DestaqueErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'destaque-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+$script:dqFontes=@{}
+function Get-DqFonte([double]$tam,[switch]$Forte,[switch]$Icone){
+    $fam=if($Icone){'Segoe MDL2 Assets'}elseif($Forte){'Segoe UI Semibold'}else{'Segoe UI'}
+    $k=$fam+'|'+$tam
+    if(!$script:dqFontes.ContainsKey($k)){ $script:dqFontes[$k]=New-Object Drawing.Font($fam,[single]$tam) }
+    return $script:dqFontes[$k]
+}
+# Cor forte da faixa: vermelha com alguem > 30 min, senao azul (mesma familia da Aurora).
+function Get-DqFaixaCor {
+    # Premium: a faixa fica sempre azul; quem passou de 30 min aparece no proprio cartao (vermelho claro + sino).
+    if($script:tpLigado){ return [Drawing.Color]::FromArgb(49,93,136) }
+    $crit=$false
+    foreach($d in @($script:g2WaitItems)){ if($d -and [int]$d.Band -eq 2){ $crit=$true; break } }
+    if($crit){ return [Drawing.Color]::FromArgb(200,30,70) }
+    return [Drawing.Color]::FromArgb(3,105,161)
+}
+function Test-DqFaixaForte { return ($script:alertWaitStrip -and $script:alertWaitStrip.Visible -and @($script:g2WaitItems).Count -gt 0) }
+
+# ---------- 1. cartoes do Esperando (mesmos nomes/campos do visual-2: rotacao, "Ver todas" e clique iguais) ----------
+function New-Painel2WaitData([string]$nome,[string]$canal,$age,$item){
+    if(!$script:waitChipFonts -or !$script:waitChipFonts.Dq){
+        $script:waitChipFonts=@{ El=$true; Mini=$true; Dq=$true; Name=(Get-DqFonte 11 -Forte); Time=(Get-DqFonte 11 -Forte); Badge=(Get-DqFonte 9 -Forte); Glyph=(Get-DqFonte 10 -Icone) }
+    }
+    $f=$script:waitChipFonts
+    $tempo=Format-PainelEspera $age
+    $urgente=($null -ne $age -and $age -gt 30)
+    $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine'
+    $big=[Drawing.Size]::new(4000,40)
+    $nameW=[Windows.Forms.TextRenderer]::MeasureText($nome,$f.Name,$big,$flags).Width
+    $timeRef=($tempo -replace '\d','8')
+    $timeW=[Math]::Max([Windows.Forms.TextRenderer]::MeasureText($tempo,$f.Time,$big,$flags).Width,[Windows.Forms.TextRenderer]::MeasureText($timeRef,$f.Time,$big,$flags).Width)
+    $w=12+$(if($urgente){20}else{0})+$nameW+8+10+$timeW+12
+    $band=if($urgente){2}elseif($null -ne $age -and $age -ge 20){1}else{0}
+    $badge=[Drawing.Color]::FromArgb(126,104,140)
+    try{ $badge=Get-ElCanalCor $canal }catch{}
+    return @{Item=$item;Nome=$nome;Canal=$canal;Tempo=$tempo;Urgente=$urgente;Band=$band;Badge=$badge;NameW=$nameW;BadgeW=8;TimeW=$timeW;W=$w}
+}
+function Draw-Painel2WaitChip($g,$d,[int]$x0,[int]$y0,[int]$h){
+    $f=$script:waitChipFonts
+    $flags=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,VerticalCenter'
+    $g.SmoothingMode='AntiAlias'
+    switch([int]$d.Band){
+        2 { $bg=[Drawing.Color]::FromArgb(255,240,243); $tc=[Drawing.Color]::FromArgb(200,30,70) }
+        1 { $bg=[Drawing.Color]::FromArgb(255,248,235); $tc=[Drawing.Color]::FromArgb(180,95,6) }
+        default { $bg=[Drawing.Color]::White; $tc=[Drawing.Color]::FromArgb(70,84,105) }
+    }
+    $ink=[Drawing.Color]::FromArgb(20,33,58); $raioC=9
+    if($script:tpLigado){
+        $ink=Get-ElCor 'texto'; $raioC=8
+        switch([int]$d.Band){
+            2 { $bg=[Drawing.Color]::FromArgb(251,235,236); $tc=[Drawing.Color]::FromArgb(176,58,67) }
+            1 { $bg=[Drawing.Color]::FromArgb(252,245,231); $tc=[Drawing.Color]::FromArgb(138,97,16) }
+            default { $tc=[Drawing.Color]::FromArgb(74,92,114) }
+        }
+    }
+    $hover=($script:elWaitHover -and $script:elWaitHover -eq $d)
+    $r=[Drawing.Rectangle]::new($x0,($y0+1),([int]$d.W-1),($h-3))
+    $p=New-Painel2RoundPath $r $raioC
+    $b=New-Object Drawing.SolidBrush($bg); try{ $g.FillPath($b,$p) }finally{ $b.Dispose() }
+    if(([int]$d.Band -eq 2 -and !$script:tpLigado) -or $hover){
+        $pc=if($hover){[Drawing.Color]::FromArgb(255,255,255)}else{[Drawing.Color]::FromArgb(255,190,205)}
+        $pen=New-Object Drawing.Pen($pc,[single]2); try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose() }
+    }
+    $p.Dispose()
+    $x=$x0+12
+    if($d.Urgente){ [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE767,$f.Glyph,[Drawing.Rectangle]::new($x,$y0,16,$h),$tc,$flags); $x+=20 }
+    [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Nome,$f.Name,[Drawing.Rectangle]::new($x,$y0,([int]$d.NameW+4),$h),$ink,$flags); $x+=[int]$d.NameW+8
+    $cy=$y0+[int]($h/2)
+    $bb=New-Object Drawing.SolidBrush($d.Badge); try{ $g.FillEllipse($bb,[single]$x,[single]($cy-4),[single]8,[single]8) }finally{ $bb.Dispose() }
+    $x+=18
+    [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Tempo,$f.Time,[Drawing.Rectangle]::new($x,$y0,([int]$d.TimeW+4),$h),$tc,$flags)
+}
+function Initialize-DestaqueEspera {
+    $row=$script:alertRow; $strip=$script:alertWaitStrip
+    if(!$row -or !$strip){ return }
+    # Faixa: pinta por cima do vidro branco quando ha alguem esperando (roda depois do desenho antigo).
+    $row.add_Paint({param($s,$e)
+        try{
+            if(!(Test-DqFaixaForte)){ return }
+            $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
+            $c=Get-DqFaixaCor
+            $outer=[Drawing.Rectangle]::new(2,1,($s.Width-5),($s.Height-5))
+            $p=New-Painel2RoundPath $outer 12
+            if($script:tpLigado){ return }   # a faixa premium ja foi pintada lisa (tema-premium.ps1)
+            $c2=[Drawing.Color]::FromArgb([Math]::Max(0,$c.R-25),[Math]::Max(0,$c.G-25),[Math]::Max(0,$c.B-15))
+            $gb=New-Object Drawing.Drawing2D.LinearGradientBrush($outer,$c,$c2,[single]0)
+            try{ $g.FillPath($gb,$p) }finally{ $gb.Dispose(); $p.Dispose() }
+        }catch{ Write-DestaqueErro 'faixa' $_ }
+    })
+    # Cartoes: redesenha a faixa com o fundo da cor forte (o desenho antigo limpava com branco).
+    $strip.add_Paint({param($s,$e)
+        try{
+            if(!(Test-DqFaixaForte)){ return }
+            $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
+            $c=Get-DqFaixaCor
+            # mesma cor do degrade da faixa naquele ponto (aproximada pela posicao da faixa)
+            $row=$script:alertRow
+            $k=0.0; try{ $k=[Math]::Min(1.0,[Math]::Max(0.0,($s.Left+$s.Width/2)/[Math]::Max(1,$row.Width))) }catch{}
+            if($script:tpLigado){ $k=0.0 }
+            $bgc=[Drawing.Color]::FromArgb([int]($c.R-25*$k),[int]($c.G-25*$k),[int]([Math]::Max(0,$c.B-15*$k)))
+            $g.Clear($bgc)
+            $items=@($script:g2WaitItems); $n=$items.Count
+            $hits=New-Object Collections.ArrayList
+            if($n -gt 0){
+                $start=if($script:g2WaitOverflow){[int]$script:g2WaitOffset % $n}else{0}
+                $x=0
+                for($i=0;$i -lt $n;$i++){
+                    $d=$items[($start+$i)%$n]
+                    if($i -gt 0 -and ($x+[int]$d.W) -gt $s.Width){ break }
+                    Draw-Painel2WaitChip $g $d $x 2 30
+                    [void]$hits.Add(@{R=[Drawing.Rectangle]::new($x,2,[int]$d.W,30);D=$d})
+                    $x+=[int]$d.W+8
+                }
+            }
+            $script:g2WaitHits=@($hits)
+            $fd=[double]$script:g2WaitFade
+            if($fd -lt 0.999){
+                $ov=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](255*(1-[Math]::Max(0,$fd))),$bgc.R,$bgc.G,$bgc.B))
+                try{ $g.FillRectangle($ov,0,0,$s.Width,$s.Height) }finally{ $ov.Dispose() }
+            }
+        }catch{ Write-DestaqueErro 'cartoes' $_ }
+    })
+    # "Esperando · N": maior e em negrito; pilula branca sobre a faixa colorida.
+    if($script:alertText){ $script:alertText.Font=Get-DqFonte 12 -Forte }
+    if($script:alertDot){ $script:alertDot.Font=Get-DqFonte 12 -Icone }
+    $script:dqEstado=''
+    $t=New-Object Windows.Forms.Timer; $t.Interval=500
+    $t.add_Tick({
+        try{
+            $forte=Test-DqFaixaForte
+            $cor=if($forte){Get-DqFaixaCor}else{[Drawing.Color]::Empty}
+            $est=([string]$forte)+'|'+$cor.ToArgb()+'|'+@($script:g2WaitItems).Count
+            if($script:dqEstado -eq $est){ return }
+            $script:dqEstado=$est
+            if($script:tpLigado){
+                if($script:alertIndicator){ $script:alertIndicator.BackColor=[Drawing.Color]::FromArgb(49,93,136) }
+                foreach($cx in @($script:alertText,$script:alertDot)){ if($cx){ $cx.ForeColor=[Drawing.Color]::White } }
+            } elseif($forte){
+                if($script:alertIndicator){ $script:alertIndicator.BackColor=[Drawing.Color]::White }
+                if($script:alertText){ $script:alertText.ForeColor=$cor }
+                if($script:alertDot){ $script:alertDot.ForeColor=$cor }
+            } else {
+                if($script:alertText){ try{ $script:alertText.ForeColor=Get-ElCor 'texto' }catch{} }
+            }
+            if($script:alertRow){ $script:alertRow.Invalidate() }
+            if($script:alertWaitStrip){ $script:alertWaitStrip.Invalidate() }
+        }catch{ Write-DestaqueErro 'estado' $_ }
+    })
+    $script:dqTimer=$t; $t.Start()
+    $form.add_FormClosed({ try{ $script:dqTimer.Stop() }catch{} })
+    $script:waitChipFonts=$null; $script:alertWaitSignature=$null
+    try{ Position-AlertIndicator }catch{}
+}
+
+# ---------- 2. cabecalho limpo: abas principais + "Mais" ----------
+function ConvertTo-DqChave([string]$t){
+    $k=([string]$t).Normalize([Text.NormalizationForm]::FormD) -replace '[\u0300-\u036f]','' -replace '\s+',' '
+    return $k.Trim().ToLowerInvariant()
+}
+function Test-DqAbaPrincipal([string]$texto){
+    $k=ConvertTo-DqChave $texto
+    foreach($p in @($script:dqPrincipais)){ if($p -and $k.StartsWith($p)){ return $true } }
+    if($k -eq 'lista de espera'){ return $true }   # 22/12: uso diario da equipe
+    if($script:tpLigado -and (Get-TpGrupoAba $texto) -eq 2){ return $true }   # abas de gestao ficam sempre a vista
+    return $false
+}
+# Versao premium (22/12): 1 = trabalho, 2 = gestao, 3 = outras abas abertas (ordem original dentro do grupo).
+function Get-TpGrupoAba([string]$texto){
+    $k=ConvertTo-DqChave $texto
+    foreach($p in @('atendimento','lista de espera','whatsapp','instagram','central')){ if($k.StartsWith($p)){ return 1 } }
+    foreach($p in @('radar','auditoria','inteligencia')){ if($k.StartsWith($p)){ return 2 } }
+    return 3
+}
+function Get-TpAbasEmGrupos($lista){
+    foreach($n in 1,2,3){
+        foreach($it in @($lista)){
+            $gr=if($it.Modo -or !$it.Page){1}else{Get-TpGrupoAba ([string]$it.Page.Text)}
+            if($gr -eq $n){ $it.Grupo=$gr; $it }
+        }
+    }
+}
+function Measure-Painel2Tabs {
+    $total=& $script:dqMedirAbasOriginal
+    $script:tpSeps=@()
+    try{
+        if($script:modoSimples -or !$script:dqMais){ if($script:dqMais){ $script:dqMais.Visible=$false }; return $total }
+        $sel=$null; try{ $sel=$script:painelTabs.SelectedTab }catch{}
+        $ficam=New-Object Collections.ArrayList; $vao=New-Object Collections.ArrayList
+        foreach($it in @($script:headerTabItems)){
+            if($it.Modo -or !$it.Page -or $it.Page -eq $sel -or (Test-DqAbaPrincipal ([string]$it.Page.Text))){ [void]$ficam.Add($it) } else { [void]$vao.Add($it) }
+        }
+        if($vao.Count -eq 0){ $script:dqAbasEscondidas=@(); $script:dqMais.Visible=$false; return $total }
+        # Mede o "Mais" antes de mexer nas abas: se algo falhar, as abas ficam como estavam.
+        $t='Mais ('+$vao.Count+')'
+        $mw=[Windows.Forms.TextRenderer]::MeasureText($t,$script:dqMais.Font).Width+34
+        $h=[Math]::Max(20,$script:headerTabs.Height-10)
+        $x=6
+        # Premium: abas em grupos (trabalho | gestao | outras abertas), com um risco fino entre eles.
+        $grupo=0; $seps=New-Object Collections.ArrayList
+        if($script:tpLigado){ $ficam=@(Get-TpAbasEmGrupos $ficam) }
+        foreach($it in $ficam){
+            if($script:tpLigado){
+                $gr=[int]$it.Grupo
+                if($grupo -and $gr -ne $grupo){ [void]$seps.Add($x+7); $x+=16 }
+                $grupo=$gr
+            }
+            $r=$it.Rect
+            $it.Rect=[Drawing.Rectangle]::new($x,$r.Y,$r.Width,$r.Height)
+            $it.CloseRect=[Drawing.Rectangle]::new(($it.Rect.Right-28),($it.Rect.Y+4),22,($it.Rect.Height-8))
+            $x+=$r.Width+2
+        }
+        if($script:tpLigado){ [void]$seps.Add($x+7); $x+=16 }
+        $script:tpSeps=@($seps)
+        $script:dqAbasEscondidas=@($vao | ForEach-Object { $_.Page })
+        $script:headerTabItems=@($ficam)
+        if($script:dqMais.Text -ne $t){ $script:dqMais.Text=$t }
+        $script:dqMais.SetBounds($x,5,$mw,$h)
+        if(!$script:dqMais.Visible){ $script:dqMais.Visible=$true }
+        $x+=$mw+2
+        $script:headerTabsPlusX=$x+2
+        return ($x+2+34+6)
+    }catch{ Write-DestaqueErro 'abas' $_; return $total }
+}
+function Show-DqMaisMenu {
+    $m=New-Object Windows.Forms.ContextMenuStrip
+    $m.Font=Get-DqFonte 10.5
+    foreach($pg in @($script:dqAbasEscondidas)){
+        if(!$pg){ continue }
+        $txt=[string]$pg.Text; try{ $txt=Get-PainelLocalizedText $txt }catch{}
+        $i=$m.Items.Add($txt); $i.Tag=$pg
+        $i.add_Click({param($s,$e) try{ $script:painelTabs.SelectedTab=$s.Tag; if($script:homeOverlay -and $script:homeOverlay.Visible){ $script:homeOverlay.Visible=$false }; Update-Painel2Header }catch{ Write-DestaqueErro 'mais abrir' $_ } })
+    }
+    $m.Show($script:dqMais,0,$script:dqMais.Height)
+}
+# Menu de 3 tracos: o que saiu do cabecalho.
+function Show-DqMenu {
+    $m=New-Object Windows.Forms.ContextMenuStrip
+    $m.Font=Get-DqFonte 10.5
+    $i=$m.Items.Add('Mostrar o clima no cabeçalho'); $i.Checked=[bool]$script:dqClima
+    $i.add_Click({ $script:dqClima=-not [bool]$script:dqClima; try{ [IO.File]::WriteAllText((Join-Path $dataDir 'cabecalho-clima.txt'),$(if($script:dqClima){'sim'}else{'nao'})) }catch{}; Update-Painel2Header })
+    if(Get-Command Set-PainelLanguage -ErrorAction SilentlyContinue){
+        $lt=if($script:panelLanguage -eq 'en'){'Idioma: Português'}else{'Language: English'}
+        $i=$m.Items.Add($lt); $i.add_Click({ try{ $next=if($script:panelLanguage -eq 'en'){'pt'}else{'en'}; Set-PainelLanguage $next }catch{ Write-DestaqueErro 'idioma' $_ } })
+    }
+    if($script:btnQuadro -and (Get-Command Switch-Quadro -ErrorAction SilentlyContinue)){
+        $i=$m.Items.Add('Quadro de desenho (Ctrl+Shift+D)'); $i.add_Click({ try{ Switch-Quadro }catch{ Write-DestaqueErro 'quadro' $_ } })
+    }
+    $i=$m.Items.Add($(if($script:acoesOcultas){'Mostrar as ações rápidas (Ctrl+Espaço)'}else{'Esconder as ações rápidas (Ctrl+Espaço)'})); $i.add_Click({ Switch-DqAcoes })
+    if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ $i=$m.Items.Add('Ligar os computadores do salão'); $i.add_Click({ try{ Show-RedeJanela $form }catch{ Write-DestaqueErro 'computadores' $_ } }) }
+    $m.Show($script:dqMenuBtn,0,$script:dqMenuBtn.Height)
+}
+function Update-Painel2Header {
+    & $script:dqCabecalhoOriginal
+    if($script:dqArrumando){ return }
+    $script:dqArrumando=$true
+    try{
+        if($script:modoSimples -or !$script:dqMenuBtn -or !$bar){ if($script:dqMenuBtn){ $script:dqMenuBtn.Visible=$false }; return }
+        # Esconde o que foi para o menu (o quadro aberto continua a vista, para fechar).
+        $esconder=@()
+        if(!$script:dqClima){ $esconder+=$btnForecast }
+        $esconder+=$script:btnLanguage
+        if(!$script:quadroAberto){ $esconder+=$script:btnQuadro }
+        foreach($c in $esconder){ if($c -and $c.Visible){ $c.Visible=$false } }
+        if($script:dqClima -and $btnForecast -and !$btnForecast.Visible){ $btnForecast.Visible=$true }
+        if($script:btnQuadro -and $script:quadroAberto -and !$script:btnQuadro.Visible){ $script:btnQuadro.Visible=$true }
+        if(!$script:dqMenuBtn.Visible){ $script:dqMenuBtn.Visible=$true }
+        # Reempacota da direita para a esquerda o que ficou (sem buracos).
+        $W=$bar.ClientSize.Width; $right=$W-16
+        if($greetingArea -and $greetingArea.Visible){ $right=$greetingArea.Left-12 }
+        $ordem=@($script:btnQuadro,$script:dqMenuBtn,$btnTheme,$script:btnLanguage,$script:btnAtualizar,$script:alertShowBtn,$btnForecast,$script:btnModoSimples,$script:telaSeletor,$script:g2Clock)
+        $gapGrande=@($script:btnModoSimples,$script:telaSeletor,$script:g2Clock)
+        foreach($c in $ordem){
+            if(!$c -or !$c.Visible){ continue }
+            $gap=if($gapGrande -contains $c){12}else{6}
+            $c.Left=$right-$c.Width
+            $c.BringToFront()
+            $right=$c.Left-$gap
+        }
+        if($script:dqMenuBtn.Top -ne 12){ $script:dqMenuBtn.Top=12 }
+    }catch{ Write-DestaqueErro 'cabecalho' $_ }
+    finally{ $script:dqArrumando=$false }
+}
+function Initialize-DestaqueCabecalho {
+    if(((Cfg 'CABECALHO_LIMPO' 'sim') -notmatch '^(?i)s') -or !$script:headerTabs){ return }
+    $raw=Cfg 'ABAS_PRINCIPAIS' 'Atendimento,WhatsApp,Instagram,Central,Previsão'
+    $script:dqPrincipais=@($raw -split ',' | ForEach-Object { ConvertTo-DqChave $_ } | Where-Object { $_ })
+    $script:dqClima=$false
+    try{ $f=Join-Path $dataDir 'cabecalho-clima.txt'; if(Test-Path -LiteralPath $f){ $script:dqClima=([IO.File]::ReadAllText($f).Trim() -eq 'sim') } }catch{}
+    # "Mais (N)" dentro da faixa das abas.
+    $mais=New-Object Windows.Forms.Label
+    $mais.AutoSize=$false; $mais.Visible=$false; $mais.Cursor='Hand'; $mais.UseMnemonic=$false
+    $mais.BackColor=[Drawing.Color]::Transparent; $mais.Font=Get-DqFonte 10; $mais.Text='Mais'
+    $mais.Tag=@{Hover=$false}
+    $mais.add_Paint({param($s,$e)
+        try{
+            $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
+            $ink=[Drawing.Color]::FromArgb(93,107,133); try{ $ink=Get-ElCor 'suave' }catch{}
+            if($script:tpCabEscuro){ $ink=if($s.Tag.Hover){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(213,223,234)} }
+            if($s.Tag.Hover){
+                $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 8
+                $b=New-Object Drawing.SolidBrush($(if($script:tpCabEscuro){[Drawing.Color]::FromArgb(36,255,255,255)}else{[Drawing.Color]::FromArgb(236,241,248)})); try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+            }
+            $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Text,$s.Font,[Drawing.Rectangle]::new(10,0,($s.Width-30),$s.Height),$ink,$fl)
+            [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE70D,(Get-DqFonte 8 -Icone),[Drawing.Rectangle]::new(($s.Width-22),0,16,$s.Height),$ink,($fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter))
+        }catch{}
+    })
+    $mais.add_MouseEnter({param($s,$e) $s.Tag.Hover=$true; $s.Invalidate() })
+    $mais.add_MouseLeave({param($s,$e) $s.Tag.Hover=$false; $s.Invalidate() })
+    $mais.add_Click({ try{ Show-DqMaisMenu }catch{ Write-DestaqueErro 'mais' $_ } })
+    $mais.AccessibleName='Mais abas'
+    $script:dqMais=$mais
+    $script:headerTabs.Controls.Add($mais); $mais.BringToFront()
+    # Botao de 3 tracos (clima, idioma, quadro, acoes rapidas).
+    $mb=New-BarBtn '' ($bar.Width-200) 40 'Top,Left'
+    $mb.Glyph=[string][char]0xE700
+    $mb.Font=New-Object Drawing.Font('Segoe UI',10)
+    $mb.AccessibleName='Mais opções do painel'
+    if($tipBar){ $tipBar.SetToolTip($mb,'Mais opções: clima, idioma, quadro e ações rápidas') }
+    $mb.add_Click({ try{ Show-DqMenu }catch{ Write-DestaqueErro 'menu' $_ } })
+    $script:dqMenuBtn=$mb
+    # Ao abrir uma aba que esta no "Mais", ela aparece no cabecalho (e a anterior volta ao "Mais").
+    $script:painelTabs.add_SelectedIndexChanged({ try{ Update-Painel2Header }catch{} })
+}
+
+# ---------- 4. acoes rapidas: Ctrl+Espaco ----------
+function Switch-DqAcoes {
+    try{
+        $script:acoesOcultas=!$script:acoesOcultas
+        try{ [IO.File]::WriteAllText($script:acoesOcultasArq,$(if($script:acoesOcultas){'oculta'}else{'visivel'})) }catch{}
+        if($script:acoesTip -and $script:acoesToggle){ $script:acoesTip.SetToolTip($script:acoesToggle,$(if($script:acoesOcultas){'Mostrar as ações rápidas (Ctrl+Espaço)'}else{'Ocultar as ações rápidas (Ctrl+Espaço)'})) }
+        Layout-Acoes
+        try{ Set-Painel2AcoesK ([double]$script:acoesK) -Force }catch{}
+    }catch{ Write-DestaqueErro 'acoes' $_ }
+}
+function Initialize-DestaqueAcoes {
+    if($script:acoesTip -and $script:acoesToggle){ $script:acoesTip.SetToolTip($script:acoesToggle,$(if($script:acoesOcultas){'Mostrar as ações rápidas (Ctrl+Espaço)'}else{'Ocultar as ações rápidas (Ctrl+Espaço)'})) }
+    # Atalho pelo menu invisivel (KeyDown nao chega quando o foco esta num site).
+    $item=New-Object Windows.Forms.ToolStripMenuItem('Ações rápidas')
+    $item.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Space); $item.ShowShortcutKeys=$false
+    $item.add_Click({ Switch-DqAcoes })
+    if($script:navAtalhos -and $script:navAtalhos.Items.Count -gt 0){
+        [void]$script:navAtalhos.Items[0].DropDownItems.Add($item)
+    } else {
+        $ms=New-Object Windows.Forms.MenuStrip
+        $ms.Visible=$true; $ms.Dock='None'; $ms.AutoSize=$false; $ms.Size=[Drawing.Size]::new(0,0); $ms.Location=[Drawing.Point]::new(-20,-20); $ms.TabStop=$false
+        $root=New-Object Windows.Forms.ToolStripMenuItem('Atalhos destaque')
+        [void]$root.DropDownItems.Add($item); [void]$ms.Items.Add($root)
+        $form.Controls.Add($ms)
+    }
+}
+
+function Initialize-PainelDestaque {
+    if((Cfg 'VISUAL_DESTAQUE' 'sim') -notmatch '^(?i)s'){ return }
+    foreach($passo in @(
+        @{N='espera';F={ Initialize-DestaqueEspera }},
+        @{N='cabecalho';F={ Initialize-DestaqueCabecalho }},
+        @{N='acoes';F={ Initialize-DestaqueAcoes }}
+    )){
+        try{ & $passo.F }catch{ Write-DestaqueErro $passo.N $_ }
+    }
+    try{ Update-Painel2Header }catch{ Write-DestaqueErro 'cabecalho layout' $_ }
+}
+
+'@
+$script:painelPacote['tema-premium.ps1'] = @'
+# =====================================================================================
+# Versao premium, fase 1 (22/12/2026, previa aprovada): visual novo e menu organizado.
+# Um lugar so para cores, letra e cantos. Carregado por ultimo (depois do destaque-painel.ps1).
+#  - cabecalho azul profundo (#172B46) com a aba escolhida em branco
+#  - faixa "Esperando" em azul medio (#315D88); quem passou de 30 min fica no cartao vermelho claro
+#  - abas em grupos: trabalho | gestao | outras abertas | Mais (Get-TpAbasEmGrupos, no destaque-painel.ps1)
+#  - letra Segoe UI Variable quando o Windows tem; senao Segoe UI
+# So visual: nao le nem grava nada da Huggy ou da Zelo.
+# Desligar: VISUAL_PREMIUM=nao no config.txt (volta ao cabecalho e as cores da moldura de antes).
+# Erros: registros\premium-erro.txt.
+# =====================================================================================
+$script:tpCor=@{
+    profundo=[Drawing.Color]::FromArgb(23,43,70);   medio=[Drawing.Color]::FromArgb(49,93,136)
+    fundo=[Drawing.Color]::FromArgb(234,240,246);   branco=[Drawing.Color]::White
+    sucesso=[Drawing.Color]::FromArgb(43,155,131);  texto=[Drawing.Color]::FromArgb(38,53,72)
+    suave=[Drawing.Color]::FromArgb(120,135,154);   borda=[Drawing.Color]::FromArgb(220,228,237)
+    atencao=[Drawing.Color]::FromArgb(217,92,100);  alerta=[Drawing.Color]::FromArgb(214,163,72)
+    claro=[Drawing.Color]::FromArgb(213,223,234)
+}
+function Write-PremiumErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'premium-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+
+# ---------- cores: troca os valores dos tokens (os nomes continuam os mesmos em todo o painel) ----------
+function Set-TpTokens {
+    $novos=@{
+        fundo=$script:tpCor.fundo; superficie=$script:tpCor.branco; borda=$script:tpCor.borda
+        texto=$script:tpCor.texto; suave=$script:tpCor.suave; ameixa=$script:tpCor.medio
+        ameixaSuave=[Drawing.Color]::FromArgb(227,236,245); sobreAmeixa=$script:tpCor.branco
+        sucesso=$script:tpCor.sucesso; sucessoSuave=[Drawing.Color]::FromArgb(232,245,241)
+        atencao=$script:tpCor.alerta; atencaoSuave=[Drawing.Color]::FromArgb(252,245,231)
+        critico=$script:tpCor.atencao; criticoSuave=[Drawing.Color]::FromArgb(251,235,236)
+        trilho=[Drawing.Color]::FromArgb(243,246,250)
+        gelo=$script:tpCor.medio; indigo=$script:tpCor.medio
+    }
+    foreach($k in @($novos.Keys)){
+        $script:auroraCores[$k]=$novos[$k]
+        $script:elTokens.claro[$k]=$novos[$k]
+        $script:elTokens.escuro[$k]=$novos[$k]
+    }
+    $script:elTokens.raio=@{ botao=8; cartao=12; flutuante=12 }
+}
+
+# ---------- letra ----------
+# Pedir uma letra que nao existe faz o Windows trocar por outra sem avisar: por isso confere o nome.
+function Get-TpFamilia([string]$nova,[string]$antiga){
+    try{
+        $f=New-Object Drawing.Font($nova,[single]10)
+        try{ if([string]$f.Name -eq $nova){ return $nova } }finally{ $f.Dispose() }
+    }catch{}
+    return $antiga
+}
+$script:tpFamilia=Get-TpFamilia 'Segoe UI Variable Text' 'Segoe UI'
+$script:tpFamiliaForte=if($script:tpFamilia -eq 'Segoe UI'){'Segoe UI Semibold'}else{Get-TpFamilia 'Segoe UI Variable Text Semibold' 'Segoe UI Semibold'}
+$script:tpFontes=@{}
+function Get-TpFonte([double]$tam,[switch]$Forte,[switch]$Icone){
+    $fam=if($Icone){[PainelTheme]::IconFont}elseif($Forte){$script:tpFamiliaForte}else{$script:tpFamilia}
+    $k=$fam+'|'+$tam
+    if(!$script:tpFontes.ContainsKey($k)){ $script:tpFontes[$k]=New-Object Drawing.Font($fam,[single]$tam) }
+    return $script:tpFontes[$k]
+}
+function Get-ElFonte([double]$tamanho,[switch]$Forte,[switch]$Icone){ return (Get-TpFonte $tamanho -Forte:$Forte -Icone:$Icone) }
+function Get-DqFonte([double]$tam,[switch]$Forte,[switch]$Icone){ return (Get-TpFonte $tam -Forte:$Forte -Icone:$Icone) }
+function Set-TpLetras {
+    $script:headerTabsFont=Get-TpFonte 10
+    $script:headerTabsFontBold=Get-TpFonte 10 -Forte
+    $script:g2ClockFontHora=Get-TpFonte 13 -Forte
+    $script:g2ClockFontData=Get-TpFonte 9
+    $script:acoesFont=Get-TpFonte 9
+    if($script:telaSeletorFonte){ $script:telaSeletorFonte=Get-TpFonte 10 -Forte }
+    if($script:simplesFonte){ $script:simplesFonte=Get-TpFonte 10 -Forte }
+    if($script:telaSeletor){ $script:telaSeletor.Width=Measure-TelaSeletor }
+    if($script:dqMais){ $script:dqMais.Font=Get-TpFonte 10 }
+    if($script:alertText){ $script:alertText.Font=Get-TpFonte 12 -Forte }
+    if($script:alertRowEmpty){ $script:alertRowEmpty.Font=Get-TpFonte 10.5 }
+    if($script:alertMoreChip){ $script:alertMoreChip.Font=Get-TpFonte 10 -Forte; $script:g2MoreW=$null }
+    if($script:alertShowBtn){ $script:alertShowBtn.Font=Get-TpFonte 10.5 -Forte }
+    if($lblAcoes){ $lblAcoes.Font=Get-TpFonte 9 -Forte }
+    $script:waitChipFonts=$null; $script:alertWaitSignature=$null
+}
+
+# ---------- abas sobre o azul: sem trilho; riscos entre os grupos; escolhida = pilula branca ----------
+function Draw-MinimalAbasTrilho($g){
+    if(!@($script:tpSeps).Count -or !@($script:headerTabItems).Count){ return }
+    $r=@($script:headerTabItems)[0].Rect
+    $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(56,255,255,255))
+    try{ foreach($x in @($script:tpSeps)){ $g.DrawLine($pen,[int]$x,($r.Y+8),[int]$x,($r.Bottom-8)) } }finally{ $pen.Dispose() }
+}
+function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
+    # A escolhida ja nasce branca: a letra dela e escura e sumiria no azul durante a animacao.
+    $a=if($selected){255}else{[int](40*[Math]::Max([Math]::Min(1.0,$h),[Math]::Min(1.0,$sk)))}
+    if($a -le 0){ return }
+    $r=$it.Rect
+    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($r.X,$r.Y,($r.Width-1),($r.Height-1))) $script:elTokens.raio.botao
+    $b=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb($a,255,255,255))
+    try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+}
+
+# ---------- cabecalho e faixa "Esperando" ----------
+# Reaplica as cores dos botoes do cabecalho: a troca de tema devolve a cada controle a cor com que ele nasceu.
+function Set-TpCabecalho {
+    if(!$bar){ return }
+    $claro=$script:tpCor.claro; $branco=$script:tpCor.branco; $medio=$script:tpCor.medio
+    if($bar.BackColor -ne $script:tpCor.profundo){ $bar.BackColor=$script:tpCor.profundo }
+    foreach($b in @($btnTheme,$btnForecast,$script:btnLanguage,$script:btnQuadro,$script:dqMenuBtn,$script:btnAtualizar,$script:alertShowBtn,$script:alertHideBtn,$script:alertSoundBtn)){
+        if(!$b){ continue }
+        if($b -is [PainelGlassButton]){ $b.SobreEscuro=$true; $b.RestBorder=$false; $b.GlyphColor=[Drawing.Color]::Empty }
+        $b.BackColor=[Drawing.Color]::Transparent
+        if($b -ne $script:btnAtualizar -and $b -ne $script:alertShowBtn){ $b.ForeColor=$claro }
+        $b.Invalidate()
+    }
+    # Estes dois mudam de cor sozinhos quando ha versao nova / alguem esperando demais.
+    if($script:btnAtualizar){ $script:btnAtualizar.ForeColor=if($script:atuDisponivel){[Drawing.Color]::FromArgb(240,200,119)}else{$claro} }
+    if($script:alertShowBtn){ $script:alertShowBtn.ForeColor=if([int]$script:alertWaitCount -gt 0 -and $script:alertEsperaCritica){[Drawing.Color]::FromArgb(255,176,181)}else{$branco} }
+    if($script:btnNovaAba){ $script:btnNovaAba.ForeColor=$claro; $script:btnNovaAba.BackColor=[Drawing.Color]::Transparent; $script:btnNovaAba.Invalidate() }
+    if($script:g2Name){ $script:g2Name.ForeColor=$branco }
+    if($script:g2Title){ $script:g2Title.ForeColor=$claro }
+    if($script:alertIndicator){ $script:alertIndicator.BackColor=$medio }
+    foreach($c in @($script:alertText,$script:alertDot,$script:alertMoreChip)){ if($c){ $c.ForeColor=$branco } }
+    if($script:alertRowEmpty){ $script:alertRowEmpty.ForeColor=$claro }
+    foreach($c in @($brandLogo,$script:brandAssinatura,$script:g2Clock,$script:telaSeletor,$script:btnModoSimples,$script:arqBotaoTopo,$script:headerTabs,$script:alertRow)){ if($c){ $c.Invalidate() } }
+}
+function Initialize-TpPintura {
+    # Roda depois do desenho antigo do cabecalho e cobre tudo com o azul profundo.
+    $bar.add_Paint({param($s,$e) if($script:tpLigado){ $e.Graphics.Clear($script:tpCor.profundo) } })
+    if($script:alertRow){
+        $script:alertRow.add_Paint({param($s,$e)
+            if(!$script:tpLigado){ return }
+            try{
+                $g=$e.Graphics; $g.Clear($script:tpCor.profundo); $g.SmoothingMode='AntiAlias'
+                $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 8
+                $b=New-Object Drawing.SolidBrush($script:tpCor.medio)
+                try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+            }catch{ Write-PremiumErro 'faixa' $_ }
+        })
+    }
+}
+$script:tpSetTemaOriginal=${function:Set-PainelTheme}
+function Set-PainelTheme([bool]$dark,[switch]$remember) {
+    & $script:tpSetTemaOriginal $dark -remember:$remember
+    if($script:tpLigado){ try{ Set-TpCabecalho }catch{ Write-PremiumErro 'tema' $_ } }
+}
+
+function Initialize-PainelPremium {
+    foreach($passo in @(
+        @{N='tokens';F={ Set-TpTokens }},
+        @{N='letras';F={ Set-TpLetras }},
+        @{N='pintura';F={ Initialize-TpPintura }},
+        @{N='cabecalho';F={ Set-TpCabecalho }}
+    )){
+        try{ & $passo.F }catch{ Write-PremiumErro $passo.N $_ }
+    }
+    try{ if($split){ $split.BackColor=[PainelTheme]::Surface }; $form.BackColor=[PainelTheme]::Surface }catch{ Write-PremiumErro 'fundo' $_ }
+    try{ Set-Painel2AcoesK ([double]$script:acoesK) -Force }catch{}
+    try{ Update-Painel2Header }catch{ Write-PremiumErro 'cabecalho layout' $_ }
+    try{ $form.Invalidate($true) }catch{}
+}
+
+'@
+$script:painelPacote['central-zelo.js'] = @'
+/* CENTRAL DE CONSULTAS DA ZELO (22/12/2026, etapa 2 da otimizacao). Substitui, em um lugar so, as 4 copias do
+   "porteiro" (confirmacao, disponibilidade, historico e placar): elas continuam nos arquivos e so assumem se esta
+   nao carregar ou com CENTRAL_ZELO=nao no config.txt.
+   Regras:
+   - limite por minuto DESTE computador = parte dele no ZELO_LIMITE_POR_MINUTO (dividido por ZELO_COMPUTADORES), contando tambem o que a propria
+     Zelo consulta e somando todas as janelas da Zelo (localStorage). O que a pessoa faz na Zelo nunca e segurado;
+   - prioridade (ctx.p): 0 clique ou confirmacao, 1 normal, 2 leitura em segundo plano. A 2 usa ate 60% do limite e a
+     1 ate 80%, e a 2 nunca ocupa todas as vagas: sempre sobra lugar para o clique. Quem espera mais de 60 s na 2 sobe para 1;
+   - ZELO_SIMULTANEAS vale para o computador todo, nao por janela;
+   - erro ou demora: pausa que dobra (4 a 60 s), respeita o Retry-After da Zelo e, depois de 3 erros seguidos, testa com
+     uma consulta por vez ate voltar;
+   - so LEITURA marcada (ctx.g) e repetida, uma vez. Gravacao (confirmar, cancelar) nunca se repete sozinha;
+   - ctx.k = chave da leitura: pedidos iguais ao mesmo tempo viram um so; com ctx.ttl a resposta fica guardada na memoria
+     da janela (nada em disco). Qualquer gravacao na Zelo neste computador apaga o que esta guardado.
+   Sem ctx.k nada e reaproveitado: a conferencia antes e depois de confirmar/cancelar e sempre lida de novo. */
+(function(w){
+  if(w.__painelPorteiro)return;
+  var alvo=w;try{if(w.top&&w.top!==w&&w.top.location.host===w.location.host)alvo=w.top;}catch(_){}
+  function ler(k){try{return w.localStorage.getItem(k);}catch(_){return null;}}
+  function por(k,v){try{w.localStorage.setItem(k,v);}catch(_){}}
+  // Conta tudo que esta janela consulta (painel + a propria Zelo). Vale para cada quadro da pagina.
+  if(!w.__painelApiHook){w.__painelApiHook=1;try{
+    var repete=function(u,k){var R=alvo.__painelApiRep||(alvo.__painelApiRep={v:new Map(),n:0,c:{}}),now=Date.now(),a=R.v.get(u);if(a&&now-a<600000){R.n++;R.c[k]=(R.c[k]||0)+1;}R.v.delete(u);R.v.set(u,now);if(R.v.size>600)R.v.delete(R.v.keys().next().value);};
+    var conta=function(u,m){try{u=String(u||'');if(u.indexOf('/api/')<0)return;m=String(m||'GET').toUpperCase();
+      var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}}),k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.n++;t.c[k]=(t.c[k]||0)+1;
+      if((w.__painelZeloCfg||{}).medir===true&&m==='GET')repete(u,k);
+      var P=alvo.__painelPorteiro;if(P&&P.vista)P.vista(m,k);}catch(_){}};
+    var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u,m);return o0.apply(this,arguments);};}
+    if(w.fetch){var f0=w.fetch;w.fetch=function(u,o){try{conta(u&&u.url||u,o&&o.method||u&&u.method);}catch(_){}return f0.apply(this,arguments);};}
+  }catch(_){}}
+  if(alvo!==w&&alvo.__painelPorteiro){w.__painelPorteiro=alvo.__painelPorteiro;return;}
+
+  var cfg=w.__painelZeloCfg||{},PCS=Math.max(1,Math.floor(+cfg.pcs||1)),LIM=Math.max(5,+cfg.limpc||Math.floor((+cfg.lim||50)/PCS)),PAR=Math.max(1,+cfg.par||2),GAP=Math.max(0,cfg.gap!=null?+cfg.gap:400),OFF=!!cfg.off;
+  var K_MARCAS='painelZeloApiStamps',K_ATIVAS='painelZeloAtivas',K_PAUSA='painelZeloPausa',K_MUDOU='painelZeloMudou';
+  var TETO=[LIM,Math.max(3,Math.floor(LIM*.8)),Math.max(2,Math.floor(LIM*.6))],eu=Math.random().toString(36).slice(2,10);
+  var fila=[],ativos=0,ativos2=0,aguardadas=0,ult=0,freioAte=0,freioMs=0,erroAte=0,erroMs=0,erros=0,timer=null,avisouOff=false;
+  var cont={},tot=0,med={n:0,s:0,x:0,f:0,e:0},eco={g:0,j:0,r:0};
+  var mem=new Map(),memTam=0,MEM_MAX=4000000,juntas=new Map();
+  function log(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Zelo API: '+m}));}catch(_){}}
+
+  /* ---- contas do minuto e das janelas ---- */
+  function marcas(add){var now=Date.now(),a=[];try{a=JSON.parse(ler(K_MARCAS)||'[]')||[];}catch(_){}if(!Array.isArray(a))a=[];
+    a=a.filter(function(t){return now-t<60000&&t<=now;});if(add){a.push(now);por(K_MARCAS,JSON.stringify(a));}return a;}
+  function ativasFora(){var now=Date.now(),n=0,o={};try{o=JSON.parse(ler(K_ATIVAS)||'{}')||{};}catch(_){}Object.keys(o).forEach(function(k){var x=o[k];if(k!==eu&&x&&x.e>now&&x.e<now+60000)n+=+x.n||0;});return n;}
+  function dizAtivas(){var now=Date.now(),o={};try{o=JSON.parse(ler(K_ATIVAS)||'{}')||{};}catch(_){}Object.keys(o).forEach(function(k){if(!o[k]||!(o[k].e>now))delete o[k];});if(ativos)o[eu]={n:ativos,e:now+40000};else delete o[eu];por(K_ATIVAS,JSON.stringify(o));}
+  function pausaAte(){var now=Date.now(),v=+ler(K_PAUSA)||0;return Math.max(erroAte,v>now&&v<=now+600000?v:0);}
+  function vista(m,k){
+    if(aguardadas>0)aguardadas--;else marcas(true);
+    if(m!=='GET'&&m!=='HEAD'&&m!=='OPTIONS'&&/agendamento|cliente/i.test(k))mudou();}
+
+  /* ---- memoria de respostas ---- */
+  function mudou(){mem.clear();memTam=0;juntas.clear();por(K_MUDOU,String(Date.now()));}
+  function tira(id){var x=mem.get(id);if(x){memTam-=x.v.length;mem.delete(id);}}
+  function partes(s){var r=[],n=0,a='';String(s||'').split('').forEach(function(c){if(c==='('){n++;}if(c===')')n--;if(c===','&&!n){if(a)r.push(a);a='';}else a+=c;});if(a)r.push(a);return r;}
+  // Os campos guardados cobrem os pedidos? (campos vazios = todos)
+  function cobre(tem,quer){if(!tem||tem===quer)return true;if(!quer)return false;var T={};partes(tem).forEach(function(p){var m=/^([^(]+)(?:\((.*)\))?$/.exec(p.trim());if(m)T[m[1]]=m[2]||'';});
+    return partes(quer).every(function(p){var m=/^([^(]+)(?:\((.*)\))?$/.exec(p.trim());if(!m||!(m[1] in T))return false;return m[2]?(!T[m[1]]||cobre(T[m[1]],m[2])):!T[m[1]];});}
+  function achar(c){var now=Date.now(),mu=+ler(K_MUDOU)||0,res=null;
+    Array.from(mem.keys()).forEach(function(id){var x=mem.get(id);if(x.a<now||x.t<=mu){tira(id);return;}if(!res&&x.k===c.k&&now-x.t<c.ttl&&cobre(x.f,c.f||''))res=id;});
+    if(!res)return null;var y=mem.get(res);mem.delete(res);mem.set(res,y);return y;}
+  function guardar(c,t0,r){try{if(!(c.ttl>0)||c.vale&&!c.vale(r)||t0<=(+ler(K_MUDOU)||0))return;var v=JSON.stringify(r);if(v===undefined||v.length>MEM_MAX/4)return;var id=c.k+'|'+(c.f||'');tira(id);mem.set(id,{k:c.k,f:c.f||'',v:v,t:t0,a:t0+c.ttl});memTam+=v.length;while(mem.size>80||memTam>MEM_MAX)tira(mem.keys().next().value);}catch(_){}}
+  function chave(url,params){var p=params||{};return {k:url+'?'+Object.keys(p).filter(function(x){return x!=='fields';}).sort().map(function(x){return x+'='+p[x];}).join('&'),f:String(p.fields||'')};}
+
+  /* ---- fila ---- */
+  function cutuca(){try{var rs=w.angular.element(w.document.body).injector().get('$rootScope');if(!rs.$$phase)rs.$applyAsync();}catch(_){}}
+  function agenda(ms){if(timer)clearTimeout(timer);timer=setTimeout(function(){timer=null;tick();},Math.max(50,ms));}
+  function prio(j){var p=j.ctx&&j.ctx.p;p=p==null?1:+p;if(!(p>=0))p=1;if(p>2)p=2;if(j.pj!=null&&j.pj<p)p=j.pj;if(p===2&&Date.now()-j.t>60000)p=1;return p;}
+  function proximo(){var k=0;for(var i=1;i<fila.length;i++)if(prio(fila[i])<prio(fila[k]))k=i;return k;}
+  function lenta(d,t0,tag){if(d<=(tag==='previa'?20000:8000)){if(Date.now()>=freioAte)freioMs=0;return;}
+    if(t0<freioAte||Date.now()<freioAte)return;
+    freioMs=Math.min(15000,(freioMs||2000)*2);freioAte=Date.now()+freioMs;log('Zelo lenta ('+tag+' '+Math.round(d/1000)+' s); pausa de '+Math.round(freioMs/1000)+' s');}
+  function retryAfter(e){try{var v=e&&typeof e.headers==='function'&&e.headers('Retry-After');if(!v)return 0;var n=/^\s*\d+\s*$/.test(v)?+v*1000:Date.parse(v)-Date.now();return n>0?Math.min(600000,n):0;}catch(_){return 0;}}
+  function mede(t0,j,err){var d=Date.now()-t0;med.n++;med.s+=d;if(d>med.x)med.x=d;if(err)med.e++;var f=t0-j.t;if(f>med.f)med.f=f;}
+  function tick(){
+    while(fila.length){
+      var now=Date.now(),k=proximo(),p=prio(fila[k]),par=erros>=3?1:PAR;
+      if(ativos>=par)return;
+      var pa=pausaAte();if(now<pa)return agenda(pa-now);
+      if(now<freioAte&&p>0)return agenda(freioAte-now);
+      if(p===2&&ativos2>=Math.max(1,PAR-1))return;
+      if(ativos+ativasFora()>=par)return agenda(400);
+      if(now-ult<GAP)return agenda(GAP-(now-ult));
+      var a=marcas(false),teto=TETO[p];if(a.length>=teto)return agenda(60000-(now-a[a.length-teto])+30);
+      rodar(fila.splice(k,1)[0],now,p);
+    }
+  }
+  function rodar(j,t0,p){
+    marcas(true);aguardadas++;ativos++;if(p===2)ativos2++;ult=t0;cont[j.tag]=(cont[j.tag]||0)+1;tot++;dizAtivas();
+    var pr;try{pr=Promise.resolve(j.fn());}catch(e){pr=Promise.reject(e);}cutuca();
+    var solta=function(){ativos--;if(p===2)ativos2--;if(!ativos)aguardadas=0;dizAtivas();};
+    pr.then(function(r){mede(t0,j,0);solta();if(erros>=3)log('a Zelo voltou a responder');erros=0;erroMs=0;lenta(Date.now()-t0,t0,j.tag);if(j.ctx&&j.ctx.k)guardar(j.ctx,t0,r);j.ok(r);tick();},
+      function(e){mede(t0,j,1);solta();var st=e&&e.status,ra=retryAfter(e);
+        if(st==='demorou'||st===429||st>=500||st===-1){erros++;erroMs=Math.min(60000,(erroMs||2000)*2);var ms=Math.max(erroMs,ra);erroAte=Date.now()+ms;por(K_PAUSA,String(erroAte));log('erro/demora ('+st+'); pausa de '+Math.round(ms/1000)+' s'+(ra?' (pedida pela Zelo)':''));
+          if(j.ctx&&j.ctx.g&&!j.de&&(st===429||st===502||st===503||st===504||st===-1)){j.de=1;eco.r++;fila.unshift(j);return tick();}}
+        j.no(e);tick();});
+  }
+  function pedir(tag,fn,ctx){
+    if(OFF){if(!avisouOff){avisouOff=true;log('desligado (ZELO_AUTOMACOES=nao)');}return Promise.reject({status:'desligado',message:'Consultas do painel a Zelo desligadas (ZELO_AUTOMACOES=nao).'});}
+    var c=ctx||{},id=c.k?c.k+'|'+(c.f||''):'';
+    if(id){
+      if(c.ttl>0){var x=achar(c);if(x){eco.g++;return Promise.resolve(JSON.parse(x.v));}}
+      var J=juntas.get(id);if(J){eco.j++;var np=c.p==null?1:+c.p;if(J.j.pj==null||np<J.j.pj)J.j.pj=np;tick();return J.pr.then(function(r){return r===undefined?r:JSON.parse(JSON.stringify(r));});}
+    }
+    var j={t:Date.now(),tag:tag||'?',fn:fn,ctx:c},pr=new Promise(function(ok,no){j.ok=ok;j.no=no;});
+    if(id){var reg={j:j,pr:pr},fim=function(){if(juntas.get(id)===reg)juntas.delete(id);};juntas.set(id,reg);pr.then(fim,fim);}
+    fila.push(j);tick();return pr;
+  }
+  try{w.addEventListener('storage',function(e){if(e&&e.key===K_ATIVAS&&fila.length)tick();});}catch(_){}
+  setInterval(function(){var T=w.__painelApiTotal||{n:0,c:{}};w.__painelApiTotal={n:0,c:{}};if(!tot&&!fila.length&&!T.n&&!eco.g&&!eco.j)return;
+    var p=Object.keys(cont).map(function(k){return k+' '+cont[k];}).join(', '),top=Object.keys(T.c).sort(function(a,b){return T.c[b]-T.c[a];}).slice(0,4).map(function(k){return k+' '+T.c[k];}).join(', ');
+    log(tot+' consulta(s) do painel no ultimo minuto ('+(p||'nenhuma')+'); na fila '+fila.length+'; limite '+LIM+'/min, '+PAR+' por vez | TOTAL nesta Zelo (painel + a propria Zelo): '+T.n+(top?' ['+top+']':''));cont={};tot=0;
+    if(eco.g||eco.j||eco.r)log('central: '+eco.g+' resposta(s) da memoria, '+eco.j+' pedido(s) juntado(s), '+eco.r+' repetido(s) por erro');eco={g:0,j:0,r:0};
+    if(cfg.medir===true){var R=w.__painelApiRep||{n:0,c:{}},rt=Object.keys(R.c).sort(function(a,b){return R.c[b]-R.c[a];}).slice(0,3).map(function(k){return k+' '+R.c[k];}).join(', ');
+      if(med.n||R.n)log('tempos: '+med.n+' resposta(s), media '+(med.n?Math.round(med.s/med.n):0)+' ms, maior '+med.x+' ms, maior espera na fila '+med.f+' ms, erros '+med.e+' | repetidas em 10 min '+R.n+' de '+T.n+(rt?' ['+rt+']':''));
+      R.n=0;R.c={};med={n:0,s:0,x:0,f:0,e:0};}
+  },60000);
+  w.__painelPorteiro={pedir:pedir,acorda:tick,desligado:OFF,limite:LIM,central:true,vista:vista,mudou:mudou,chave:chave,cobre:cobre};
+})(window);
+
+'@
+$script:painelPacote['saude-painel.ps1'] = @'
+# Medidor do painel (22/12/2026, etapa 1 da otimizacao): so mede, nao muda nada no funcionamento.
+#  - a cada minuto grava em registros\saude-medidas.csv: memoria (painel, Huggy, Zelo, outras janelas), processador
+#    do painel e do computador, memoria do computador em uso e travadas da janela (1 s ou mais sem responder).
+#  - roda em C#, numa linha de execucao separada, para a medicao nao pesar na janela.
+#  - nao le nem grava nada de cliente. Desligar: MEDIR_DESEMPENHO=nao no config.txt.
+# Memoria = parte particular de cada processo (somar o conjunto de trabalho contaria a parte compartilhada varias vezes).
+
+Add-PainelTipoRapido -Tipo 'PainelMedidor' -Refs @('System.Windows.Forms') -Codigo @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+public static class PainelMedidor {
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct PROCESSENTRY32 { public uint dwSize; public uint cntUsage; public uint th32ProcessID; public IntPtr th32DefaultHeapID; public uint th32ModuleID; public uint cntThreads; public uint th32ParentProcessID; public int pcPriClassBase; public uint dwFlags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string szExeFile; }
+    [StructLayout(LayoutKind.Sequential)]
+    struct MEMORYSTATUSEX { public uint dwLength; public uint dwMemoryLoad; public ulong a; public ulong b; public ulong c; public ulong d; public ulong e; public ulong f; public ulong g; }
+    [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32FirstW")] static extern bool Process32First(IntPtr h, ref PROCESSENTRY32 e);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, EntryPoint = "Process32NextW")] static extern bool Process32Next(IntPtr h, ref PROCESSENTRY32 e);
+    [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+    [DllImport("kernel32.dll")] static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX m);
+    [DllImport("kernel32.dll")] static extern bool GetSystemTimes(out long ocioso, out long nucleo, out long usuario);
+
+    // Regra das travadas, separada para poder ser testada: devolve quanto a janela ficou sem responder (0 = normal).
+    // Se a linha de fundo tambem parou (computador dormiu), nao conta.
+    public static long Atraso(long agora, long ultimoJanela, long ultimoFundo) {
+        if (ultimoJanela < 0 || agora - ultimoFundo > 5000) return 0;
+        long d = agora - ultimoJanela - 1000;
+        return d >= 1000 ? d : 0;
+    }
+    // Quais processos sao do painel: descendentes msedgewebview2 dele. Devolve pid -> grupo.
+    public static Dictionary<int, string> Grupos(int eu, int huggy, int zelo, Dictionary<int, int> pais) {
+        var r = new Dictionary<int, string>(); r[eu] = "painel";
+        if (huggy > 0 && pais.ContainsKey(huggy)) r[huggy] = "huggy";
+        if (zelo > 0 && pais.ContainsKey(zelo)) r[zelo] = "zelo";
+        bool mudou = true;
+        while (mudou) {
+            mudou = false;
+            foreach (var p in pais) {
+                string g;
+                if (r.ContainsKey(p.Key) || !r.TryGetValue(p.Value, out g)) continue;
+                r[p.Key] = g == "painel" ? "outras" : g; mudou = true;
+            }
+        }
+        return r;
+    }
+
+    static readonly Stopwatch rel = Stopwatch.StartNew();
+    static readonly object trava = new object();
+    static System.Threading.Timer fundo;
+    static System.Windows.Forms.Timer janela;
+    static string arquivo, versao;
+    static long ultJanela = -1, ultFundo = 0, ultMedida = 0;
+    static int travadas; static long maior;
+    static Dictionary<int, double> cpuAntes = new Dictionary<int, double>();
+    static long siOcioso, siTotal; static bool temSistema;
+    public static volatile int Huggy, Zelo;
+    public static volatile string Erro = "";
+
+    // Chamar na linha da janela.
+    public static void Iniciar(string arq, string ver) {
+        if (fundo != null) return;
+        arquivo = arq; versao = ver;
+        try { var fi = new FileInfo(arq); if (fi.Exists && fi.Length > 2 * 1024 * 1024) { File.Delete(arq + ".old"); File.Move(arq, arq + ".old"); } } catch { }
+        Interlocked.Exchange(ref ultFundo, rel.ElapsedMilliseconds); ultMedida = rel.ElapsedMilliseconds;
+        janela = new System.Windows.Forms.Timer(); janela.Interval = 1000; janela.Tick += AoTique; janela.Start();
+        fundo = new System.Threading.Timer(AoFundo, null, 1000, 1000);
+    }
+    public static void Parar() {
+        try { if (janela != null) { janela.Stop(); janela.Dispose(); janela = null; } } catch { }
+        try { if (fundo != null) { fundo.Dispose(); fundo = null; } } catch { }
+    }
+    static void AoTique(object s, EventArgs e) {
+        long agora = rel.ElapsedMilliseconds, d = Atraso(agora, ultJanela, Interlocked.Read(ref ultFundo));
+        ultJanela = agora;
+        if (d > 0) lock (trava) { travadas++; if (d > maior) maior = d; }
+    }
+    static int medindo;
+    static void AoFundo(object o) {
+        long agora = rel.ElapsedMilliseconds;
+        bool dormiu = agora - Interlocked.Exchange(ref ultFundo, agora) > 5000;
+        if (Interlocked.CompareExchange(ref medindo, 1, 0) != 0) return;
+        try {
+            if (dormiu) { ultMedida = agora; cpuAntes.Clear(); temSistema = false; return; }
+            if (agora - ultMedida < 60000) return;
+            long passou = agora - ultMedida; ultMedida = agora;
+            Medir(passou);
+        } catch (Exception ex) { Erro = ex.GetType().Name + ": " + ex.Message; }
+        finally { Interlocked.Exchange(ref medindo, 0); }
+    }
+    static Dictionary<int, int> Pais() {
+        var r = new Dictionary<int, int>();
+        IntPtr h = CreateToolhelp32Snapshot(2, 0); if (h == new IntPtr(-1)) return r;
+        try {
+            var e = new PROCESSENTRY32(); e.dwSize = (uint)Marshal.SizeOf(typeof(PROCESSENTRY32));
+            if (Process32First(h, ref e)) do {
+                if (string.Equals(e.szExeFile, "msedgewebview2.exe", StringComparison.OrdinalIgnoreCase)) r[(int)e.th32ProcessID] = (int)e.th32ParentProcessID;
+            } while (Process32Next(h, ref e));
+        } finally { CloseHandle(h); }
+        return r;
+    }
+    static void Medir(long passou) {
+        int eu; using (var p = Process.GetCurrentProcess()) eu = p.Id;
+        var grupos = Grupos(eu, Huggy, Zelo, Pais());
+        var mb = new Dictionary<string, double>(); mb["painel"] = 0; mb["huggy"] = 0; mb["zelo"] = 0; mb["outras"] = 0;
+        var cpu = new Dictionary<int, double>(); double gasto = 0; int n = 0; bool primeira = cpuAntes.Count == 0;
+        foreach (var p in Process.GetProcesses()) using (p) {
+            string g; if (!grupos.TryGetValue(p.Id, out g)) continue;
+            try { mb[g] += p.PrivateMemorySize64 / 1048576.0; n++; } catch { continue; }
+            try {
+                double t = p.TotalProcessorTime.TotalMilliseconds, antes; cpu[p.Id] = t;
+                if (cpuAntes.TryGetValue(p.Id, out antes)) gasto += Math.Max(0, t - antes); else gasto += t;
+            } catch { }
+        }
+        cpuAntes = cpu;
+        string cpuPainel = primeira ? "" : Num(100.0 * gasto / (passou * Environment.ProcessorCount));
+        string cpuPc = ""; long oc, nu, us;
+        if (GetSystemTimes(out oc, out nu, out us)) {
+            long tot = nu + us;
+            if (temSistema && tot > siTotal) cpuPc = Num(100.0 * (1 - (oc - siOcioso) / (double)(tot - siTotal)));
+            siOcioso = oc; siTotal = tot; temSistema = true;
+        }
+        var m = new MEMORYSTATUSEX(); m.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
+        string ram = GlobalMemoryStatusEx(ref m) ? m.dwMemoryLoad.ToString(CultureInfo.InvariantCulture) : "";
+        int tr; long ma; lock (trava) { tr = travadas; ma = maior; travadas = 0; maior = 0; }
+        double total = mb["painel"] + mb["huggy"] + mb["zelo"] + mb["outras"];
+        var sb = new StringBuilder();
+        if (!File.Exists(arquivo)) sb.Append("quando;versao;total_mb;painel_mb;huggy_mb;zelo_mb;outras_mb;processos;cpu_painel;cpu_computador;memoria_computador;travadas;maior_travada_ms\r\n");
+        sb.Append(DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).Append(';').Append(versao);
+        foreach (var v in new double[] { total, mb["painel"], mb["huggy"], mb["zelo"], mb["outras"] }) sb.Append(';').Append(Math.Round(v).ToString(CultureInfo.InvariantCulture));
+        sb.Append(';').Append(n).Append(';').Append(cpuPainel).Append(';').Append(cpuPc).Append(';').Append(ram).Append(';').Append(tr).Append(';').Append(ma).Append("\r\n");
+        File.AppendAllText(arquivo, sb.ToString(), new UTF8Encoding(false));
+    }
+    static string Num(double v) { return Math.Round(Math.Max(0, Math.Min(100, v)), 1).ToString("0.0", CultureInfo.InvariantCulture).Replace('.', ','); }
+}
+#PAINEL#'@
+
+function Write-SaudeErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'saude-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+# Diz ao medidor quais navegadores sao o da Huggy e o da Zelo (mudam se o navegador reiniciar).
+function Update-SaudeNavegadores {
+    try{ if($script:wvHuggy -and $script:wvHuggy.CoreWebView2){ [PainelMedidor]::Huggy=[int]$script:wvHuggy.CoreWebView2.BrowserProcessId } }catch{}
+    try{ if($script:wvZelo -and $script:wvZelo.CoreWebView2){ [PainelMedidor]::Zelo=[int]$script:wvZelo.CoreWebView2.BrowserProcessId } }catch{}
+}
+function Initialize-PainelSaude {
+    if(!$script:medirDesempenho -or $script:saudeTimer){ return }
+    $script:saudeTimer=New-Object Windows.Forms.Timer; $script:saudeTimer.Interval=30000
+    $script:saudeTimer.add_Tick({
+        Update-SaudeNavegadores
+        try{ $e=[PainelMedidor]::Erro; if($e){ [PainelMedidor]::Erro=''; PLog ('Medidor: '+$e) } }catch{}
+    })
+    $form.add_Shown({ try{ [PainelMedidor]::Iniciar((Get-PainelRegistro 'saude-medidas.csv'),[string]$script:painelVersao); $script:saudeTimer.Start() }catch{ Write-SaudeErro 'iniciar' $_ } })
+    $form.add_FormClosed({ try{ $script:saudeTimer.Stop(); [PainelMedidor]::Parar() }catch{} })
+}
+
+'@
+$script:painelPacote['contexto-huggy.js'] = @'
+/* ATENDIMENTO INTELIGENTE (22/12/2026) - versao premium, fase 2.
+   Coluna recolhivel no lado da Huggy que encosta na Zelo. Le a conversa aberta com regras locais e mostra o que
+   serve para a etapa: preco, horario, escolha ou agendada. Reaproveita o que o painel ja tem: Historico
+   (historico-huggy.js, guardado por 15 min), Agenda rapida (prever-agenda-huggy.js), precos do Catalogo.
+   Nada sai deste computador, o texto da conversa nao e guardado e nada e enviado nem gravado sozinho.
+   ATENDIMENTO_INTELIGENTE=nao no config.txt desliga. */
+(function(root){
+'use strict';
+var ABERTA=300,FAIXA=48,SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'],SEM3=['dom','seg','ter','qua','qui','sex','sáb'];
+var ETAPAS=[['preco','Preço'],['horario','Horário'],['escolha','Escolha'],['agendada','Agendada']];
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function pad(n){return String(n).padStart(2,'0');}
+function min(h){var m=/^(\d{1,2}):(\d{2})/.exec(h||'');return m?+m[1]*60+ +m[2]:NaN;}
+function hhmm(n){return pad(Math.floor(n/60))+':'+pad(n%60);}
+function hojeMeio(){var d=new Date();d.setHours(12,0,0,0);return d;}
+function brDe(d){return pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+d.getFullYear();}
+function isoDe(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function deBr(s){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s||'');return m?new Date(+m[3],+m[2]-1,+m[1],12):null;}
+function deIso(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Date(+m[1],+m[2]-1,+m[3],12):null;}
+
+/* ---------- regras (sem tela, testaveis) ---------- */
+var RE_PRECO=/\b(quanto|valor|valores|preco|precos|custa|custam|tabela|orcamento)\b/,
+    RE_HORA=/\b(horarios?|vagas?|agendar|agenda|agendamento|marcar|marca|encaixe|encaixar|disponivel|disponibilidade|remarcar|atende|tem como|consegue)\b/,
+    RE_ESCOLHA=/^(pode ser|pode marcar|pode agendar|pode confirmar|pode sim|fechado|combinado|quero esse|quero essa|esse mesmo|fico com|vou querer|prefiro|perfeito|isso|sim|ok|marca (pra|para) mim|confirma)\b/,
+    RE_OFERTA=/\b\d{1,2}\s?(h|hs|hrs|horas)\b|\b\d{1,2}:\d{2}\b|\bposso (marcar|agendar|confirmar)\b/;
+var APELIDOS={'design de sobrancelha':['design'],'coloracao':['tintura','retoque de raiz'],'depilacao a laser':['laser'],'mega hair':['mega']};
+function temPalavra(n,k){return new RegExp('(^|[^a-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z0-9]|$)').test(n);}
+// Etapa pela mensagem mais recente da cliente que diz alguma coisa (ate 4 para tras).
+function etapaDe(msgs,ler,temFuturo){
+  var vistas=0;
+  for(var i=msgs.length-1;i>=0&&vistas<4;i--){var m=msgs[i];if(m.role!=='cliente')continue;vistas++;
+    var n=norm(m.text),oferta=false,convite=false;
+    for(var j=i-1;j>=0&&j>=i-4;j--)if(msgs[j].role==='atendente'){var at=norm(msgs[j].text);oferta=RE_OFERTA.test(at);convite=!oferta&&RE_HORA.test(at);break;}
+    if(RE_PRECO.test(n))return 'preco';
+    if(oferta&&(RE_ESCOLHA.test(n)||(/\d/.test(n)&&n.length<40)))return 'escolha';
+    var p=null;try{p=ler&&ler(m.text);}catch(_){}
+    if(convite&&((p&&p.dia)||RE_ESCOLHA.test(n)||periodoDe(n)))return 'horario';
+    if(RE_HORA.test(n)||(p&&p.ok))return temFuturo&&!(p&&p.ok)&&!/\b(agendar|marcar|vaga|encaix|remarcar)/.test(n)?'agendada':'horario';}
+  return temFuturo?'agendada':'';
+}
+function periodoDe(n){if(/\b(de|pela|na|da) manha\b|\bcedo\b/.test(n))return 'manha';if(/\b(de|a|pela|da) tarde\b|\bdepois do almoco\b/.test(n)&&!/\bboa tarde\b/.test(n))return 'tarde';if(/\b(de|a|pela|da) noite\b|\bdepois do trabalho\b/.test(n)&&!/\bboa noite\b/.test(n))return 'noite';return '';}
+// Pedido juntando as ultimas mensagens da cliente: vale sempre o que ela disse por ultimo.
+function pedidoDe(msgs,ler,servicosDe){
+  var out={dia:'',hora:'',nomes:[],per:'',servico:null},cl=msgs.filter(function(m){return m.role==='cliente';}).slice(-8);
+  for(var i=cl.length-1;i>=0;i--){var p=null;try{p=ler&&ler(cl[i].text);}catch(_){}
+    if(p){if(!out.dia&&p.dia)out.dia=p.dia;if(!out.hora&&p.hora&&(p.ok||p.dia||p.forte))out.hora=p.hora;if(!out.nomes.length&&p.nomes&&p.nomes.length)out.nomes=p.nomes.slice(0,2);}
+    if(!out.per)out.per=periodoDe(norm(cl[i].text));
+    if(!out.servico){var s=servicosDe(cl[i].text);if(s.length)out.servico=s[0];}}
+  if(!out.servico){var at=msgs.filter(function(m){return m.role==='atendente';}).slice(-3);for(var k=at.length-1;k>=0&&!out.servico;k--){var t=servicosDe(at[k].text);if(t.length===1)out.servico=t[0];}}
+  var d=deBr(out.dia);if(d&&d<new Date(hojeMeio()-43200000))out.dia='';
+  return out;}
+// Lista de servicos: as palavras do precos-huggy.js mais os nomes do Catalogo. Preco so vem do que o salao cadastrou.
+function montarServicos(base,combos,precos){
+  var mapa={},l=[],feito={};(precos||[]).forEach(function(p){if(p&&p.nome&&p.preco&&!mapa[norm(p.nome)])mapa[norm(p.nome)]=String(p.preco).trim();});
+  (combos||[]).concat(base||[]).forEach(function(b){var k=norm(b.key);feito[k]=1;l.push({nome:b.key,preco:mapa[k]||'',kw:b.kw.concat(k,APELIDOS[k]||[])});});
+  (precos||[]).forEach(function(p){var k=norm(p&&p.nome);if(k.length<3||feito[k])return;feito[k]=1;l.push({nome:String(p.nome).trim(),preco:mapa[k]||'',kw:[k]});});
+  return l;}
+// Vale a palavra mais especifica: "escova progressiva" ganha de "escova".
+function acharServicos(lista,texto){
+  var n=norm(texto),ach=[];lista.forEach(function(s){var k=s.kw.filter(function(x){return temPalavra(n,x);}).sort(function(a,b){return b.length-a.length;})[0];if(k)ach.push({s:s,k:k});});
+  return ach.filter(function(a){return !ach.some(function(b){return b!==a&&b.k.length>a.k.length&&temPalavra(b.k,a.k);});}).sort(function(a,b){return n.indexOf(a.k)-n.indexOf(b.k)||b.k.length-a.k.length;}).map(function(a){return a.s;});}
+function moda(a){var m={},t=null;a.forEach(function(x){if(x)m[x]=(m[x]||0)+1;});Object.keys(m).forEach(function(k){if(!t||m[k]>t[1])t=[k,m[k]];});return t;}
+function preferencias(itens){
+  var f=(itens||[]).filter(function(x){return x.situacao==='feito'&&deIso(x.dia);}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);}),dias={},hs=[];
+  f.forEach(function(x){dias[x.dia]=1;var h=min(x.hora);if(Number.isFinite(h))hs.push(h<720?'de manhã':h<1080?'à tarde':'à noite');});
+  var vis=Object.keys(dias).sort(),u=f[f.length-1];
+  return {visitas:vis.length,total:f.length,ultima:vis[vis.length-1]||'',servico:u?u.servico:'',prof:moda(f.map(function(x){return x.profissional;})),sem:moda(vis.map(function(d){return SEM[deIso(d).getDay()];})),per:moda(hs)};}
+function futuros(itens,hoje){return (itens||[]).filter(function(x){return x.situacao==='agendado'&&x.dia>=hoje;}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);});}
+// Horarios livres vindos da Agenda rapida: setor do servico, periodo e hora pedida.
+function opcoes(r,q,agora){
+  var e=r.entendi||{},hm=min(q.hora),hoje=q.dia===brDe(hojeMeio());
+  var l=(r.profs||[]).filter(function(x){return !x.erro&&(x.key===e.pedida||(e.setor&&x.setor===e.setor));}).map(function(x){
+    var hs=(x.livres||[]).map(min).filter(function(m){return Number.isFinite(m)&&(!hoje||m>agora)&&(!q.per||(q.per==='manha'?m<720:q.per==='tarde'?m>=720&&m<1080:m>=1080));});
+    var exato=Number.isFinite(hm)&&hs.indexOf(hm)>=0;
+    if(Number.isFinite(hm))hs=hs.slice().sort(function(a,b){return Math.abs(a-hm)-Math.abs(b-hm)||a-b;}).slice(0,3).sort(function(a,b){return a-b;});
+    return {id:x.id,key:x.key,name:x.name,dur:x.dur||e.dur||0,hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
+  }).filter(function(x){return x.hs.length||x.pedida;});
+  return l.sort(function(a,b){return (b.pedida-a.pedida)||(b.exato-a.exato)||(a.vazia-b.vazia)||(a.perto-b.perto)||(a.cl-b.cl)||a.name.localeCompare(b.name);});}
+var regras={etapaDe:etapaDe,pedidoDe:pedidoDe,montarServicos:montarServicos,acharServicos:acharServicos,preferencias:preferencias,futuros:futuros,opcoes:opcoes,periodoDe:periodoDe};
+if(typeof module!=='undefined'&&module.exports)module.exports=regras;
+if(!root||!root.document||root.top!==root||root.__painelContexto)return;
+
+/* ---------- ligacao com o painel ---------- */
+var doc=root.document,cfg=root.__painelContextoCfg||{},esq=cfg.lado==='esquerda',CH='painelContextoAberta';
+var host=null,ui=null,rol=null,aberta=lerAberta(),servicos=[],precosEm=0,precosLidos=false,conv=null,marca='',agendaMemo={},ultimoHtml='',avisoT=0,avisoTxt='',ouvindo=false,visto=false,modoReserva='';
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function log(m){post({type:'log',msg:'Atendimento inteligente: '+m});}
+function lerAberta(){try{return root.localStorage.getItem(CH)!=='0';}catch(_){return true;}}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+var IC={esq:'<path d="m10 3-5 5 5 5"/>',dir:'<path d="m6 3 5 5-5 5"/>',pessoa:'<circle cx="8" cy="5.5" r="2.800"/><path d="M2.8 13.5c.6-2.800 2.700-4 5.200-4s4.600 1.200 5.200 4"/>',relogio:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.500 1.500"/>',foto:'<rect x="2" y="4" width="12" height="9" rx="1.500"/><circle cx="8" cy="8.500" r="2.300"/><path d="M6 4l.8-1.500h2.400L10 4"/>',ok:'<path d="m3 8.500 3.200 3L13 4.500"/>',copia:'<path d="m3 13 .7-3L10.500 3.200l2.300 2.300L6 12.300z"/>'};
+function ic(n){return '<svg viewBox="0 0 16 16" aria-hidden="true">'+IC[n]+'</svg>';}
+function nomeP(n){n=String(n||'').replace(/\s*\([^)]*\)\s*$/,'').trim().split(/\s+/);var c=function(w){return w.charAt(0).toUpperCase()+w.slice(1).toLowerCase();};return n.length>1?c(n[0])+' '+c(n[n.length-1]):c(n[0]||'');}
+function tc(t){t=String(t||'').trim();if(!t||t!==t.toUpperCase())return t;return t.toLowerCase().replace(/(^|[\s\-\/(+])([a-zà-ú])/g,function(m,a,b){return a+b.toUpperCase();}).replace(/\b(De|Da|Do|Das|Dos|E|Em)\b/g,function(w){return w.toLowerCase();});}
+function iniciais(n){var p=String(n||'').trim().split(/\s+/);return ((p[0]||'').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase()||'?';}
+function horaFala(h){return (+h.slice(0,2))+'h'+(h.slice(3)!=='00'?h.slice(3):'');}
+function diaNome(br){var d=deBr(br);if(!d)return '';var n=Math.round((d-hojeMeio())/86400000);return n===0?'hoje':n===1?'amanhã':SEM[d.getDay()]+', '+br.slice(0,5);}
+function isoBr(i){return i.split('-').reverse().join('/');}
+function valorTxt(p){p=String(p||'').replace(/R\$\s+/g,'R$\u00a0');return p?(/partir/i.test(p)?p.charAt(0).toUpperCase()+p.slice(1):'A partir de '+p):'';}
+function valorPuro(p){return String(p||'').replace(/^\s*a\s+partir\s+de\s*/i,'');}
+function hist(){return root.__painelHistorico&&root.__painelHistorico.dados?root.__painelHistorico:null;}
+function achar(t){return acharServicos(servicos,t);}
+function porNome(n){return servicos.find(function(s){return s.nome===n;})||null;}
+
+/* ---------- o que se sabe da conversa ---------- */
+function mensagens(c){try{var s=root.__painelSummary&&root.__painelSummary.collect(c);return s&&s.messages||[];}catch(_){return [];}}
+function novaConversa(c,tel){return {id:String(c.id),nome:c.name||'',tel:tel,msgs:[],etapa:'',manual:'',servM:null,diaM:null,perM:null,pick:null,ag:null,agChave:'',acoes:{},aberto:null,trocando:false};}
+function pedido(){var p=conv.ped||{dia:'',hora:'',nomes:[],per:'',servico:null};return {servico:conv.servM!=null?porNome(conv.servM):p.servico,dia:conv.diaM!=null?conv.diaM:p.dia,hora:conv.horaOff?'':p.hora,per:conv.perM!=null?conv.perM:p.per,nomes:p.nomes};}
+function itensCliente(){var h=hist(),d=h&&conv.tel?h.dados(conv.tel):null;return d&&d.estado==='ok'?d.r.itens||[]:[];}
+function ler(){
+  var c=null,h=hist();try{c=root.__painelHuggyContext&&root.__painelHuggyContext();}catch(_){}
+  if(!c||!c.id){conv=null;marca='';return;}
+  var tel=h?h.telefone():'';
+  if(!conv||conv.id!==String(c.id)||(tel&&conv.tel&&tel!==conv.tel)){conv=novaConversa(c,tel);marca='';}
+  if(tel)conv.tel=tel;if(c.name)conv.nome=c.name;
+  // Reler os baloes so quando a lista mudou.
+  var l=doc.querySelector('#chatPanelMessagesList'),nova=l?l.childElementCount+'|'+l.scrollHeight+'|'+(l.textContent||'').length:String(Date.now()/6000|0);
+  if(nova!==marca){marca=nova;var ms=mensagens(c),ult=ms.filter(function(m){return m.role==='cliente';}).pop(),uid=ult?ult.id:'';conv.msgs=ms;
+    var lp=root.__painelPrever&&root.__painelPrever.ler;conv.ped=pedidoDe(ms,lp,achar);
+    if(uid!==conv.ult){if(conv.ult!==undefined){conv.manual='';conv.servM=conv.diaM=conv.perM=null;conv.horaOff=false;}conv.ult=uid;}}
+  conv.fut=futuros(itensCliente(),isoDe(new Date()));
+  conv.etapa=conv.manual||etapaDe(conv.msgs,root.__painelPrever&&root.__painelPrever.ler,conv.fut.length>0);
+}
+// Agenda do dia pedido, pela Agenda rapida (que guarda o dia lido). Uma vez por pedido, nunca em repeticao.
+function agenda(q,forcar){
+  if(!root.__painelPrever||!root.__painelPrever.pedir)return {erro:'A Agenda rápida está desligada neste painel.'};
+  var k=[q.dia,q.servico&&q.servico.nome,q.nomes.join(','),q.hora].join('|'),a=agendaMemo[k];
+  if(a&&!forcar&&(a.lendo||a.erro||Date.now()-a.em<600000))return a;
+  a=agendaMemo[k]={lendo:true,em:Date.now(),r:a&&a.r&&a.r.ok?a.r:null};var ks=Object.keys(agendaMemo);if(ks.length>30)delete agendaMemo[ks[0]];
+  root.__painelPrever.pedir({texto:q.servico?q.servico.nome:'',dia:q.dia,hora:q.hora||'',nomes:q.nomes},function(r){a.lendo=!!(r&&r.atrasou);a.em=Date.now();if(!r||!r.ok){a.erro=r&&r.erro||'Não consegui ler a agenda.';}else{a.r=r;a.erro='';}desenhar();});
+  return a;}
+function escrever(t){
+  var id=conv&&conv.id;if(!t)return;
+  if(root.__painelQuickAction)root.__painelQuickAction.run({text:t,autoSend:false,expectedId:id});
+  else{try{root.navigator.clipboard.writeText(t);avisar('Texto copiado. Cole na conversa com Ctrl+V.');}catch(_){}}}
+function avisar(t){avisoTxt=t;desenhar();clearTimeout(avisoT);avisoT=setTimeout(function(){avisoTxt='';desenhar();},5000);}
+
+/* ---------- tela ---------- */
+function kv(l){return '<dl class="kv">'+l.filter(function(x){return x&&x[1];}).map(function(x){return '<dt>'+x[0]+'</dt><dd>'+(x[2]?x[1]:esc(x[1]))+'</dd>';}).join('')+'</dl>';}
+function selServico(s){return '<select data-s="serv" aria-label="Serviço"><option value="">Escolha o serviço</option>'+servicos.map(function(x){return '<option'+(s&&s.nome===x.nome?' selected':'')+'>'+esc(x.nome)+'</option>';}).join('')+'</select>';}
+function caixaPreco(q){
+  var s=q.servico,h='<div class="ag"><h3>'+(conv.manual?'Preço':'Ela perguntou o preço')+'</h3>'+selServico(s);
+  if(!s)return h+'<p class="sub">Escolha o serviço para ver o valor cadastrado.</p></div>';
+  if(!s.preco)return h+'<p class="sub">'+(precosLidos?'Este serviço não tem valor no Catálogo.':'Lendo os valores do Catálogo…')+'</p></div>';
+  h+='<div class="preco"><span>'+esc(s.nome)+'</span><b>'+esc(valorTxt(s.preco))+'</b></div>';
+  var api=root.__painelPrecosApi,msg='',per=null;try{msg=api.mensagemValor([{label:s.nome,valor:valorPuro(s.preco)}]);var cl=conv.msgs.filter(function(m){return m.role==='cliente';}).slice(-2).map(function(m){return m.text;}).join(' ');per=api.perguntaPendente(cl);}catch(_){}
+  conv.txt={valor:msg||s.nome+': '+valorTxt(s.preco)+'.',pergunta:per&&per.pergunta||'',foto:/cabelo|capilar|mecha|colora|mega|corte|escova|cacho|unha|gel|tatuag|sobrancelh|micropig/.test(norm(s.nome))?'Para passar o valor certinho, você pode me mandar uma foto?':''};
+  return h+'<div class="resp">'+(conv.txt.pergunta?'<button type="button" data-a="txt" data-k="pergunta">'+esc(conv.txt.pergunta)+'</button>':'')+'<button type="button" data-a="txt" data-k="valor">Responder com o valor</button>'+(conv.txt.foto?'<button type="button" data-a="txt" data-k="foto">Pedir uma foto</button>':'')+'</div><button type="button" class="b full" data-a="et" data-k="horario">Procurar horário</button></div>';}
+function escolhaDias(q){var d0=hojeMeio(),h='<select data-s="dia" aria-label="Dia"><option value="">Escolha o dia</option>',tem=!q.dia;
+  for(var i=0;i<15;i++){var d=new Date(d0);d.setDate(d.getDate()+i);var b=brDe(d);if(b===q.dia)tem=true;h+='<option value="'+b+'"'+(b===q.dia?' selected':'')+'>'+(i===0?'Hoje':i===1?'Amanhã':SEM3[d.getDay()])+' '+b.slice(0,5)+'</option>';}
+  if(!tem)h+='<option value="'+esc(q.dia)+'" selected>'+esc(SEM3[deBr(q.dia).getDay()]+' '+q.dia.slice(0,5))+'</option>';return h+'</select>';}
+function caixaHorario(q){
+  var h='<div class="ag"><h3>'+(conv.manual?'Procurar horário':'Ela procura horário')+'</h3>'+selServico(q.servico)+'<div class="duo">'+escolhaDias(q)+'<select data-s="per" aria-label="Período">'+[['','Dia todo'],['manha','Manhã'],['tarde','Tarde'],['noite','Noite']].map(function(p){return '<option value="'+p[0]+'"'+(p[0]===q.per?' selected':'')+'>'+p[1]+'</option>';}).join('')+'</select></div>'+
+    (q.hora?'<div class="chips"><span class="chip">Pediu às '+esc(horaFala(q.hora))+'</span><button type="button" class="chip" data-a="semhora">Ver o dia todo</button></div>':'');
+  if(!q.servico&&!q.nomes.length)return h+'<p class="sub">Escolha o serviço para ver quem está livre.</p></div>';
+  if(!q.dia)return h+'<p class="sub">Ela ainda não disse o dia.</p></div>';
+  var a=agenda(q);conv.opc=null;
+  if(!a.r&&!a.erro)return h+'<p class="sub"><i class="sp"></i>Lendo a agenda da Zelo…</p></div>';
+  if(!a.r)return h+'<p class="sub">'+esc(a.erro)+'</p><button type="button" class="b full" data-a="reagenda">Tentar de novo</button></div>';
+  if(!a.r.entendi.setor&&!a.r.entendi.pedida)return h+'<p class="sub">Não sei qual setor faz este serviço.</p><button type="button" class="b full" data-a="verdia">Abrir a Agenda rápida</button></div>';
+  var d=new Date(),l=opcoes(a.r,q,d.getHours()*60+d.getMinutes()),nao=a.r.entendi.naoAchou;conv.opc=l;conv.dia=q.dia;
+  if(nao)h+='<p class="sub">“'+esc(nao)+'” não está na agenda deste dia.</p>';
+  var com=l.filter(function(x){return x.hs.length;}),semv=l.find(function(x){return x.pedida&&!x.hs.length;});
+  if(semv)h+='<p class="sub">'+esc(nomeP(semv.name))+' está sem horário livre.</p>';
+  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
+  if(!com.length)h+='<p class="sub">Ninguém livre '+(q.per?'nesse período':'nesse dia')+'.</p>';
+  else if(com.length>5)h+='<p class="sub">Mais '+(com.length-5)+' com horário na agenda.</p>';
+  return h+(a.r.lidoEm?'<p class="sub">'+(Date.now()-a.r.lidoEm<120000?'Agenda lida agora':'Agenda lida há '+Math.round((Date.now()-a.r.lidoEm)/60000)+' min')+'. <button type="button" class="lk" data-a="reagenda">Ler de novo</button></p>':'')+'<div class="acs">'+(com.length?'<button type="button" class="b" data-a="opcoes">'+ic('copia')+'Escrever opções</button>':'')+'<button type="button" class="b" data-a="verdia">Ver na agenda</button></div></div>';}
+function caixaEscolha(q){
+  var p=conv.pick;
+  if(!p&&q.hora&&q.dia&&(q.servico||q.nomes.length)){var a=agenda(q),d=new Date();if(a.r){conv.opc=opcoes(a.r,q,d.getHours()*60+d.getMinutes());conv.dia=q.dia;}}
+  if(!p&&q.hora&&q.dia&&conv.opc&&conv.dia===q.dia){var x=conv.opc.find(function(o){return o.exato&&(o.pedida||conv.opc.filter(function(y){return y.exato;}).length===1);});if(x)p={id:x.id,key:x.key,name:x.name,dur:x.dur,dia:q.dia,hora:q.hora,serv:q.servico?q.servico.nome:'',sug:true};}
+  if(!p)return '<div class="ag"><h3>Escolha um horário primeiro</h3><p class="sub">Clique em um horário livre para conferir os dados antes de marcar.</p><button type="button" class="b full" data-a="et" data-k="horario">Procurar horário</button></div>';
+  conv.conf=p;var s=porNome(p.serv);
+  return '<div class="ag"><h3>Conferir antes de marcar</h3>'+(p.sug?'<p class="sub">Sugerido pelo que ela pediu.</p>':'')+kv([['Cliente',tc(nomeCliente())],['Serviço',p.serv||'A escolher na Zelo'],['Profissional',nomeP(p.name)],['Quando',diaNome(p.dia)+', '+p.hora+(p.dur?' às '+hhmm(min(p.hora)+p.dur):'')],['Valor',s&&valorTxt(s.preco)]])+
+    (p.foi?'<p class="sub">'+esc(p.foi)+'</p><button type="button" class="b p full" data-a="salvei">Já salvei na Zelo</button>':'')+'<button type="button" class="b'+(p.foi?'':' p')+' full" data-a="abrirzelo">'+(p.foi?'Abrir de novo':'Abrir na Zelo para salvar')+'</button><button type="button" class="b full" data-a="et" data-k="horario">Trocar o horário</button></div>';}
+function caixaAgendada(){
+  var h=hist(),d=h&&conv.tel?h.dados(conv.tel):null;
+  if(!d||d.estado!=='ok')return '<div class="ag"><h3>Horário marcado</h3>'+estadoHist(d)+'</div>';
+  if(!conv.fut.length)return '<div class="ag"><h3>Nenhum horário marcado</h3><p class="sub">Esta cliente não tem horário futuro na Zelo.</p><button type="button" class="b full" data-a="et" data-k="horario">Procurar horário</button></div>';
+  return '<div class="ag"><h3>'+(conv.fut.length>1?conv.fut.length+' horários marcados':'Horário marcado')+'</h3>'+conv.fut.slice(0,4).map(function(x){var st=conv.acoes[x.id]||{};
+    return '<div class="fu">'+kv([['Serviço',tc(x.servico)],['Profissional',nomeP(x.profissional)],['Quando',diaNome(isoBr(x.dia))+(x.hora?', '+x.hora:'')],['Situação','<span class="tag '+(x.confirmado?'ok':'')+'">'+(x.confirmado?'Confirmada':'Falta confirmar')+'</span>',1]])+
+      (st.t?'<p class="sub'+(st.erro?' er':'')+'">'+(st.lendo?'<i class="sp"></i>':'')+esc(st.t)+'</p>':'')+
+      '<button type="button" class="b p full" data-a="imagem" data-k="'+esc(x.id)+'">'+ic('foto')+'Abrir imagem para enviar</button><div class="acs">'+(x.confirmado?'':'<button type="button" class="b" data-a="confirmar" data-k="'+esc(x.id)+'"'+(st.lendo?' disabled':'')+'>'+ic('ok')+'Confirmar</button>')+'<button type="button" class="b" data-a="vermarcado" data-k="'+esc(x.id)+'">Ver na agenda</button></div></div>';}).join('')+
+    (conv.fut.length>4?'<p class="sub">Mais '+(conv.fut.length-4)+' no Histórico.</p>':'')+'</div>';}
+function estadoHist(d){
+  if(!hist())return '<p class="sub">O Histórico está desligado neste painel.</p>';
+  if(!conv.tel)return '<p class="sub">Não achei o telefone desta conversa.</p><button type="button" class="b full" data-a="historico">Buscar pelo nome</button>';
+  if(d&&d.estado==='erro')return '<p class="sub">'+esc(d.erro||'A Zelo não respondeu.')+'</p><button type="button" class="b full" data-a="rehist">Tentar de novo</button>';
+  return '<p class="sub"><i class="sp"></i>Lendo o histórico na Zelo…</p>';}
+function nomeCliente(){var h=hist(),d=h&&conv.tel?h.dados(conv.tel):null,c=d&&d.estado==='ok'&&d.r.clientes&&d.r.clientes[0];return c&&c.nome||conv.nome||'Cliente';}
+function corpo(){
+  if(!conv)return '<div class="ag"><h3>Abra uma conversa</h3><p class="sub">Os dados da cliente aparecem aqui.</p></div>';
+  var h=hist(),d=h&&conv.tel?h.dados(conv.tel):null,ok=d&&d.estado==='ok',it=ok?d.r.itens||[]:[],p=preferencias(it),q=pedido(),e=conv.etapa,nome=nomeCliente(),n=ok&&d.r.clientes?d.r.clientes.length:0;
+  var sub=!ok?(d&&d.estado==='erro'?'Histórico indisponível':conv.tel&&h?'Lendo o histórico…':'Sem telefone na conversa'):p.visitas?p.visitas+(p.visitas>1?' visitas':' visita')+' · última em '+isoBr(p.ultima):'Nenhuma visita registrada';
+  var o='<div class="quem"><span class="av" aria-hidden="true">'+esc(iniciais(nome))+'</span><div><b>'+esc(tc(nome))+'</b><span class="sub">'+esc(sub)+(n>1?'<br>'+n+' cadastros com este telefone':'')+'</span></div></div>'+
+    '<div class="et" role="group" aria-label="Etapa do atendimento">'+ETAPAS.map(function(x){return '<button type="button" data-a="et" data-k="'+x[0]+'" class="'+(e===x[0]?'on':'')+'" aria-pressed="'+(e===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
+  o+=e==='preco'?caixaPreco(q):e==='horario'?caixaHorario(q):e==='escolha'?caixaEscolha(q):e==='agendada'?caixaAgendada():'<div class="ag"><h3>Sem pedido identificado</h3><p class="sub">Quando a cliente citar um serviço, um dia ou um preço, esta área muda sozinha. Você também pode escolher a etapa acima.</p></div>';
+  o+='<div><h3>Preferências pelo histórico</h3>'+(!ok?estadoHist(d):p.visitas>=2?kv([['Profissional',p.prof?nomeP(p.prof[0])+' ('+p.prof[1]+' de '+p.total+')':''],['Costuma vir',(p.sem?p.sem[0]:'')+(p.per?' '+p.per[0]:'')],['Último serviço',tc(p.servico)]]):'<p class="sub">Aparecem a partir da 2ª visita.</p>')+'</div>';
+  if(q.servico&&e!=='preco'&&e!=='horario')o+='<div><h3>Citado na conversa</h3><div class="chips"><span class="chip">'+esc(q.servico.nome)+(q.servico.preco?' · '+esc(valorPuro(q.servico.preco)):'')+'</span></div></div>';
+  if(ok){var u=it.slice().filter(function(x){return deIso(x.dia);}).sort(function(a,b){return (b.dia+b.hora).localeCompare(a.dia+a.hora);}).slice(0,3),R={feito:'',agendado:'marcado',cancelado:'cancelou',faltou:'faltou'};
+    o+='<div><h3>Últimos agendamentos</h3>'+(u.length?'<ul class="ult">'+u.map(function(x){return '<li><span>'+isoBr(x.dia).slice(0,5)+'</span><span>'+esc(tc(x.servico))+(R[x.situacao]?' <em>'+R[x.situacao]+'</em>':'')+'</span><span>'+esc(nomeP(x.profissional).split(' ')[0])+'</span></li>';}).join('')+'</ul>':'<p class="sub">Nenhum até hoje.</p>')+'</div>';}
+  if(h&&h.temLinha&&h.temLinha())o+='<button type="button" class="b full" data-a="linha">'+ic('relogio')+'Linha do tempo</button>';
+  return o;}
+function desenhar(){
+  if(!ui||!aberta||doc.hidden)return;var html;
+  try{html=corpo();}catch(e){html='<div class="ag"><h3>Não consegui montar esta área</h3><p class="sub">O resto do painel segue normal.</p></div>';if(!desenhar.__e){desenhar.__e=1;log('erro ao desenhar: '+String(e&&e.message||e).slice(0,160));}}
+  html+=avisoTxt?'<div class="aviso" role="status">'+esc(avisoTxt)+'</div>':'';
+  if(html===ultimoHtml)return;
+  // Com uma lista aberta pela atendente, espera ela terminar de escolher.
+  var at=ui.activeElement;if(at&&at.tagName==='SELECT'&&!desenhar.forcar&&Date.now()-(desenhar.sel||0)<8000)return;
+  var foco=at&&at.dataset?[at.dataset.a||'',at.dataset.k||'',at.dataset.h||'',at.dataset.s||''].join('|'):'',topo=rol.scrollTop;
+  ultimoHtml=html;desenhar.forcar=false;rol.innerHTML=html;rol.scrollTop=topo;
+  if(foco){var f=Array.prototype.find.call(rol.querySelectorAll('[data-a],[data-s]'),function(x){return [x.dataset.a||'',x.dataset.k||'',x.dataset.h||'',x.dataset.s||''].join('|')===foco;});if(f)f.focus({preventScroll:true});}}
+function css(){return ':host{all:initial}*{box-sizing:border-box}'+
+ '.cx{position:fixed;top:0;bottom:0;'+(esq?'left:0;border-right':'right:0;border-left')+':1px solid #dce4ed;width:'+ABERTA+'px;background:#fff;color:#263548;font:14px/1.45 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;z-index:60}.cx.rail{width:'+FAIXA+'px;align-items:center;padding:8px 0;gap:4px}'+
+ 'button,select{font:inherit;color:inherit;cursor:pointer}button:disabled{opacity:.5;cursor:default}svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}:focus-visible{outline:2px solid #315d88;outline-offset:1px}'+
+ '.rail button,.ch button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;display:grid;place-items:center;color:#5d6c80}.rail button:hover,.ch button:hover{background:#e3ecf5;color:#315d88}.rail span{writing-mode:vertical-rl;margin-top:8px;font-size:13px;font-weight:600;color:#5d6c80;white-space:nowrap}'+
+ '.ch{display:flex;align-items:center;min-height:44px;padding:4px 4px 4px 12px;border-bottom:1px solid #dce4ed;flex:none}.ch h2{flex:1;margin:0;font-size:16px;font-weight:600;white-space:nowrap}'+
+ '.rol{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:16px}.rol>*{flex:none}h3{margin:0;font-size:14px;font-weight:600}p{margin:0}.sub{color:#5d6c80;font-size:13px}.er{color:#b8434b}h3+.sub,h3+.kv,h3+.chips{margin-top:6px}.ag h3+.sub{margin-top:0}'+
+ '.quem{display:flex;gap:12px;align-items:center}.quem>div{min-width:0}.quem b{display:block;font-size:16px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}.av{width:36px;height:36px;border-radius:50%;background:#e3ecf5;color:#315d88;display:grid;place-items:center;font-size:13px;font-weight:600;flex:none}'+
+ '.et{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.et button{border:0;border-top:3px solid #dce4ed;background:transparent;font-size:13px;padding:8px 0 4px;min-height:36px;color:#5d6c80;transition:border-color .15s}.et button:hover{border-color:#a9b8c9}.et .on{border-color:#315d88;color:#263548;font-weight:600}'+
+ '.ag{background:#f5f8fb;border:1px solid #dce4ed;border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:32px;padding:4px 10px;border:1px solid #dce4ed;border-radius:8px;background:#fff;font-size:13px}.b:hover{border-color:#315d88}.b.p{background:#315d88;border-color:#315d88;color:#fff;font-weight:600}.b.p:hover{background:#172b46;border-color:#172b46}.full{width:100%}'+
+ 'select{width:100%;min-width:0;min-height:32px;border:1px solid #dce4ed;border-radius:8px;background:#fff;padding:4px 6px;font-size:13px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}'+
+ '.preco{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.preco b{font-size:16px;font-weight:600;text-align:right}.resp{display:flex;flex-direction:column;gap:4px}.resp button{text-align:left;padding:7px 10px;border:1px solid #dce4ed;border-radius:8px;background:#fff;font-size:13px}.resp button:hover{border-color:#315d88}'+
+ '.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{border:1px solid #dce4ed;background:#fff;border-radius:8px;padding:3px 8px;font-size:13px}button.chip:hover{border-color:#315d88}'+
+ '.hs{display:flex;flex-direction:column;gap:8px}.hs>div{display:flex;flex-direction:column;gap:4px;font-size:13px}.hs small{display:block;font-size:12px;color:#8a6420}.ho{display:flex;gap:4px;flex-wrap:wrap}.hora{border:1px solid #315d88;color:#315d88;background:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}.hora:hover,.hora.certo{background:#315d88;color:#fff}'+
+ '.lk{border:0;background:none;padding:0;color:#315d88;text-decoration:underline;text-underline-offset:3px}.acs{display:flex;gap:8px;flex-wrap:wrap}.acs .b{flex:1 1 auto}.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}.kv dt{color:#5d6c80}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}.fu{display:flex;flex-direction:column;gap:8px}.fu+.fu{border-top:1px solid #dce4ed;padding-top:10px}'+
+ '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.ult em{font-style:normal;color:#5d6c80}'+
+ '.aviso{position:sticky;bottom:0;background:#172b46;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}.sp{display:inline-block;width:12px;height:12px;border:2px solid #dce4ed;border-top-color:#315d88;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sp{animation:none}}';}
+function montar(){
+  if(!host){host=doc.createElement('div');host.id='painelContexto';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);ui.addEventListener('click',clique);ui.addEventListener('change',mudou);ui.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')desenhar.sel=Date.now();});
+    ['keydown','keyup','keypress'].forEach(function(t){ui.addEventListener(t,function(e){if(e.key!=='Escape'&&!e.altKey&&!e.ctrlKey)e.stopPropagation();});});}
+  else if(!host.isConnected)doc.body.appendChild(host);
+  var seta=esq?'dir':'esq',volta=esq?'esq':'dir';ultimoHtml='';
+  ui.innerHTML='<style>'+css()+'</style>'+(aberta?'<aside class="cx" aria-label="Atendimento Inteligente"><div class="ch"><h2>Atendimento Inteligente</h2><button type="button" data-a="abre" title="Recolher" aria-label="Recolher o Atendimento Inteligente">'+ic(volta)+'</button></div><div class="rol"></div></aside>':
+    '<aside class="cx rail" aria-label="Atendimento Inteligente"><button type="button" data-a="abre" title="Abrir o Atendimento Inteligente" aria-label="Abrir o Atendimento Inteligente">'+ic(seta)+'</button><button type="button" data-a="abre" title="Cliente" aria-label="Cliente">'+ic('pessoa')+'</button>'+(hist()&&hist().temLinha&&hist().temLinha()?'<button type="button" data-a="linha" title="Linha do tempo" aria-label="Linha do tempo">'+ic('relogio')+'</button>':'')+'<span>Atendimento Inteligente</span></aside>');
+  rol=ui.querySelector('.rol');reservar(true);}
+/* Espaco: a Huggy encolhe a largura da coluna. Confere se o quadro da conversa respeitou; se nao, aperta a raiz da
+   pagina e, em ultimo caso, a coluna fica por cima (e isso vai para o registro). */
+function reservar(pedirLargura){
+  var w=aberta?ABERTA:FAIXA,lado=esq?'left':'right',st=doc.getElementById('painelContextoCss');if(!st){st=doc.createElement('style');st.id='painelContextoCss';(doc.head||doc.documentElement).appendChild(st);}
+  var cabe=root.innerWidth-w>=360,soltos=cabe&&!esq?'body>[id^="painel"]:not(#painelContexto):not(#painelHistAviso),#pRuidoPill{margin-'+lado+':'+w+'px!important}#painelHist{max-width:calc(100vw - '+(w+32)+'px)}':'';
+  var base='html body{margin-'+lado+':'+w+'px!important;width:auto!important;max-width:calc(100vw - '+w+'px)!important;min-width:0!important}'+soltos;
+  st.textContent=base+(modoReserva==='raiz'?raizCss(w):'');
+  if(pedirLargura)post({type:'contexto-largura',px:aberta?Math.round((ABERTA-FAIXA)*(root.devicePixelRatio||1)):0});
+  clearTimeout(reservar.t);reservar.t=setTimeout(function(){
+    if(sobra()<=2)return;
+    if(modoReserva!=='raiz'){modoReserva='raiz';st.textContent=base+raizCss(w);setTimeout(function(){log('espaço: raiz da página apertada, sobra '+Math.round(sobra())+' px');},400);}
+  },700);
+  function sobra(){var p=doc.querySelector('#chatPanel')||doc.querySelector('#chatPanelMessagesList');if(!p)return 0;var r=p.getBoundingClientRect();return r.width?(esq?Math.max(w-r.left,r.right-root.innerWidth):r.right-(root.innerWidth-w)):0;}
+  function raizCss(w){return 'body>:not([id^="painel"]):not(script):not(style){max-width:calc(100vw - '+w+'px)!important;min-width:0!important}'+(esq?'body>:not([id^="painel"]){left:'+w+'px!important}':'');}}
+function clique(e){
+  if(!e.isTrusted)return;var b=e.target.closest&&e.target.closest('[data-a]');if(!b)return;e.stopPropagation();var a=b.dataset.a,k=b.dataset.k,h=hist();
+  if(a==='abre'){aberta=!aberta;try{root.localStorage.setItem(CH,aberta?'1':'0');}catch(_){}montar();if(aberta)passo();var f=ui.querySelector('[data-a=abre]');if(f)f.focus({preventScroll:true});return;}
+  if(a==='linha')return h&&h.linha();
+  if(!conv)return;
+  if(a==='historico')return h&&h.abrir();
+  if(a==='rehist'){if(h)h.reler(conv.tel);return desenhar();}
+  if(a==='et'){conv.manual=k;conv.etapa=k;return desenhar();}
+  if(a==='txt')return escrever(conv.txt&&conv.txt[k]);
+  var q=pedido();
+  if(a==='semhora'){conv.horaOff=true;return desenhar();}
+  if(a==='reagenda'){agenda(q,true);return desenhar();}
+  if(a==='verdia')return root.__painelPrever&&root.__painelPrever.abrir({texto:q.servico?q.servico.nome:'',dia:q.dia,hora:q.hora,nomes:q.nomes});
+  if(a==='slot'){var x=(conv.opc||[]).find(function(o){return o.key===k;});if(!x)return;conv.pick={id:x.id,key:x.key,name:x.name,dur:x.dur,dia:conv.dia,hora:b.dataset.h,serv:q.servico?q.servico.nome:''};conv.manual=conv.etapa='escolha';return desenhar();}
+  if(a==='opcoes'){var l=(conv.opc||[]).filter(function(o){return o.hs.length&&!o.vazia;});if(!l.length)l=(conv.opc||[]).filter(function(o){return o.hs.length;});
+    var lista=function(v,u){return v.length>1?v.slice(0,-1).join(', ')+' '+u+' '+v[v.length-1]:v[0];},d=diaNome(conv.dia).replace(', ',' (')+(/,/.test(diaNome(conv.dia))?')':'');
+    return escrever((q.servico?'Para '+q.servico.nome.toLowerCase()+', ':'')+d+' temos: '+l.slice(0,3).map(function(o){return nomeP(o.name).split(' ')[0]+' às '+lista(o.hs.map(horaFala),'ou');}).join('; ')+'. Qual fica melhor para você?');}
+  if(a==='abrirzelo'){var p=conv.conf;if(!p)return;conv.pick=p;p.foi='Abrindo o Novo Agendamento na Zelo…';conv.manual=conv.etapa='escolha';
+    post({type:'historico-acao',acao:'agendar',id:'agendar',dados:{nome:nomeCliente(),telefone:conv.tel,servico:p.serv,dia:p.dia.split('/').reverse().join('-'),hora:p.hora,obs:'',profissional:{id:p.id,name:p.name}}});return desenhar();}
+  if(a==='salvei'){conv.pick=conv.conf=null;conv.manual=conv.etapa='agendada';if(h)h.reler(conv.tel);return desenhar();}
+  var it=(conv.fut||[]).find(function(y){return String(y.id)===k;});if(!it)return;
+  if(a==='imagem'){post({type:'historico-acao',acao:'imagem',id:it.id,itens:[{nome:nomeCliente(),procedimento:it.servico,data:isoBr(it.dia),hora:it.hora,status:it.confirmado?'Confirmado':'Agendado'}]});return avisar('Abrindo a câmera da Zelo com o agendamento.');}
+  if(a==='confirmar'){conv.acoes[it.id]={lendo:true,t:'Confirmando na Zelo…'};post({type:'historico-acao',acao:'confirmar',id:it.id,clienteId:it.clienteId,dia:it.dia,hora:it.hora});return desenhar();}
+  if(a==='vermarcado')post({type:'prever-agenda-ir',dia:isoBr(it.dia),hora:it.hora,id:it.profissionalId||'',key:'',name:it.profissional||''});}
+function mudou(e){var s=e.target.dataset&&e.target.dataset.s;if(!s||!conv)return;desenhar.forcar=true;desenhar.sel=0;
+  if(s==='serv')conv.servM=e.target.value;if(s==='dia')conv.diaM=e.target.value;if(s==='per')conv.perM=e.target.value;if(s!=='per'&&conv.horaOff!==true&&s==='dia')conv.horaOff=true;
+  if(!conv.manual)conv.manual=conv.etapa;desenhar();}
+function ouvir(){var h=hist();if(ouvindo||!h||!h.ouvir)return;ouvindo=true;h.ouvir(function(o){if(!conv)return;
+  if(o.tipo==='acao'){var r=o.r;if(r.acao==='agendar'&&conv.pick)conv.pick.foi=r.ok?(r.texto||'Confira os dados na Zelo e salve.'):'Não deu: '+(r.erro||'falhou');
+    else if(conv.acoes[r.id])conv.acoes[r.id]=r.ok?{t:r.texto||'Pronto.'}:{t:'Não deu: '+(r.erro||'falhou'),erro:true};}
+  if(aberta){ler();desenhar();}});}
+function pedirPrecos(){if(Date.now()-precosEm<600000)return;precosEm=Date.now();post({type:'contexto-precos'});}
+function passo(){
+  if(doc.hidden||!doc.body)return;
+  if(!visto){if(!doc.querySelector('#chatPanel,#chatPanelMessagesList,#painelFone'))return;visto=true;ouvir();montar();
+    // Se a janela ainda estava abrindo, a divisoria foi reposta depois: pede o espaco de novo (repetir nao soma).
+    setTimeout(function(){if(host)reservar(true);},8000);}
+  if(!host.isConnected)montar();
+  if(!aberta)return;ouvir();pedirPrecos();ler();desenhar();}
+function refazerServicos(p){var a=root.__painelPrecosApi||{};servicos=montarServicos(a.servicos,a.combos,p);}
+refazerServicos([]);
+root.__painelContexto={regras:regras,precos:function(l){try{precosLidos=true;refazerServicos(Array.isArray(l)?l:[]);marca='';if(visto&&aberta)passo();}catch(e){log('preços: '+String(e&&e.message||e).slice(0,120));}},abrir:function(){if(visto&&!aberta){aberta=true;montar();passo();}}};
+root.addEventListener('resize',function(){if(!visto)return;clearTimeout(reservar.r);reservar.r=setTimeout(function(){var s=root.innerWidth;if(s!==reservar.w){reservar.w=s;reservar(false);}},300);});
+setInterval(function(){try{passo();}catch(e){if(!passo.__e){passo.__e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}},1500);
+})(typeof window==='undefined'?null:window);
+
+'@
+$script:painelPacote['linha-tempo.js'] = @'
+/* LINHA DO TEMPO DA CLIENTE (22/12/2026) - versao premium, fase 2.
+   Desenha, dentro do quadro do Historico (historico-huggy.js), os acontecimentos da cliente em ordem de data:
+   primeiro agendamento, servicos feitos, cancelamentos, faltas, retornos, ultima visita e horarios marcados.
+   Nao consulta nada: recebe os itens que o Historico ja leu da Zelo e, quando existirem, as datas das conversas
+   que o Placar ja guarda neste computador (sem texto). O que nao tem registro aparece como "sem registro".
+   LINHA_TEMPO=nao no config.txt desliga. */
+(function(root){
+'use strict';
+var SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+var IC={agenda:'<rect x="2.5" y="3.5" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M5.5 2v3M10.5 2v3"/>',tesoura:'<circle cx="4" cy="4.5" r="1.8"/><circle cx="4" cy="11.5" r="1.8"/><path d="M5.5 5.7 13.5 12M5.5 10.3 13.5 4"/>',
+  x:'<path d="m4 4 8 8M12 4l-8 8"/>',falta:'<circle cx="8" cy="8" r="6"/><path d="M5 8h6"/>',volta:'<path d="M3 8a5 5 0 1 0 1.6-3.7M3 2.5V5h2.6"/>',ok:'<path d="m3 8.5 3.2 3L13 4.5"/>',balao:'<path d="M2.5 3.5h11v7H7l-3 2.5v-2.5H2.5z"/>',relogio:'<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>'};
+var TIPO={primeiro:['Primeiro agendamento','agenda'],feito:['Serviço realizado','tesoura'],cancelou:['Cancelou','x'],faltou:['Faltou','falta'],retorno:['Retorno','volta'],ultima:['Última visita','ok'],marcado:['Marcado','relogio'],aberto:['Sem baixa na Zelo','agenda'],conversa:['Conversa na Huggy','balao'],outro:['Registro da Zelo','agenda']};
+var FILTRO={tudo:null,serv:['primeiro','feito','retorno','ultima','marcado','aberto','outro'],canc:['cancelou','faltou'],conv:['conversa']};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+function br(d,ano){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?m[3]+'/'+m[2]+(ano?'/'+m[1]:''):'';}
+function data(d){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?new Date(+m[1],+m[2]-1,+m[3],12):null;}
+function brl(v){return 'R$ '+Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});}
+function isoLocal(x){var d=x instanceof Date?x:new Date(x);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+
+// Itens do Historico (mais as conversas) -> acontecimentos em ordem de data.
+function montar(itens,conversas,hoje){
+  hoje=hoje||isoLocal(new Date());
+  var l=(itens||[]).filter(function(x){return data(x.dia);}).slice().sort(function(a,b){return (a.dia+(a.hora||'')).localeCompare(b.dia+(b.hora||''));});
+  var feitos=l.filter(function(x){return x.situacao==='feito';}),ultimo=feitos.length?feitos[feitos.length-1].dia:'',out=[],antes=null,visitaAntes='';
+  l.forEach(function(x,i){
+    var t=x.situacao==='feito'?'feito':x.situacao==='cancelado'?'cancelou':x.situacao==='faltou'?'faltou':x.situacao==='agendado'?(x.dia>=hoje?'marcado':'aberto'):'outro',det='';
+    if(i===0&&t==='feito')t='primeiro';
+    else if(t==='feito'){if(antes&&(antes.situacao==='cancelado'||antes.situacao==='faltou'))t='retorno';if(x.dia===ultimo&&ultimo!==feitos[0].dia)t='ultima';}
+    if(i===0&&t!=='primeiro')det='Foi o primeiro agendamento dela na Zelo.';
+    if(x.situacao==='feito'){
+      if(visitaAntes&&visitaAntes!==x.dia){var n=Math.round((data(x.dia)-data(visitaAntes))/86400000);det=n+(n===1?' dia':' dias')+' depois da visita anterior.';if(t==='ultima'&&antes&&(antes.situacao==='cancelado'||antes.situacao==='faltou'))det='Voltou depois de '+(antes.situacao==='faltou'?'faltar':'cancelar')+'. '+det;}
+      visitaAntes=x.dia;}
+    out.push({d:x.dia,h:x.hora||'',t:t,s:x.servico||'Serviço sem nome',p:x.profissional||'',v:x.situacao==='cancelado'||x.situacao==='faltou'?null:x.valor,previsto:x.situacao==='agendado',conf:x.situacao==='agendado'&&!!x.confirmado,det:det,de:'Zelo'});
+    antes=x;});
+  (conversas||[]).forEach(function(c){var q=c.cri||c.ini;if(!(q>0))return;var d=new Date(q);out.push({d:isoLocal(d),h:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'),t:'conversa',s:'Conversa na Huggy',p:'',v:null,det:c.agente?'Atendida por '+c.agente+'.':'',de:'Huggy'});});
+  return out.sort(function(a,b){return (a.d+a.h).localeCompare(b.d+b.h);});
+}
+function icone(n){return '<svg viewBox="0 0 16 16" aria-hidden="true">'+IC[n]+'</svg>';}
+// o = {itens, conversas, filtro, abertos:{}, max}
+function html(o){
+  var ev=montar(o.itens,o.conversas,o.hoje),fl=FILTRO[o.filtro]||null,max=o.max||80,ano='';
+  var vis=ev.map(function(e,i){return {e:e,i:i};}).filter(function(x){return !fl||fl.indexOf(x.e.t)>=0;}).reverse(),corta=vis.length-max;
+  var h='<div class="lt-f" role="group" aria-label="O que mostrar">'+[['tudo','Tudo'],['serv','Serviços'],['canc','Cancelamentos'],['conv','Conversas']].map(function(x){var on=(o.filtro||'tudo')===x[0];return '<button type="button" data-lt="'+x[0]+'" class="'+(on?'on':'')+'" aria-pressed="'+on+'">'+x[1]+'</button>';}).join('')+'</div>';
+  h+=vis.slice(0,max).map(function(x){var e=x.e,k=e.d+e.h+e.t+x.i,ab=!!(o.abertos||{})[k],t=TIPO[e.t],a=e.d.slice(0,4),y=a!==ano?'<div class="lt-a">'+a+'</div>':'';ano=a;
+    return y+'<div class="lt-e '+e.t+'"><button type="button" class="lt-b" data-le="'+esc(k)+'" aria-expanded="'+ab+'"><span class="lt-p">'+icone(t[1])+'</span><span class="lt-c"><b>'+esc(e.s)+'</b><span>'+esc((e.t==='conversa'?(e.det?e.det.replace(/\.$/,''):'Sem nome da atendente'):t[0])+(e.p?' · '+e.p:'')+(e.conf?' · confirmada':''))+'</span></span><time>'+br(e.d)+'</time></button>'+
+      (ab?'<dl class="lt-d"><dt>Data</dt><dd>'+esc(SEM[data(e.d).getDay()]+', '+br(e.d,1)+(e.h?' às '+e.h:''))+'</dd>'+(e.p?'<dt>Profissional</dt><dd>'+esc(e.p)+'</dd>':'')+(e.v!=null?'<dt>'+(e.previsto?'Valor previsto':'Valor')+'</dt><dd>'+esc(brl(e.v))+'</dd>':'')+'<dt>De onde vem</dt><dd>'+e.de+'</dd>'+(e.det?'<dd class="lt-n">'+esc(e.det)+'</dd>':'')+'</dl>':'')+'</div>';}).join('');
+  if(!vis.length)h+='<div class="msg">'+(o.filtro==='conv'?'Nenhuma conversa com data guardada neste computador.':'Nada deste tipo registrado.')+'</div>';
+  if(corta>0)h+='<button type="button" class="bt lt-m" data-lm="1">Mostrar mais '+corta+'</button>';
+  if(!fl||o.filtro==='conv')h+='<div class="lt-e sem"><div class="lt-b"><span class="lt-p">'+icone('balao')+'</span><span class="lt-c"><b>Primeiro contato sem registro</b><span>O painel não tem a data da primeira conversa dela na Huggy.</span></span></div></div>';
+  return h;
+}
+var CSS='#painelHist .lt-v{display:flex;gap:2px;margin:9px 13px 0;padding:2px;background:#eaf0f6;border-radius:8px;flex:none}#painelHist .lt-v button{flex:1;border:0;background:transparent;border-radius:6px;min-height:30px;font:600 13px "Segoe UI Variable Text","Segoe UI";color:#4d5f74;cursor:pointer}#painelHist .lt-v .on{background:#fff;color:#172b46;box-shadow:0 1px 2px #172b4624}'+
+'#painelHist .lt-f{display:flex;flex-wrap:wrap;gap:4px;padding:6px 0 4px}#painelHist .lt-f button{border:1px solid #dce4ed;background:#fff;border-radius:8px;min-height:28px;padding:2px 10px;font:13px "Segoe UI Variable Text","Segoe UI";color:#263548;cursor:pointer}#painelHist .lt-f button:hover{border-color:#315d88}#painelHist .lt-f .on{background:#315d88;border-color:#315d88;color:#fff}'+
+'#painelHist .lt-a{font-size:13px;font-weight:600;color:#5d6c80;padding:12px 0 4px 44px}#painelHist .lt-e{position:relative}#painelHist .lt-e::before{content:"";position:absolute;left:15.5px;top:0;bottom:0;width:1px;background:#dce4ed}'+
+'#painelHist .lt-b{display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:0 12px;width:100%;padding:8px 0;border:0;background:transparent;text-align:left;font:14px/1.35 "Segoe UI Variable Text","Segoe UI";color:#263548;position:relative}#painelHist button.lt-b{cursor:pointer}#painelHist button.lt-b:hover b{color:#315d88}'+
+'#painelHist .lt-p{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#e3ecf5;color:#315d88;box-shadow:0 0 0 3px #fff}#painelHist .lt-p svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}'+
+'#painelHist .cancelou .lt-p,#painelHist .faltou .lt-p{background:#fbebec;color:#b8434b}#painelHist .retorno .lt-p,#painelHist .ultima .lt-p{background:#e5f4f0;color:#1f7a66}#painelHist .sem .lt-p{background:#f5f8fb;color:#78879a}'+
+'#painelHist .lt-c b{display:block;font-weight:600;overflow-wrap:anywhere}#painelHist .lt-c span{display:block;font-size:13px;color:#5d6c80}#painelHist .lt-b time{font-size:13px;color:#5d6c80}'+
+'#painelHist .lt-d{margin:0 0 8px 44px;padding:10px 12px;background:#f5f8fb;border:1px solid #dce4ed;border-radius:8px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;font-size:13px;animation:ltE .15s ease-out}#painelHist .lt-d dt{color:#5d6c80}#painelHist .lt-d dd{margin:0;text-align:right}#painelHist .lt-d .lt-n{grid-column:1/3;text-align:left;color:#5d6c80}@keyframes ltE{from{opacity:0}}#painelHist .lt-m{width:100%;margin:6px 0}'+
+'#painelHist .lt-v button:focus-visible,#painelHist .lt-f button:focus-visible,#painelHist .lt-b:focus-visible{outline:2px solid #315d88;outline-offset:1px}@media(prefers-reduced-motion:reduce){#painelHist .lt-d{animation:none}}';
+var api={montar:montar,html:html,css:CSS};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;
+if(root)root.__painelLinhaTempo=api;
+})(typeof window==='undefined'?null:window);
+
+'@
+$script:painelPacote['espera-huggy.js'] = @'
+/* LISTA DE ESPERA - lado da Huggy (22/12/2026). Botao "⏳ Espera" na etiqueta do telefone: abre o cadastro com nome e
+   telefone da conversa. colocar() escreve o texto no campo, SEM enviar, e so quando a conversa aberta e da cliente. */
+(function(root){
+'use strict';
+if(root.__painelEspera)return;
+var doc=root.document;
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
+function tel(){try{return dig(root.__painelClientPhone&&root.__painelClientPhone());}catch(_){return '';}}
+function nome(){try{var c=root.__painelHuggyContext&&root.__painelHuggyContext();return c&&c.name||'';}catch(_){return '';}}
+function aviso(t){var el=doc.getElementById('painelEsperaAviso');if(!el){el=doc.createElement('div');el.id='painelEsperaAviso';el.setAttribute('role','status');
+  el.style.cssText='position:fixed;top:75px;left:50%;transform:translateX(-50%);max-width:420px;z-index:2147483647;background:#172B46;color:#fff;padding:10px 16px;border-radius:8px;font:14px "Segoe UI Variable Text","Segoe UI",sans-serif;box-shadow:0 8px 24px rgba(23,43,70,.25)';doc.body.appendChild(el);}
+  el.textContent=t;clearTimeout(el.__t);el.__t=setTimeout(function(){el.remove();},6000);}
+function mesma(a,b){a=dig(a);b=dig(b);return a.length>=10&&b.length>=10&&a.slice(-8)===b.slice(-8)&&a.slice(0,2)===b.slice(0,2);}
+async function colocar(o){
+  var ok=false,motivo='campo';
+  try{
+    if(!mesma(tel(),o.tel))motivo='outra';
+    else{var c=root.__painelHuggyContext&&root.__painelHuggyContext();
+      // A aba acabou de aparecer: espera a Huggy desenhar o campo.
+      for(var i=0;i<3&&!ok;i++){await new Promise(function(r){setTimeout(r,i?700:350);});ok=await root.__painelQuickAction.run({text:String(o.texto||''),autoSend:false,requireStarted:true,expectedId:c&&c.id||undefined})===true;}}
+  }catch(_){}
+  post({type:'espera-huggy',ped:o.ped,ok:ok,motivo:motivo});
+}
+function botao(){var bar=doc.getElementById('painelFone');if(!bar||bar.querySelector('[data-painel-espera]'))return;
+  var b=doc.createElement('button');b.type='button';b.dataset.painelEspera='true';b.textContent='⏳ Espera';b.title='Colocar esta cliente na Lista de Espera';
+  b.style.cssText='font:700 11px "Segoe UI Variable Text","Segoe UI";cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#315d88;background:#fff;box-shadow:inset 0 0 0 1px #4a84be';
+  b.addEventListener('pointerdown',function(e){e.stopPropagation();});b.addEventListener('dblclick',function(e){e.stopPropagation();});
+  b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(!e.isTrusted)return;post({type:'espera-novo',n:nome(),t:tel()});});
+  bar.appendChild(b);}
+root.__painelEspera={colocar:colocar,aviso:aviso,mesma:mesma};
+setInterval(function(){try{if(!doc.hidden)botao();}catch(_){}},1500);try{botao();}catch(_){}
+})(window);
+
+'@
+$script:painelPacote['espera-painel.html'] = @'
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lista de Espera</title>
+<style>
+:root{color-scheme:light;--deep:#172B46;--mid:#315D88;--bg:#EAF0F6;--sup:#fff;--sup2:#F5F8FB;--ok:#2B9B83;--okt:#1D7463;--ink:#263548;--ink2:#56657A;--line:#DCE4ED;--bad:#D95C64;--badt:#A93640;--warnt:#7E5A14;--sel:#E3ECF5;--okbg:#E5F4F0;--badbg:#FBEBEC;--warnbg:#FBF3E4}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI Variable Text","Segoe UI Variable","Segoe UI",system-ui,sans-serif}
+h1,h2,h3,p,dl,dd,ul{margin:0}h1{font-size:20px;font-weight:600}h2{font-size:16px;font-weight:600}h3{font-size:14px;font-weight:600}
+button,select,input,textarea{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:left;transition:background .14s,border-color .14s}
+:focus-visible{outline:2px solid var(--mid);outline-offset:2px}.sub{color:var(--ink2);font-size:13px}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:4px 14px;border:1px solid var(--line);border-radius:8px;background:var(--sup);font-size:13px}
+.b:hover{border-color:var(--mid);background:var(--sup2)}.b.p{background:var(--mid);border-color:var(--mid);color:#fff;font-weight:600}.b.p:hover{background:var(--deep)}.b:disabled{opacity:.5;cursor:default}.b.r{color:var(--badt)}
+main{padding:20px;max-width:1360px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.tp{display:flex;gap:12px 24px;align-items:center;flex-wrap:wrap}.tp>div:first-child{flex:1 1 320px}.tp p{max-width:78ch;margin-top:4px}
+.cx{background:var(--sup);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.kp{display:grid;grid-template-columns:repeat(4,1fr)}.kp div{padding:14px 16px;border-left:1px solid var(--line)}.kp div:first-child{border:0}.kp strong{display:block;font-size:26px;font-weight:600;line-height:1.3}
+.fil{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.fil button{min-height:36px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:var(--sup);font-size:13px}.fil button.on{background:var(--mid);border-color:var(--mid);color:#fff}.fil select,.fil input{width:auto;min-height:36px;padding:4px 10px;font-size:13px}.fil .dir{margin-left:auto;display:flex;gap:8px}
+.duo{display:grid;grid-template-columns:minmax(0,1fr) 420px;gap:16px;align-items:start}
+.li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;width:100%;padding:12px 16px;border-top:1px solid var(--line);align-items:center}.li:first-child{border:0}.li:hover{background:var(--sup2)}.li.on{background:var(--sel)}.li>:nth-child(2n){justify-self:end;text-align:right}.li b{font-weight:600;font-size:15px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:3px 10px;border-radius:8px;background:var(--sel);color:var(--mid);white-space:nowrap}.tag.ok{background:var(--okbg);color:var(--okt)}.tag.warn{background:var(--warnbg);color:var(--warnt)}.tag.off{background:var(--bg);color:var(--ink2)}
+.det{position:sticky;top:16px;padding:16px;display:flex;flex-direction:column;gap:14px}
+.vg{border:1px solid var(--ok);background:var(--okbg);border-radius:10px;padding:12px}.vg.ruim{border-color:var(--bad);background:var(--badbg)}.vg b.g{display:block;font-size:18px;font-weight:600}
+.mot{list-style:none;padding:0;margin-top:6px;display:grid;gap:4px;font-size:13px}.mot li{padding-left:18px;position:relative}.mot li::before{content:"";position:absolute;left:3px;top:6px;width:7px;height:7px;border-radius:50%;background:var(--ok)}
+.acs{display:flex;gap:8px;flex-wrap:wrap}textarea,input,select{width:100%;border:1px solid var(--line);border-radius:8px;background:var(--sup);padding:8px 10px;min-height:40px}textarea{min-height:110px;resize:vertical}
+.vz{padding:32px 16px;text-align:center;color:var(--ink2)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}.kv dt{color:var(--ink2)}.kv dd{text-align:right;overflow-wrap:anywhere}
+.hs{list-style:none;padding:0;font-size:13px;display:grid;gap:4px}
+#veu{position:fixed;inset:0;background:rgba(23,43,70,.3);z-index:20}#gaveta{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--sup);z-index:21;overflow:auto;padding:20px;box-shadow:0 12px 36px rgba(23,43,70,.2)}
+form{display:grid;gap:12px;margin-top:16px}form label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}form label *{color:var(--ink);font-size:15px}.d2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ck{display:flex!important;align-items:center;gap:8px}.ck input{width:18px;min-height:18px;flex:none}
+#erro{color:var(--badt);font-size:13px}
+#aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:var(--deep);color:#fff;padding:10px 16px;border-radius:8px;max-width:min(520px,92vw);opacity:0;transition:opacity .15s;pointer-events:none}#aviso.on{opacity:1}
+@media(max-width:1000px){.duo{grid-template-columns:minmax(0,1fr)}.det{position:static}}
+@media(max-width:620px){main{padding:12px}.kp{grid-template-columns:1fr 1fr}.kp div:nth-child(3){border-left:0}.kp div:nth-child(n+3){border-top:1px solid var(--line)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<main id="tela"><section class="cx vz">Abrindo a lista...</section></main>
+<div id="veu" hidden></div><aside id="gaveta" role="dialog" aria-label="Pedido da cliente" hidden></aside><div id="aviso" role="status"></div>
+<script>
+(function(){'use strict';
+const $=s=>document.querySelector(s),esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
+const manda=o=>{try{window.chrome.webview.postMessage(JSON.stringify(Object.assign({type:'espera'},o)))}catch(_){}};
+const hm=m=>String(m/60|0).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),mn=h=>+h.slice(0,2)*60+ +h.slice(3);
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const SEM=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const nd=d=>{const a=new Date(d+'T12:00:00'),h=new Date(),am=new Date();am.setDate(am.getDate()+1);return (d===iso(h)?'hoje':d===iso(am)?'amanhã':SEM[a.getDay()])+', '+d.slice(8)+'/'+d.slice(5,7)};
+const fone=t=>{t=String(t||'');return t.length>=10?`(${t.slice(0,2)}) ${t.slice(2,-4)}-${t.slice(-4)}`:t};
+const ha=t=>{const m=Math.max(0,(Date.now()-t)/60000);return m<1?'agora':m<60?`há ${m|0} min`:m<1440?`há ${m/60|0} h`:`há ${m/1440|0} dia${m>=2880?'s':''}`};
+const hora=t=>new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}),quando=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+hora(t);
+let D={lista:[],lidos:{},rede:{},gestao:false,base:null};
+const S={f:'vaga',sel:'',esc:{},conf:{},aviso:{},msg:{},esp:'',per:30,q:'',apaga:'',lendo:{},ed:null,ini:0};
+const FIM=['agendada','recusou','expirou'],vs=c=>c.st==='aberta'&&c.v&&c.v.length?c.v:null;
+const faixa=c=>c.de===c.ate?`às ${hm(c.de)}`:`entre ${hm(c.de)} e ${hm(c.ate)}`;
+const noPer=c=>!S.per||Date.now()-c.cri<S.per*864e5;
+const FS=[['vaga','Com horário agora',c=>vs(c)],['aberta','Aguardando vaga',c=>c.st==='aberta'&&!vs(c)],['avisada','Avisadas',c=>c.st==='avisada'],['fim','Encerradas',c=>FIM.includes(c.st)&&noPer(c)]];
+const TG={avisada:['Avisada','warn'],agendada:['Agendada','ok'],recusou:['Recusou','off'],expirou:['Expirou','off']};
+const tag=c=>{const v=vs(c);if(v)return `<span class="tag ok">${hm(v[0].h)} com ${esc(v[0].p)}</span>`;const t=TG[c.st]||['Aguardando',''];return `<span class="tag ${t[1]}">${t[0]}</span>`};
+const pede=c=>`${esc(c.sn)} · ${nd(c.d)}, ${faixa(c)} · ${c.p?esc(c.p):'qualquer profissional'}`;
+const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const busca=c=>{const q=semAc(S.q).trim();if(!q)return true;const n=q.replace(/\D/g,'');return semAc(c.n+' '+c.sn).includes(q)||n.length>=4&&c.t.includes(n)};
+const ordem={vaga:(a,b)=>(a.v[0].d+hm(a.v[0].h)).localeCompare(b.v[0].d+hm(b.v[0].h)),aberta:(a,b)=>a.d.localeCompare(b.d)||a.de-b.de,avisada:(a,b)=>b.mud-a.mud,fim:(a,b)=>b.mud-a.mud};
+function rede(){const r=D.rede||{};if(!r.ligada)return 'Só neste computador. Para dividir a lista com os outros: menu de 3 traços, "Ligar os computadores do salão".';
+ return r.em?`${r.pcs?`${r.pcs} computador${r.pcs>1?'es':''} na rede agora`:'Nenhum outro computador ligado agora'}. Última troca às ${hora(r.em)}.`:'Procurando os outros computadores.'}
+function kpis(){const l=D.lista.filter(noPer),op=D.lista.filter(c=>c.st==='aberta').length,ag=l.filter(c=>c.st==='agendada').length,fe=l.filter(c=>FIM.includes(c.st)).length,p=S.per?`nos últimos ${S.per} dias`:'desde o início';
+ return `<section class="cx kp"><div><span class="sub">Em aberto</span><strong>${op}</strong><span class="sub">${D.lista.filter(vs).length} com horário agora</span></div><div><span class="sub">Recuperadas</span><strong>${ag}</strong><span class="sub">${p}</span></div><div><span class="sub">Taxa de recuperação</span><strong>${fe?Math.round(ag/fe*100)+'%':'sem dados'}</strong><span class="sub">${ag} de ${fe} encerradas</span></div><div><span class="sub">Aguardando resposta</span><strong>${D.lista.filter(c=>c.st==='avisada').length}</strong><span class="sub">já avisadas</span></div></section>`}
+function ver(){
+ const ati=document.activeElement,foco=ati&&ati.id,p0=foco&&ati.selectionStart,roda=window.scrollY,F=FS.find(f=>f[0]===S.f);
+ const l=D.lista.filter(F[2]).filter(busca).sort(ordem[S.f]);if(!l.some(c=>c.id===S.sel))S.sel=l[0]?l[0].id:'';const c=l.find(x=>x.id===S.sel);
+ $('#tela').innerHTML=`<div class="tp"><div><h1>Lista de Espera</h1><p class="sub">Clientes que não acharam horário. Quando abre uma vaga na agenda que o painel já leu, a cliente sobe para "Com horário agora". ${esc(rede())}</p></div><button class="b p" data-a="novo">Cadastrar cliente</button></div>
+ ${D.gestao?kpis():''}<div class="fil">${FS.map(f=>`<button data-f="${f[0]}" class="${S.f===f[0]?'on':''}">${f[1]} · ${D.lista.filter(f[2]).length}</button>`).join('')}<span class="dir">${D.gestao||S.f==='fim'?`<select id="per" aria-label="Período">${[[7,'7 dias'],[30,'30 dias'],[90,'90 dias'],[0,'Tudo']].map(x=>`<option value="${x[0]}" ${x[0]===S.per?'selected':''}>${x[1]}</option>`).join('')}</select>`:''}<input id="q" placeholder="Buscar nome ou telefone" value="${esc(S.q)}"></span></div>
+ <div class="duo"><section class="cx">${l.map(c=>`<button class="li ${c.id===S.sel?'on':''}" data-sel="${esc(c.id)}"><b>${esc(c.n)}</b>${tag(c)}<span class="sub">${pede(c)}</span><span class="sub">${ha(c.cri)}</span></button>`).join('')||`<p class="vz">${D.lista.length?'Ninguém nesta lista agora.':'A lista está vazia. Cadastre a primeira cliente que não achou horário.'}</p>`}</section>${c?det(c):''}</div>`;
+ if(foco&&$('#'+foco)&&foco!=='tela'){const e=$('#'+foco);e.focus();try{e.setSelectionRange(p0,p0)}catch(_){}}window.scrollTo(0,roda)}
+const escolha=c=>{const v=vs(c)||[];return S.esc[c.id]&&v.find(x=>x.d+x.h+x.p===S.esc[c.id])||v[0]};
+const vale=c=>{const k=S.conf[c.id];return k&&Date.now()-k.em<600000?k:null};
+function det(c){const v=escolha(c),k=vale(c),o=k?k.v:v,out=(vs(c)||[]).filter(x=>x!==v);let h='';
+ if(k||v){
+  h=`<div class="vg"><b class="g">${nd(o.d)}, ${hm(o.h)}</b>${esc(c.sn)} com ${esc(o.p)}</div>`;
+  if(!k)h+=`<div><h3>Por que combina</h3><ul class="mot">${[v.md?`É o dia que ela pediu`:`Ela aceita outro dia (pediu ${nd(c.d)})`,`Está na faixa dela, ${faixa(c)}`,`Leva ${c.dur} min e a vaga tem ${v.v} min`,c.p?(v.pr?`${esc(v.p)} é a profissional preferida`:`Ela aceita outra profissional (prefere ${esc(c.p)})`):`Sem preferência de profissional`].map(x=>`<li>${x}</li>`).join('')}</ul></div>
+   <p class="sub">Vaga vista na leitura das ${hora(D.lidos[v.d]||Date.now())}. Confira antes de falar com a cliente.</p><div class="acs"><button class="b p" data-a="conferir" ${S.esp?'disabled':''}>${S.esp===c.id?'Conferindo na Zelo...':'Conferir na Zelo'}</button></div>
+   ${out.length?`<div><h3>Outras opções</h3><div class="acs" style="margin-top:6px">${out.map(x=>`<button class="b" data-op="${esc(x.d+x.h+x.p)}">${x.d===v.d?'':nd(x.d)+', '}${hm(x.h)} com ${esc(x.p)}</button>`).join('')}</div></div>`:''}`;
+  else h+=`<p class="sub">Conferido na Zelo às ${hora(k.em)}: o horário estava livre. Ele não fica reservado.</p><textarea id="msg" aria-label="Mensagem para a cliente">${esc(S.msg[c.id])}</textarea><div class="acs"><button class="b p" data-a="huggy">Colocar na conversa</button><button class="b" data-a="copiar">Copiar</button></div><p class="sub">Abra a conversa dela na Huggy antes. A mensagem só vai quando você enviar.</p>`}
+ if(S.aviso[c.id])h=`<div class="vg ruim">${esc(S.aviso[c.id])}</div>`+h;
+ if(c.st==='aberta'&&!v&&!k){const li=D.lidos[c.d];h+=`<p class="sub">${li?`Nenhuma vaga combina na leitura das ${hora(li)}.`:'A agenda desse dia ainda não foi lida neste computador.'} O pedido vale até ${nd(c.exp)}.</p>${li?'':`<div class="acs"><button class="b" data-a="lerdia" ${S.lendo[c.d]?'disabled':''}>${S.lendo[c.d]?'Lendo a agenda...':'Ler esse dia agora'}</button></div>`}`}
+ return `<section class="cx det"><div><h2>${esc(c.n)}</h2><span class="sub">${fone(c.t)}</span></div>${h}
+ <dl class="kv"><dt>Serviço</dt><dd>${esc(c.sn)}, ${c.dur} min</dd><dt>Dia</dt><dd>${nd(c.d)}${c.fd?' ou outro':''}</dd><dt>Começar</dt><dd>${faixa(c)}</dd><dt>Profissional</dt><dd>${c.p?esc(c.p)+(c.fp?' ou outra':''):'qualquer uma'}</dd>${c.of?`<dt>Horário oferecido</dt><dd>${esc(c.of)}</dd>`:''}${c.obs?`<dt>Observação</dt><dd>${esc(c.obs)}</dd>`:''}<dt>Cadastrada</dt><dd>${quando(c.cri)}</dd></dl>
+ ${D.gestao&&c.h&&c.h.length?`<details><summary class="sub">Histórico do pedido</summary><ul class="hs" style="margin-top:6px">${c.h.slice().reverse().map(x=>`<li>${quando(x.t)}: ${esc(x.f)} <span class="sub">(${esc(x.p)})</span></li>`).join('')}</ul></details>`:''}
+ <div class="acs">${FIM.includes(c.st)?`${c.st==='expirou'?'':'<button class="b" data-st="aberta">Reabrir</button>'}`:`${c.st==='aberta'?'<button class="b" data-st="avisada">Avisada</button>':'<button class="b" data-st="aberta">Voltar para a espera</button>'}<button class="b" data-st="agendada">Agendada</button><button class="b" data-st="recusou">Recusou</button><button class="b" data-st="expirou">Expirou</button>`}<button class="b" data-a="alterar">Alterar pedido</button><button class="b r" data-a="excluir">${S.apaga===c.id?'Excluir mesmo?':'Excluir'}</button></div></section>`}
+let tm;const av=t=>{const a=$('#aviso');a.textContent=t;a.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>a.classList.remove('on'),4200)};
+const fecha=()=>{$('#gaveta').hidden=$('#veu').hidden=true;S.ed=null};
+function form(c,pre){const b=D.base;if(!b||!b.servicos||!b.servicos.length)return av('Os serviços ainda não chegaram da Zelo. Abra a Zelo e tente em alguns segundos.');
+ S.ed=c||null;pre=c||pre||{};const h=iso(new Date()),pr=(b.profs||[]).slice();if(pre.p&&!pr.includes(pre.p))pr.unshift(pre.p);
+ $('#gaveta').innerHTML=`<h2>${c?'Alterar pedido':'Cadastrar na lista de espera'}</h2><form id="fm"><label>Cliente<input id="fn" required maxlength="80" value="${esc(pre.n)}"></label><label>Telefone com DDD<input id="ft" required inputmode="tel" value="${esc(fone(pre.t))}"></label><div class="d2"><label>Serviço<select id="fs" required><option value="">Escolha</option>${b.servicos.map(s=>`<option value="${esc(s.id)}" ${s.id===pre.s?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label><label>Duração (min)<input id="fu" type="number" min="10" max="720" step="5" required value="${pre.dur||''}"></label></div><label>Dia desejado<input id="fd" type="date" required min="${h}" value="${pre.d&&pre.d>=h?pre.d:c?'':h}"></label><div class="d2"><label>Começar a partir de<input id="fa" type="time" required value="${c?hm(c.de):'09:00'}"></label><label>Começar até<input id="fb" type="time" required value="${c?hm(c.ate):'18:00'}"></label></div><label>Profissional preferida<select id="fp"><option value="">Qualquer uma</option>${pr.map(p=>`<option ${p===pre.p?'selected':''}>${esc(p)}</option>`).join('')}</select></label><label class="ck"><input type="checkbox" id="x1" ${c&&c.fd?'checked':''}><span>Aceita outro dia (até 7 dias depois)</span></label><label class="ck"><input type="checkbox" id="x2" ${!c||c.fp?'checked':''}><span>Aceita outra profissional</span></label><label>Observação<input id="fo" maxlength="300" value="${esc(pre.obs)}"></label><p id="erro" role="alert"></p><div class="acs"><button class="b p">Salvar</button><button class="b" type="button" data-a="fechar">Cancelar</button></div></form>`;
+ $('#gaveta').hidden=$('#veu').hidden=false;$(pre.n?'#fs':'#fn').focus()}
+const atual=()=>D.lista.find(c=>c.id===S.sel);
+const A={novo:()=>form(),fechar:fecha,alterar:()=>form(atual()),
+ conferir(){const c=atual(),v=escolha(c);if(!v||S.esp)return;S.esp=c.id;delete S.aviso[c.id];manda({acao:'conferir',id:c.id,v:{d:v.d,h:v.h,p:v.p}});ver()},
+ lerdia(){const c=atual();S.lendo[c.d]=1;manda({acao:'lerdia',d:c.d});setTimeout(()=>{delete S.lendo[c.d];ver()},60000);ver()},
+ huggy(){const c=atual();manda({acao:'huggy',id:c.id,texto:$('#msg').value})},copiar(){const c=atual();manda({acao:'copiar',id:c.id,texto:$('#msg').value})},
+ excluir(){const c=atual();if(S.apaga!==c.id){S.apaga=c.id;setTimeout(()=>{if(S.apaga===c.id){S.apaga='';ver()}},5000);return ver()}S.apaga='';manda({acao:'excluir',id:c.id})}};
+document.addEventListener('click',e=>{if(e.target.id==='veu')return fecha();const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.f){S.f=d.f;ver()}else if(d.sel){S.sel=d.sel;S.apaga='';ver()}else if(d.op){S.esc[S.sel]=d.op;ver()}else if(d.st)manda({acao:'estado',id:S.sel,st:d.st});else if(d.a&&A[d.a])A[d.a]()});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='msg')S.msg[S.sel]=e.target.value;else if(i==='q'){S.q=e.target.value;ver()}});
+document.addEventListener('change',e=>{if(e.target.id==='per'){S.per=+e.target.value;ver()}else if(e.target.id==='fs'){const s=D.base.servicos.find(x=>x.id===e.target.value);if(s)$('#fu').value=s.dur}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});
+document.addEventListener('submit',e=>{e.preventDefault();$('#erro').textContent='';const f={n:$('#fn').value,t:$('#ft').value,s:$('#fs').value,dur:+$('#fu').value,d:$('#fd').value,de:mn($('#fa').value),ate:mn($('#fb').value),p:$('#fp').value,fd:$('#x1').checked,fp:$('#x2').checked,obs:$('#fo').value};
+ if(f.ate<f.de)return void($('#erro').textContent='O fim da faixa precisa ser igual ou depois do início.');manda(S.ed?{acao:'alterar',id:S.ed.id,f}:{acao:'novo',f})});
+function vai(id){const c=D.lista.find(x=>x.id===id);if(!c)return;S.sel=id;S.q='';S.f=FS.find(f=>f[2](c))?.[0]||'fim';if(S.f==='fim'&&!noPer(c))S.per=0}
+const R={
+ lista(o){const antes=atual();D=o;D.lista=D.lista||[];D.lidos=D.lidos||{};Object.keys(D.lidos).forEach(d=>delete S.lendo[d]);
+  if(!S.ini){S.ini=1;if(!D.lista.some(vs))S.f='aberta'}else if(antes&&!FS.find(f=>f[0]===S.f)[2](atual()||{})&&atual())vai(antes.id);
+  if($('#gaveta').hidden||S.ini)ver()},
+ salvo(o){if(o.id){vai(o.id);delete S.aviso[o.id]}fecha();ver();av(o.texto)},
+ conferido(o){if(S.esp===o.id)S.esp='';const c=D.lista.find(x=>x.id===o.id);if(!c)return ver();
+  if(o.ok){S.conf[c.id]={em:Date.now(),v:o.v};S.msg[c.id]=`Oi, ${c.n.split(' ')[0]}! Abriu um horário para ${c.sn.toLowerCase()}: ${nd(o.v.d)}, às ${hm(o.v.h)}, com ${o.v.p}. Quer que eu reserve para você?`}
+  else{delete S.conf[c.id];S.aviso[c.id]=o.texto;if(!o.velho&&S.sel===c.id)vai(c.id)}ver()},
+ novo(o){form(null,o)},erro(o){S.esp='';if(!$('#gaveta').hidden&&$('#erro'))$('#erro').textContent=o.texto;else av(o.texto);ver()},aviso(o){av(o.texto)}};
+window.__espera=o=>{if(R[o.tipo])R[o.tipo](o)};
+try{window.chrome.webview.addEventListener('message',e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}window.__espera(o)})}catch(_){}
+setInterval(()=>{if(!document.hidden&&$('#gaveta').hidden&&document.activeElement?.id!=='msg')ver()},60000);
+manda({acao:'iniciar'});
+})();
+</script></body></html>
+
+'@
+$script:painelPacote['espera-painel.ps1'] = @'
+# Lista de Espera Inteligente (22/12/2026, etapa 5 da otimizacao). Nas duas versoes.
+#  - guarda clientes que nao acharam horario e mostra quando abre uma vaga que combina;
+#  - as vagas vem da agenda que o painel le por DIA (disponibilidade-zelo.js), nunca por cliente. So os dias pedidos na
+#    lista sao relidos em segundo plano (hoje e amanha a cada 10 min, os outros a cada 30), um dia por minuto, na
+#    prioridade mais baixa da central. ESPERA_LEITURA=nao desliga essa releitura;
+#  - nada e reservado na Zelo e nada e enviado: a atendente confere o horario, e o texto so e colocado no campo da
+#    conversa (ou copiado). Quem envia e a pessoa;
+#  - os dados ficam cifrados neste computador e passam para os outros pela troca direta (rede-painel.ps1).
+# config.txt: LISTA_ESPERA=nao tira a aba e o botao.
+
+$script:espNome='Lista de Espera'; $script:espPage=$null; $script:espWeb=$null; $script:espCache=@{}; $script:espDias=@{}
+$script:espBase=$null; $script:espComb=@{}; $script:espConf=@{}; $script:espPedido=$null; $script:espVagasN=0; $script:espPreencher=$null
+$script:espTentou=@{}; $script:espEnvio=$null
+
+Add-PainelTipoRapido -Tipo 'PainelEspera' -Codigo @'
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+public class PainelEsperaPedido { public string Id = "", Dia = "", Ate = "", Prof = ""; public string[] Setores = new string[0]; public int De, Fim, Dur; public bool OutroDia, OutraProf; }
+public class PainelEsperaVaga { public string Dia = "", Prof = "", Setor = ""; public int[] Livres = new int[0]; }
+public class PainelEsperaCombina { public string Id = "", Dia = "", Prof = "", Setor = ""; public int De, Vao; public bool MesmoDia, Preferida; }
+public static class PainelEspera {
+    // Primeiro horario em que o servico cabe: comeca dentro da faixa pedida e termina antes da proxima cliente.
+    static int Cabe(PainelEsperaPedido p, PainelEsperaVaga v, string hoje, int agora, out int vao) {
+        vao = 0; int min = p.De; if (v.Dia == hoje) min = Math.Max(min, agora + 15);
+        for (int i = 0; i + 1 < v.Livres.Length; i += 2) {
+            int a = Math.Max(v.Livres[i], min); a = (a + 4) / 5 * 5;
+            if (a <= p.Fim && a + p.Dur <= v.Livres[i + 1]) { vao = v.Livres[i + 1] - v.Livres[i]; return a; }
+        }
+        return -1;
+    }
+    static bool Igual(string a, string b) { return string.Equals((a ?? "").Trim(), (b ?? "").Trim(), StringComparison.OrdinalIgnoreCase); }
+    public static PainelEsperaCombina[] Combinar(PainelEsperaPedido[] ps, PainelEsperaVaga[] vs, string hoje, int agora, int max) {
+        var r = new List<PainelEsperaCombina>();
+        foreach (var p in ps) {
+            if (p.Dur <= 0) continue; var meus = new List<PainelEsperaCombina>();
+            foreach (var v in vs) {
+                bool dia = v.Dia == p.Dia, pref = p.Prof.Length > 0 && Igual(v.Prof, p.Prof);
+                if (string.CompareOrdinal(v.Dia, hoje) < 0 || !dia && (!p.OutroDia || string.CompareOrdinal(v.Dia, p.Ate) > 0)) continue;
+                if (p.Prof.Length > 0 && !pref && !p.OutraProf) continue;
+                if (!pref && Array.IndexOf(p.Setores, v.Setor) < 0) continue;
+                int vao, a = Cabe(p, v, hoje, agora, out vao); if (a < 0) continue;
+                var c = new PainelEsperaCombina(); c.Id = p.Id; c.Dia = v.Dia; c.Prof = v.Prof; c.Setor = v.Setor; c.De = a; c.Vao = vao; c.MesmoDia = dia; c.Preferida = pref; meus.Add(c);
+            }
+            meus.Sort(delegate(PainelEsperaCombina x, PainelEsperaCombina y) {
+                if (x.MesmoDia != y.MesmoDia) return x.MesmoDia ? -1 : 1; if (x.Preferida != y.Preferida) return x.Preferida ? -1 : 1;
+                int d = string.CompareOrdinal(x.Dia, y.Dia); if (d != 0) return d; if (x.De != y.De) return x.De - y.De; return string.CompareOrdinal(x.Prof, y.Prof); });
+            for (int i = 0; i < meus.Count && i < max; i++) r.Add(meus[i]);
+        }
+        return r.ToArray();
+    }
+    // O horario escolhido continua livre na leitura nova?
+    public static bool Livre(PainelEsperaVaga[] vs, string dia, string prof, int de, int dur) {
+        foreach (var v in vs) if (v.Dia == dia && Igual(v.Prof, prof)) for (int i = 0; i + 1 < v.Livres.Length; i += 2) if (v.Livres[i] <= de && v.Livres[i + 1] >= de + dur) return true;
+        return false;
+    }
+}
+#PAINEL#'@
+
+function Write-EspLog([string]$t){ try{ PLog ('Lista de espera: '+$t) }catch{} }
+function Get-EspAgora { return [DateTimeOffset]::Now.ToUnixTimeMilliseconds() }
+function Get-EspHoje { return (Get-Date).ToString('yyyy-MM-dd') }
+function Get-EspDigitos([string]$t){ $d=$t -replace '\D',''; if($d.Length -gt 11 -and $d.StartsWith('55')){ $d=$d.Substring(2) }; return $d }
+function Get-EspTexto($v,[int]$max){ $t=(([string]$v) -replace '[\x00-\x1f]+',' ').Trim(); if($t.Length -gt $max){ $t=$t.Substring(0,$max) }; return $t }
+function Get-EspAte($o){ if($o.fd){ try{ return ([DateTime]::ParseExact([string]$o.d,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture)).AddDays(7).ToString('yyyy-MM-dd') }catch{} }; return [string]$o.d }
+# Expirar e uma conta (o dia passou), nao uma gravacao: todos os computadores chegam ao mesmo resultado sozinhos.
+function Get-EspEstado($o){ if(([string]$o.st -eq 'aberta' -or [string]$o.st -eq 'avisada') -and [string]::CompareOrdinal((Get-EspAte $o),(Get-EspHoje)) -lt 0){ return 'expirou' }; return [string]$o.st }
+
+# ---------- registros ----------
+function Get-EspLista {
+    $r=New-Object Collections.ArrayList
+    foreach($m in (Get-RedeItens 'espera')){
+        $c=$script:espCache[$m.Id]
+        if(!$c -or $c.Ts -ne $m.Ts){ try{ $c=@{ Ts=$m.Ts; O=($m.Dados|ConvertFrom-Json) }; $script:espCache[$m.Id]=$c }catch{ Write-EspLog 'registro ilegivel ignorado'; continue } }
+        [void]$r.Add(@{ Id=[string]$m.Id; O=$c.O })
+    }
+    return ,$r.ToArray()
+}
+function Get-EspUm([string]$id){ foreach($x in (Get-EspLista)){ if($x.Id -eq $id){ return $x.O } }; return $null }
+function Get-EspPor { $n=''; try{ $n=Get-AcaoAtendente }catch{}; $q=if($script:painelEdicao -eq 'atendimento'){'Atendimento'}else{'Gestão'}; return (($n+' · '+$q+' · '+[Environment]::MachineName).Trim(' ·')) }
+function Save-EspItem([string]$id,$o,[string]$fez){
+    $h=New-Object Collections.ArrayList
+    foreach($x in @($o.h)){ if($x){ [void]$h.Add(@{ t=[long]$x.t; f=[string]$x.f; p=[string]$x.p }) } }
+    [void]$h.Add(@{ t=(Get-EspAgora); f=$fez; p=(Get-EspPor) }); while($h.Count -gt 40){ $h.RemoveAt(0) }
+    $g=[ordered]@{ n=[string]$o.n; t=[string]$o.t; s=[string]$o.s; sn=[string]$o.sn; dur=[int]$o.dur; set=@($o.set|ForEach-Object{ [string]$_ }); d=[string]$o.d; de=[int]$o.de; ate=[int]$o.ate; p=[string]$o.p; fd=[bool]$o.fd; fp=[bool]$o.fp; obs=[string]$o.obs; st=[string]$o.st; cri=[long]$o.cri; mud=(Get-EspAgora); of=[string]$o.of; h=$h.ToArray() }
+    [void](Set-RedeItem 'espera' $id $g)
+}
+# Confere e completa o que veio da tela. Devolve o objeto pronto ou para com um aviso claro.
+function ConvertTo-EspPedido($f){
+    $o=@{ n=(Get-EspTexto $f.n 80); t=(Get-EspDigitos ([string]$f.t)); s=(Get-EspTexto $f.s 30); d=[string]$f.d; de=[int]$f.de; ate=[int]$f.ate; dur=[int]$f.dur; p=(Get-EspTexto $f.p 80); fd=[bool]$f.fd; fp=[bool]$f.fp; obs=(Get-EspTexto $f.obs 300) }
+    if(!$o.n){ throw 'Escreva o nome da cliente.' }
+    if($o.t.Length -lt 10 -or $o.t.Length -gt 13){ throw 'Confira o telefone, com DDD.' }
+    $sv=$null; foreach($x in @($script:espBase.servicos)){ if($x -and [string]$x.id -eq $o.s){ $sv=$x } }; if(!$sv){ throw 'Escolha o serviço.' }
+    $o.sn=[string]$sv.nome; $o.set=@($sv.setores|ForEach-Object{ [string]$_ })
+    if($o.dur -lt 10 -or $o.dur -gt 720){ $o.dur=[int]$sv.dur }
+    if($o.d -notmatch '^\d{4}-\d{2}-\d{2}$' -or [string]::CompareOrdinal($o.d,(Get-EspHoje)) -lt 0){ throw 'Escolha um dia de hoje em diante.' }
+    if($o.de -lt 0 -or $o.de -gt 1439){ throw 'Confira o horário.' }
+    if($o.ate -lt $o.de){ throw 'O fim da faixa precisa ser igual ou depois do início.' }
+    return $o
+}
+# O codigo do registro sai do telefone e do servico: o mesmo pedido feito em dois computadores vira um so.
+function Add-EspPedido($f){
+    $o=ConvertTo-EspPedido $f; $tel=$o.t.Substring($o.t.Length-8); $base=$tel+'-'+$o.s+'-'; $n=1
+    foreach($x in (Get-EspLista)){
+        if(!$x.Id.StartsWith($base)){ continue }
+        if(@('aberta','avisada') -contains (Get-EspEstado $x.O)){ return @{ Id=$x.Id; Novo=$false } }
+        $k=0; if([int]::TryParse($x.Id.Substring($base.Length),[ref]$k) -and $k -ge $n){ $n=$k+1 }
+    }
+    $o.st='aberta'; $o.cri=Get-EspAgora; $o.of=''; $o.h=@(); Save-EspItem ($base+$n) $o 'cadastrou'
+    return @{ Id=($base+$n); Novo=$true }
+}
+function Set-EspPedido([string]$id,$f){
+    $a=Get-EspUm $id; if(!$a){ throw 'Este registro não existe mais.' }
+    $o=ConvertTo-EspPedido $f; $o.st=[string]$a.st; $o.cri=$a.cri; $o.of=[string]$a.of; $o.h=$a.h
+    if((Get-EspEstado $a) -eq 'expirou'){ $o.st='aberta' }
+    Save-EspItem $id $o 'alterou o pedido'; $script:espConf.Remove($id)
+}
+function Set-EspEstado([string]$id,[string]$st,[string]$oferta){
+    $nomes=@{ aberta='reabriu'; avisada='avisou a cliente'; agendada='marcou como agendada'; recusou='marcou como recusou'; expirou='marcou como expirada' }
+    if(!$nomes.ContainsKey($st)){ return }
+    $o=Get-EspUm $id; if(!$o){ throw 'Este registro não existe mais.' }
+    if($st -eq 'aberta' -and [string]::CompareOrdinal((Get-EspAte $o),(Get-EspHoje)) -lt 0){ throw 'O dia pedido já passou. Use "Alterar pedido" e escolha outro dia.' }
+    $c=@{}; foreach($p in $o.PSObject.Properties){ $c[$p.Name]=$p.Value }; $c.st=$st; if($oferta){ $c.of=$oferta }
+    Save-EspItem $id $c $nomes[$st]; if($st -ne 'avisada'){ $script:espConf.Remove($id) }
+}
+
+# ---------- vagas (vem da Zelo, por dia) ----------
+function Set-EspVagas($o){
+    $d=[string]$o.dia; if($d -notmatch '^\d{4}-\d{2}-\d{2}$'){ return }
+    $l=New-Object Collections.ArrayList
+    foreach($p in @($o.profs)){ if(!$p){ continue }; $v=New-Object PainelEsperaVaga; $v.Dia=$d; $v.Prof=[string]$p.n; $v.Setor=[string]$p.s; $v.Livres=[int[]]@($p.l); [void]$l.Add($v) }
+    $script:espDias[$d]=@{ Em=[long]$o.em; Vagas=$l.ToArray() }
+    foreach($k in @($script:espDias.Keys)){ if([string]::CompareOrdinal($k,(Get-EspHoje)) -lt 0){ $script:espDias.Remove($k) } }
+}
+function Get-EspVagas { $r=New-Object Collections.ArrayList; foreach($k in @($script:espDias.Keys)){ foreach($v in $script:espDias[$k].Vagas){ [void]$r.Add($v) } }; return ,([PainelEsperaVaga[]]$r.ToArray()) }
+function Update-EspCombina {
+    $ps=New-Object Collections.ArrayList
+    foreach($x in (Get-EspLista)){
+        if((Get-EspEstado $x.O) -ne 'aberta'){ continue }; $o=$x.O
+        $p=New-Object PainelEsperaPedido; $p.Id=$x.Id; $p.Dia=[string]$o.d; $p.Ate=Get-EspAte $o; $p.Prof=[string]$o.p; $p.Setores=[string[]]@($o.set); $p.De=[int]$o.de; $p.Fim=[int]$o.ate; $p.Dur=[int]$o.dur; $p.OutroDia=[bool]$o.fd; $p.OutraProf=[bool]$o.fp
+        [void]$ps.Add($p)
+    }
+    $m=@{}; $ag=Get-Date
+    foreach($c in [PainelEspera]::Combinar([PainelEsperaPedido[]]$ps.ToArray(),(Get-EspVagas),(Get-EspHoje),[int]($ag.Hour*60+$ag.Minute),5)){ if(!$m.ContainsKey($c.Id)){ $m[$c.Id]=New-Object Collections.ArrayList }; [void]$m[$c.Id].Add(@{ d=$c.Dia; h=$c.De; p=$c.Prof; v=$c.Vao; md=$c.MesmoDia; pr=$c.Preferida }) }
+    $script:espComb=$m
+    if($script:espVagasN -ne $m.Count){ $script:espVagasN=$m.Count; try{ if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ Update-Painel2Header } }catch{} }
+}
+# Dias que a lista precisa, do mais proximo ao mais distante (no maximo 7 dias, ate 30 dias a frente).
+function Get-EspDiasPedidos {
+    $hoje=(Get-Date).Date; $s=New-Object 'Collections.Generic.SortedSet[string]'
+    foreach($x in (Get-EspLista)){
+        if((Get-EspEstado $x.O) -ne 'aberta'){ continue }
+        try{ $d=[DateTime]::ParseExact([string]$x.O.d,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture) }catch{ continue }
+        $n=if($x.O.fd){3}else{0}
+        for($i=0;$i -le $n;$i++){ $q=$d.AddDays($i); if($q -ge $hoje -and $q -le $hoje.AddDays(30)){ [void]$s.Add($q.ToString('yyyy-MM-dd')) } }
+    }
+    return ,@($s | Select-Object -First 7)
+}
+function Get-EspDiaVencido {
+    $agora=Get-EspAgora; $am=(Get-Date).AddDays(1).ToString('yyyy-MM-dd')
+    foreach($d in (Get-EspDiasPedidos)){
+        $lim=if([string]::CompareOrdinal($d,$am) -le 0){600000}else{1800000}
+        $em=0; if($script:espDias.ContainsKey($d)){ $em=$script:espDias[$d].Em }
+        if($agora-$em -lt $lim){ continue }
+        if($script:espTentou.ContainsKey($d) -and $agora-$script:espTentou[$d] -lt $lim){ continue }
+        return $d
+    }
+    return ''
+}
+function Request-EspVagas($dias,[bool]$forcar,[string]$id,[bool]$todos){
+    if(!($script:wvZelo -and $script:wvZelo.CoreWebView2)){ return $false }
+    $a=@{ dias=@($dias); forcar=$forcar; id=$id; todos=$todos } | ConvertTo-Json -Compress
+    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync("window.__painelEsperaVagas&&window.__painelEsperaVagas($a);"); return $true
+}
+
+# ---------- tela ----------
+function Send-Esp($o){ try{ if($script:espWeb -and $script:espWeb.CoreWebView2){ $script:espWeb.CoreWebView2.PostWebMessageAsString((ConvertTo-Json -InputObject $o -Depth 8 -Compress)) } }catch{ Write-EspLog ('enviar para a tela: '+$_.Exception.Message) } }
+function Send-EspAviso([string]$t){ Send-Esp @{ tipo='aviso'; texto=$t } }
+function Get-EspEstadoTela {
+    $g=$script:painelEdicao -ne 'atendimento'; $l=New-Object Collections.ArrayList
+    foreach($x in (Get-EspLista)){
+        $o=$x.O; $i=[ordered]@{ id=$x.Id; n=$o.n; t=$o.t; s=$o.s; sn=$o.sn; dur=$o.dur; d=$o.d; de=$o.de; ate=$o.ate; p=$o.p; fd=$o.fd; fp=$o.fp; obs=$o.obs; st=(Get-EspEstado $o); cri=$o.cri; mud=$o.mud; of=$o.of; exp=(Get-EspAte $o) }
+        if($script:espComb.ContainsKey($x.Id)){ $i.v=$script:espComb[$x.Id].ToArray() }
+        # So a Gestao recebe quem fez cada coisa.
+        if($g){ $i.h=@($o.h) }
+        [void]$l.Add($i)
+    }
+    $li=@{}; foreach($k in $script:espDias.Keys){ $li[$k]=$script:espDias[$k].Em }
+    $rd=@{ ligada=[bool]$script:redeLigada; pcs=0; em=0 }
+    if($script:redeLigada -and $script:redeNo){ foreach($p in $script:redeNo.Pares()){ if(([DateTime]::UtcNow-$p.Visto).TotalSeconds -le 90){ $rd.pcs++ }; if($p.Trocou -ne [DateTime]::MinValue){ $t=([DateTimeOffset]::new($p.Trocou,[TimeSpan]::Zero)).ToUnixTimeMilliseconds(); if($t -gt $rd.em){ $rd.em=$t } } } }
+    return @{ tipo='lista'; gestao=$g; lista=$l.ToArray(); lidos=$li; rede=$rd; base=$script:espBase; agora=(Get-EspAgora) }
+}
+function Update-EspTela { Update-EspCombina; if($script:espWeb){ Send-Esp (Get-EspEstadoTela) } }
+function Get-EspOferta($o,$v){ $dt=[DateTime]::ParseExact([string]$v.d,'yyyy-MM-dd',[Globalization.CultureInfo]::InvariantCulture); return ($dt.ToString('dd/MM')+' às '+('{0:00}:{1:00}' -f [Math]::Floor($v.h/60),($v.h%60))+' com '+[string]$v.p) }
+
+function Invoke-EspMensagem([string]$raw){
+    if(!$raw -or $raw.Length -gt 20000){ return }
+    $o=$null; try{ $o=$raw|ConvertFrom-Json }catch{ return }; if(!$o -or [string]$o.type -ne 'espera'){ return }
+    $id=Get-EspTexto $o.id 60
+    try{
+        switch([string]$o.acao){
+            'iniciar' { Update-EspTela; if(!(Request-EspVagas @() $false '' $true)){ Send-EspAviso 'A Zelo ainda não abriu. As vagas aparecem quando ela carregar.' }; if($script:espPreencher){ Send-Esp @{ tipo='novo'; n=$script:espPreencher.n; t=$script:espPreencher.t }; $script:espPreencher=$null } }
+            'novo' { $r=Add-EspPedido $o.f; Update-EspTela; Send-Esp @{ tipo='salvo'; id=$r.Id; texto=$(if($r.Novo){'Cliente cadastrada.'}else{'Ela já está na lista para esse serviço. Abri o registro existente.'}) } }
+            'alterar' { Set-EspPedido $id $o.f; Update-EspTela; Send-Esp @{ tipo='salvo'; id=$id; texto='Pedido alterado.' } }
+            'estado' { Set-EspEstado $id ([string]$o.st) ''; Update-EspTela; Send-Esp @{ tipo='salvo'; id=$id; texto='Situação atualizada.' } }
+            'excluir' { Remove-RedeItem 'espera' $id; $script:espConf.Remove($id); Update-EspTela; Send-EspAviso 'Registro excluído.' }
+            'lerdia' { $d=[string]$o.d; if($d -match '^\d{4}-\d{2}-\d{2}$'){ $script:espTentou[$d]=Get-EspAgora; if(!(Request-EspVagas @($d) $false '' $false)){ Send-EspAviso 'A Zelo ainda não abriu.' } } }
+            'conferir' {
+                $p=Get-EspUm $id; if(!$p){ throw 'Este registro não existe mais.' }
+                $v=@{ d=[string]$o.v.d; h=[int]$o.v.h; p=(Get-EspTexto $o.v.p 80) }; if($v.d -notmatch '^\d{4}-\d{2}-\d{2}$'){ return }
+                $script:espPedido=@{ Id=$id; V=$v; Dur=[int]$p.dur; Em=(Get-EspAgora) }
+                if(!(Request-EspVagas @($v.d) $true $id $false)){ throw 'A Zelo ainda não abriu. Abra a agenda e tente de novo.' }
+            }
+            { $_ -eq 'huggy' -or $_ -eq 'copiar' } {
+                # So depois da conferencia na Zelo, e ela vale por 10 minutos.
+                $c=$script:espConf[$id]; if(!$c -or (Get-EspAgora)-$c.Em -gt 600000){ $script:espConf.Remove($id); Send-Esp @{ tipo='conferido'; id=$id; ok=$false; velho=$true; texto='A conferência passou de 10 minutos. Confira o horário na Zelo de novo.' }; return }
+                $tx=(([string]$o.texto) -replace "`r",'').Trim(); if(!$tx -or $tx.Length -gt 2000){ throw 'Confira o texto da mensagem.' }
+                $p=Get-EspUm $id; if(!$p){ throw 'Este registro não existe mais.' }
+                if([string]$o.acao -eq 'copiar'){ [Windows.Forms.Clipboard]::SetText($tx); Send-EspAviso 'Mensagem copiada. Depois de enviar, marque como avisada.'; return }
+                Send-EspHuggy $id $p $tx (Get-EspOferta $p $c.V)
+            }
+        }
+    }catch{ Write-EspLog ([string]$o.acao+': '+$_.Exception.Message); Send-Esp @{ tipo='erro'; texto=$_.Exception.Message } }
+}
+# Coloca o texto no campo da conversa aberta, sem enviar, e so se a conversa for desta cliente (telefone igual).
+function Send-EspHuggy([string]$id,$p,[string]$tx,[string]$oferta){
+    if(!($script:wvHuggy -and $script:wvHuggy.CoreWebView2)){ throw 'A Huggy ainda não abriu.' }
+    $script:espEnvio=@{ Id=$id; Texto=$tx; Oferta=$oferta; Nome=[string]$p.n; Ped=[Guid]::NewGuid().ToString('N') }
+    [void](Open-PainelDestino 'Atendimento'); try{ if($script:modoSimples){ Select-ModoSimplesAba 'huggy' }elseif($script:telaModo -eq 'zelo'){ Set-PainelTela 'dividida' } }catch{}
+    $a=@{ ped=$script:espEnvio.Ped; tel=([string]$p.t); texto=$tx } | ConvertTo-Json -Compress
+    [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync("window.__painelEspera&&window.__painelEspera.colocar($a);")
+}
+# Mensagens que chegam da Huggy e da Zelo (chamado pelo Handle-WebMessage).
+function Receive-EsperaMensagem($o,$ws){
+    try{
+        $daZelo=$script:wvZelo -and [object]::ReferenceEquals($ws,$script:wvZelo.CoreWebView2)
+        switch([string]$o.type){
+            'espera-novo' { if(Test-PainelOrigemCliente $ws){ $script:espPreencher=@{ n=(Get-EspTexto $o.n 80); t=(Get-EspDigitos ([string]$o.t)) }; Show-EsperaAba; if($script:espPronta){ Send-Esp @{ tipo='novo'; n=$script:espPreencher.n; t=$script:espPreencher.t }; $script:espPreencher=$null } } }
+            'espera-huggy' {
+                $e=$script:espEnvio; if(!$e -or [string]$o.ped -ne $e.Ped -or !($script:wvHuggy -and [object]::ReferenceEquals($ws,$script:wvHuggy.CoreWebView2))){ return }; $script:espEnvio=$null
+                if([bool]$o.ok){ Set-EspEstado $e.Id 'avisada' $e.Oferta; Update-EspTela; $t='Texto colocado na conversa. Confira e envie.' }
+                else { [Windows.Forms.Clipboard]::SetText($e.Texto); $t=if([string]$o.motivo -eq 'outra'){'A conversa aberta não é de '+$e.Nome+'. O texto foi copiado: abra a conversa dela e cole com Ctrl+V.'}else{'Não consegui preencher o campo. O texto foi copiado: cole na conversa com Ctrl+V.'} }
+                [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelEspera&&window.__painelEspera.aviso('+(ConvertTo-Json -InputObject $t -Compress)+')')
+            }
+            'espera-base' { if($daZelo -and @($o.servicos).Count){ $script:espPediuTudo=$true; $script:espBase=[pscustomobject]@{ servicos=@($o.servicos); profs=@($o.profs) }; try{ [IO.File]::WriteAllText((Join-Path $dataDir 'espera-base.json'),(ConvertTo-Json -InputObject $script:espBase -Depth 5 -Compress),(New-Object Text.UTF8Encoding $false)) }catch{}; if($script:espWeb){ Send-Esp (Get-EspEstadoTela) } } }
+            'espera-vagas' {
+                if(!$daZelo){ return }
+                $q=$script:espPedido; $minha=$q -and [string]$o.id -eq $q.Id
+                if([string]$o.erro){ if($minha){ $script:espPedido=$null; Send-Esp @{ tipo='conferido'; id=$q.Id; ok=$false; texto=(Get-EspTexto $o.erro 200) } }elseif([string]$o.dia){ Write-EspLog ('dia nao lido: '+(Get-EspTexto $o.erro 120)) }; return }
+                Set-EspVagas $o; Update-EspCombina
+                if($minha -and [string]$o.dia -eq $q.V.d){
+                    $script:espPedido=$null; $ok=[PainelEspera]::Livre($script:espDias[$q.V.d].Vagas,$q.V.d,$q.V.p,$q.V.h,$q.Dur)
+                    if($ok){ $script:espConf[$q.Id]=@{ Em=(Get-EspAgora); V=$q.V } }else{ $script:espConf.Remove($q.Id) }
+                    if($script:espWeb){ Send-Esp (Get-EspEstadoTela) }
+                    Send-Esp @{ tipo='conferido'; id=$q.Id; ok=$ok; v=$q.V; texto=$(if($ok){''}else{'Este horário acabou de ser ocupado na Zelo.'}) }
+                } elseif($script:espWeb){ Send-Esp (Get-EspEstadoTela) }
+            }
+        }
+    }catch{ Write-EspLog ([string]$o.type+': '+$_.Exception.Message) }
+}
+
+# ---------- aba ----------
+function Open-EsperaTab($page){
+    if(!$page -or $page.Tag -eq 'loaded'){ return }
+    $page.Tag='loaded'; $script:espHtml=[IO.File]::ReadAllText((Get-PainelArquivo 'espera-painel.html'),[Text.Encoding]::UTF8)
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp; $script:espWeb=$wv
+    $wv.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ Write-EspLog 'a tela nao abriu'; return }
+        try{
+            $c=$s.CoreWebView2; try{ $c.Settings.AreDevToolsEnabled=$false; $c.Settings.IsStatusBarEnabled=$false }catch{}; try{ Set-SegWebView $c }catch{}
+            $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
+            $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
+            $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; if($raw -like '*"iniciar"*'){ $script:espPronta=$true }; Invoke-EspMensagem $raw })
+            $c.NavigateToString($script:espHtml)
+        }catch{ Write-EspLog ('iniciar a tela: '+$_.Exception.Message) }
+    })
+    $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-EspLog ('navegador da tela: '+$_.Exception.Message) }
+}
+function Add-EsperaAba {
+    $pg=$script:espPage; if(!$pg){ return }
+    if(!$script:painelTabs.TabPages.Contains($pg)){ Insert-PainelTab $pg }
+    try{ if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ Update-Painel2Header } }catch{}
+}
+function Show-EsperaAba { Add-EsperaAba; $script:painelTabs.SelectedTab=$script:espPage; try{ if($script:homeOverlay -and $script:homeOverlay.Visible){ $script:homeOverlay.Visible=$false } }catch{}; Open-EsperaTab $script:espPage }
+function Step-Espera {
+    # Uma vez por minuto: pede no maximo UM dia vencido, na prioridade mais baixa.
+    if(!$script:espPediuTudo){ if((Get-EspDiasPedidos).Count -or !$script:espBase){ [void](Request-EspVagas @() $false '' $true) } }
+    elseif((Cfg 'ESPERA_LEITURA' 'sim') -match '^(?i)s'){ $d=Get-EspDiaVencido; if($d){ $script:espTentou[$d]=Get-EspAgora; [void](Request-EspVagas @($d) $false '' $false) } }
+    if($script:espPedido -and (Get-EspAgora)-$script:espPedido.Em -gt 60000){ $q=$script:espPedido; $script:espPedido=$null; Send-Esp @{ tipo='conferido'; id=$q.Id; ok=$false; texto='A Zelo não respondeu. Tente de novo.' } }
+    Update-EspTela
+}
+function Initialize-PainelEspera {
+    if(!$script:painelTabs -or !(Get-Command Get-RedeItens -ErrorAction SilentlyContinue)){ return }
+    try{ $f=Join-Path $dataDir 'espera-base.json'; if(Test-Path -LiteralPath $f){ $script:espBase=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)|ConvertFrom-Json } }catch{}
+    $n=$script:espNome; $page=New-Object Windows.Forms.TabPage; $page.Text=$n; try{ $page.BackColor=$bg }catch{}
+    if($script:tabRefs){ $script:tabRefs[$n]=$page }
+    if($script:tabCanon -and ($script:tabCanon -notcontains $n)){ $novo=New-Object Collections.ArrayList; foreach($t in $script:tabCanon){ [void]$novo.Add($t); if($t -eq 'Atendimento'){ [void]$novo.Add($n) } }; $script:tabCanon=@($novo) }
+    $script:espPage=$page; if($script:painelTabs.IsHandleCreated){ Add-EsperaAba }else{ $form.add_Shown({ Add-EsperaAba }) }
+    $script:painelTabs.add_SelectedIndexChanged({ try{ $pg=$script:painelTabs.SelectedTab; if($pg -and $pg -eq $script:espPage -and $pg.Tag -ne 'loaded'){ Open-EsperaTab $pg } }catch{ Write-EspLog ('abrir a aba: '+$_.Exception.Message) } })
+    Register-RedeAoMudar { Update-EspTela }
+    $script:espTimer=New-Object Windows.Forms.Timer; $script:espTimer.Interval=60000
+    $script:espTimer.add_Tick({ try{ Step-Espera }catch{ Write-EspLog ('ciclo: '+$_.Exception.Message) } }); $script:espTimer.Start()
+    $form.add_FormClosed({ try{ $script:espTimer.Stop() }catch{} })
+}
+
+'@
+$script:painelPacote['rede-painel.ps1'] = @'
+# Troca direta entre os computadores do salao (22/12/2026, etapa 4 da otimizacao).
+#  - cada computador guarda os dados divididos (hoje, a lista de espera) primeiro nele mesmo, e troca so o que mudou
+#    com os outros que estiverem ligados na mesma rede. Nada passa pela internet.
+#  - tudo vai e fica cifrado com o codigo do salao. Sem o codigo ninguem entra na troca nem le o que passa na rede.
+#  - se dois mudam o mesmo item, vale a mudanca mais nova e a outra fica no historico do item.
+#  - comeca desligada: so liga depois de criar ou digitar o codigo (menu de 3 tracos, "Ligar os computadores do salão").
+# config.txt: REDE_SALAO=nao desliga a troca (os dados ficam neste computador); REDE_PORTA (47820);
+#             REDE_IPS=192.168.0.10,192.168.0.11 quando um computador nao acha o outro sozinho.
+
+function Initialize-RedeTipo {
+    if('PainelRedeNo' -as [type]){ return }
+    Add-PainelTipoRapido -Tipo 'PainelRedeNo' -Refs @('System.Core') -Codigo @'
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Security.Cryptography;
+using System.Text;
+using System.Threading;
+
+// Uma mudanca num item. Nunca e alterada depois de criada: editar cria outra.
+public class PainelRedeMudanca {
+    public string Pc = ""; public long Seq; public long Ts; public string Col = ""; public string Id = ""; public bool Apagado; public string Dados = "";
+    static string B(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s ?? "")); }
+    static string D(string s) { return Encoding.UTF8.GetString(Convert.FromBase64String(s)); }
+    public string Texto() { return string.Join("\t", new string[] { B(Pc), Seq.ToString(CultureInfo.InvariantCulture), Ts.ToString(CultureInfo.InvariantCulture), B(Col), B(Id), Apagado ? "1" : "0", B(Dados) }); }
+    public static PainelRedeMudanca Ler(string l) {
+        var p = l.Split('\t'); if (p.Length != 7) throw new FormatException("mudanca invalida");
+        var m = new PainelRedeMudanca(); m.Pc = D(p[0]); m.Seq = long.Parse(p[1], CultureInfo.InvariantCulture); m.Ts = long.Parse(p[2], CultureInfo.InvariantCulture); m.Col = D(p[3]); m.Id = D(p[4]); m.Apagado = p[5] == "1"; m.Dados = D(p[6]);
+        if (m.Pc.Length == 0 || m.Pc.Length > 64 || m.Seq <= 0 || m.Col.Length == 0 || m.Col.Length > 40 || m.Id.Length == 0 || m.Id.Length > 120 || m.Dados.Length > 65536) throw new FormatException("mudanca invalida");
+        return m;
+    }
+    // Vence a mais recente; empate se resolve igual em todos os computadores.
+    public bool Vence(PainelRedeMudanca o) { if (Ts != o.Ts) return Ts > o.Ts; int c = string.CompareOrdinal(Pc, o.Pc); return c != 0 ? c > 0 : Seq > o.Seq; }
+}
+public class PainelRedePar { public string Pc = "", Nome = "", Papel = "", Host = ""; public int Porta; public DateTime Visto = DateTime.MinValue, Trocou = DateTime.MinValue; public string Resumo = ""; public string Erro = ""; public DateTime Tentou = DateTime.MinValue; }
+
+// Cifra (AES-256) + autenticacao (HMAC-SHA256) com a chave tirada do codigo do salao.
+public class PainelRedeCifra {
+    readonly byte[] ke, km;
+    public PainelRedeCifra(byte[] chave) { if (chave == null || chave.Length != 64) throw new ArgumentException("chave"); ke = new byte[32]; km = new byte[32]; Buffer.BlockCopy(chave, 0, ke, 0, 32); Buffer.BlockCopy(chave, 32, km, 0, 32); }
+    public static byte[] ChaveDoCodigo(string codigo) {
+        var sb = new StringBuilder(); foreach (char c in (codigo ?? "").ToUpperInvariant()) if (char.IsLetterOrDigit(c)) sb.Append(c);
+        if (sb.Length < 16) throw new ArgumentException("O codigo do salao tem 16 letras e numeros.");
+        using (var k = new Rfc2898DeriveBytes(sb.ToString(), Encoding.UTF8.GetBytes("PainelDoSalao-rede-1"), 200000, HashAlgorithmName.SHA256)) return k.GetBytes(64);
+    }
+    public static byte[] Sorteia(int n) { var b = new byte[n]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(b); return b; }
+    public static string NovoCodigo() { const string a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; var b = Sorteia(16); var sb = new StringBuilder(); for (int i = 0; i < 16; i++) { if (i > 0 && i % 4 == 0) sb.Append('-'); sb.Append(a[b[i] & 31]); } return sb.ToString(); }
+    public byte[] Fecha(string uso, byte[] claro) {
+        using (var a = Aes.Create()) {
+            a.KeySize = 256; a.Mode = CipherMode.CBC; a.Padding = PaddingMode.PKCS7; a.Key = ke; a.GenerateIV(); byte[] c; using (var t = a.CreateEncryptor()) c = t.TransformFinalBlock(claro, 0, claro.Length);
+            var r = new byte[16 + c.Length + 32]; Buffer.BlockCopy(a.IV, 0, r, 0, 16); Buffer.BlockCopy(c, 0, r, 16, c.Length); Buffer.BlockCopy(Mac(uso, r, 16 + c.Length), 0, r, 16 + c.Length, 32); return r;
+        }
+    }
+    public byte[] Abre(string uso, byte[] f) {
+        if (f == null || f.Length < 64) throw new CryptographicException("curto");
+        var m = Mac(uso, f, f.Length - 32); int d = 0; for (int i = 0; i < 32; i++) d |= m[i] ^ f[f.Length - 32 + i]; if (d != 0) throw new CryptographicException("codigo do salao diferente ou dado alterado");
+        using (var a = Aes.Create()) { a.KeySize = 256; a.Mode = CipherMode.CBC; a.Padding = PaddingMode.PKCS7; a.Key = ke; var iv = new byte[16]; Buffer.BlockCopy(f, 0, iv, 0, 16); a.IV = iv; using (var t = a.CreateDecryptor()) return t.TransformFinalBlock(f, 16, f.Length - 48); }
+    }
+    byte[] Mac(string uso, byte[] d, int n) { using (var h = new HMACSHA256(km)) { var u = Encoding.UTF8.GetBytes(uso + "\0"); h.TransformBlock(u, 0, u.Length, null, 0); h.TransformFinalBlock(d, 0, n); return h.Hash; } }
+}
+
+public class PainelRedeNo : IDisposable {
+    const int MAX_PRIMEIRA = 65536, MAX_MSG = 48 * 1024 * 1024, ESPERA = 8000;
+    readonly object trava = new object(); readonly string arq; readonly PainelRedeCifra cifra;
+    public readonly string Pc, Nome, Papel; public int Porta; readonly int portaUdp;
+    readonly Dictionary<string, PainelRedeMudanca> atual = new Dictionary<string, PainelRedeMudanca>();
+    readonly Dictionary<string, PainelRedeMudanca> todas = new Dictionary<string, PainelRedeMudanca>();
+    readonly Dictionary<string, long> vetor = new Dictionary<string, long>();
+    readonly Dictionary<string, PainelRedePar> pares = new Dictionary<string, PainelRedePar>();
+    long ultTs, ultSeq, versao; int linhas; volatile bool parado; volatile bool mudouAqui;
+    TcpListener ouvinte; UdpClient udp; Timer relogio; int atendendo, girando; long giro;
+    public volatile string UltimoErro = "";
+    public string[] Fixos = new string[0];
+    public double AjusteHoras; // so para teste de relogio errado
+    DateTime Agora() { return DateTime.UtcNow.AddHours(AjusteHoras); }
+
+    public PainelRedeNo(string pasta, string nome, string papel, byte[] chave, int porta) {
+        Directory.CreateDirectory(pasta); cifra = new PainelRedeCifra(chave); arq = Path.Combine(pasta, "rede-dados.txt"); Nome = nome ?? ""; Papel = papel ?? ""; Porta = porta; portaUdp = porta;
+        var id = Path.Combine(pasta, "rede-pc.txt"); string p = File.Exists(id) ? File.ReadAllText(id).Trim() : "";
+        if (p.Length != 32) { p = Guid.NewGuid().ToString("N"); File.WriteAllText(id, p); } Pc = p;
+        Carregar();
+    }
+    static long Ms(DateTime d) { return (d.Ticks - 621355968000000000L) / 10000; }
+
+    // ---------- dados ----------
+    public long Versao { get { return Interlocked.Read(ref versao); } }
+    public PainelRedeMudanca Gravar(string col, string id, string dados, bool apagado) { return Grava(col, id, dados, apagado, 0); }
+    // Traz os dados de outra pasta deste computador (ao ligar ou desligar da troca). Mantem a hora de cada mudanca,
+    // para nao passar por cima do que outro computador mudou depois. Devolve quantos itens vieram.
+    public int Juntar(PainelRedeNo outro) {
+        PainelRedeMudanca[] deLa; lock (outro.trava) { deLa = new List<PainelRedeMudanca>(outro.atual.Values).ToArray(); }
+        int n = 0; lock (trava) { foreach (var m in deLa) { PainelRedeMudanca meu; bool tem = atual.TryGetValue(m.Col + "\n" + m.Id, out meu); if (tem ? meu.Ts >= m.Ts : m.Apagado) continue; Grava(m.Col, m.Id, m.Dados, m.Apagado, m.Ts); n++; } } return n;
+    }
+    PainelRedeMudanca Grava(string col, string id, string dados, bool apagado, long hora) {
+        lock (trava) {
+            var m = new PainelRedeMudanca(); long ms = Ms(Agora());
+            m.Pc = Pc; m.Col = col; m.Id = id; m.Dados = dados ?? ""; m.Apagado = apagado;
+            if (hora > 0) { m.Ts = hora; ultTs = Math.Max(ultTs, hora); } else m.Ts = ultTs = Math.Max(ultTs + 1, ms * 1000);
+            m.Seq = ultSeq = Math.Max(ultSeq + 1, ms * 1000);
+            PainelRedeMudanca.Ler(m.Texto()); Guarda(new PainelRedeMudanca[] { m }); mudouAqui = true; return m;
+        }
+    }
+    public PainelRedeMudanca Um(string col, string id) { lock (trava) { PainelRedeMudanca m; return atual.TryGetValue(col + "\n" + id, out m) && !m.Apagado ? m : null; } }
+    public PainelRedeMudanca[] Lista(string col) { lock (trava) { var r = new List<PainelRedeMudanca>(); foreach (var m in atual.Values) if (m.Col == col && !m.Apagado) r.Add(m); r.Sort(delegate(PainelRedeMudanca a, PainelRedeMudanca b) { return string.CompareOrdinal(a.Id, b.Id); }); return r.ToArray(); } }
+    // Todas as versoes de um item, da mais nova para a mais antiga (inclui a que perdeu quando dois mudaram juntos).
+    public PainelRedeMudanca[] Historico(string col, string id) { lock (trava) { var r = new List<PainelRedeMudanca>(); foreach (var m in todas.Values) if (m.Col == col && m.Id == id) r.Add(m); r.Sort(delegate(PainelRedeMudanca a, PainelRedeMudanca b) { return a == b ? 0 : a.Vence(b) ? -1 : 1; }); return r.ToArray(); } }
+    static string K(PainelRedeMudanca m) { return m.Pc + "|" + m.Seq.ToString(CultureInfo.InvariantCulture); }
+    // Chamar com a trava. Devolve quantas eram novas.
+    int Guarda(IEnumerable<PainelRedeMudanca> l) {
+        var novas = new List<PainelRedeMudanca>(); foreach (var m in l) if (!todas.ContainsKey(K(m))) novas.Add(m);
+        if (novas.Count == 0) return 0;
+        var sb = new StringBuilder(); foreach (var m in novas) sb.Append(Convert.ToBase64String(cifra.Fecha("disco", Encoding.UTF8.GetBytes(m.Texto())))).Append('\n');
+        // Primeiro o disco: se falhar, nada muda na memoria e o vetor nao anda.
+        using (var f = new FileStream(arq, FileMode.Append, FileAccess.Write, FileShare.Read)) { var b = Encoding.ASCII.GetBytes(sb.ToString()); f.Write(b, 0, b.Length); f.Flush(true); }
+        linhas += novas.Count; foreach (var m in novas) Poe(m); Interlocked.Increment(ref versao); return novas.Count;
+    }
+    void Poe(PainelRedeMudanca m) {
+        if (todas.ContainsKey(K(m))) return; todas[K(m)] = m; string k = m.Col + "\n" + m.Id; PainelRedeMudanca a; if (!atual.TryGetValue(k, out a) || m.Vence(a)) atual[k] = m;
+        if (m.Ts > ultTs) ultTs = m.Ts; if (m.Pc == Pc && m.Seq > ultSeq) ultSeq = m.Seq; long v; if (!vetor.TryGetValue(m.Pc, out v) || m.Seq > v) vetor[m.Pc] = m.Seq;
+    }
+    void Carregar() {
+        bool ruim = false; if (!File.Exists(arq)) return;
+        foreach (var l in File.ReadAllLines(arq)) { if (l.Length == 0) continue; linhas++; try { Poe(PainelRedeMudanca.Ler(Encoding.UTF8.GetString(cifra.Abre("disco", Convert.FromBase64String(l))))); } catch { ruim = true; } }
+        if (ruim) {
+            // Linha cortada (queda de energia): guarda copia, regrava o que presta e pede tudo de novo aos outros.
+            if (todas.Count == 0) throw new CryptographicException("O codigo do salao nao abre os dados guardados neste computador.");
+            try { File.Copy(arq, arq + ".estragado-" + DateTime.Now.ToString("yyyyMMddHHmmss"), true); } catch { }
+            Regrava(); vetor.Clear(); UltimoErro = "dados locais com linha estragada; pedindo tudo de novo";
+        } else Limpar();
+    }
+    void Regrava() {
+        string t = arq + ".novo"; using (var w = new StreamWriter(t, false, Encoding.ASCII)) foreach (var m in todas.Values) w.Write(Convert.ToBase64String(cifra.Fecha("disco", Encoding.UTF8.GetBytes(m.Texto()))) + "\n");
+        if (File.Exists(arq)) File.Replace(t, arq, null); else File.Move(t, arq); linhas = todas.Count;
+    }
+    // Versoes antigas: 60 dias. Marcas de apagado: 400 dias (para nao voltar pelo computador que ficou muito tempo desligado).
+    void Limpar() {
+        long ag = Ms(Agora()) * 1000, d60 = ag - 60L * 86400000000L, d400 = ag - 400L * 86400000000L; var fora = new List<string>();
+        foreach (var p in todas) { var m = p.Value; bool at = atual[m.Col + "\n" + m.Id] == m; if (!at && m.Ts < d60 || at && m.Apagado && m.Ts < d400) fora.Add(p.Key); }
+        if (fora.Count < 200) return; foreach (var k in fora) { var m = todas[k]; todas.Remove(k); string a = m.Col + "\n" + m.Id; if (atual[a] == m) atual.Remove(a); } Regrava();
+    }
+
+    // ---------- mensagens ----------
+    string VetorTexto() { var sb = new StringBuilder(); var ks = new List<string>(vetor.Keys); ks.Sort(string.CompareOrdinal); foreach (var k in ks) sb.Append(k).Append('=').Append(vetor[k].ToString(CultureInfo.InvariantCulture)).Append(';'); return sb.ToString(); }
+    static Dictionary<string, long> VetorDe(string s) { var r = new Dictionary<string, long>(); foreach (var p in s.Split(';')) { int i = p.IndexOf('='); if (i > 0) r[p.Substring(0, i)] = long.Parse(p.Substring(i + 1), CultureInfo.InvariantCulture); } return r; }
+    static string Hash(string s) { using (var h = SHA256.Create()) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(s)), 0, 12); }
+    string Eu() { return Pc + "\t" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Nome)) + "\t" + Papel + "\t" + Porta.ToString(CultureInfo.InvariantCulture); }
+    // Vetor e mudancas tirados juntos, na mesma trava: o vetor nunca promete algo que nao foi junto.
+    string Pacote(string vetorDoOutro) { lock (trava) { var v = VetorDe(vetorDoOutro); var sb = new StringBuilder(VetorTexto()); foreach (var m in todas.Values) { long t; if (!v.TryGetValue(m.Pc, out t) || m.Seq > t) sb.Append('\n').Append(m.Texto()); } return sb.ToString(); } }
+    int Recebe(string pacote) {
+        var l = pacote.Split('\n'); var ms = new List<PainelRedeMudanca>(); long lim = (Ms(Agora()) + 366L * 86400000L) * 1000;
+        for (int i = 1; i < l.Length; i++) { var m = PainelRedeMudanca.Ler(l[i]); if (m.Ts > lim) throw new FormatException("relogio do outro computador muito adiantado"); ms.Add(m); }
+        lock (trava) { int n = Guarda(ms); foreach (var p in VetorDe(l[0])) { long v; if (!vetor.TryGetValue(p.Key, out v) || p.Value > v) vetor[p.Key] = p.Value; } return n; }
+    }
+    static void Manda(Stream s, byte[] b) { var h = BitConverter.GetBytes(IPAddress.HostToNetworkOrder(b.Length)); s.Write(h, 0, 4); s.Write(b, 0, b.Length); s.Flush(); }
+    static byte[] Le(Stream s, int n) { var b = new byte[n]; int i = 0; while (i < n) { int q = s.Read(b, i, n - i); if (q <= 0) throw new EndOfStreamException("a conexao caiu"); i += q; } return b; }
+    static byte[] LeMsg(Stream s, int max) { int n = IPAddress.NetworkToHostOrder(BitConverter.ToInt32(Le(s, 4), 0)); if (n < 64 || n > max) throw new InvalidDataException("tamanho invalido"); return Le(s, n); }
+    static string X(byte[] b) { return Convert.ToBase64String(b); }
+    byte[] F(string uso, string t) { return cifra.Fecha(uso, Encoding.UTF8.GetBytes(t)); }
+    string A(string uso, byte[] b) { return Encoding.UTF8.GetString(cifra.Abre(uso, b)); }
+    static void Arruma(TcpClient c) { c.NoDelay = true; c.ReceiveTimeout = ESPERA; c.SendTimeout = ESPERA; }
+
+    // Os dois lados sorteiam um numero por conversa: uma conversa gravada nao serve para outra.
+    public int TrocarCom(string host, int porta) {
+        using (var c = new TcpClient()) {
+            var ar = c.BeginConnect(host, porta, null, null); if (!ar.AsyncWaitHandle.WaitOne(3000)) { c.Close(); throw new TimeoutException("sem resposta"); } c.EndConnect(ar); Arruma(c);
+            using (var s = c.GetStream()) {
+                string ns = X(Le(s, 16)), nc = X(PainelRedeCifra.Sorteia(16)), v; lock (trava) v = VetorTexto();
+                Manda(s, F("oi|" + ns, nc + "\n" + Eu() + "\n" + v));
+                string r = A("resposta|" + ns + "|" + nc, LeMsg(s, MAX_MSG)); int i = r.IndexOf('\n'); var q = r.Substring(0, i); r = r.Substring(i + 1);
+                int n = Recebe(r); string vo = r.Split('\n')[0];
+                Manda(s, F("devolve|" + ns + "|" + nc, Pacote(vo))); A("fim|" + ns + "|" + nc, LeMsg(s, 1024)); Anota(q, host, true, ""); return n;
+            }
+        }
+    }
+    void Atende(TcpClient c) {
+        try { using (c) { Arruma(c); string ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address.ToString(); using (var s = c.GetStream()) {
+            var bn = PainelRedeCifra.Sorteia(16); s.Write(bn, 0, 16); string ns = X(bn); var p = A("oi|" + ns, LeMsg(s, MAX_PRIMEIRA)).Split('\n'); if (p.Length != 3) return; string nc = p[0]; if (p[1].StartsWith(Pc + "\t", StringComparison.Ordinal)) return;
+            Manda(s, F("resposta|" + ns + "|" + nc, Eu() + "\n" + Pacote(p[2]))); Recebe(A("devolve|" + ns + "|" + nc, LeMsg(s, MAX_MSG))); Manda(s, F("fim|" + ns + "|" + nc, "ok")); Anota(p[1], ip, true, "");
+        } } } catch (Exception ex) { if (!parado) UltimoErro = "recebendo: " + ex.Message; } finally { Interlocked.Decrement(ref atendendo); }
+    }
+    PainelRedePar Anota(string eu, string host, bool trocou, string resumo) {
+        var q = eu.Split('\t'); if (q.Length < 4 || q[0] == Pc) return null; lock (pares) {
+            PainelRedePar p; if (!pares.TryGetValue(q[0], out p)) { p = new PainelRedePar(); p.Pc = q[0]; pares[q[0]] = p; }
+            p.Nome = Encoding.UTF8.GetString(Convert.FromBase64String(q[1])); p.Papel = q[2]; p.Porta = int.Parse(q[3], CultureInfo.InvariantCulture); p.Host = host; p.Visto = DateTime.UtcNow; if (trocou) { p.Trocou = DateTime.UtcNow; p.Erro = ""; } if (resumo.Length > 0) p.Resumo = resumo; return p; }
+    }
+    public PainelRedePar[] Pares() { lock (pares) { var r = new List<PainelRedePar>(pares.Values); return r.ToArray(); } }
+
+    // ---------- rede ----------
+    public void Iniciar() {
+        for (int i = 0; ; i++) { try { ouvinte = new TcpListener(IPAddress.Any, portaUdp + i); ouvinte.Start(16); Porta = portaUdp + i; break; } catch (SocketException) { if (i >= 7) throw; } }
+        var t = new Thread(delegate() { while (!parado) { try { var c = ouvinte.AcceptTcpClient(); if (Interlocked.Increment(ref atendendo) > 8) { Interlocked.Decrement(ref atendendo); c.Close(); continue; } ThreadPool.QueueUserWorkItem(delegate(object o) { Atende((TcpClient)o); }, c); } catch { if (!parado) Thread.Sleep(200); } } }); t.IsBackground = true; t.Name = "PainelRede tcp"; t.Start();
+        try {
+            udp = new UdpClient(); udp.Client.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true); udp.EnableBroadcast = true; udp.Client.Bind(new IPEndPoint(IPAddress.Any, portaUdp));
+            var u = new Thread(OuveUdp); u.IsBackground = true; u.Name = "PainelRede udp"; u.Start();
+        } catch (Exception ex) { UltimoErro = "aviso na rede: " + ex.Message; udp = null; }
+        relogio = new Timer(delegate(object o) { Gira(); }, null, 500, 1000);
+    }
+    void OuveUdp() {
+        while (!parado) { try { var de = new IPEndPoint(IPAddress.Any, 0); var b = udp.Receive(ref de); if (b.Length > 2000) continue; string[] p; try { p = A("aviso", b).Split('\n'); } catch { continue; } if (p.Length == 2) Anota(p[0], de.Address.ToString(), false, p[1]); } catch { if (!parado) Thread.Sleep(200); } }
+    }
+    static List<IPAddress> Difusoes() {
+        var r = new List<IPAddress>(); r.Add(IPAddress.Broadcast);
+        try { foreach (var n in NetworkInterface.GetAllNetworkInterfaces()) { if (n.OperationalStatus != OperationalStatus.Up) continue; foreach (var a in n.GetIPProperties().UnicastAddresses) { if (a.Address.AddressFamily != AddressFamily.InterNetwork || a.IPv4Mask == null) continue; var i = a.Address.GetAddressBytes(); var m = a.IPv4Mask.GetAddressBytes(); for (int k = 0; k < 4; k++) i[k] = (byte)(i[k] | (byte)~m[k]); var d = new IPAddress(i); if (!r.Contains(d)) r.Add(d); } } } catch { }
+        return r;
+    }
+    void Avisa() { if (udp == null) return; string v; lock (trava) v = Hash(VetorTexto()); var b = F("aviso", Eu() + "\n" + v); foreach (var d in Difusoes()) try { udp.Send(b, b.Length, new IPEndPoint(d, portaUdp)); } catch { } }
+    void Gira() {
+        if (parado || Interlocked.CompareExchange(ref girando, 1, 0) != 0) return;
+        try {
+            long g = giro++; bool m = mudouAqui; mudouAqui = false; if (m || g % 20 == 0) Avisa(); string meu; lock (trava) meu = Hash(VetorTexto()); var ag = DateTime.UtcNow;
+            if (g % 30 == 5) foreach (var f in Fixos) { try { var x = f.Trim().Split(':'); if (x[0].Length > 0) TrocarCom(x[0], x.Length > 1 ? int.Parse(x[1]) : portaUdp); } catch { } }
+            foreach (var p in Pares()) {
+                if ((ag - p.Visto).TotalSeconds > 90) continue; double desde = (ag - p.Tentou).TotalSeconds;
+                // Troca quando algo mudou aqui, quando o aviso do outro mostra dados diferentes ou a cada 5 minutos. Depois de erro, espera 15 s.
+                if (!(m || p.Resumo.Length > 0 && p.Resumo != meu && desde > 3 || (ag - p.Trocou).TotalSeconds > 300) || p.Erro.Length > 0 && desde < 15) continue;
+                p.Tentou = ag; try { TrocarCom(p.Host, p.Porta); lock (trava) p.Resumo = Hash(VetorTexto()); } catch (Exception ex) { p.Erro = ex.Message; UltimoErro = "trocando com " + p.Nome + ": " + ex.Message; }
+            }
+        } finally { Interlocked.Exchange(ref girando, 0); }
+    }
+    public void Dispose() { if (parado) return; parado = true; try { if (relogio != null) relogio.Dispose(); } catch { } try { if (ouvinte != null) ouvinte.Stop(); } catch { } try { if (udp != null) udp.Close(); } catch { } }
+}
+#PAINEL#'@
+}
+$script:redeNo=$null; $script:redeLigada=$false; $script:redeErro=''; $script:redeAvisar=New-Object Collections.ArrayList
+$script:redeVersaoVista=-1; $script:redeRegra='PainelDoSalaoTroca'
+function Write-RedeLog([string]$t){ try{ PLog ('Troca entre computadores: '+$t) }catch{} }
+function Get-RedePorta { $p=0; if([int]::TryParse([string](Cfg 'REDE_PORTA' '47820'),[ref]$p) -and $p -ge 1024 -and $p -le 65500){ return $p }; return 47820 }
+function Test-RedePermitida { return ((Cfg 'REDE_SALAO' 'sim') -match '^(?i)s') }
+# O codigo e a chave ficam cifrados pelo Windows (DPAPI), so para este usuario deste computador.
+function Get-RedeSalao { $r=Read-SegArquivo 'rede-salao.dat'; if($r.Status -eq 'ok' -and $r.Dados -and $r.Dados.chave){ return $r.Dados }; if($r.Status -eq 'invalido'){ $script:redeErro='O código guardado neste computador não abriu. Digite o código do salão de novo.' }; return $null }
+function Get-RedeChaveLocal {
+    $r=Read-SegArquivo 'rede-local.dat'
+    if($r.Status -eq 'ok' -and $r.Dados -and $r.Dados.chave){ return ,[Convert]::FromBase64String([string]$r.Dados.chave) }
+    [byte[]]$k=[PainelRedeCifra]::Sorteia(64); Write-SegArquivo 'rede-local.dat' @{ chave=[Convert]::ToBase64String($k) }; return ,$k
+}
+# Uma pasta por codigo: trocar de codigo nunca mistura nem apaga os dados do codigo anterior.
+function New-RedeNo([byte[]]$chave){
+    $h=[Security.Cryptography.SHA256]::Create(); try{ $n=([BitConverter]::ToString($h.ComputeHash($chave)) -replace '-','').Substring(0,12).ToLowerInvariant() }finally{ $h.Dispose() }
+    $no=New-Object PainelRedeNo -ArgumentList @((Join-Path (Join-Path $dataDir 'rede') $n),[string][Environment]::MachineName,[string]$script:painelEdicao,$chave,[int](Get-RedePorta))
+    $ips=[string](Cfg 'REDE_IPS' ''); if($ips){ $no.Fixos=[string[]]@($ips -split '[,;\s]+' | Where-Object { $_ }) }
+    return $no
+}
+function Open-Rede([switch]$SemEspera){
+    if($script:redeNo){ return $script:redeNo }
+    Initialize-RedeTipo
+    $s=Get-RedeSalao
+    if($s){
+        $no=New-RedeNo ([Convert]::FromBase64String([string]$s.chave)); $script:redeNo=$no
+        if(Test-RedePermitida){ try{ $no.Iniciar(); $script:redeLigada=$true; Write-RedeLog ('ligada na porta '+$no.Porta) }catch{ $script:redeErro='A troca não ligou: '+$_.Exception.Message; Write-RedeLog $script:redeErro } }
+    } else { $script:redeNo=New-RedeNo (Get-RedeChaveLocal) }
+    return $script:redeNo
+}
+function Close-Rede { if($script:redeNo){ try{ $script:redeNo.Dispose() }catch{} }; $script:redeNo=$null; $script:redeLigada=$false; $script:redeVersaoVista=-1 }
+
+# ---------- Para os outros modulos ----------
+# Guarda um item (objeto simples) numa colecao; devolve $true quando gravou no disco deste computador.
+function Set-RedeItem([string]$col,[string]$id,$obj){ $j=ConvertTo-Json -InputObject $obj -Depth 6 -Compress; [void](Open-Rede).Gravar($col,$id,[string]$j,$false); return $true }
+function Remove-RedeItem([string]$col,[string]$id){ [void](Open-Rede).Gravar($col,$id,'',$true) }
+# Lista crua (Id, Dados em JSON, Ts, Pc). Usar .Dados | ConvertFrom-Json em cada um.
+function Get-RedeItens([string]$col){ return ,(Open-Rede).Lista($col) }
+# Chama o bloco na linha da janela sempre que algo mudar, aqui ou em outro computador.
+function Register-RedeAoMudar([scriptblock]$b){ [void]$script:redeAvisar.Add($b) }
+function Step-Rede {
+    if(!$script:redeNo){ return }
+    $v=$script:redeNo.Versao
+    if($v -ne $script:redeVersaoVista){ $script:redeVersaoVista=$v; foreach($b in $script:redeAvisar.ToArray()){ try{ & $b }catch{ Write-RedeLog ('aviso de mudanca: '+$_.Exception.Message) } } }
+    $e=[string]$script:redeNo.UltimoErro
+    if($e -and $e -ne $script:redeErroVisto){ $script:redeErroVisto=$e; Write-RedeLog $e }
+}
+
+# ---------- Ligar e desligar ----------
+function Format-RedeCodigo([string]$t){ $x=($t.ToUpperInvariant() -replace '[^A-Z0-9]',''); if($x.Length -ne 16){ return '' }; return (($x -replace '(.{4})(?!$)','$1-')) }
+function Connect-Rede([string]$codigo){
+    $c=Format-RedeCodigo $codigo; if(!$c){ throw 'O código tem 16 letras e números, em 4 grupos de 4. Confira e digite de novo.' }
+    $antes=Open-Rede; [byte[]]$k=[PainelRedeCifra]::ChaveDoCodigo($c)
+    $novo=New-RedeNo $k; try{ $n=$novo.Juntar($antes) }finally{ $novo.Dispose() }
+    Write-SegArquivo 'rede-salao.dat' @{ codigo=$c; chave=[Convert]::ToBase64String($k); desde=(Get-Date).ToString('s') }
+    Close-Rede; $script:redeErro=''; [void](Open-Rede)
+    Write-RedeLog ('codigo guardado; itens levados: '+$n)
+}
+function Disconnect-Rede {
+    $antes=Open-Rede; $novo=New-RedeNo (Get-RedeChaveLocal); try{ [void]$novo.Juntar($antes) }finally{ $novo.Dispose() }
+    foreach($a in 'rede-salao.dat','rede-salao.dat.bak'){ $p=Join-Path $script:segDir $a; if(Test-Path -LiteralPath $p){ Remove-Item -LiteralPath $p -Force } }
+    Close-Rede; $script:redeErro=''; [void](Open-Rede); Write-RedeLog 'desligada neste computador; os dados continuam aqui'
+}
+
+# ---------- Permissao do Windows (firewall) ----------
+function Get-RedeComandoFirewall {
+    $p=Get-RedePorta; $f='netsh advfirewall firewall '; $n='name='+$script:redeRegra
+    $c=' dir=in action=allow profile=any remoteip=localsubnet localport='+$p+'-'+($p+7)
+    return ($f+'delete rule '+$n+' & '+$f+'add rule '+$n+$c+' protocol=TCP && '+$f+'add rule '+$n+$c+' protocol=UDP')
+}
+function Test-RedeFirewall { try{ $null=& (Join-Path $env:SystemRoot 'System32\netsh.exe') advfirewall firewall show rule ('name='+$script:redeRegra) 2>&1; return ($LASTEXITCODE -eq 0) }catch{ return $false } }
+# So com o clique da pessoa; o Windows ainda pede a confirmacao de administrador.
+function Grant-RedeFirewall {
+    try{ $p=Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\cmd.exe') -ArgumentList ('/c '+(Get-RedeComandoFirewall)) -Verb RunAs -WindowStyle Hidden -PassThru -Wait }
+    catch{ Write-RedeLog 'permissao do Windows recusada'; return $false }
+    $ok=($p.ExitCode -eq 0) -and (Test-RedeFirewall); Write-RedeLog ('permissao do Windows: '+$(if($ok){'liberada'}else{'nao entrou'})); return $ok
+}
+
+# ---------- Janela ----------
+function Get-RedeQuando([DateTime]$utc){
+    if($utc -eq [DateTime]::MinValue){ return 'ainda não trocou' }
+    $s=([DateTime]::UtcNow-$utc).TotalSeconds
+    if($s -lt 90){ return 'trocou agora há pouco' }
+    if($s -lt 3600){ return ('trocou há '+[int]($s/60)+' min') }
+    return ('trocou às '+$utc.ToLocalTime().ToString('HH:mm'))
+}
+function Get-RedeLinhas($pares){
+    $r=New-Object Collections.ArrayList
+    foreach($p in @($pares | Sort-Object Nome,Pc)){
+        $papel=if($p.Papel -eq 'atendimento'){'Atendimento'}else{'Gestão'}
+        $visto=([DateTime]::UtcNow-$p.Visto).TotalSeconds
+        $e=if($visto -gt 90){'desligado ou fora da rede · '+(Get-RedeQuando $p.Trocou)}elseif($p.Erro){'aparece na rede, mas a troca falhou'}else{Get-RedeQuando $p.Trocou}
+        [void]$r.Add($p.Nome+' ('+$papel+'): '+$e)
+    }
+    return ,$r.ToArray()
+}
+function Set-RedeBotaoForte($b){ $b.FlatStyle='Flat'; $b.FlatAppearance.BorderSize=0; $b.BackColor=[Drawing.Color]::FromArgb(49,93,136); $b.ForeColor=[Drawing.Color]::White }
+function Show-RedeJanela($owner){
+    [void](Open-Rede)
+    $gestao=$script:painelEdicao -ne 'atendimento'
+    $d=New-SegDialogo 'Computadores do salão' 580 430
+    $cinza=[Drawing.Color]::FromArgb(94,108,128)
+    $tit=Add-SegRotulo $d '' 24 18 532 28; $tit.Font=New-Object Drawing.Font('Segoe UI Semibold',13); $tit.ForeColor=[Drawing.Color]::FromArgb(23,43,70)
+    $sub=Add-SegRotulo $d '' 24 48 532 66; $sub.ForeColor=$cinza
+    $lc=Add-SegRotulo $d 'Código do salão' 24 122 532 24
+    $cx=Add-SegCaixa $d 24 148 260 $false; $cx.CharacterCasing='Upper'; $cx.MaxLength=24; $cx.Font=New-Object Drawing.Font('Consolas',13)
+    $bL=Add-SegBotao $d 'Ligar' 296 145 120; Set-RedeBotaoForte $bL
+    $bC=Add-SegBotao $d 'Criar código' 426 145 130
+    $lista=New-Object Windows.Forms.ListBox; $lista.SetBounds(24,194,532,126); $lista.BorderStyle='FixedSingle'; $lista.SelectionMode='None'; $lista.IntegralHeight=$false; [void]$d.Controls.Add($lista)
+    $av=Add-SegRotulo $d '' 24 328 532 44; $av.ForeColor=[Drawing.Color]::FromArgb(178,52,60)
+    $bF=Add-SegBotao $d 'Liberar no Windows' 24 378 180
+    $bD=Add-SegBotao $d 'Desligar deste computador' 214 378 210
+    $bX=Add-SegBotao $d 'Fechar' 456 378 100; $bX.DialogResult='Cancel'; $d.CancelButton=$bX
+    $script:redeUI=@{ D=$d; Tit=$tit; Sub=$sub; Cx=$cx; L=$bL; C=$bC; Lista=$lista; Av=$av; F=$bF; Desl=$bD; Gestao=$gestao; Fw=(Test-RedeFirewall); Texto='' }
+    $script:redeUIPintar={
+        $U=$script:redeUI; $s=Get-RedeSalao
+        $U.Cx.ReadOnly=[bool]$s; $U.L.Visible=-not $s; $U.Desl.Visible=[bool]$s
+        $U.C.Visible=$U.Gestao; $U.C.Text=if($s){'Copiar código'}else{'Criar código'}
+        if($s){
+            $U.Tit.Text=if($script:redeLigada){'Este computador está na troca'}else{'A troca está parada neste computador'}
+            $U.Sub.Text=if($U.Gestao){'Nos outros computadores, abra esta mesma janela e digite o código abaixo. Quem tem o código vê a lista de espera do salão.'}else{'O que mudar aqui aparece nos outros computadores ligados, e o que mudar neles aparece aqui.'}
+            $U.Cx.Text=if($U.Gestao){[string]$s.codigo}else{'••••-••••-••••-••••'}
+        } else {
+            $U.Tit.Text='Este computador ainda não está na troca'
+            $U.Sub.Text=if($U.Gestao){'Crie o código no primeiro computador e digite o mesmo código nos outros. Os dados passam só pela rede do salão, nunca pela internet.'}else{'Digite o código do salão. Ele aparece nesta mesma janela, no Painel Gestão.'}
+        }
+        $U.F.Visible=-not $U.Fw
+        & $script:redeUILista
+    }
+    $script:redeUILista={
+        $U=$script:redeUI; if(!$U){ return }
+        $l=@(); if($script:redeLigada -and $script:redeNo){ $l=Get-RedeLinhas $script:redeNo.Pares(); if(!$l.Count){ $l=@('Procurando os outros computadores...') } }
+        $tx=$l -join "`n"; if($tx -ne $U.Texto){ $U.Texto=$tx; $U.Lista.BeginUpdate(); $U.Lista.Items.Clear(); foreach($x in $l){ [void]$U.Lista.Items.Add($x) }; $U.Lista.EndUpdate() }
+        $a=if($script:redeErro){ $script:redeErro }elseif(!(Test-RedePermitida)){ 'A troca foi desligada no config.txt (REDE_SALAO=nao).' }elseif($script:redeLigada -and !$U.Fw){ 'O Windows pode impedir os outros de chegarem a este computador. Clique em "Liberar no Windows" uma vez.' }else{''}
+        if($U.Av.Text -ne $a){ $U.Av.Text=$a }
+    }
+    $script:redeUILigar={ param($cod)
+        $U=$script:redeUI; $U.D.Cursor='WaitCursor'
+        try{ if(!$U.Fw){ $U.Fw=Grant-RedeFirewall }; Connect-Rede $cod; $U.Cx.Text='' }catch{ $script:redeErro=$_.Exception.Message; Write-RedeLog ('nao ligou: '+$_.Exception.Message) }
+        $U.D.Cursor='Default'; & $script:redeUIPintar
+    }
+    $bL.add_Click({ $t=[string]$script:redeUI.Cx.Text; if(!(Format-RedeCodigo $t)){ $script:redeErro='O código tem 16 letras e números, em 4 grupos de 4. Confira e digite de novo.'; & $script:redeUILista; return }; & $script:redeUILigar $t })
+    $bC.add_Click({ $s=Get-RedeSalao; if($s){ try{ [Windows.Forms.Clipboard]::SetText([string]$s.codigo); $script:redeUI.C.Text='Copiado' }catch{}; return }; & $script:redeUILigar ([PainelRedeCifra]::NovoCodigo()) })
+    $bF.add_Click({ $script:redeUI.Fw=Grant-RedeFirewall; & $script:redeUIPintar })
+    $bD.add_Click({
+        $q=[Windows.Forms.MessageBox]::Show($script:redeUI.D,'Desligar este computador da troca? Os dados que já estão aqui continuam, mas param de ser atualizados pelos outros.','Computadores do salão',[Windows.Forms.MessageBoxButtons]::YesNo)
+        if($q -eq [Windows.Forms.DialogResult]::Yes){ try{ Disconnect-Rede; $script:redeUI.Cx.Text='' }catch{ $script:redeErro=$_.Exception.Message }; & $script:redeUIPintar }
+    })
+    $t=New-Object Windows.Forms.Timer; $t.Interval=1000; $t.add_Tick({ try{ & $script:redeUILista }catch{} }); $script:redeUITimer=$t
+    & $script:redeUIPintar; $t.Start()
+    try{ [void](Show-SegModal $d $owner) }finally{ $t.Stop(); $t.Dispose(); $script:redeUI=$null; $d.Dispose() }
+}
+
+function Initialize-PainelRede {
+    # Abre 3 s depois da janela, para nao pesar na abertura do painel.
+    $script:redeTimer=New-Object Windows.Forms.Timer; $script:redeTimer.Interval=3000
+    $script:redeTimer.add_Tick({ try{ if($script:redeTimer.Interval -ne 2000){ $script:redeTimer.Interval=2000; [void](Open-Rede) }; Step-Rede }catch{ $script:redeTimer.Stop(); Write-RedeLog ('parou: '+$_.Exception.Message) } })
+    $script:redeTimer.Start()
+    $form.add_FormClosed({ try{ $script:redeTimer.Stop() }catch{}; Close-Rede })
+}
+
+'@
 function Get-PainelArquivo([string]$nome){
     if(!$script:painelPacote.ContainsKey($nome)){ return (Join-Path $appDir $nome) }
     if(!$script:painelPacoteDir){
@@ -33428,11 +35975,17 @@ function Get-PainelRegistro([string]$nome){
 # Abra pelo "Abrir Painel do Salao.bat".
 
 $ErrorActionPreference = 'Stop'
+# 22/12: tempo ate chegar aqui (Windows abrir o PowerShell e ler este arquivo), para o registro da abertura.
+$script:painelAntesMs = 0; try { $script:painelAntesMs = [int]((Get-Date) - [Diagnostics.Process]::GetCurrentProcess().StartTime).TotalMilliseconds } catch { }
 if ($WaitForPanelProcessId -gt 0 -and $WaitForPanelProcessId -ne $PID) {
     $previous = Get-Process -Id $WaitForPanelProcessId -ErrorAction SilentlyContinue
     if ($previous -and !$previous.WaitForExit(15000)) { exit 1 }
 }
 $script:painelRelogioAbertura = [Diagnostics.Stopwatch]::StartNew()
+$script:aberturaMarcas = New-Object System.Collections.Generic.List[string]; $script:aberturaUltima = 0
+function Add-MarcaAbertura([string]$nome) {
+    try { $t = [int]$script:painelRelogioAbertura.ElapsedMilliseconds; $script:aberturaMarcas.Add($nome + ' ' + ($t - $script:aberturaUltima)); $script:aberturaUltima = $t } catch { }
+}
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
@@ -33525,6 +36078,9 @@ try { $vArq = @(Confirm-SegIntegridade $null) } catch {
     Write-SegLog ('verificacao de arquivos deu erro: painel nao abriu ('+$_.Exception.Message+')')
 }
 if (-not ($vArq.Count -gt 0 -and $vArq[-1] -eq $true)) { exit 1 }
+# So mede (memoria, travadas, tempos da Zelo e da abertura); so na Gestao. MEDIR_DESEMPENHO=nao desliga.
+$script:medirDesempenho = ((Cfg 'MEDIR_DESEMPENHO' 'sim') -match '^(?i)s') -and -not $script:painelAtendimento
+Add-MarcaAbertura 'seguranca'
 $huggyUrl    = Cfg 'HUGGY' 'https://www.huggy.app/'
 $zeloUrl     = Cfg 'ZELO'  'https://app.zelo.tec.br/'
 $huggyRight  = (Cfg 'LADO_HUGGY' 'esquerda') -match '^(?i)d'
@@ -33679,6 +36235,7 @@ $acoesInstaFile    = Join-Path $appDir 'respostas-instagram.txt'
 . (Get-PainelArquivo 'resumo-ia.ps1')
 . (Get-PainelArquivo 'transcrever-huggy.ps1')
 . (Get-PainelArquivo 'exportar-publico.ps1')
+Add-MarcaAbertura 'modulos-base'
 
 # ---------- memória de layout: divisória e zoom escolhidos ficam salvos em layout.txt ----------
 $script:layout = @{}
@@ -33695,6 +36252,7 @@ function Save-Layout {
         $distSalvar = $split.SplitterDistance
         if ($script:telaModo -and $script:telaModo -ne 'dividida' -and $script:telaRatio) { $distSalvar = [int]($split.Width * [double]$script:telaRatio) }
         $huggyRatio = if ($huggyRight) { ($split.Width-$distSalvar)/[Math]::Max(1,$split.Width) } else { $distSalvar/[Math]::Max(1,$split.Width) }
+        if ($script:ctxExtra) { $huggyRatio = [Math]::Max(0.15, $huggyRatio - [double]$script:ctxExtra) }
         $ratioText = $huggyRatio.ToString('0.000',[Globalization.CultureInfo]::InvariantCulture)
         # 08/12: so guarda o zoom da tela quando foi a pessoa que escolheu (Ctrl+rodinha/F6). O zoom do
         # ajuste automatico (agenda/formulario) nao vira o zoom de abertura da proxima vez.
@@ -33714,10 +36272,23 @@ foreach ($pair in @(@('zoomh', 'zoomHuggy'), @('zoomz', 'zoomZelo'))) {
         }
     }
 }
+# 22/12 (visual minimalista aprovado): uma unica vez, a Zelo fica com 2/3 da largura (Huggy 34%),
+# o zoom da Zelo sobe para pelo menos 0,9 (letra maior) e as acoes rapidas passam a ficar recolhidas
+# (Ctrl+Espaco mostra). Depois disso vale o que a pessoa ajustar. VISUAL_DESTAQUE=nao nao aplica.
+try {
+    $dqMarca = Join-Path $dataDir 'visual-destaque-aplicado.txt'
+    if (((Cfg 'VISUAL_DESTAQUE' 'sim') -match '^(?i)s') -and !(Test-Path -LiteralPath $dqMarca)) {
+        $script:layout['huggyratio'] = '0.340'
+        $zAtual = 0.0
+        if (!$script:layout.ContainsKey('zoomz2') -or ![double]::TryParse(($script:layout['zoomz2'] -replace ',', '.'), [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$zAtual) -or $zAtual -lt 0.9) { $script:layout['zoomz2'] = '0.9' }
+        try { [IO.File]::WriteAllText((Join-Path $appDir 'acoes-ocultas.txt'), 'oculta') } catch { }
+        [IO.File]::WriteAllText($dqMarca, (Get-Date).ToString('s'))
+    }
+} catch { }
 # Zoom da Zelo (como o Ctrl - do Chrome): padrao 0.8 para a agenda caber melhor na janela
 # (ZOOM_ZELO_PADRAO no config.txt). Ctrl+rodinha ou F6/Shift+F6 na Zelo mudam e o valor fica
 # guardado ao fechar (zoomz2 no layout). O antigo zoomz era sempre forcado a 100% e nao vale mais.
-$script:zoomZelo = [Math]::Max(0.5, [Math]::Min(1.5, (CfgNum 'ZOOM_ZELO_PADRAO' '0.8')))
+$script:zoomZelo = [Math]::Max(0.5, [Math]::Min(1.5, (CfgNum 'ZOOM_ZELO_PADRAO' '0.9')))
 if ($script:layout.ContainsKey('zoomz2')) {
     $z = 0.0
     if ([double]::TryParse(($script:layout['zoomz2'] -replace ',', '.'), [Globalization.NumberStyles]::Any, [Globalization.CultureInfo]::InvariantCulture, [ref]$z)) { $script:zoomZelo = [Math]::Max(0.5, [Math]::Min(1.5, $z)) }
@@ -33746,12 +36317,16 @@ try { [PainelTheme]::Elegance = (([string](Cfg 'VISUAL' 'elegance')).Trim() -not
 try { $script:elMinimal = [PainelTheme]::Elegance -and (([string](Cfg 'VISUAL_MINIMAL' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Minimal = [bool]$script:elMinimal } catch { $script:elMinimal=$false }
 # Aurora Oceano (18/12): vidro escuro azul-noite com brilho azul-gelo, so no painel gestao. VISUAL_AURORA=nao volta ao Minimal Tech.
 try { $script:elAurora = $script:elMinimal -and -not $script:painelAtendimento -and (([string](Cfg 'VISUAL_AURORA' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$'); [PainelTheme]::Aurora = [bool]$script:elAurora } catch { $script:elAurora=$false }
+# Versao premium (22/12): azul profundo, letra e menu novos (tema-premium.ps1). VISUAL_PREMIUM=nao volta ao visual Aurora.
+try { $script:tpLigado = [bool]$script:elAurora -and (([string](Cfg 'VISUAL_DESTAQUE' 'sim')).Trim() -match '^(?i)s') -and (([string](Cfg 'VISUAL_PREMIUM' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$') } catch { $script:tpLigado=$false }
+$script:tpCabEscuro = $script:tpLigado
+[PainelTheme]::Premium = [bool]$script:tpLigado
 # ---------- cores ----------
-$pink     = [Drawing.Color]::FromArgb(164, 112, 130)
-$pinkHover= [Drawing.Color]::FromArgb(239, 231, 235)
-$pinkDark = [Drawing.Color]::FromArgb(73, 59, 66)
-$pinkSoft = [Drawing.Color]::FromArgb(246, 242, 244)
-$bg       = [Drawing.Color]::FromArgb(247, 247, 246)
+$pink     = [Drawing.Color]::FromArgb(93, 130, 168)
+$pinkHover= [Drawing.Color]::FromArgb(226, 234, 242)
+$pinkDark = [Drawing.Color]::FromArgb(55, 64, 73)
+$pinkSoft = [Drawing.Color]::FromArgb(239, 244, 248)
+$bg       = [Drawing.Color]::FromArgb(244, 247, 251)
 
 # ---------- janela ----------
 $form = New-Object Windows.Forms.Form
@@ -33767,7 +36342,7 @@ $split = New-Object Windows.Forms.SplitContainer
 $split.Dock = 'Fill'
 $split.Orientation = 'Vertical'
 $split.SplitterWidth = 14
-$split.BackColor = [Drawing.Color]::FromArgb(221, 206, 209)
+$split.BackColor = [Drawing.Color]::FromArgb(195, 212, 228)
 $split.AccessibleName = 'Divisória ajustável entre Huggy e ZELO'
 $split.add_Paint({
     param($sender,$event)
@@ -33829,7 +36404,7 @@ if(!$script:brandImages['preto'] -and $script:brandImages['prata']){$script:bran
 if(!$script:brandImages['prata'] -and $script:brandImages['preto']){$script:brandImages['prata']=$script:brandImages['preto']}
 $brandLogo.add_Paint({
     param($sender,$event)
-    $variant=if($script:painelDark){'prata'}else{'preto'}
+    $variant=if($script:painelDark -or $script:tpCabEscuro){'prata'}else{'preto'}
     $asset=$script:brandImages[$variant]
     if(!$asset){return}
     $event.Graphics.InterpolationMode='HighQualityBicubic'
@@ -33850,7 +36425,7 @@ $script:brandAssinatura.Visible = $script:brandAssinaturaLigada
 $brandArea.Controls.Add($script:brandAssinatura)
 $script:brandAssinatura.add_Paint({
     param($sender,$event)
-    $cor = if($script:painelDark){[Drawing.Color]::FromArgb(170,176,186)}else{[Drawing.Color]::FromArgb(112,112,122)}
+    $cor = if($script:painelDark -or $script:tpCabEscuro){[Drawing.Color]::FromArgb(170,182,198)}else{[Drawing.Color]::FromArgb(112,112,122)}
     [Windows.Forms.TextRenderer]::DrawText($event.Graphics,$script:brandAssinaturaTexto,$script:brandAssinaturaFonte,$sender.ClientRectangle,$cor,([Windows.Forms.TextFormatFlags]'NoPadding,NoPrefix,SingleLine,Left,VerticalCenter'))
 })
 $productTitle = New-Object Windows.Forms.Label
@@ -33989,7 +36564,7 @@ $script:telaCheiaTimer=New-Object Windows.Forms.Timer
 $script:telaCheiaTimer.Interval=2000
 $script:telaCheiaTimer.add_Tick({ try{ Find-PainelTelaCheiaWv $form }catch{} })
 $form.add_Shown({ try{ Find-PainelTelaCheiaWv $form }catch{}; $script:telaCheiaTimer.Start() })
-$form.add_Shown({ try { if ($script:painelRelogioAbertura) { PLog ('Abertura: janela pronta em ' + [int]$script:painelRelogioAbertura.ElapsedMilliseconds + ' ms') } } catch { } })
+$form.add_Shown({ try { if ($script:painelRelogioAbertura) { PLog ('Abertura: janela pronta em ' + [int]$script:painelRelogioAbertura.ElapsedMilliseconds + ' ms'); if ($script:medirDesempenho) { Add-MarcaAbertura 'mostrar'; $am = @($script:aberturaMarcas.ToArray()); PLog ('Abertura: partes em ms: antes ' + $script:painelAntesMs + ', ' + ($am[0..11] -join ', ')); if ($am.Count -gt 12) { PLog ('Abertura: partes em ms (fim): ' + ($am[12..($am.Count-1)] -join ', ')) } } } } catch { } })
 $form.add_FormClosed({ try{ $script:telaCheiaTimer.Stop() }catch{} })
 $form.add_KeyDown({param($sender,$event)
     if($event.KeyCode -eq 'F11'){$event.SuppressKeyPress=$true;Invoke-PainelTelaCheiaF11}
@@ -34058,7 +36633,7 @@ $bar.Controls.Add($lblNewsSource)
 $lblNews = New-Object Windows.Forms.LinkLabel
 $lblNews.Text = 'Consultando manchetes'
 $lblNews.Font = New-Object Drawing.Font('Segoe UI', 10)
-$lblNews.ForeColor = [Drawing.Color]::FromArgb(85, 64, 79)
+$lblNews.ForeColor = [Drawing.Color]::FromArgb(59, 72, 84)
 $lblNews.BackColor = [Drawing.Color]::Transparent
 $lblNews.AutoEllipsis = $false
 $lblNews.UseMnemonic = $false
@@ -34182,8 +36757,10 @@ if (Test-Path -LiteralPath $script:resetLoginArq) {
     }
     if ($okReset) { try { Remove-Item -LiteralPath $script:resetLoginArq -ErrorAction Stop } catch { } }
 }
+Add-MarcaAbertura 'janela'
 $script:wvHuggy = New-Web $huggyUrl 'wv-huggy'
 $script:wvZelo  = New-Web $zeloUrl  'wv-zelo'
+Add-MarcaAbertura 'navegadores'
 # Huggy as vezes sobe so o cabecalho e fica em branco. Isso tem duas causas:
 #   1) "Casco" da SPA: a navegacao ate conclui com sucesso, mas a pagina nao renderiza
 #      nada (fica em branco). Tratado por um vigia DENTRO da propria pagina, injetado
@@ -34314,10 +36891,10 @@ $script:hlJs = @'
   function add(){
     if(!document.body){ return setTimeout(add, 300); }
     var st=document.createElement('style');
-    st.textContent='.painelHL{outline:2px solid #d4537e !important;outline-offset:-1px !important;background:rgba(212,83,126,.10) !important;border-radius:4px !important;}.painelHLic{outline:3px solid #d4537e !important;outline-offset:2px !important;background:rgba(212,83,126,.18) !important;border-radius:8px !important;box-shadow:0 0 0 2px rgba(212,83,126,.25) !important;}';
+    st.textContent='.painelHL{outline:2px solid #4a84be !important;outline-offset:-1px !important;background:rgba(74,132,190,.10) !important;border-radius:4px !important;}.painelHLic{outline:3px solid #4a84be !important;outline-offset:2px !important;background:rgba(74,132,190,.18) !important;border-radius:8px !important;box-shadow:0 0 0 2px rgba(74,132,190,.25) !important;}';
     document.head.appendChild(st);
     var tip=document.createElement('div'); tip.id='painelTip';
-    tip.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;display:none;background:#201a2e;color:#fff;font:600 13px/1.3 Segoe UI,Arial,sans-serif;padding:4px 8px;border-radius:7px;box-shadow:0 6px 16px rgba(0,0,0,.35);';
+    tip.style.cssText='position:fixed;z-index:2147483647;pointer-events:none;display:none;background:#201a2e;color:#fff;font:600 13px/1.3 Segoe UI Variable Text,Segoe UI,Arial,sans-serif;padding:4px 8px;border-radius:7px;box-shadow:0 6px 16px rgba(0,0,0,.35);';
     document.body.appendChild(tip);
     var cur=null, curX=0, curY=0;
     function isIcon(el){
@@ -34632,13 +37209,13 @@ $huggyTpl = @'
   }
   function makeBar(){
     var bar=document.createElement('div'); bar.id='painelFone';
-    bar.style.cssText='position:fixed;z-index:2147483646;display:flex;align-items:center;gap:6px;touch-action:none;user-select:none;font:800 15px/1.1 Segoe UI,Arial,sans-serif;color:#72243e;background:rgba(251,234,240,.97);border:1px solid #d4537e;border-radius:9px;padding:2px 6px;white-space:nowrap;box-shadow:0 1px 4px rgba(114,36,62,.12);';
+    bar.style.cssText='position:fixed;z-index:2147483646;display:flex;align-items:center;gap:6px;touch-action:none;user-select:none;font:800 15px/1.1 Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#315d88;background:rgba(233,239,245,.97);border:1px solid #4a84be;border-radius:9px;padding:2px 6px;white-space:nowrap;box-shadow:0 1px 4px rgba(49,93,136,.12);';
     var number=document.createElement('span'); number.dataset.phoneText='true'; number.title='Clique para copiar; arraste para mover; duplo clique volta ao lugar'; bar.appendChild(number);
-    var lock=document.createElement('button'); lock.type='button'; lock.style.cssText='font:11px Segoe UI;cursor:pointer;border:0;border-radius:4px;padding:2px 4px;color:#72243e;background:#fff;';
+    var lock=document.createElement('button'); lock.type='button'; lock.style.cssText='font:11px Segoe UI Variable Text,Segoe UI;cursor:pointer;border:0;border-radius:4px;padding:2px 4px;color:#315d88;background:#fff;';
     function syncLock(){ lock.textContent=locked?'Destravar':'Travar'; lock.setAttribute('aria-pressed',String(locked)); bar.style.cursor=locked?'default':'move'; }
     syncLock(); bar.appendChild(lock);
     var conf=document.createElement('button'); conf.type='button'; conf.dataset.painelConfirmar='true'; conf.textContent='✓ Zelo'; conf.title='Confirmar o horário desta cliente na Zelo (mostra a conferência antes)';
-    conf.style.cssText='font:700 11px Segoe UI;cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#fff;background:#72243e;';
+    conf.style.cssText='font:700 11px Segoe UI Variable Text,Segoe UI;cursor:pointer;border:0;border-radius:4px;padding:2px 6px;color:#fff;background:#315d88;';
     if(PONTE) bar.appendChild(conf);
     conf.addEventListener('pointerdown',function(e){ e.stopPropagation(); });
     conf.addEventListener('click',function(e){ e.stopPropagation(); if(!e.isTrusted) return; try{ sendConfirm(true); }catch(_){} });
@@ -34780,23 +37357,23 @@ $huggyTpl = @'
   function loteHost(){var list=document.querySelector('[data-test="chats-list"]');if(!list)return null;var nodes=[list].concat(Array.from(list.querySelectorAll('div')).slice(0,60));for(var el=list.parentElement,i=0;el&&i<4;el=el.parentElement,i++)nodes.push(el);return nodes.find(function(el){return el.scrollHeight>el.clientHeight+10&&/auto|scroll/.test(getComputedStyle(el).overflowY);})||null;}
   function lotePainel(){
     var el=document.getElementById('painelLote');if(el)return el;
-    el=document.createElement('div');el.id='painelLote';el.style.cssText='position:fixed;left:16px;bottom:16px;width:330px;max-height:60vh;overflow:auto;z-index:2147483646;background:#fff;border:1px solid #d6b5c6;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:13.5px Segoe UI,Arial,sans-serif;color:#2b1a22';
+    el=document.createElement('div');el.id='painelLote';el.style.cssText='position:fixed;left:16px;bottom:16px;width:330px;max-height:60vh;overflow:auto;z-index:2147483646;background:#fff;border:1px solid #adc0d3;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#16202a';
     document.body.appendChild(el);return el;}
   function loteDesenha(){
     if(!lote)return;var el=lotePainel(),esc=function(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
     var li=function(arr,cor,ic){return arr.map(function(x){return '<div style="padding:2px 0;color:'+cor+'">'+ic+' '+esc(x)+'</div>';}).join('');};
     var bloco=function(tit,arr,cor,ic){return arr.length?'<div style="font-weight:600;margin-top:6px;color:'+cor+'">'+tit+' ('+arr.length+')</div>'+li(arr,cor,ic):'';};
-    var pausa=lote.pausaNaoVai?'<div style="margin:2px 0 8px;padding:9px 11px;border-radius:10px;background:#fff4f0;border:1.5px solid #e3a58f;color:#9a3b1f"><b>⏸ Pausado: '+esc(lote.pausaNaoVai)+' não poderá ir</b><br><span style="font-size:12.5px;color:#6b4b5b">Escolha na Zelo (quadro vermelho): <b>Cancelar na Zelo</b> ou <b>Deixar como está</b>. Depois eu sigo para a próxima.</span></div>':'';
-    el.innerHTML='<div style="background:#72243e;color:#fff;padding:10px 14px;border-radius:13px 13px 0 0;display:flex;justify-content:space-between;align-items:center"><b>⚡ Confirmar todos</b><span style="font-size:12px;color:#f3d9a4">'+(lote.ativo?'conversa '+Math.min(lote.feitos+1,lote.total)+' de '+lote.total:'terminado')+'</span></div>'+
-      '<div style="padding:10px 14px;line-height:1.35">'+pausa+(lote.atual&&lote.ativo&&!lote.pausaNaoVai?'<div style="margin-bottom:6px;color:#6b4b5b">'+esc(lote.atual)+'</div>':'')+
+    var pausa=lote.pausaNaoVai?'<div style="margin:2px 0 8px;padding:9px 11px;border-radius:10px;background:#fff4f0;border:1.5px solid #e3a58f;color:#9a3b1f"><b>⏸ Pausado: '+esc(lote.pausaNaoVai)+' não poderá ir</b><br><span style="font-size:12.5px;color:#445668">Escolha na Zelo (quadro vermelho): <b>Cancelar na Zelo</b> ou <b>Deixar como está</b>. Depois eu sigo para a próxima.</span></div>':'';
+    el.innerHTML='<div style="background:#315d88;color:#fff;padding:10px 14px;border-radius:13px 13px 0 0;display:flex;justify-content:space-between;align-items:center"><b>⚡ Confirmar todos</b><span style="font-size:12px;color:#f3d9a4">'+(lote.ativo?'conversa '+Math.min(lote.feitos+1,lote.total)+' de '+lote.total:'terminado')+'</span></div>'+
+      '<div style="padding:10px 14px;line-height:1.35">'+pausa+(lote.atual&&lote.ativo&&!lote.pausaNaoVai?'<div style="margin-bottom:6px;color:#445668">'+esc(lote.atual)+'</div>':'')+
       bloco('Confirmados na Zelo',lote.confirmados,'#1f6b40','✓')+
       bloco('Já estavam confirmados',lote.jaConfirmados,'#4b6b58','✓')+
       bloco('Cancelados na Zelo',lote.cancelados,'#9a3b1f','✕')+
       bloco('Não poderão ir, mantidos na agenda',lote.mantidos,'#7a4b00','•')+
       bloco('Pausados: falar com equipe',lote.pausados,'#7a4b00','💬')+
       bloco('Não consegui',lote.falhas,'#b00020','⚠')+
-      (lote.total?'<div style="margin-top:6px;font-size:12px;color:#6b4b5b">'+lote.feitos+' de '+lote.total+' conversas olhadas · '+lote.semLembrete+' sem resposta do lembrete</div>':'')+(!lote.ativo&&!lote.total?'<div style="color:#6b4b5b">Nenhuma conversa de hoje na lista.</div>':'')+
-      '</div><div style="text-align:right;padding:0 14px 12px"><button type="button" style="font:600 13px Segoe UI;border:1px solid #d6b5c6;background:#fff;color:#72243e;border-radius:8px;padding:6px 12px;cursor:pointer">'+(lote.ativo?'Parar':'Fechar')+'</button></div>';
+      (lote.total?'<div style="margin-top:6px;font-size:12px;color:#445668">'+lote.feitos+' de '+lote.total+' conversas olhadas · '+lote.semLembrete+' sem resposta do lembrete</div>':'')+(!lote.ativo&&!lote.total?'<div style="color:#445668">Nenhuma conversa de hoje na lista.</div>':'')+
+      '</div><div style="text-align:right;padding:0 14px 12px"><button type="button" style="font:600 13px Segoe UI Variable Text,Segoe UI;border:1px solid #adc0d3;background:#fff;color:#315d88;border-radius:8px;padding:6px 12px;cursor:pointer">'+(lote.ativo?'Parar':'Fechar')+'</button></div>';
     el.querySelector('button').onclick=function(){if(lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else{el.remove();lote=null;}};}
   // 17/12: o lote agora espera a Zelo responder cada cliente (resultado vem do PowerShell) antes de abrir a proxima.
   window.__painelLoteConfirmado=function(){};
@@ -34901,18 +37478,18 @@ $huggyTpl = @'
     if(emFrame){['painelLoteFab','painelLoteAba'].forEach(function(i){var f0=document.getElementById(i);if(f0)f0.remove();});return;}
     if(document.getElementById('painelLoteFab'))return;
     var fab=document.createElement('div');fab.id='painelLoteFab';
-    fab.style.cssText='position:fixed;z-index:2147483645;font:600 13.5px Segoe UI,Arial,sans-serif;user-select:none;touch-action:none';
-    fab.innerHTML='<button type="button" data-a="menu" title="Confirmações do lembrete (arraste para mudar de lugar)" style="display:flex;align-items:center;gap:6px;background:#72243e;color:#fff;border:0;border-radius:999px;padding:9px 15px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><span>⚡</span><span>Confirmações</span><span data-a="selo" style="font-size:11px;background:#f3d9a4;color:#72243e;border-radius:999px;padding:1px 7px"></span></button>'+
-      '<button type="button" data-a="esconder" title="Esconder (fica uma barrinha › na lateral)" style="position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid #d6b5c6;background:#fff;color:#72243e;font:700 12px Segoe UI;line-height:16px;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)">‹</button>'+
-      '<div data-a="lista" style="display:none;position:absolute;width:290px;background:#fff;border:1px solid #d6b5c6;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;color:#2b1a22">'+
-      '<div style="background:#72243e;color:#fff;padding:9px 12px;font-weight:700">Confirmações do lembrete</div>'+
-      '<button type="button" data-a="fila" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f0e3ea;background:#fff;padding:11px 12px;font:inherit;color:#2b1a22;cursor:pointer">⚡ Confirmar a Fila de espera<div style="font:400 12px Segoe UI;color:#8a6b7b">Abre a fila e passa conversa por conversa</div></button>'+
-      '<button type="button" data-a="todos" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #f0e3ea;background:#fff;padding:11px 12px;font:inherit;color:#2b1a22;cursor:pointer">⚡ Confirmar a lista da tela<div style="font:400 12px Segoe UI;color:#8a6b7b">Usa a lista de conversas que está aberta</div></button>'+
-      '<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer"><input type="checkbox" data-a="envio" style="width:18px;height:18px;accent-color:#1f6b40"><span>Responder sozinho<div style="font:400 12px Segoe UI;color:#8a6b7b">Envia “Confirmação” ou “Desmarcou” depois da Zelo</div></span></label></div>';
+    fab.style.cssText='position:fixed;z-index:2147483645;font:600 13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;user-select:none;touch-action:none';
+    fab.innerHTML='<button type="button" data-a="menu" title="Confirmações do lembrete (arraste para mudar de lugar)" style="display:flex;align-items:center;gap:6px;background:#315d88;color:#fff;border:0;border-radius:999px;padding:9px 15px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><span>⚡</span><span>Confirmações</span><span data-a="selo" style="font-size:11px;background:#f3d9a4;color:#315d88;border-radius:999px;padding:1px 7px"></span></button>'+
+      '<button type="button" data-a="esconder" title="Esconder (fica uma barrinha › na lateral)" style="position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid #adc0d3;background:#fff;color:#315d88;font:700 12px Segoe UI Variable Text,Segoe UI;line-height:16px;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)">‹</button>'+
+      '<div data-a="lista" style="display:none;position:absolute;width:290px;background:#fff;border:1px solid #adc0d3;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;color:#16202a">'+
+      '<div style="background:#315d88;color:#fff;padding:9px 12px;font-weight:700">Confirmações do lembrete</div>'+
+      '<button type="button" data-a="fila" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">⚡ Confirmar a Fila de espera<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Abre a fila e passa conversa por conversa</div></button>'+
+      '<button type="button" data-a="todos" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">⚡ Confirmar a lista da tela<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Usa a lista de conversas que está aberta</div></button>'+
+      '<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer"><input type="checkbox" data-a="envio" style="width:18px;height:18px;accent-color:#1f6b40"><span>Responder sozinho<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Envia “Confirmação” ou “Desmarcou” depois da Zelo</div></span></label></div>';
     document.body.appendChild(fab);
     // 18/12: barrinha lateral "›" quando o botao esta escondido (pedido "quero que isso suma e fique uma barrinha lateral >").
     var aba=document.createElement('button');aba.type='button';aba.id='painelLoteAba';aba.title='Mostrar Confirmações';aba.textContent='›';
-    aba.style.cssText='position:fixed;left:0;z-index:2147483645;width:14px;height:44px;padding:0;border:0;border-radius:0 8px 8px 0;background:#72243e;color:#fff;font:700 14px Segoe UI,Arial,sans-serif;line-height:44px;cursor:pointer;opacity:.75;box-shadow:2px 0 8px rgba(0,0,0,.25);display:none';
+    aba.style.cssText='position:fixed;left:0;z-index:2147483645;width:14px;height:44px;padding:0;border:0;border-radius:0 8px 8px 0;background:#315d88;color:#fff;font:700 14px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;line-height:44px;cursor:pointer;opacity:.75;box-shadow:2px 0 8px rgba(0,0,0,.25);display:none';
     aba.onmouseenter=function(){aba.style.opacity='1';aba.style.width='18px';};aba.onmouseleave=function(){aba.style.opacity='.75';aba.style.width='14px';};
     document.body.appendChild(aba);
     var escondido=true;try{escondido=localStorage.getItem('__painelLoteFabEscondido')!=='0';}catch(_){} // comeca escondido (so a barrinha)
@@ -34964,7 +37541,7 @@ $huggyTpl = @'
     return '';}
   function envioSistema(t){t=norm(t).replace(/\s+/g,' ');return /^(o )?(bot|agente auto|sistema)\b/.test(t)||/(definiu o departamento|colocou o atendimento|transferiu o atendimento|atribuiu o atendimento|encerrou o atendimento|iniciou o atendimento|finalizou o atendimento|entrou na conversa|assumiu o atendimento|na fila de espera|alterou o departamento|adicionou a tag|removeu a tag)/.test(t);}
   function envioLog(m){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Resposta automatica: '+m}));}catch(_){}}
-  function envioAviso(txt,cor){try{var el=document.createElement('div');el.style.cssText='position:fixed;right:18px;bottom:150px;max-width:340px;z-index:2147483646;background:#fff;border:1px solid '+(cor||'#9fd3b2')+';border-left:5px solid '+(cor||'#1f6b40')+';border-radius:10px;padding:10px 12px;font:13.5px Segoe UI,Arial,sans-serif;color:#2b1a22;box-shadow:0 8px 24px rgba(0,0,0,.2)';el.textContent=txt;document.body.appendChild(el);setTimeout(function(){el.remove();},7000);}catch(_){}}
+  function envioAviso(txt,cor){try{var el=document.createElement('div');el.style.cssText='position:fixed;right:18px;bottom:150px;max-width:340px;z-index:2147483646;background:#fff;border:1px solid '+(cor||'#9fd3b2')+';border-left:5px solid '+(cor||'#1f6b40')+';border-radius:10px;padding:10px 12px;font:13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#16202a;box-shadow:0 8px 24px rgba(0,0,0,.2)';el.textContent=txt;document.body.appendChild(el);setTimeout(function(){el.remove();},7000);}catch(_){}}
   async function enviarResposta(o){
     o=o||{};var nome=String(o.nome||'').trim(),modo=o.modo==='cancelado'?'cancelado':'confirmar',quer=modo==='cancelado'?'nao-vai':'confirmar';
     if(!envioLigado()){envioLog('desligada ('+nome.slice(0,30)+')');return false;}
@@ -35006,14 +37583,14 @@ $huggyTpl = @'
     try{o=o||{};var old=document.getElementById('painelSeloConfirmado');if(old)old.remove();
     var esc=function(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
     var el=document.createElement('div');el.id='painelSeloConfirmado';el.setAttribute('role','status');
-    el.style.cssText='position:fixed;right:18px;bottom:18px;width:340px;max-width:calc(100vw - 36px);z-index:2147483646;background:#fff;border:1px solid #9fd3b2;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px Segoe UI,Arial,sans-serif;color:#2b1a22;overflow:hidden;animation:painelPop .18s ease-out';
-    el.innerHTML='<style>@keyframes painelPop{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}</style><div style="background:#1f6b40;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px"><span style="font-size:22px;line-height:1">✓</span><div><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#cdeed9">Confirmado na Zelo</div><b style="font-size:15px">'+esc(o.nome||'Cliente')+'</b></div></div><div style="padding:11px 14px;line-height:1.5"><div><span style="color:#6b4b5b">Horário:</span> <b style="color:#72243e">'+esc(o.dia||'-')+'</b></div>'+(o.servico?'<div><span style="color:#6b4b5b">Serviço:</span> <b>'+esc(o.servico)+'</b></div>':'')+(o.pro?'<div><span style="color:#6b4b5b">Profissional:</span> '+esc(o.pro)+'</div>':'')+'</div><div style="display:flex;justify-content:space-between;align-items:center;padding:0 14px 11px;font-size:12px;color:#6b4b5b"><span>Some em 12 s</span><button type="button" style="font:600 13px Segoe UI;border:1px solid #d6b5c6;background:#fff;color:#72243e;border-radius:8px;padding:5px 10px;cursor:pointer">Fechar</button></div>';
+    el.style.cssText='position:fixed;right:18px;bottom:18px;width:340px;max-width:calc(100vw - 36px);z-index:2147483646;background:#fff;border:1px solid #9fd3b2;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.25);font:14px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#16202a;overflow:hidden;animation:painelPop .18s ease-out';
+    el.innerHTML='<style>@keyframes painelPop{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}</style><div style="background:#1f6b40;color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px"><span style="font-size:22px;line-height:1">✓</span><div><div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#cdeed9">Confirmado na Zelo</div><b style="font-size:15px">'+esc(o.nome||'Cliente')+'</b></div></div><div style="padding:11px 14px;line-height:1.5"><div><span style="color:#445668">Horário:</span> <b style="color:#315d88">'+esc(o.dia||'-')+'</b></div>'+(o.servico?'<div><span style="color:#445668">Serviço:</span> <b>'+esc(o.servico)+'</b></div>':'')+(o.pro?'<div><span style="color:#445668">Profissional:</span> '+esc(o.pro)+'</div>':'')+'</div><div style="display:flex;justify-content:space-between;align-items:center;padding:0 14px 11px;font-size:12px;color:#445668"><span>Some em 12 s</span><button type="button" style="font:600 13px Segoe UI Variable Text,Segoe UI;border:1px solid #adc0d3;background:#fff;color:#315d88;border-radius:8px;padding:5px 10px;cursor:pointer">Fechar</button></div>';
     document.body.appendChild(el);el.querySelector('button').addEventListener('click',function(){el.remove();});setTimeout(function(){if(el.isConnected)el.remove();},12000);try{window.__painelLoteConfirmado&&window.__painelLoteConfirmado(o);}catch(_){}}catch(_){}
   };
   window.__painelSeloResposta=function(o){
     try{var old=document.getElementById('painelSeloConfirmado');if(old)old.remove();
     var el=document.createElement('div');el.id='painelSeloConfirmado';el.setAttribute('role','status');
-    el.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483646;background:'+(o&&o.modo==='falar-equipe'?'#7a4b00':'#9a3b1f')+';color:#fff;border-radius:10px;padding:9px 14px;font:600 13.5px Segoe UI;box-shadow:0 4px 14px #0003;max-width:90vw;';
+    el.style.cssText='position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:2147483646;background:'+(o&&o.modo==='falar-equipe'?'#7a4b00':'#9a3b1f')+';color:#fff;border-radius:10px;padding:9px 14px;font:600 13.5px Segoe UI Variable Text,Segoe UI;box-shadow:0 4px 14px #0003;max-width:90vw;';
     el.textContent=(o&&o.modo==='falhou'?'⚠ Não consegui confirmar na Zelo':o&&o.modo==='falar-equipe'?'💬 Quer falar com a equipe':o&&o.modo==='nao-vai-cancelado'?'✕ Cancelado na Zelo':'✕ Não poderá ir · veja o quadro na Zelo')+(o&&o.nome?' · '+o.nome:'')+(o&&o.dia?' · '+o.dia:'');
     document.body.appendChild(el);setTimeout(function(){if(el.isConnected)el.remove();},15000);}catch(_){}
   };
@@ -35226,6 +37803,26 @@ function Test-PainelOrigemCliente($ws) {
     foreach ($c in $script:painelInstaCores) { if ([object]::ReferenceEquals($ws, $c)) { return $true } }
     return $false
 }
+# 21/12: qual Zelo esta com a conta aberta: a de dentro do painel ou a da janela separada (a outra costuma ficar no login).
+function Get-PainelZeloAtiva {
+    $cand = New-Object Collections.ArrayList
+    if ($script:wvZelo) { [void]$cand.Add($script:wvZelo) }
+    foreach ($x in @($script:flutJanelas)) { try { if ($x -and $x.Perfil -eq 'wv-zelo' -and $x.Web -and -not $x.Form.IsDisposed) { [void]$cand.Add($x.Web) } } catch { } }
+    $reserva = $null
+    foreach ($w in $cand) {
+        try {
+            if (-not $w.CoreWebView2) { continue }
+            $u = [uri][string]$w.CoreWebView2.Source
+            if ($u.Host -like '*zelo.tec.br' -and ($u.AbsolutePath + $u.Fragment) -notmatch '(?i)bemvindo|login') {
+                # 22/12: janela com a sessao vencida (401) nos ultimos 2 min fica por ultimo.
+                if ($script:zeloVencida -and [object]::ReferenceEquals($script:zeloVencida, $w.CoreWebView2) -and ((Get-Date) - $script:zeloVencidaEm).TotalSeconds -lt 120) { if (-not $reserva) { $reserva = $w }; continue }
+                return $w
+            }
+        } catch { }
+    }
+    if ($reserva) { return $reserva }
+    return $script:wvZelo
+}
 function Send-PainelClientes([string]$js) {
     try { if ($script:wvHuggy -and $script:wvHuggy.CoreWebView2) { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync($js) } } catch { }
     # .ToArray(): no PowerShell do Windows, @(lista generica) da "Os tipos de argumento nao correspondem".
@@ -35322,17 +37919,47 @@ function Handle-WebMessage($we, $ws) {
             'placar-liberar' { $okP=$false; try { if(Get-Command Read-SegSenhaLider -ErrorAction SilentlyContinue){ $lp=Read-SegSenhaLider $form 'Placar das agentes: digite a senha de um líder.'; if($lp){ $okP=$true; PLog ('Placar: liberado para '+[string]$lp.usuario) } } else { PLog 'Placar: modulo de seguranca ausente' } } catch { PLog ('Placar: '+$_.Exception.Message) }; try { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.liberado(' + $(if($okP){'true'}else{'false'}) + ')') } catch { } }
             'placar-agendamentos' {
                 try {
-                    $argP = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]',''); pedido = [int]$o.pedido } | ConvertTo-Json -Compress
+                    $argP = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]',''); pedido = [int]$o.pedido; novo = [bool]$o.novo } | ConvertTo-Json -Compress
                     if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
                     if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarZelo&&window.__painelPlacarZelo($argP);")
+                    $wvPl = Get-PainelZeloAtiva; [void]$wvPl.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarZelo&&window.__painelPlacarZelo($argP);")
                 } catch {
                     PLog ('Placar: agendamentos ' + $_.Exception.Message)
                     try { $er = (@{ pedido = [int]$o.pedido; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
                 }
             }
             'placar-agendamentos-resposta' {
-                try { $jp = [string]$o.json; if ($jp.Length -gt 300000) { $jp = '{"erro":"resposta grande demais"}' }; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $jp -Compress) + ')') } catch { PLog ('Placar: resposta ' + $_.Exception.Message) }
+                try { $jp = [string]$o.json; if ($jp -match '"expirou":true') { $script:zeloVencida = $ws; $script:zeloVencidaEm = Get-Date }; if ($jp.Length -gt 300000) { $jp = '{"erro":"resposta grande demais"}' }; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $jp -Compress) + ')') } catch { PLog ('Placar: resposta ' + $_.Exception.Message) }
+            }
+            # 21/12: Placar, "Clientes para chamar de volta" (a Zelo le a agenda aos poucos e devolve a lista). So na Gestao.
+            'placar-volta' {
+                try {
+                    if ($script:painelAtendimento -or -not (Test-PainelOrigemCliente $ws)) { return }
+                    $acV = [string]$o.acao; if (@('estado','montar','parar') -notcontains $acV) { $acV = 'estado' }
+                    $argV = @{ acao = $acV; pedido = [int]$o.pedido } | ConvertTo-Json -Compress
+                    if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
+                    if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
+                    $wvPl = Get-PainelZeloAtiva; [void]$wvPl.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarVolta&&window.__painelPlacarVolta($argV);")
+                } catch {
+                    PLog ('Placar: chamar de volta ' + $_.Exception.Message)
+                    try { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.volta({"erro":"A Zelo n\u00e3o est\u00e1 aberta no painel."})') } catch { }
+                }
+            }
+            'placar-volta-resposta' {
+                try { $jv = [string]$o.json; if ($jv.Length -gt 300000) { $jv = '{"erro":"resposta grande demais"}' }; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.volta(' + (ConvertTo-Json -InputObject $jv -Compress) + ')') } catch { PLog ('Placar: chamar de volta, resposta ' + $_.Exception.Message) }
+            }
+            # 22/12: Atendimento Inteligente (contexto-huggy.js): espaco da coluna e valores do Catalogo (ou precos.txt).
+            'contexto-largura' {
+                try { if ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2) -and (Get-Command Set-PainelContextoLargura -ErrorAction SilentlyContinue)) { Set-PainelContextoLargura ([int]$o.px) } } catch { PLog ('Atendimento inteligente: largura ' + $_.Exception.Message) }
+            }
+            'contexto-precos' {
+                try {
+                    if (-not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
+                    $lpC = New-Object Collections.ArrayList
+                    if (Get-Command Get-DocPrecos -ErrorAction SilentlyContinue) { foreach ($pC in @(Get-DocPrecos)) { if ($pC -and $lpC.Count -lt 400) { [void]$lpC.Add(@{ nome = [string]$pC.nome; preco = [string]$pC.preco }) } } }
+                    $jC = if ($lpC.Count) { ConvertTo-Json -InputObject $lpC.ToArray() -Compress -Depth 3 } else { '[]' }
+                    [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelContexto&&window.__painelContexto.precos(' + $jC + ')')
+                } catch { PLog ('Atendimento inteligente: valores ' + $_.Exception.Message) }
             }
             # 19/12: Historico da cliente (historico-huggy.js na Huggy pede; historico-zelo.js responde da Zelo).
             'historico-cliente' {
@@ -35349,6 +37976,7 @@ function Handle-WebMessage($we, $ws) {
                     try { $er = (@{ pedido = [int]$o.pedido; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); Send-PainelClientes ('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
                 }
             }
+            { $_ -like 'espera-*' } { if (Get-Command Receive-EsperaMensagem -ErrorAction SilentlyContinue) { Receive-EsperaMensagem $o $ws } }
             'historico-cliente-resposta' {
                 try {
                     if (-not ($script:wvZelo -and [object]::ReferenceEquals($ws, $script:wvZelo.CoreWebView2))) { return }
@@ -35489,6 +38117,10 @@ try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'e
 try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'verificar-agenda.js'), [Text.Encoding]::UTF8) } catch { }
 # Quem agendou (aba da Gestao agenda, so lider) + busca de cliente na Zelo.
 if (-not $script:painelAtendimento) { try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quem-agendou-painel.js'), [Text.Encoding]::UTF8) } catch { } } else { $script:dayExportJs = "window.__painelSemQuemAgendou=true;`n" + $script:dayExportJs }
+# 21/12: Previsao do salao (aba da Gestao agenda). So na Gestao; DASHBOARD_PREVISAO=nao desliga.
+if (-not $script:painelAtendimento -and (Cfg 'DASHBOARD_PREVISAO' 'sim') -match '^(?i)s') {
+    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'dashboard-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+}
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
     $marcaLogo = Join-Path $appDir 'assets\aline-bianca-professional-black.png'; $marcaAb = Join-Path $appDir 'assets\entrada-ab.png'
@@ -35589,8 +38221,16 @@ if ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s') {
 }
 # Historico da cliente (19/12/2026): botao "🕘 Histórico" na etiqueta do telefone da Huggy mostra todos os
 # servicos da cliente puxados da Zelo (historico-zelo.js roda na Zelo sob pedido). HISTORICO_HUGGY=nao desliga.
+# Linha do tempo da cliente (22/12/2026): segunda aba do quadro do Historico (linha-tempo.js). LINHA_TEMPO=nao desliga.
+if (((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') -and ((Cfg 'LINHA_TEMPO' 'sim') -match '^(?i)s')) {
+    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'linha-tempo.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Linha do tempo: nao carregou ' + $_.Exception.Message) } catch { } }
+}
 if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
+}
+# Lista de Espera (22/12/2026): botao "⏳ Espera" ao lado do Historico, na etiqueta do telefone. LISTA_ESPERA=nao desliga.
+if ((Cfg 'LISTA_ESPERA' 'sim') -match '^(?i)s') {
+    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'espera-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Lista de espera: botao nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Transcrever audios + sem ruido ao gravar (21/12/2026): botao "Transcrever" embaixo dos audios (Whisper local)
 # e filtro de ruido no microfone da Huggy. 21/12: Transcrever DESLIGADO a pedido (TRANSCREVER_AUDIOS=sim religa); REMOVER_RUIDO=nao desliga o filtro.
@@ -35607,8 +38247,12 @@ if ((Cfg 'PREVER_AGENDA' 'sim') -match '^(?i)s') {
 # Os valores vem do arquivo editavel "precos.txt" (uma linha por servico: Nome = R$ valor).
 # 07/12/2026: o balao "Sugestao de resposta" (valores + Inserir no chat) foi desligado a pedido.
 # Para voltar, coloque SUGESTAO_PRECOS_HUGGY=sim no config.txt (alem de PRECOS_ATENDIMENTO=sim).
-if (((Cfg 'SUGESTAO_PRECOS_HUGGY' 'nao') -match '^(?i)s') -and ((Cfg 'PRECOS_ATENDIMENTO' 'sim') -match '^(?i)s')) {
+# 22/12/2026: o Atendimento Inteligente usa as mesmas regras de servico e as perguntas do variacoes.txt, sem o balao.
+$ctxOn = (Cfg 'ATENDIMENTO_INTELIGENTE' 'sim') -match '^(?i)s'
+$precosBalao = ((Cfg 'SUGESTAO_PRECOS_HUGGY' 'nao') -match '^(?i)s') -and ((Cfg 'PRECOS_ATENDIMENTO' 'sim') -match '^(?i)s')
+if ($precosBalao -or $ctxOn) {
     try {
+        if (-not $precosBalao) { $script:summaryJs += "`nwindow.__painelPrecosSoApi=true;" }
         $precosJsData = ''
         $precosFile = Join-Path $appDir 'precos.txt'
         if (Test-Path $precosFile) {
@@ -35658,6 +38302,11 @@ if (((Cfg 'SUGESTAO_PRECOS_HUGGY' 'nao') -match '^(?i)s') -and ((Cfg 'PRECOS_ATE
         if ($modeloResposta) { $modeloJsData = 'window.__painelModeloResposta=' + (ConvertTo-Json -InputObject $modeloResposta -Compress) + ';' + "`n" }
         $script:summaryJs += "`n" + $precosJsData + $variacoesJsData + $modeloJsData + [IO.File]::ReadAllText((Get-PainelArquivo 'precos-huggy.js'), [Text.Encoding]::UTF8)
     } catch { }
+}
+# Atendimento Inteligente (22/12/2026): coluna recolhivel com cliente, etapa (preco, horario, escolha, agendada),
+# preferencias e ultimos agendamentos. Regras locais, nada e enviado sozinho. ATENDIMENTO_INTELIGENTE=nao desliga.
+if ($ctxOn) {
+    try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'contexto-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 $script:silentNoticesJs = [IO.File]::ReadAllText((Get-PainelArquivo 'silenciar-notificacoes.js'),[Text.Encoding]::UTF8)
 # Mover-painel (cadeado): as posicoes ficam FORA do perfil (sobrevivem a um reset) e sao
@@ -35742,7 +38391,10 @@ $script:huggyWatchJs = @'
 '@
 $script:wvHuggy.add_NavigationCompleted({
     param($s, $e)
-    if($e.IsSuccess){try{[void]$s.CoreWebView2.ExecuteScriptAsync($script:summaryJs);Update-HuggySuggestions}catch{}}
+    if(-not $e.IsSuccess){ return }
+    $primeira = Test-PrimeiraCarga $s
+    try{if($primeira){[void]$s.CoreWebView2.ExecuteScriptAsync($script:summaryJs)};Update-HuggySuggestions}catch{}
+    if(-not $primeira){ return }
     if ($e.IsSuccess -and $script:corretorHuggyJs) {
         try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:corretorHuggyJs) } catch { }
     }
@@ -35804,9 +38456,20 @@ $script:wvHuggy.add_KeyUp({ param($sender,$event) if ($event.KeyCode -eq 'R' -or
 $script:wvHuggy.add_LostFocus({ $script:huggyFinalizeKeyDown = $false; $script:huggyOpenDialogKeyDown = $false })
 # 04/12: os complementos da Zelo ficam em blocos com nome para a janela flutuante (janela-flutuante.ps1)
 # usar exatamente os mesmos (telefones, colar numero, captura, exportar, busca, voz...).
+# 22/12 (etapa 3): os complementos ja entram sozinhos em toda pagina nova (DocumentCreated). A segunda carga, ao terminar de
+# navegar, so e necessaria na PRIMEIRA pagina de cada navegador (que pode comecar antes do registro acabar). Nas outras ela
+# mandava ~1 milhao de letras pela linha da janela sem efeito nenhum. SCRIPTS_REPETIR=sim volta como era.
+$script:scriptsRepetir = ((Cfg 'SCRIPTS_REPETIR' 'nao') -match '^(?i)s')
+$script:scriptsJaForam = New-Object 'Runtime.CompilerServices.ConditionalWeakTable[object,object]'
+function Test-PrimeiraCarga($web) {
+    if ($script:scriptsRepetir) { return $true }
+    try { $v = $null; if ($script:scriptsJaForam.TryGetValue($web, [ref]$v)) { return $false }; $script:scriptsJaForam.Add($web, 'ok') } catch { }
+    return $true
+}
 $script:zeloNavBloco = {
     param($s,$e)
     if($e.IsSuccess -and $script:painelNomeExport){ try { [void]$s.CoreWebView2.ExecuteScriptAsync('window.__painelUsuarioNome=' + (ConvertTo-Json $script:painelNomeExport -Compress) + ';') } catch { } }
+    if(-not $e.IsSuccess -or -not (Test-PrimeiraCarga $s)){ return }
     if($e.IsSuccess){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:agendaCaptureJs + "`n" + $script:dayExportJs + "`n" + $script:zeloFastJs + "`n" + $script:voiceJs) } catch { } }
     if($e.IsSuccess -and $script:rolagemZeloJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:rolagemZeloJs) } catch { } }
     if($e.IsSuccess -and $script:buscaZeloJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:buscaZeloJs) } catch { } }
@@ -35819,10 +38482,18 @@ $script:wvZelo.add_NavigationCompleted($script:zeloNavBloco)
 try {
     $zl = 50; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_POR_MINUTO' '50'), [ref]$zl); if ($zl -lt 5) { $zl = 5 }
     $zp = 2;  [void][int]::TryParse([string](Cfg 'ZELO_SIMULTANEAS' '2'), [ref]$zp); if ($zp -lt 1) { $zp = 1 }
+    # 22/12: central unica de consultas (central-zelo.js). ZELO_COMPUTADORES (5) divide o limite por minuto entre os
+    # computadores do salao; o da Gestao vale por 2 (Placar e Previsao): 50/min = 16 aqui e 8 em cada um dos outros 4. CENTRAL_ZELO=nao volta ao controle antigo, dentro de cada ferramenta e sem dividir.
+    $zcen = (Cfg 'CENTRAL_ZELO' 'sim') -match '^(?i)s'
+    $zpc = 5; [void][int]::TryParse([string](Cfg 'ZELO_COMPUTADORES' '5'), [ref]$zpc); if ($zpc -lt 1) { $zpc = 1 }; if ($zpc -gt 10) { $zpc = 10 }
+    $zpeso = if ($script:painelAtendimento -or $zpc -eq 1) { 1 } else { 2 }
+    $zlpc = if ($zpc -eq 1) { $zl } else { [int][Math]::Max(5, [Math]::Floor($zl * $zpeso / ($zpc + 1))) }
     $zoff = if ((Cfg 'ZELO_AUTOMACOES' 'sim') -match '^(?i)n') { 'true' } else { 'false' }
     $zpre = if ((Cfg 'ZELO_PRECARGA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
-    $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + '};'
-    PLog ('Zelo API: limite ' + $zl + '/min, ' + $zp + ' por vez' + $(if ($zoff -eq 'true') { ', DESLIGADO (ZELO_AUTOMACOES=nao)' } else { '' }) + $(if ($zpre -eq 'true') { ', pre-carga ligada' } else { '' }))
+    $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + '};'
+    if ($zcen) { try { $script:centralZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'central-zelo.js'), [Text.Encoding]::UTF8) } catch { $zcen = $false; PLog ('Central da Zelo nao carregou: ' + $_.Exception.Message) } }
+    if ($zcen) { PLog ('Zelo API: central ligada; ' + $zpc + ' computador(es) dividem ' + $zl + '/min') }
+    PLog ('Zelo API: limite ' + $(if ($zcen) { $zlpc } else { $zl }) + '/min, ' + $zp + ' por vez' + $(if ($zoff -eq 'true') { ', DESLIGADO (ZELO_AUTOMACOES=nao)' } else { '' }) + $(if ($zpre -eq 'true') { ', pre-carga ligada' } else { '' }))
 } catch { $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:50,par:2,off:false,precarga:false};' }
 $script:zeloInitBloco = {
     param($s, $e)
@@ -35833,6 +38504,7 @@ $script:zeloInitBloco = {
         try { $s.CoreWebView2.Settings.IsSwipeNavigationEnabled = $false } catch { }
         try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync("window.__painelSide='zelo';") } catch { }
         try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:porteiroCfgJs) } catch { }
+        if ($script:centralZeloJs) { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:centralZeloJs) } catch { } }
         try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:mouseCfgJs); [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:mouseBotoesJs) } catch { }
         if ($script:vigiaJs) { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:vigiaJs) } catch { } }
         if ($script:telMode -ne 'completo') { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:telJs) } catch { } }
@@ -35920,7 +38592,7 @@ function Get-InstaPainelJs {
         $p = ''
         try {
             $mods = @()
-            if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') { $mods += 'historico-huggy.js' }
+            if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') { if ((Cfg 'LINHA_TEMPO' 'sim') -match '^(?i)s') { $mods += 'linha-tempo.js' }; $mods += 'historico-huggy.js' }
             if ((Cfg 'PREVER_AGENDA' 'sim') -match '^(?i)s') { $mods += 'prever-agenda-huggy.js' }
             if ($mods.Count -and ((Cfg 'INSTAGRAM_AGENDA' 'sim') -match '^(?i)s')) {
                 $p = "`n;if(/(^|\.)instagram\.com$/.test(location.hostname)&&window.chrome&&window.chrome.webview){window.__painelInsta=true;`n" + ((@($mods + 'insta-painel.js') | ForEach-Object { [IO.File]::ReadAllText((Get-PainelArquivo $_),[Text.Encoding]::UTF8) }) -join "`n") + "`n}"
@@ -36086,7 +38758,7 @@ try { . (Get-PainelArquivo 'acoes-editor.ps1') } catch { try { Add-Content -Lite
 $bottom = New-Object Windows.Forms.Panel
 $bottom.Dock = 'Bottom'; $bottom.Height = 68; Add-FrostedSurface $bottom
 $bottom.Tag='action-glass'
-$bottom.BackColor=[Drawing.Color]::FromArgb(38,22,32)
+$bottom.BackColor=[Drawing.Color]::FromArgb(19,28,36)
 $bottom.Invalidate()
 $form.Controls.Add($bottom)
 $lblAcoes = New-Object Windows.Forms.Label
@@ -36140,7 +38812,7 @@ function Build-Acoes {
         $b.Text = $a.nome; $b.Tag = $a.msg; $b.AutoSize = $true; $b.AutoEllipsis=$false; $b.UseMnemonic=$false
         $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0
         # Fase 2: vidro branco translucido sobre a barra escura (MinimalChrome pinta com transparencia).
-        $b.BackColor = [Drawing.Color]::Transparent; $b.ForeColor = [Drawing.Color]::FromArgb(250,244,247)
+        $b.BackColor = [Drawing.Color]::Transparent; $b.ForeColor = [Drawing.Color]::FromArgb(243,246,249)
         $b.Font = New-Object Drawing.Font('Segoe UI', 10.5); $b.Height = 36
         $b.Padding = New-Object Windows.Forms.Padding(7, 0, 7, 0)
         $b.Margin = New-Object Windows.Forms.Padding(2, 2, 6, 2); $b.Cursor = 'Hand'
@@ -36190,6 +38862,7 @@ function Set-SplitterInicial {
         $dist = [int]($w * $pctLeft / 100)
     }
     $dist = [Math]::Max(240, [Math]::Min($w - 240, $dist))
+    $script:ctxExtra = 0.0
     try { $split.SplitterDistance = $dist } catch { }
 }
 # Duplo clique (ou dois toques) na divisoria = Huggy e ZELO exatamente meio a meio.
@@ -36201,6 +38874,7 @@ function Set-SplitterMeio {
     $w = $split.Width
     if ($w -lt 2 * $split.Panel1MinSize) { return }
     $meio = [int](($w - $split.SplitterWidth) / 2)
+    $script:ctxExtra = 0.0
     try { $split.SplitterDistance = $meio; $split.Invalidate() } catch { }
 }
 $script:splitMeioTimer = New-Object Windows.Forms.Timer
@@ -36258,45 +38932,80 @@ if ($env:PAINEL_TESTE) {
     })
 }
 
+Add-MarcaAbertura 'scripts'
 . (Get-PainelArquivo 'abas-painel.ps1')
 Initialize-PainelTabs
+Add-MarcaAbertura 'abas'
 # Fase 2 (visual 2.0): cabecalho com abas em pilula, faixa Esperando e acoes rapidas em pilula.
 try { . (Get-PainelArquivo 'visual-2.ps1'); Initialize-Painel2Visual } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'visual-2-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'visual2'
 # Tela dividida 2.0 (09/12): escolher Dividir / So Huggy / So Zelo no cabecalho e com Alt+1/2/3 (TELA_MODOS=nao desliga).
 try { . (Get-PainelArquivo 'tela-modos.ps1'); Initialize-PainelTelaModos } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'tela-modos-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'tela-modos'
 # Modo simples (11/12): so Huggy e Zelo em abas tipo Chrome, botao no cabecalho e Ctrl+Shift+M (MODO_SIMPLES_BOTAO=nao some o botao).
 try { . (Get-PainelArquivo 'modo-simples.ps1'); Initialize-PainelModoSimples } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'modo-simples-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'modo-simples'
 # Barra de navegador (voltar/avancar/recarregar/endereco/conta) no WhatsApp, Instagram e abas novas; "+" abre aba no Google.
 try { . (Get-PainelArquivo 'barra-navegador.ps1'); Initialize-NavBar } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'barra-navegador-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'barra-nav'
 # Janela flutuante (picture-in-picture): Zelo, Huggy ou qualquer site por cima do painel. Botao na barra de endereco e Ctrl+Shift+J.
 try { . (Get-PainelArquivo 'janela-flutuante.ps1') } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'janela-flutuante-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Aviso de profissionais livres: pedido de horario na Huggy -> agenda da Zelo -> pop-up com quem esta livre.
 try { Initialize-NavBarPaginas } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'barra-navegador-erro.txt') -Value ((Get-Date).ToString('s')+' barra huggy/zelo: '+$_.Exception.Message) -Encoding UTF8 } catch { } }
 try { if(Get-Command Initialize-JanelaFlutuante -ErrorAction SilentlyContinue){ Initialize-JanelaFlutuante } } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'janela-flutuante-erro.txt') -Value ((Get-Date).ToString('s')+' iniciar: '+$_.Exception.Message) -Encoding UTF8 } catch { } }
 try { . (Get-PainelArquivo 'livres-painel.ps1'); Initialize-PainelLivres } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'livres-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'livres'
 # Deixar elegante: botao na Huggy que pede a IA uma versao corrigida e elegante (so ao clicar).
 try { . (Get-PainelArquivo 'elegante-painel.ps1'); Initialize-PainelElegante } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegante-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Arquivos: aba com pastas do computador e os downloads feitos no painel.
 try { . (Get-PainelArquivo 'arquivos-painel.ps1'); Initialize-PainelArquivos } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'arquivos-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'arquivos'
 try { . (Get-PainelArquivo 'central-painel.ps1'); Initialize-PainelCentral } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'central-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'central'
 # Catalogo: promocoes e servicos com texto pronto para a cliente (CATALOGO=nao desliga).
 try { . (Get-PainelArquivo 'catalogo-painel.ps1'); Initialize-PainelCatalogo } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'catalogo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'catalogo'
 # Documentos: ferramentas de PDF (juntar, dividir, organizar, foto->PDF), editor de texto tipo Word e imprimir (DOCUMENTOS=nao desliga).
 try { . (Get-PainelArquivo 'documentos-painel.ps1'); Initialize-PainelDocumentos } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'documentos-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'documentos'
 # Quadro: rascunho por cima da tela (botao ao lado do nome e Ctrl+Shift+D).
 try { . (Get-PainelArquivo 'quadro-painel.ps1'); Initialize-PainelQuadro } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'quadro-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'quadro'
 # ChatGPT no cantinho (19/12): bolinha transparente tipo AssistiveTouch com abas Conversa (ChatGPT sem login, historico salvo no PC) e Criar imagem (raphael.app, sem cadastro); Ctrl+Shift+G (CHATGPT=nao desliga).
 try { . (Get-PainelArquivo 'chatgpt-painel.ps1'); Initialize-PainelChatGPT } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'chatgpt'
 # Zoom automatico da agenda do Zelo (cabe na altura, barra de rolagem de baixo visivel).
 try { . (Get-PainelArquivo 'zoom-zelo-painel.ps1'); Initialize-ZeloZoomAuto } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'zoom-zelo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Zoom da Huggy (09/12): Ctrl+rodinha / Ctrl + - 0 com balaozinho; o zoom escolhido fica guardado.
 try { . (Get-PainelArquivo 'zoom-huggy-painel.ps1'); Initialize-HuggyZoom } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'zoom-huggy-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'zoom'
 # Seguranca: so aceita pedidos dos sites do painel e limita o tamanho dos registros.
 try { . (Get-PainelArquivo 'seguranca-painel.ps1'); Initialize-PainelSeguranca } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'seguranca-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'seguranca2'
 # Atualizacao: botao Atualizar no cabecalho; pacote assinado vindo da pasta do Google Drive.
 try { . (Get-PainelArquivo 'atualizacao-painel.ps1'); Initialize-PainelAtualizacao } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'atualizacao-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'atualizacao'
 # Projeto Elegance (F1): moldura com o novo visual (abas, faixa Esperando, acoes rapidas, botoes).
 if([PainelTheme]::Elegance){ try { . (Get-PainelArquivo 'elegance-painel.ps1'); if($script:elMinimal){ try { . (Get-PainelArquivo 'minimal-painel.ps1') } catch { $script:elMinimal=$false; [PainelTheme]::Minimal=$false; try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal carregar: '+$_.Exception.Message) -Encoding UTF8 } catch { } } }; Initialize-PainelElegance; if($script:elMinimal){ try { Initialize-PainelMinimal } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' minimal: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }; if($script:elMinimal -and $script:elAurora){ try { . (Get-PainelArquivo 'aurora-painel.ps1'); Initialize-PainelAurora } catch { $script:elAurora=$false; [PainelTheme]::Aurora=$false; try { Set-PainelTheme ([bool]$script:painelDark) } catch { }; try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' aurora: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } } } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'elegance-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
+Add-MarcaAbertura 'elegance'
+# Visual minimalista + Esperando em destaque (22/12): depois do Elegance/Aurora. VISUAL_DESTAQUE=nao desliga.
+if((Cfg 'VISUAL_DESTAQUE' 'sim') -match '^(?i)s'){ try { . (Get-PainelArquivo 'destaque-painel.ps1'); Initialize-PainelDestaque } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'destaque-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
+Add-MarcaAbertura 'destaque'
+# Versao premium, fase 1 (22/12): por cima do Destaque. Se falhar, o painel segue no visual anterior.
+if($script:tpLigado){ try { . (Get-PainelArquivo 'tema-premium.ps1'); Initialize-PainelPremium } catch { $script:tpLigado=$false; $script:tpCabEscuro=$false; [PainelTheme]::Premium=$false; try { Set-PainelTheme ([bool]$script:auroraWebEscuro) } catch { }; try { Add-Content -LiteralPath (Get-PainelRegistro 'premium-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
+Add-MarcaAbertura 'premium'
+# 22/12: quando cada site terminou de carregar pela primeira vez (contado desde o inicio da abertura).
+if ($script:medirDesempenho) {
+    $script:abertHuggyOk = $false; $script:abertZeloOk = $false
+    $script:wvHuggy.add_NavigationCompleted({ param($s,$e) if (-not $script:abertHuggyOk -and $e.IsSuccess) { $script:abertHuggyOk = $true; PLog ('Abertura: Huggy carregada em ' + [int]$script:painelRelogioAbertura.ElapsedMilliseconds + ' ms') } })
+    $script:wvZelo.add_NavigationCompleted({ param($s,$e) if (-not $script:abertZeloOk -and $e.IsSuccess) { $script:abertZeloOk = $true; PLog ('Abertura: Zelo carregada em ' + [int]$script:painelRelogioAbertura.ElapsedMilliseconds + ' ms') } })
+    try { . (Get-PainelArquivo 'saude-painel.ps1'); Initialize-PainelSaude } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'saude-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+}
+# 22/12: troca direta entre os computadores do salao (rede-painel.ps1). Comeca desligada; REDE_SALAO=nao desliga.
+try { . (Get-PainelArquivo 'rede-painel.ps1'); Initialize-PainelRede } catch { PLog ('Troca entre computadores nao carregou: ' + $_.Exception.Message) }
+# 22/12: Lista de Espera (espera-painel.ps1), nas duas versoes. LISTA_ESPERA=nao desliga.
+if ((Cfg 'LISTA_ESPERA' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'espera-painel.ps1'); Initialize-PainelEspera } catch { PLog ('Lista de espera nao carregou: ' + $_.Exception.Message) } }
+Add-MarcaAbertura 'espera'
 [void](Open-PainelDestino 'Atendimento')
 Set-PainelLanguage $script:panelLanguage $false
 if(Get-Command Open-PinnedFavorites -ErrorAction SilentlyContinue){ Open-PinnedFavorites }
@@ -36306,6 +39015,7 @@ try {
     if(Test-Path -LiteralPath $themeFile){$startDark=[IO.File]::ReadAllText($themeFile).Trim() -eq 'escuro'}
 } catch { }
 Set-PainelTheme $startDark
+Add-MarcaAbertura 'tema'
 $form.add_Shown({ [PainelBackdrop]::Theme($form.Handle,$script:painelDark) })
 # Nome no cabecalho ("Boa noite, <nome>" e iniciais) = usuario logado. Ao abrir, mostra o ultimo
 # que entrou neste computador; o login troca pelo de quem entrar agora.
