@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1706'
+$script:painelVersao = '2026.12.22.2027'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14304,6 +14304,8 @@ async function preverLerDia(dia,forcar,pr){
   var k=dia.split('/').reverse().join('-');
   var c=cacheLivres[k];
   if(!forcar&&c&&Date.now()-c.em<180000)return {profs:c.profs,origem:'cache',em:c.em};
+  /* 22/12 noite: a pilula automatica (pr 1) aceita o dia lido ha menos de 10 min se este computador nao marcou nem cancelou nada depois. O clique segue com 3 min. */
+  if(!forcar&&pr===1&&c&&Date.now()-c.em<600000&&c.em>(+root.localStorage.getItem('painelZeloAgendaMudou')||0))return {profs:c.profs,origem:'cache',em:c.em};
   if(!forcar&&c&&Date.now()-c.em<10800000)return {profs:c.profs,origem:'cache',em:c.em,velho:true};
   /* 22/12: um clique nao fica preso a uma leitura em segundo plano do mesmo dia: pede de novo e a central junta as duas,
      subindo a prioridade. */
@@ -19668,7 +19670,7 @@ function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(
     r.__tel=tg;r.__nome=atual.__nome;r.__auto=atual.__auto;atual=r;desenhar();return;}
   if(r&&r.descartado){var td=pedTel[r.pedido];delete pedTel[r.pedido];if(td&&!(atual&&atual.__tel===td)){delete carregando[td];delete autoFeito[td];}return;}
   var tel=pedTel[r.pedido]||(atual&&atual.__tel)||'';delete pedTel[r.pedido];if(!tel)return;delete carregando[tel];
-  if(!r.erro){cache[tel]={t:Date.now(),r:r};delete falhas[tel];}
+  if(!r.erro){cache[tel]={t:r.lidoMs||Date.now(),r:r};delete falhas[tel];}
   else{var fx=falhas[tel]||{n:0};fx.n++;fx.t=Date.now();fx.erro=r.erro;falhas[tel]=fx;}
   avisar({tipo:'historico',tel:tel});
   if(!atual||!(atual.__carregando||atual.guardado)||atual.__tel!==tel)return;
@@ -19969,6 +19971,12 @@ function banco(){return root.__painelHistBanco||(root.__painelHistBanco=new Prom
 async function lerGuardado(k){var b=await banco();if(!b)return null;return new Promise(function(ok){try{var q=b.transaction('h').objectStore('h').get(k);q.onsuccess=function(){var x=q.result;ok(x&&Date.now()-x.t<GUARDA_DIAS*864e5?x:null);};q.onerror=function(){ok(null);};}catch(_){ok(null);}});}
 async function guardarLido(k,js){var b=await banco();if(!b)return;try{var st=b.transaction('h','readwrite').objectStore('h');st.put({k:k,t:Date.now(),js:js});
   var n=st.count();n.onsuccess=function(){var sobra=n.result-GUARDA_MAX,corte=Date.now()-GUARDA_DIAS*864e5,c=st.index('t').openCursor();c.onsuccess=function(){var x=c.result;if(x&&(sobra>0||x.value.t<corte)){sobra--;x.delete();x.continue();}};};}catch(_){}}
+// 22/12 noite: a leitura antecipada usa a copia guardada ha menos de 30 min, sem consulta, se nada desta cliente mudou por este computador.
+// O clique continua lendo de novo na Zelo.
+async function servirGuardado(o,chave){try{var g=await lerGuardado(chave);if(!g)return false;var x=JSON.parse(g.js),t=Date.parse(x.lidoEm)||0;if(!x.itens||x.erro||Date.now()-t>1800000||t>Date.now())return false;
+  var ids={};x.itens.forEach(function(i){ids[String(i.id)]=1;});var mex=JSON.parse(root.localStorage.getItem('painelZeloMexidos')||'[]');
+  if(mex.some(function(m){return m[1]>=t&&(m[0]==='*'||ids[m[0]]);}))return false;
+  x.pedido=o.pedido;x.lidoMs=t;post({type:'historico-cliente-resposta',json:JSON.stringify(x)});return true;}catch(_){return false;}}
 root.__painelHistoricoZelo=async function(o){
   o=o||{};var acao=String(o.acao||'buscar');
   instalarEspia();
@@ -19983,7 +19991,8 @@ root.__painelHistoricoZelo=async function(o){
   var chegou=false;if(!o.antecipado)lerGuardado(chave).then(function(g){if(!g||chegou)return;try{var x=JSON.parse(g.js);x.pedido=o.pedido;x.guardado=g.t;post({type:'historico-cliente-resposta',json:JSON.stringify(x)});}catch(_){}});
   if(emAndamento[chave]){var an=emAndamento[chave];if(!o.antecipado&&an.ctx.p>0){an.ctx.p=0;try{root.__painelPorteiro&&root.__painelPorteiro.acorda&&root.__painelPorteiro.acorda();}catch(_){}}var r0=JSON.parse(await an.pr);if(r0.descartado&&!o.antecipado){delete emAndamento[chave];return root.__painelHistoricoZelo(o);}chegou=true;r0.pedido=o.pedido;post({type:'historico-cliente-resposta',json:JSON.stringify(r0)});return;}
   var fimP,pr=new Promise(function(ok){fimP=ok;});var ctx={p:o.antecipado?2:0,vivo:function(){return ctx.p===0||root.__painelHistUltAuto===chave;}};emAndamento[chave]={pr:pr,ctx:ctx};
-  try{var js0=await buscar(o,inj,ctx);chegou=true;fimP(js0);try{var o0=JSON.parse(js0);if(!o0.erro&&!o0.aviso&&o0.itens)guardarLido(chave,js0);}catch(_){}post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
+  try{if(o.antecipado&&await servirGuardado(o,chave)){root.__painelHistPoupou=(root.__painelHistPoupou||0)+1;if(root.__painelHistPoupou%10===1)log('leitura antecipada pela copia guardada: '+root.__painelHistPoupou+' vez(es), sem consulta');fimP('{"descartado":true}');return;}
+    var js0=await buscar(o,inj,ctx);chegou=true;fimP(js0);try{var o0=JSON.parse(js0);if(!o0.erro&&!o0.aviso&&o0.itens)guardarLido(chave,js0);}catch(_){}post({type:'historico-cliente-resposta',json:js0});}catch(e){fimP('{"erro":"falhou"}');}
   finally{delete emAndamento[chave];}
 };
 // 21/12: procurar clientes pelo nome (busca da propria Zelo, tipo CT), para o Historico sem telefone (Instagram).
@@ -30040,7 +30049,7 @@ function Layout-Acoes {
 # Cancelamento = agendamento que sumiu da agenda aberta (2 leituras seguidas) ou ficou com status cancelado.
 # Historico em registros\zelo-agenda-historico.json (45 dias). config.txt: RESUMO_ZELO_SEGUNDOS=8 (intervalo).
 $script:zeloResumoJs=@'
-(function(ABRE,FECHA){try{
+(function(ABRE,FECHA,API){try{
  // Mesma leitura do "Verificar e exportar o dia": registros com dataHora + cliente + servico,
  // mesma chave de duplicidade e cancelados/bloqueios fora da contagem.
  var w=window,d=document;if(!w.angular)return JSON.stringify({ok:false});
@@ -30085,8 +30094,69 @@ $script:zeloResumoJs=@'
  walk(roots,0,'','');
  // Horarios livres: blocos de 30 min no horario do salao, so das profissionais com agenda nesse dia.
  var free=0;profHas.forEach(function(who){var busy=profBusy.get(who)||[];for(var t=ABRE;t+30<=FECHA;t+=30){if(!busy.some(function(r){return r[0]<t+30&&r[1]>t;}))free++;}});
- return JSON.stringify({ok:true,date:date,total:total,clients:clientes.size,confirmed:conf,free:free,profs:profHas.size,statuses:statuses,items:items,canc:canc});
-}catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e)});}})(__ABRE__,__FECHA__)
+ // 22/12: numeros EXATOS da Zelo (so no painel Gestao, na Zelo principal): cancelados do dia pela consulta
+ // statusList=CANCELADO e total de confirmados (rpp=1), pela central de consultas, em prioridade 2.
+ // Ritmo combinado com a central: logo depois de uma gravacao neste PC (painelZeloMudou, 3 s depois, minimo 15 s
+ // entre leituras) e a cada 60 s; nunca durante o "Confirmar todos" nem com fila ou pausa na central.
+ var api=null;
+ if(API&&date){try{
+  var F=w.__painelFaixaApi;
+  if(!F){F=w.__painelFaixaApi={dia:'',res:{},ult:0,mud:0,busy:0,erroAte:0,vivo:0,campos:null,semTotal:0,avisou:{}};
+   F.log=function(m){try{w.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Faixa Zelo: '+m}));}catch(_){}};
+   F.ls=function(k,v){try{if(v!==undefined)w.localStorage.setItem(k,v);return w.localStorage.getItem(k)||'';}catch(_){return '';}};
+   F.lote=function(){return (+(F.ls('painelZeloLote').split('|')[0])||0)>Date.now();};
+   F.mudou=function(){return +(/\d+/.exec(F.ls('painelZeloMudou'))||[0])[0]||0;};
+   F.inj=function(){try{return w.angular.element(d.body).injector();}catch(_){return null;}};
+   F.get=function(params,k,dia){var inj=F.inj();if(!inj)return Promise.reject({status:'sem Zelo'});var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+    var fn=function(){var fim=false,tk=setInterval(function(){if(!fim)try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}},400);
+     var ph=http.get('/api/agendamentos/horarios',{params:params});try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}
+     var to=new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},30000);});
+     return Promise.race([ph,to]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});};
+    var P=w.__painelPorteiro;
+    return P?P.pedir('faixa',fn,{p:2,g:1,k:k,vivo:function(){return F.dia===dia&&Date.now()-F.vivo<30000&&!F.lote();}}):fn();};
+   F.lista=function(x){var c=x&&x.content!==undefined?x.content:x;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:[];};
+   F.total=function(x){var c=x&&x.content!==undefined?x.content:x;if(!c||typeof c!=='object'||Array.isArray(c))return null;var ks=['totalResults','totalElements','totalRegistros','total','quantidade','qtdTotal','totalCount','count','totalItens'];for(var i=0;i<ks.length;i++){var v=c[ks[i]];if(typeof v==='number'&&v>=0)return v;if(typeof v==='string'&&/^\d+$/.test(v))return +v;}return null;};
+   F.base=function(dia){return {data:dia+'T00:00:00',dataFinal:dia+'T23:59:59',servicoId:0,profissionalId:0,ocultarFilaEspera:true,ocultarHorarios:false,page:1};};
+   F.quando=function(it){var cs=F.campos&&F.campos.q||[];for(var i=0;i<cs.length;i++){var v=String(it[cs[i]]==null?'':it[cs[i]]),m=/(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(v);if(m)return m[1]+'-'+m[2]+'-'+m[3]+'T'+m[4]+':'+m[5]+':00';m=/(\d{2})\/(\d{2})\/(\d{4})\D+(\d{2}):(\d{2})/.exec(v);if(m)return m[3]+'-'+m[2]+'-'+m[1]+'T'+m[4]+':'+m[5]+':00';}return '';};
+   // 1x a cada 30 dias: descobre os nomes dos campos com a hora do cancelamento (so os nomes vao para o registro).
+   F.descobrir=async function(dia){
+    if(F.campos)return;try{var g=JSON.parse(F.ls('painelFaixaCampos')||'null');if(g&&Array.isArray(g.q)&&Date.now()-g.em<2592000000){F.campos=g;return;}}catch(_){}
+    var ini=new Date(Date.parse(dia+'T12:00:00')-30*86400000).toISOString().slice(0,10),pm=F.base(dia);pm.data=ini+'T00:00:00';pm.statusList='CANCELADO';pm.rpp=1;
+    var x=await F.get(pm,'faixa|campos|'+dia,dia),l=F.lista(x),it=l[0],q=[];
+    if(it){var ks=Object.keys(it).filter(function(k){return /^\w+$/.test(k)&&(it[k]==null||typeof it[k]!=='object');});
+     q=ks.filter(function(k){return /cancel/i.test(k)&&/data|hora|dt/i.test(k);}).concat(ks.filter(function(k){return /(alterac|atualiz|modific|ultimaAlt)/i.test(k)&&/data|hora|dt/i.test(k);})).slice(0,3);
+     F.log('campos do cancelado: '+ks.join(',')+' | hora do cancelamento por: '+(q.join(',')||'(nenhum; vale a hora em que o painel viu)'));}
+    var c=x&&x.content;F.log('campos da resposta: '+(c&&typeof c==='object'?Object.keys(c).join(','):typeof c));
+    F.campos={em:Date.now(),q:q};F.ls('painelFaixaCampos',JSON.stringify(F.campos));};
+   F.ler=async function(dia){
+    await F.descobrir(dia);
+    var out=[],vi={},inc=false;
+    for(var pg=1;pg<=3;pg++){
+     var pm=F.base(dia);pm.statusList='CANCELADO';pm.rpp=200;pm.page=pg;pm.fields='id,dataHora,status,descricaoStatus,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)'+(F.campos.q.length?','+F.campos.q.join(','):'');
+     var l=F.lista(await F.get(pm,'faixa|canc|'+dia+'|'+pg,dia));
+     l.forEach(function(it){if(!it||it.id==null||vi[it.id])return;var h=/T(\d{2}):(\d{2})/.exec(String(it.dataHora||''));if(!h||String(it.dataHora).slice(0,10)!==dia)return;vi[it.id]=1;
+      var cl=it.cliente||{},sv=it.servico||{},pr=it.profissional||{},n=String(cl.nome||'').trim();
+      out.push({i:String(it.id),n:n,h:h[1]+':'+h[2],p:String(pr.nomeAgenda||pr.nome||'').trim(),s:String(sv.nome||'').trim(),k:cl.id!=null?String(cl.id):n.toLowerCase(),q:F.quando(it)});});
+     if(l.length<200)break;if(pg===3)inc=true;}
+    var conf=null;
+    if(!F.semTotal){var pc=F.base(dia);pc.statusList='AGENDADO,AGUARDANDO,EM_ATENDIMENTO,PAGO';pc.statusConfirmacaoList='CONFIRMADO,CONFIRMADO_CLIENTE';pc.rpp=1;pc.fields='id';
+     conf=F.total(await F.get(pc,'faixa|conf|'+dia,dia));if(conf==null){F.semTotal=1;F.log('a Zelo nao devolve o total dos confirmados; o numero vem da agenda aberta');}}
+    out.sort(function(a,b){return a.h<b.h?-1:a.h>b.h?1:a.n<b.n?-1:1;});
+    return {dia:dia,canc:out,conf:conf,inc:inc};};
+   F.tick=function(){
+    var now=Date.now();if(F.busy||!F.dia||now-F.vivo>30000||now<F.erroAte||F.lote())return;
+    var P=w.__painelPorteiro;try{var e=P&&P.estado&&P.estado();if(e&&(e.fila>0||e.pausa>0||e.off))return;}catch(_){}
+    var mu=F.mudou(),tem=!!F.res[F.dia],vez=!tem||now-F.ult>=60000||(mu>F.mud&&now-mu>=3000&&now-F.ult>=15000);if(!vez)return;
+    var dia=F.dia;F.busy=1;F.mud=Math.max(F.mud,mu);
+    F.ler(dia).then(function(r){F.res[dia]=r;F.ult=Date.now();F.err='';F.nerr=0;},function(e){var s=e&&e.status;if(s==='descartado'){return;}F.err=String(s||e&&e.message||e);F.nerr=(F.nerr||0)+1;F.erroAte=Date.now()+(F.nerr>=3?600000:120000);if(!F.avisou[F.err]){F.avisou[F.err]=1;F.log('nao consegui ler ('+F.err+'); tento de novo em 2 min');}})
+     .then(function(){F.busy=0;},function(){F.busy=0;});};
+   setInterval(F.tick,3000);
+  }
+  if(F.dia!==date){F.dia=date;}F.vivo=Date.now();
+  var R=F.res[date];if(R)api={dia:R.dia,canc:R.canc,conf:R.conf,inc:R.inc};
+ }catch(_){}}
+ return JSON.stringify({ok:true,date:date,total:total,clients:clientes.size,confirmed:conf,free:free,profs:profHas.size,statuses:statuses,items:items,canc:canc,api:api});
+}catch(e){return JSON.stringify({ok:false,error:String(e&&e.message||e)});}})(__ABRE__,__FECHA__,__API__)
 #PAINEL#'@
 
 function Get-Painel2HorarioSalao {
@@ -30146,7 +30216,7 @@ public static class Painel2ZrJson {
 }
 // 22/12: comparacao da agenda da Zelo e gravacao do historico. Em PowerShell isso segurava a janela (e o mouse) a cada leitura.
 public static class Painel2ZrHist {
-    public static bool Mudou, Sujo, NovaConf, NovoCanc; public static string Ultimo="", Erro="";
+    public static bool Mudou, Sujo, NovaConf, NovoCanc, SemDeducao; public static string Ultimo="", Erro="";
     static string T(object o){ PSObject p=o as PSObject; if(p!=null){ o=p.BaseObject; } return o==null?"":Convert.ToString(o,CultureInfo.InvariantCulture); }
     static int I(object o){ PSObject p=o as PSObject; if(p!=null){ o=p.BaseObject; } if(o==null){ return 0; } string s=o as string; if(s!=null){ int n; return int.TryParse(s,out n)?n:0; } try{ return Convert.ToInt32(o,CultureInfo.InvariantCulture); }catch{ return 0; } }
     static object B(object o){ PSObject p=o as PSObject; return p!=null?p.BaseObject:o; }
@@ -30177,14 +30247,14 @@ public static class Painel2ZrHist {
             conf[ck]=antes?hhmm:""; Mudou=true; if(antes){ NovaConf=true; Ultimo=(string)h["n"]; }
         }
         IEnumerable lc=B(data["canc"]) as IEnumerable;
-        if(lc!=null){
+        if(lc!=null&&!SemDeducao){
             Dictionary<string,bool> ja=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase); foreach(object x in canc){ IDictionary c=B(x) as IDictionary; if(c!=null&&Ig(T(c["d"]),dia)){ ja[T(c["i"])]=true; } }
             foreach(object x in lc){ IDictionary it=B(x) as IDictionary; if(it==null){ continue; } string id=T(it["i"]); if(id.Length==0||ja.ContainsKey(id)){ continue; } ja[id]=true; canc.Add(Canc(dia,id,it,"cancelado","",q)); Mudou=true; NovoCanc=true; }
         }
         if(novoDia){ snap[dia]=cur; Sujo=true; }
         else {
             List<string> faltam=new List<string>(); foreach(object k in prev.Keys){ string id=T(k); if(!cur.ContainsKey(id)){ faltam.Add(id); } }
-            if(!(faltam.Count>8&&faltam.Count>0.25*prev.Count)){
+            if(!SemDeducao&&!(faltam.Count>8&&faltam.Count>0.25*prev.Count)){
                 foreach(string id in faltam){
                     string pk=dia+"|"+id; int n=I(pend[pk])+1; pend[pk]=n; if(n<2){ continue; } pend.Remove(pk);
                     IDictionary o=(B(prev[id]) as IDictionary)??H(); string tipo="cancelado", nova="", oh=T(o["h"]), ok=T(o["k"]); List<Hashtable> mesmo=null; if(ok.Length>0){ porCli.TryGetValue(ok,out mesmo); }
@@ -30199,7 +30269,7 @@ public static class Painel2ZrHist {
             }
             foreach(DictionaryEntry e in cur){
                 string id=(string)e.Key; Hashtable b=(Hashtable)e.Value; IDictionary a=B(prev[id]) as IDictionary;
-                if(a!=null){ string ah=T(a["h"]), bh=(string)b["h"]; if(ah.Length>0&&!Ig(ah,bh)){ string p=(string)b["p"]; canc.Add(Canc(dia,id,a,"remarcado",bh+(p.Length>0?" \u00b7 "+p:""),q)); Mudou=true; } }
+                if(a!=null&&!SemDeducao){ string ah=T(a["h"]), bh=(string)b["h"]; if(ah.Length>0&&!Ig(ah,bh)){ string p=(string)b["p"]; canc.Add(Canc(dia,id,a,"remarcado",bh+(p.Length>0?" \u00b7 "+p:""),q)); Mudou=true; } }
                 if(a==null||T(a["n"])!=(string)b["n"]||T(a["h"])!=(string)b["h"]||T(a["p"])!=(string)b["p"]||T(a["s"])!=(string)b["s"]||T(a["k"])!=(string)b["k"]||I(a["c"])!=(int)b["c"]){ prev[id]=b; Sujo=true; }
             }
         }
@@ -30272,9 +30342,10 @@ function Update-Painel2ZrHistorico($data){
     if($data -is [Collections.IDictionary] -and ('Painel2ZrHist' -as [type])){
         if(!$script:zrLeituras){ $script:zrLeituras=@{} }
         $agora=[datetime]::Now
+        [Painel2ZrHist]::SemDeducao=($script:zrApiLigada -and $script:zrApiOkEm -gt $agora.AddMinutes(-5))
         [Painel2ZrHist]::Atualizar($data,$script:zr,$script:zrPend,$script:zrLeituras,$agora)
         if([Painel2ZrHist]::NovaConf){ $script:zrConfNovoAte=$agora.AddMinutes(3); $script:zrConfUltimo=[Painel2ZrHist]::Ultimo }
-        if([Painel2ZrHist]::NovoCanc){ $script:zrCancNovoAte=$agora.AddMinutes(3) }
+        if([Painel2ZrHist]::NovoCanc){ $script:zrCancNovoAte=$agora.AddMinutes(3); $script:zrCancPiscaAte=$agora.AddSeconds(20) }
         if([Painel2ZrHist]::Sujo){ $script:zrSujo=$true }
         Save-Painel2ZrHistorico -Agora:([Painel2ZrHist]::Mudou)
         return
@@ -30350,6 +30421,44 @@ function Get-Painel2ZrCancHoje([string]$dia){
     $n=0; foreach($c in $script:zr.canc){ if([string]$c.d -eq $dia -and [string]$c.t -eq 'cancelado'){ $n++ } }; return $n
 }
 
+# 22/12: cancelados EXATOS da Zelo (consulta statusList=CANCELADO do dia aberto). Substitui, para esse dia, o que
+# o painel tinha deduzido pela agenda que some. Mesma cliente ainda marcada no dia = remarcou (nao conta no botao).
+function Update-Painel2ZrApi([string]$dia,$api,$items){
+    if(!$dia -or !$api){ return }
+    if(!$script:zr){ Initialize-Painel2ZrHistorico }
+    if(!$script:zrApi){ $script:zrApi=@{} }
+    $script:zrApiOkEm=[datetime]::Now
+    $antes=$script:zrApi[$dia]
+    $lista=@($api.canc | Where-Object { $_ })
+    $ativos=@{}
+    foreach($it in @($items)){ if(!$it){ continue }; $k=[string]$it.k; if(!$k){ continue }; if(!$ativos.ContainsKey($k)){ $ativos[$k]=New-Object Collections.ArrayList }; [void]$ativos[$k].Add($it) }
+    $sig=((@($lista | ForEach-Object { [string]$_.i+'.'+[string]$_.q+'.'+$(if($ativos.ContainsKey([string]$_.k)){'r'}else{'c'}) })) -join ',')
+    $conf=$api.conf
+    if($antes -and $antes.Sig -eq $sig){ $antes.Conf=$conf; $antes.Inc=[bool]$api.inc; $antes.Em=[datetime]::Now; return }
+    $velhos=@{}; $nova=New-Object Collections.ArrayList
+    foreach($c in $script:zr.canc){ if([string]$c.d -eq $dia){ $velhos[[string]$c.i]=$c }else{ [void]$nova.Add($c) } }
+    $agora=[datetime]::Now.ToString('yyyy-MM-ddTHH:mm:ss'); $nCanc=0; $nRem=0; $ids=@{}; $novoCanc=$false
+    foreach($x in $lista){
+        $id=[string]$x.i; if(!$id -or $ids.ContainsKey($id)){ continue }
+        $q=[string]$x.q; $real=[bool]$q
+        if(!$real){ $v=$velhos[$id]; $q=if($v -and [string]$v.q -and [string]$v.z -eq '1'){[string]$v.q}else{$agora} }
+        $t='cancelado'; $nv=''
+        $mesmo=$ativos[[string]$x.k]
+        if($mesmo){
+            $o=@($mesmo | Sort-Object { [string]$_.h })[0]
+            if([string]$o.h -ne [string]$x.h){ $t='remarcado'; $nv=[string]$o.h+$(if([string]$o.p){' · '+[string]$o.p}else{''}) }else{ $t='servico' }
+        }
+        if($t -eq 'remarcado'){ $nRem++ }else{ $nCanc++ }
+        $ids[$id]=$t
+        if($antes -and !$antes.Ids.ContainsKey($id) -and $t -ne 'remarcado'){ $novoCanc=$true }
+        [void]$nova.Add(@{d=$dia;i=$id;n=[string]$x.n;h=[string]$x.h;p=[string]$x.p;s=[string]$x.s;t=$t;nova=$nv;q=$q;z='1';r=$(if($real){'1'}else{'0'})})
+    }
+    $script:zr.canc=$nova; $script:zrSujo=$true
+    if($novoCanc){ $script:zrCancNovoAte=[datetime]::Now.AddMinutes(3); $script:zrCancPiscaAte=[datetime]::Now.AddSeconds(20) }
+    $script:zrApi[$dia]=@{Ids=$ids;Sig=$sig;Conf=$conf;NCanc=$nCanc;NRem=$nRem;Total=$ids.Count;Inc=[bool]$api.inc;Em=[datetime]::Now}
+    Save-Painel2ZrHistorico -Agora
+}
+
 function Set-Painel2ZeloResumo($raw,$st) {
     if(!$st){ $st=$script:zrMain }; if(!$st){ return }
     # 22/12: agenda igual a da leitura anterior (e fora das leituras de base e da conferencia dos que sumiram): so anota a hora.
@@ -30377,10 +30486,17 @@ function Set-Painel2ZeloResumo($raw,$st) {
         $st.Dia=[string]$data.date
         $st.Itens=@($data.items)
         $st.LidoEm=[datetime]::Now
-        $nc=0; try{ $nc=Get-Painel2ZrCancHoje ([string]$data.date) }catch{}
+        if($data.api){ try{ Update-Painel2ZrApi ([string]$data.date) $data.api $data.items }catch{ Write-Painel2ZrErro ('consulta exata: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) } }
+        $za=if($script:zrApi){$script:zrApi[[string]$data.date]}else{$null}
+        $nc=0; try{ $nc=if($za){[int]$za.NCanc}else{Get-Painel2ZrCancHoje ([string]$data.date)} }catch{}
+        $ncf=[int]$data.confirmed; if($za -and $za.Conf -ne $null){ $ncf=[int]$za.Conf }
+        if(!$script:zrConfAnt){ $script:zrConfAnt=@{} }
+        $ck=[string]$data.date; if($script:zrConfAnt.ContainsKey($ck) -and $ncf -gt [int]$script:zrConfAnt[$ck]){ $script:zrConfPiscaAte=[datetime]::Now.AddSeconds(20); $script:zrConfNovoAte=[datetime]::Now.AddMinutes(3) }
+        $script:zrConfAnt[$ck]=$ncf
+        $st.Exato=[bool]$za
         $st.Resumo=@{Titulo=$titulo;Aviso='';Itens=@(
             @{K='total';N=[string][int]$data.total;T=$(if([int]$data.total -eq 1){'agendamento'}else{'agendamentos'})},
-            @{K='conf';N=[string][int]$data.confirmed;T=$(if([int]$data.confirmed -eq 1){'confirmado'}else{'confirmados'})},
+            @{K='conf';N=[string]$ncf;T=$(if($ncf -eq 1){'confirmado'}else{'confirmados'})},
             @{K='canc';N=[string]$nc;T=$(if($nc -eq 1){'cancelamento'}else{'cancelamentos'})},
             @{K='free';N=[string][int]$data.free;T=$(if([int]$data.free -eq 1){'horário livre'}else{'horários livres'})}
         )}
@@ -30436,26 +30552,38 @@ function Update-Painel2ZrPopupLinhas {
             [void]$rows.Add(@{Chip=$r.Hora;Nome=$r.Nome;Sub=$sub;Badge=$(if($novo){'novo'}else{''});Tom='verde';Dir=$(if($r.Quando){'✓ '+$r.Quando}else{'✓ antes'})})
         }
         $script:zrPopTitulo='Confirmados'
+        $za=if($script:zrApi){$script:zrApi[$dia]}else{$null}
         $script:zrPopSub=$(Get-Painel2ZrDiaTexto $dia)+' · '+$lst.Count+$(if($lst.Count -eq 1){' cliente'}else{' clientes'})
+        if($za -and $za.Conf -ne $null){ $script:zrPopSub+=' · '+[int]$za.Conf+' na Zelo' }
         $script:zrPopVazio='Nenhuma cliente confirmada neste dia ainda.'
-        $script:zrPopRodape='Ao vivo: segue a agenda da Zelo · lido às '+$(if($pst.LidoEm){$pst.LidoEm.ToString('HH:mm:ss')}else{'--'})
+        $script:zrPopRodape=$(if($za -and $za.Conf -ne $null){'Número exato da Zelo às '+$za.Em.ToString('HH:mm:ss')+' · lista da agenda às '}else{'Ao vivo: segue a agenda da Zelo · lido às '})+$(if($pst.LidoEm){$pst.LidoEm.ToString('HH:mm:ss')}else{'--'})
     } else {
-        $lst=@($script:zr.canc | Sort-Object @{E={[string]$_.d};Descending=$true},@{E={[string]$_.q};Descending=$true})
+        # 22/12: com a consulta exata ligada, so aparece o que veio da Zelo (o que o painel deduzia antes fica de fora).
+        $soZelo=($script:zrApiLigada -and $script:zrApiOkEm -ne [datetime]::MinValue)
+        $lst=@($script:zr.canc | Where-Object { !$soZelo -or [string]$_.z -eq '1' } | Sort-Object @{E={[string]$_.d};Descending=$true},@{E={[string]$_.q};Descending=$true})
         $ult=''; $nCanc=0
         foreach($c in $lst){
             if([string]$c.d -ne $ult){ $ult=[string]$c.d; [void]$rows.Add(@{Hdr=(Get-Painel2ZrDiaTexto $ult)}) }
             $sub=[string]$c.s; if($c.p){ $sub+=' · '+[string]$c.p }
             $quando=''; try{ $quando=([datetime]::Parse([string]$c.q)).ToString('HH:mm') }catch{}
             $b=switch([string]$c.t){ 'remarcado'{'remarcado'} 'servico'{'serviço retirado'} default{'cancelado'} }
-            if([string]$c.t -eq 'cancelado'){ $nCanc++ }
+            if([string]$c.t -ne 'remarcado' -and [string]$c.t){ $nCanc++ }
             $tom=if([string]$c.t -eq 'cancelado'){'vermelho'}else{'ambar'}
             if($c.t -eq 'remarcado' -and $c.nova){ $sub='→ '+[string]$c.nova+'  ·  '+[string]$c.s }
-            [void]$rows.Add(@{Chip=[string]$c.h;Nome=[string]$c.n;Sub=$sub;Badge=$b;Tom=$tom;Dir=$(if($quando){'às '+$quando}else{''})})
+            $dq=if(!$quando){''}elseif([string]$c.r -eq '1'){'cancelou '+$quando}elseif([string]$c.z -eq '1'){'visto '+$quando}else{'às '+$quando}
+            if([string]$c.r -eq '1'){ try{ $qd=[datetime]::Parse([string]$c.q); if($qd.Date -ne [datetime]::Today){ $dq='cancelou '+$qd.ToString('dd/MM HH:mm') } }catch{} }
+            [void]$rows.Add(@{Chip=[string]$c.h;Nome=[string]$c.n;Sub=$sub;Badge=$b;Tom=$tom;Dir=$dq})
         }
         $script:zrPopTitulo='Histórico de cancelamentos'
-        $script:zrPopSub=''+$nCanc+$(if($nCanc -eq 1){' cancelamento'}else{' cancelamentos'})+' nos últimos 45 dias'
-        $script:zrPopVazio='Nenhum cancelamento visto na agenda ainda.'
-        $script:zrPopRodape='Visto na agenda da Zelo aberta no painel · "às" = quando o painel percebeu'
+        $za=if($script:zrApi){$script:zrApi[$dia]}else{$null}
+        if($za){
+            $script:zrPopSub=$(Get-Painel2ZrDiaTexto $dia)+': '+[int]$za.NCanc+$(if([int]$za.NCanc -eq 1){' cancelado'}else{' cancelados'})+$(if([int]$za.NRem){' · '+[int]$za.NRem+$(if([int]$za.NRem -eq 1){' remarcou'}else{' remarcaram'})}else{''})+$(if($za.Inc){' (lista incompleta)'}else{''})+' · '+$nCanc+' em 45 dias'
+            $script:zrPopRodape='Exato da Zelo às '+$za.Em.ToString('HH:mm:ss')+' · "cancelou" = hora registrada na Zelo'
+        } else {
+            $script:zrPopSub=''+$nCanc+$(if($nCanc -eq 1){' cancelamento'}else{' cancelamentos'})+' nos últimos 45 dias'
+            $script:zrPopRodape=$(if($script:zrApiLigada){'Consultando a Zelo… enquanto isso, o que o painel viu sumir da agenda'}else{'Visto na agenda da Zelo aberta no painel · "às" = quando o painel percebeu'})
+        }
+        $script:zrPopVazio='Nenhum cancelamento neste período.'
     }
     $script:zrPopRows=$rows
 }
@@ -30574,7 +30702,26 @@ function Show-Painel2ZrPopup([string]$k,[Drawing.Rectangle]$pill,$st){
 function Initialize-Painel2ZrComum {
     if($script:zeloResumoJsPronto){ return }
     $h=Get-Painel2HorarioSalao
-    $script:zeloResumoJsPronto=$script:zeloResumoJs.Replace('__ABRE__',[string]$h[0]).Replace('__FECHA__',[string]$h[1])
+    $script:zeloResumoJsPronto=$script:zeloResumoJs.Replace('__ABRE__',[string]$h[0]).Replace('__FECHA__',[string]$h[1]).Replace('__API__','0')
+    # 22/12: numeros exatos pela consulta da Zelo so na Gestao (a equipe tem 5 consultas/min). RESUMO_ZELO_EXATO=nao volta a so ler a agenda aberta.
+    $script:zrApiLigada=(!$script:painelAtendimento -and ((Cfg 'RESUMO_ZELO_EXATO' 'sim') -notmatch '^(?i)n'))
+    $script:zeloResumoJsApi=$script:zeloResumoJs.Replace('__ABRE__',[string]$h[0]).Replace('__FECHA__',[string]$h[1]).Replace('__API__',$(if($script:zrApiLigada){'1'}else{'0'}))
+    $script:zrApi=@{}; $script:zrApiOkEm=[datetime]::MinValue
+    # Piscar: o icone dos botoes pulsa (ao vivo) e o botao inteiro pisca por 20 s quando o numero muda. RESUMO_PISCAR=nao tira o pulso continuo.
+    $script:zrPiscarSempre=((Cfg 'RESUMO_PISCAR' 'sim') -notmatch '^(?i)n'); $script:zrFase=$false
+    $script:zrPiscaTimer=New-Object Windows.Forms.Timer; $script:zrPiscaTimer.Interval=600
+    $script:zrPiscaTimer.add_Tick({
+        try{
+            $script:zrFase=-not $script:zrFase; $agora=[datetime]::Now
+            $forte=($script:zrConfPiscaAte -gt $agora -or $script:zrCancPiscaAte -gt $agora)
+            if(!$script:zrPiscarSempre -and !$forte -and !$script:zrPiscouUltima){ return }
+            $script:zrPiscouUltima=$forte
+            foreach($x in @($script:zrFaixas)){
+                try{ if(!$x.Panel -or $x.Panel.IsDisposed -or !$x.Panel.Visible){ continue }; foreach($h in @($x.Hits)){ $x.Panel.Invalidate($h.R) } }catch{}
+            }
+        }catch{}
+    })
+    $script:zrPiscaTimer.Start()
     try{ Initialize-Painel2ZrHistorico }catch{ Write-Painel2ZrErro ('iniciar historico: '+$_.Exception.Message) }
     $script:zrSeg=8; try{ $script:zrSeg=[Math]::Max(3,[int](Cfg 'RESUMO_ZELO_SEGUNDOS' '8')) }catch{ $script:zrSeg=8 }
     $script:zeloResumoFonts=@{Title=(New-Object Drawing.Font('Segoe UI Semibold',12));Num=(New-Object Drawing.Font('Segoe UI Semibold',10));Txt=(New-Object Drawing.Font('Segoe UI',10));Ico=(New-Object Drawing.Font('Segoe UI Semibold',8.5))}
@@ -30583,7 +30730,7 @@ function Initialize-Painel2ZrComum {
 # Uma faixa do dia (titulo + botoes) que le a agenda do WebView $web. Principal = a Zelo da tela do painel.
 function New-Painel2ZrFaixa($web,[bool]$principal){
     Initialize-Painel2ZrComum
-    $st=@{Web=$web;Principal=$principal;Resumo=$null;Falhas=0;Sig='';Dia='';Itens=@();LidoEm=$null;Hits=@();Hover='';Job=$null;Next=[datetime]::Now.AddSeconds(3);NovoSig='';Panel=$null;Timer=$null}
+    $st=@{Js=$(if($principal){$script:zeloResumoJsApi}else{$script:zeloResumoJsPronto});Web=$web;Principal=$principal;Resumo=$null;Falhas=0;Sig='';Dia='';Itens=@();LidoEm=$null;Hits=@();Hover='';Job=$null;Next=[datetime]::Now.AddSeconds(3);NovoSig='';Panel=$null;Timer=$null}
     $panel=New-Object Windows.Forms.Panel
     $panel.Dock='Top'; $panel.Height=46
     $panel.BackColor=[Drawing.Color]::White
@@ -30628,8 +30775,9 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
             $p=New-Painel2RoundPath $box 9
             $hover=($botao -and $st.Hover -eq $k)
             $aberto=($botao -and $script:zrPop -and $script:zrPopK -eq $k -and $script:zrPopSt -eq $st)
+            $pisca=($botao -and (($k -eq 'conf' -and $script:zrConfPiscaAte -gt $agora) -or ($k -eq 'canc' -and $script:zrCancPiscaAte -gt $agora)))
             if($tom){
-                $alpha=if($hover -or $aberto){$(if($dark){80}else{42})}else{$(if($dark){46}else{20})}
+                $alpha=if($pisca -and $script:zrFase){$(if($dark){130}else{95})}elseif($hover -or $aberto){$(if($dark){80}else{42})}else{$(if($dark){46}else{20})}
                 $bg=[Drawing.Color]::FromArgb($alpha,$tom)
                 $pc=[Drawing.Color]::FromArgb($(if($hover -or $aberto){170}else{90}),$tom)
             } else {
@@ -30642,9 +30790,11 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
             $cx=$x+8
             if($ico){
                 $cr=[Drawing.Rectangle]::new($cx,($box.Y+[int](($box.Height-16)/2)),16,16)
-                $cb=New-Object Drawing.SolidBrush($tom); try{ $g.FillEllipse($cb,$cr) }finally{ $cb.Dispose() }
+                # ao vivo: o icone pulsa (RESUMO_PISCAR=nao tira); mais forte quando o numero acabou de mudar
+                $tomI=if(($script:zrPiscarSempre -or $pisca) -and $script:zrFase){[Drawing.Color]::FromArgb($(if($pisca){90}else{120}),$tom)}else{$tom}
+                $cb=New-Object Drawing.SolidBrush($tomI); try{ $g.FillEllipse($cb,$cr) }finally{ $cb.Dispose() }
                 [Windows.Forms.TextRenderer]::DrawText($g,$ico,$f.Ico,$cr,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
-                if($novo){
+                if($novo -and !($script:zrFase -and ($script:zrPiscarSempre -or $pisca))){
                     $hb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(70,$tom)); try{ $g.FillEllipse($hb,($cr.X-3),($cr.Y-3),22,22) }finally{ $hb.Dispose() }
                     $cb2=New-Object Drawing.SolidBrush($tom); try{ $g.FillEllipse($cb2,$cr) }finally{ $cb2.Dispose() }
                     [Windows.Forms.TextRenderer]::DrawText($g,$ico,$f.Ico,$cr,[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,HorizontalCenter,VerticalCenter'))
@@ -30698,7 +30848,7 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
             if([datetime]::Now -lt $st.Next){ return }
             $dono=$st.Panel.FindForm(); if(!$dono){ $dono=$form }
             if($dono.WindowState -eq 'Minimized' -or !$dono.Visible){ return }
-            $st.Job=$wv.CoreWebView2.ExecuteScriptAsync($script:zeloResumoJsPronto)
+            $st.Job=$wv.CoreWebView2.ExecuteScriptAsync([string]$st.Js)
         }catch{ $st.Job=$null; $st.Next=[datetime]::Now.AddSeconds(5) }
     })
     $t.Start()
@@ -30713,7 +30863,7 @@ function Initialize-Painel2ZeloResumo {
     $zeloPane.Controls.Add($st.Panel)
     $script:wvZelo.BringToFront()
     $st.Next=[datetime]::Now.AddSeconds(5)
-    $form.add_FormClosed({ foreach($x in @($script:zrFaixas)){ try{ $x.Timer.Stop() }catch{} }; try{ if($script:zr){ Save-Painel2ZrHistorico -Fechando } }catch{} })
+    $form.add_FormClosed({ try{ $script:zrPiscaTimer.Stop() }catch{}; foreach($x in @($script:zrFaixas)){ try{ $x.Timer.Stop() }catch{} }; try{ if($script:zr){ Save-Painel2ZrHistorico -Fechando } }catch{} })
 }
 
 # 21/12: a mesma faixa na Zelo aberta separada (janela flutuante com o perfil da Zelo), logo abaixo da barra.
@@ -34658,7 +34808,7 @@ $script:painelPacote['central-zelo.js'] = @'
     var conta=function(u,m){try{u=String(u||'');if(u.indexOf('/api/')<0)return;m=String(m||'GET').toUpperCase();
       var t=alvo.__painelApiTotal||(alvo.__painelApiTotal={n:0,c:{}}),k=u.replace(/^https?:\/\/[^\/]+/,'').split('?')[0].replace(/\/\d+(?=\/|$)/g,'/#').slice(0,60);t.n++;t.c[k]=(t.c[k]||0)+1;
       if((w.__painelZeloCfg||{}).medir===true&&m==='GET')repete(u,k);
-      var P=alvo.__painelPorteiro;if(P&&P.vista)P.vista(m,k);}catch(_){}};
+      var P=alvo.__painelPorteiro;if(P&&P.vista)P.vista(m,k,u);}catch(_){}};
     var XO=w.XMLHttpRequest&&w.XMLHttpRequest.prototype;if(XO&&XO.open){var o0=XO.open;XO.open=function(m,u){conta(u,m);return o0.apply(this,arguments);};}
     if(w.fetch){var f0=w.fetch;w.fetch=function(u,o){try{conta(u&&u.url||u,o&&o.method||u&&u.method);}catch(_){}return f0.apply(this,arguments);};}
   }catch(_){}}
@@ -34690,9 +34840,13 @@ $script:painelPacote['central-zelo.js'] = @'
   function loteCai(que){if(!LOTE)return;var x=loteLe(),now=Date.now();if(x.a<=now||x.f>now)return;por(K_LOTE,x.a+'|'+(now+60000));log('lote: '+que+'; limite volta a '+LIM+'/min');}
   // resto = tolerancia depois do lote: o clique nao fica preso porque o lote usou mais que o limite comum no ultimo minuto.
   function loteLim(resto){if(!LOTE)return LIM;var x=loteLe(),now=Date.now();return x.f<=now&&x.a+(resto||0)>now?LOTE:LIM;}
-  function vista(m,k){
+  // Gravacao na Zelo: guarda qual agendamento mudou (so o numero, 1 hora) para as copias guardadas saberem se ainda valem.
+  // Gravacao sem numero (agendamento novo, por exemplo) vale para todas. Confirmar presenca nao muda a agenda livre.
+  function anota(k,u){try{var now=Date.now(),l=JSON.parse(ler('painelZeloMexidos')||'[]');if(!Array.isArray(l))l=[];l=l.filter(function(x){return x&&now-x[1]<3600000;}).slice(-299);
+    var id=/\/(\d+)(?=\/|$)/.exec(String(u||'').split('?')[0]);l.push([id?id[1]:'*',now]);por('painelZeloMexidos',JSON.stringify(l));if(!/confirmaragendamento/i.test(k))por('painelZeloAgendaMudou',String(now));}catch(_){}}
+  function vista(m,k,u){
     if(aguardadas>0)aguardadas--;else marcas(true);
-    if(m!=='GET'&&m!=='HEAD'&&m!=='OPTIONS'&&/agendamento|cliente/i.test(k))mudou();}
+    if(m!=='GET'&&m!=='HEAD'&&m!=='OPTIONS'&&/agendamento|cliente/i.test(k)){mudou();anota(k,u);}}
 
   /* ---- memoria de respostas ---- */
   function mudou(){mem.clear();memTam=0;juntas.clear();por(K_MUDOU,String(Date.now()));}
