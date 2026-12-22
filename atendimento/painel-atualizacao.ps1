@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1340'
+$script:painelVersao = '2026.12.22.1346'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -32092,14 +32092,15 @@ agendar(1500);
 '@
 $script:painelPacote['chatgpt-painel.ps1'] = @'
 # ChatGPT no cantinho (19/12/2026): bolinha flutuante tipo AssistiveTouch que abre o ChatGPT oficial, SEM LOGIN.
-#  - bolinha azul com um robozinho, encostada na borda da tela; fica sempre inteira a mostra; 5 s sem uso = meio transparente (22/12)
+#  - bolinha azul com um robozinho, encostada na borda da tela; 5 s sem uso = esconde sozinha e deixa uma setinha na borda (22/12)
 #  - arrastar = muda de lugar (encaixa no canto ou na borda mais perto e lembra a posicao); clique = abre/fecha o chat
 #  - chat = chatgpt.com numa janelinha do painel, sem conta (manda foto e cola print; criar imagem o site so libera com conta)
 #  - abas Conversa (ChatGPT) | Criar imagem (raphael.app, gratis e sem cadastro)
 #  - Ctrl+Shift+G abre/fecha o chat; fechar so esconde (a conversa continua la)
 #  - sem conta o ChatGPT esquece a conversa: chatgpt-historico.js manda cada conversa para ca e ela fica guardada
 #    em %LOCALAPPDATA%\PainelDoSalao\chatgpt-historico (botao Historico na barra; continuar/copiar/apagar)
-# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=60 (30-100, transparencia da bolinha parada); CHATGPT_TRANSPARENTE_SEG=5 (segundos sem uso).
+# config.txt: CHATGPT=nao desliga tudo; CHATGPT_OPACIDADE=70 (30-100, transparencia parada); CHATGPT_TRANSPARENTE_SEG=5 (segundos sem uso);
+# CHATGPT_RECOLHER=nao (nao vira setinha: o robozinho so fica meio transparente).
 # Erros: registros\chatgpt-erro.txt
 
 $script:gemArqBola = Join-Path $dataDir 'chatgpt-bolinha.txt'
@@ -32132,32 +32133,71 @@ public static class PainelRoboDesenho {
         p.AddArc(x,y,d,d,180,90); p.AddArc(x+w-d,y,d,d,270,90); p.AddArc(x+w-d,y+h-d,d,d,0,90); p.AddArc(x,y+h-d,d,d,90,90);
         p.CloseFigure(); return p;
     }
-    // w = tamanho da bolinha; visivel = largura que aparece quando recolhida (0 = inteira); direita = encostada na direita da tela
-    public static void Pintar(Graphics g, int w, int visivel, bool direita){
+    // Setinha: aba colada na borda da tela, arredondada so do lado de dentro.
+    static GraphicsPath Aba(int w, int folga, bool direita){
+        float u = w/58f, l = 24*u, h = 54*u, y = (w-h)/2f, d = 22*u, t = w+folga;
+        GraphicsPath p = new GraphicsPath();
+        if (direita) { p.AddArc(t-l,y,d,d,180,90); p.AddLine(t,y,t,y+h); p.AddArc(t-l,y+h-d,d,d,90,90); }
+        else { p.AddArc(l-d,y,d,d,270,90); p.AddArc(l-d,y+h-d,d,d,0,90); p.AddLine(0,y+h,0,y); }
+        p.CloseFigure(); return p;
+    }
+    // w = bolinha; folga = espaco ate a borda da tela; estado: 0 = so a bolinha (arrastando), 1 = bolinha + aba, 2 = so a setinha
+    public static Region Contorno(int w, int folga, bool direita, int estado){
+        using (GraphicsPath b = new GraphicsPath()) using (GraphicsPath a = Aba(w,folga,direita)) {
+            if (estado == 2) return new Region(a);
+            b.AddEllipse(direita ? 0 : folga,0,w,w);
+            Region r = new Region(b); if (estado == 1) r.Union(a); return r;
+        }
+    }
+    public static void Pintar(Graphics g, int w, int folga, bool direita, int estado){
         g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
         float u = w/58f;
-        Color fundo = Color.FromArgb(18,72,128), claro = Color.FromArgb(38,116,190);
-        using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b,0,0,w,w);
-        RectangleF r = new RectangleF(3*u,3*u,w-6*u,w-6*u);
-        using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,w,w),claro,fundo,90f)) g.FillEllipse(b,r);
-        float cx = w/2f, k = u;
-        if (visivel > 0) { k = u*0.76f; cx = visivel*0.53f; if (!direita) cx = w-cx; }
-        float cy = w/2f + 2.5f*k;
-        using (SolidBrush branco = new SolidBrush(Color.White))
-        using (SolidBrush olho = new SolidBrush(fundo))
-        using (Pen haste = new Pen(Color.White,2.6f*k))
-        using (Pen boca = new Pen(fundo,2.4f*k)) {
-            boca.StartCap = LineCap.Round; boca.EndCap = LineCap.Round;
-            g.DrawLine(haste,cx,cy-11*k,cx,cy-16*k);
-            g.FillEllipse(branco,cx-3.2f*k,cy-20.5f*k,6.4f*k,6.4f*k);
-            using (GraphicsPath p = Caixa(cx-19*k,cy-4.5f*k,5*k,9*k,2.2f*k)) g.FillPath(branco,p);
-            using (GraphicsPath p = Caixa(cx+14*k,cy-4.5f*k,5*k,9*k,2.2f*k)) g.FillPath(branco,p);
-            using (GraphicsPath p = Caixa(cx-13*k,cy-11*k,26*k,22*k,6.5f*k)) g.FillPath(branco,p);
-            g.FillEllipse(olho,cx-8.6f*k,cy-5.6f*k,6.4f*k,6.4f*k);
-            g.FillEllipse(olho,cx+2.2f*k,cy-5.6f*k,6.4f*k,6.4f*k);
-            g.DrawLine(boca,cx-4.2f*k,cy+5.6f*k,cx+4.2f*k,cy+5.6f*k);
+        Color noite = Color.FromArgb(10,38,78), azul = Color.FromArgb(24,96,170), ceu = Color.FromArgb(74,166,232), gelo = Color.FromArgb(120,226,255);
+        if (estado != 0) using (GraphicsPath a = Aba(w,folga,direita)) {
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,w+folga,w),azul,noite,90f)) g.FillPath(b,a);
+            using (Pen p = new Pen(Color.White,2.4f*u)) g.DrawPath(p,a);
+            if (estado == 2) using (Pen p = new Pen(Color.White,3.4f*u)) {
+                p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+                float m = direita ? w+folga-11.5f*u : 11.5f*u, s = direita ? 1 : -1, c = w/2f;
+                g.DrawLines(p,new PointF[]{ new PointF(m+3.2f*s*u,c-7*u), new PointF(m-3.6f*s*u,c), new PointF(m+3.2f*s*u,c+7*u) });
+            }
         }
-        using (Pen p = new Pen(Color.FromArgb(150,18,72,128),1.2f*u)) g.DrawEllipse(p,0.8f*u,0.8f*u,w-1.6f*u,w-1.6f*u);
+        if (estado == 2) return;
+        g.TranslateTransform(direita ? 0 : folga,0); g.ScaleTransform(u,u);
+        // disco com aro branco e luz de cima
+        using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b,0,0,58,58);
+        using (GraphicsPath disco = new GraphicsPath()) {
+            disco.AddEllipse(2.5f,2.5f,53,53);
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,58,58),ceu,noite,65f)) {
+                ColorBlend cb = new ColorBlend(3); cb.Colors = new Color[]{ceu,azul,noite}; cb.Positions = new float[]{0f,0.45f,1f}; b.InterpolationColors = cb;
+                g.FillPath(b,disco);
+            }
+            GraphicsState st = g.Save(); g.SetClip(disco,CombineMode.Intersect);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(34,255,255,255))) g.FillEllipse(b,-6,-22,60,44);
+            // ombros
+            using (GraphicsPath p = Caixa(15,45.5f,28,20,9)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(15,45,28,14),Color.White,Color.FromArgb(176,208,236),90f)) g.FillPath(b,p);
+            using (SolidBrush b = new SolidBrush(gelo)) g.FillEllipse(b,27,49.2f,4,4);
+            g.Restore(st);
+        }
+        // antena
+        using (Pen p = new Pen(Color.White,2.2f)) g.DrawLine(p,29,17,29,11.5f);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(90,gelo))) g.FillEllipse(b,24.6f,5.4f,8.8f,8.8f);
+        using (SolidBrush b = new SolidBrush(gelo)) g.FillEllipse(b,26.4f,7.2f,5.2f,5.2f);
+        // orelhas
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(150,214,246))) {
+            using (GraphicsPath p = Caixa(9.6f,25,5,10,2.4f)) g.FillPath(b,p);
+            using (GraphicsPath p = Caixa(43.4f,25,5,10,2.4f)) g.FillPath(b,p);
+        }
+        // cabeca
+        using (GraphicsPath p = Caixa(12.5f,16.5f,33,27,10.5f)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(12,16,34,28),Color.White,Color.FromArgb(200,224,244),90f)) g.FillPath(b,p);
+        // visor escuro com olhos e sorriso luminosos
+        using (GraphicsPath p = Caixa(16,21,26,18,7.5f)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(16,20,26,20),Color.FromArgb(22,58,104),Color.FromArgb(6,22,48),90f)) g.FillPath(b,p);
+        using (SolidBrush b = new SolidBrush(gelo)) {
+            using (GraphicsPath p = Caixa(20.8f,24.6f,4.4f,6.6f,2.2f)) g.FillPath(b,p);
+            using (GraphicsPath p = Caixa(32.8f,24.6f,4.4f,6.6f,2.2f)) g.FillPath(b,p);
+        }
+        using (Pen p = new Pen(gelo,1.8f)) { p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; g.DrawArc(p,25.4f,29.4f,7.2f,6,25,130); }
+        g.ResetTransform();
     }
 }
 #PAINEL#'@
@@ -32165,14 +32205,17 @@ public static class PainelRoboDesenho {
 $script:gemTam=58
 try{ $gz=[Drawing.Graphics]::FromHwnd([IntPtr]::Zero); try{ $script:gemTam=[int][Math]::Round(58*[Math]::Max(1.0,[Math]::Min(3.0,$gz.DpiX/96.0))) }finally{ $gz.Dispose() } }catch{}
 $script:gemMeio=[int]($script:gemTam/2)
-$script:gemVisivel=[int]($script:gemTam*0.66)   # pedaco que aparece com a bolinha recolhida
+$script:gemFolga=[int][Math]::Round($script:gemTam*4/58)   # espaco entre a bolinha e a borda da tela
+$script:gemLarg=$script:gemTam+$script:gemFolga            # a janelinha vai ate a borda; o contorno decide o que aparece
+$script:gemEstado=1      # 0 = so a bolinha (arrastando), 1 = robozinho a mostra, 2 = so a setinha
+$script:gemDireita=$true
 
 function Write-GemErro([string]$onde,$err){
     try{ Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
 }
 function Test-GemLigado { return ((Cfg 'CHATGPT' 'sim') -match '^(?i)s') }
 function Get-GemOpacidade {
-    $v=60; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '60') }catch{}
+    $v=70; try{ $v=[int](Cfg 'CHATGPT_OPACIDADE' '70') }catch{}
     return ([Math]::Max(30,[Math]::Min(100,$v))/100.0)
 }
 
@@ -32182,50 +32225,46 @@ function Get-GemTelaDe([Drawing.Point]$p){
     try{ return [Windows.Forms.Screen]::FromControl($form).WorkingArea }catch{ return [Windows.Forms.Screen]::PrimaryScreen.WorkingArea }
 }
 function Get-GemPosBola {
-    $tam=$script:gemTam
     try{
         if(Test-Path -LiteralPath $script:gemArqBola){
             $v=([IO.File]::ReadAllText($script:gemArqBola)).Trim() -split ','
             if($v.Count -ge 2){
-                $p=[Drawing.Point]::new([int]$v[0],[int]$v[1])
-                $wa=Get-GemTelaDe ([Drawing.Point]::new($p.X+$script:gemMeio,$p.Y+$script:gemMeio))
-                if($wa.Contains([Drawing.Point]::new($p.X+$script:gemMeio,$p.Y+$script:gemMeio))){
-                    # posicao gravada com a bolinha em outro tamanho: nao deixa passar da borda
-                    return [Drawing.Point]::new([Math]::Max($wa.Left+4,[Math]::Min($p.X,$wa.Right-$tam-4)),[Math]::Max($wa.Top+4,[Math]::Min($p.Y,$wa.Bottom-$tam-4)))
+                $c=[Drawing.Point]::new(([int]$v[0]+$script:gemMeio),([int]$v[1]+$script:gemMeio))
+                $wa=Get-GemTelaDe $c
+                if($wa.Contains($c)){
+                    $e=Get-GemEncaixe ([int]$v[0]) ([int]$v[1]) $script:gemLarg $script:gemTam $wa.Left $wa.Top $wa.Right $wa.Bottom
+                    $script:gemDireita=($e[0] -gt $wa.Left)
+                    return [Drawing.Point]::new($e[0],$e[1])
                 }
             }
         }
     }catch{}
     $wa=[Windows.Forms.Screen]::FromControl($form).WorkingArea
-    return [Drawing.Point]::new(($wa.Right-$tam-4),($wa.Top+[int]($wa.Height*0.62)))
+    $script:gemDireita=$true
+    return [Drawing.Point]::new(($wa.Right-$script:gemLarg),($wa.Top+[int]($wa.Height*0.62)))
 }
-# 19/12: bolinha recolhida na lateral. Parada fica com um terco para fora da borda da tela
-# (22/12: aparece o suficiente para ver o robozinho inteiro); com o mouse em cima ela sai inteira.
-# 22/12 (a pedido): o robozinho fica SEMPRE inteiro no canto. So recolhe com CHATGPT_RECOLHER=sim.
-function Test-GemRecolher { return ((Cfg 'CHATGPT_RECOLHER' 'nao') -match '^(?i)s') }
-function Set-GemBolaRecolhida([bool]$recolher){
+# 22/12 (a pedido): parado, o robozinho se esconde e fica so uma setinha na borda da tela; o mouse nela traz ele de volta.
+# A janelinha nao anda nem muda de tamanho: so troca o contorno, entao nada passa para outro monitor.
+function Test-GemRecolher { return ((Cfg 'CHATGPT_RECOLHER' 'sim') -notmatch '^(?i)(nao|não|n|0|false|desligado)$') }
+function Set-GemEstado([int]$estado){
     try{
         $b=$script:gemBola
         if(!$b -or $b.IsDisposed){ return }
-        if($recolher -and !(Test-GemRecolher)){ return }
-        $base=if($script:gemBolaBase){$script:gemBolaBase}else{$b.Location}
-        $cx=$base.X+$script:gemMeio; $cy=$base.Y+$script:gemMeio
-        $wa=Get-GemTelaDe ([Drawing.Point]::new($cx,$cy))
-        $direita=($cx -gt ($wa.Left+$wa.Width/2))
-        $x=$base.X
-        if($recolher){
-            $x=if($direita){ $wa.Right-$script:gemVisivel }else{ $wa.Left-$b.Width+$script:gemVisivel }
-            # Se houver outro monitor do lado, o pedaco escondido apareceria nele: nao recolhe.
-            $fora=if($direita){[Drawing.Point]::new(($wa.Right+20),$cy)}else{[Drawing.Point]::new(($wa.Left-20),$cy)}
-            foreach($sc in [Windows.Forms.Screen]::AllScreens){ if($sc.Bounds.Contains($fora)){ return } }
-        }
-        $script:gemBolaRecolhida=$recolher; $script:gemBolaDireita=$direita
+        $script:gemEstado=$estado
+        $velho=$b.Region
+        $b.Region=[PainelRoboDesenho]::Contorno($script:gemTam,$script:gemFolga,[bool]$script:gemDireita,$estado)
+        if($velho){ $velho.Dispose() }
         $b.Invalidate()
-        if($b.Left -ne $x){ $b.Location=[Drawing.Point]::new($x,$base.Y) }
-    }catch{ Write-GemErro 'recolher' $_ }
+    }catch{ Write-GemErro 'estado' $_ }
+}
+function Show-GemBolinha {
+    try{
+        $script:gemFade.Stop(); $script:gemFade.Start(); $script:gemBola.Opacity=1.0
+        if($script:gemEstado -ne 1){ if($script:gemEstado -eq 2){ $script:gemBola.Tag.Voltou=[Environment]::TickCount }; Set-GemEstado 1 }
+    }catch{ Write-GemErro 'mostrar' $_ }
 }
 function Save-GemPosBola {
-    try{ $b=$script:gemBola; $script:gemBolaBase=$b.Location; [IO.File]::WriteAllText($script:gemArqBola,('{0},{1}' -f $b.Left,$b.Top)) }catch{}
+    try{ $b=$script:gemBola; [IO.File]::WriteAllText($script:gemArqBola,('{0},{1}' -f $b.Left,$b.Top)) }catch{}
 }
 function Get-GemTamJanela {
     $t=[Drawing.Size]::new(460,680)
@@ -32303,24 +32342,23 @@ function New-GemBolinha {
     $tam=$script:gemTam
     $b=New-Object Windows.Forms.Form
     $b.FormBorderStyle='None'; $b.StartPosition='Manual'; $b.ShowInTaskbar=$false
-    $b.Size=[Drawing.Size]::new($tam,$tam); $b.BackColor=[Drawing.Color]::White
+    $b.Size=[Drawing.Size]::new($script:gemLarg,$tam); $b.BackColor=[Drawing.Color]::White
     $b.Text='ChatGPT'; $b.Cursor='Hand'
     try{ $b.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($b,$true,$null) }catch{}
-    $gp=New-Object Drawing.Drawing2D.GraphicsPath; $gp.AddEllipse(0,0,$tam,$tam)
-    $b.Region=New-Object Drawing.Region($gp)
     $b.Opacity=1.0; $b.MaximizeBox=$false; $b.MinimizeBox=$false
     $b.Location=Get-GemPosBola
-    $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Hover=$false}
+    $b.Region=[PainelRoboDesenho]::Contorno($tam,$script:gemFolga,[bool]$script:gemDireita,1)
+    $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Voltou=0}
     $b.add_Paint({param($s,$pe)
         try{
-            $vis=if($script:gemBolaRecolhida){$script:gemVisivel}else{0}
-            [PainelRoboDesenho]::Pintar($pe.Graphics,$s.Width,$vis,[bool]$script:gemBolaDireita)
+            [PainelRoboDesenho]::Pintar($pe.Graphics,$script:gemTam,$script:gemFolga,[bool]$script:gemDireita,$script:gemEstado)
         }catch{}
     })
-    $b.add_MouseEnter({param($s,$ev) try{ $script:gemFade.Stop(); $s.Opacity=1.0; if($script:gemBolaRecolhida -and !$s.Tag.Down){ Set-GemBolaRecolhida $false } }catch{} })
+    $b.add_MouseEnter({param($s,$ev) if(!$s.Tag.Down){ Show-GemBolinha } })
     $b.add_MouseLeave({param($s,$ev) try{ $script:gemFade.Stop(); $script:gemFade.Start() }catch{} })
     $b.add_MouseDown({param($s,$ev)
         if($ev.Button -ne 'Left'){ return }
+        Show-GemBolinha
         $s.Tag.Down=$true; $s.Tag.Arrastou=$false
         $s.Tag.Ini=[Windows.Forms.Cursor]::Position; $s.Tag.Org=$s.Location
     })
@@ -32332,7 +32370,7 @@ function New-GemBolinha {
         # 22/12: quem arrasta e o proprio Windows (igual a barra do chat): segue o mouse sem engasgar.
         # A chamada so volta quando o botao e solto; ai encaixa no canto/borda e grava a posicao.
         $s.Tag.Arrastou=$true
-        try{ $script:gemFade.Stop(); $s.Opacity=1.0; [PainelChatGptNativo]::Arrastar($s.Handle,2) }catch{ Write-GemErro 'arrastar' $_ }
+        try{ $script:gemFade.Stop(); $s.Opacity=1.0; Set-GemEstado 0; [PainelChatGptNativo]::Arrastar($s.Handle,2) }catch{ Write-GemErro 'arrastar' $_ }
         $s.Tag.Down=$false
         Set-GemBolinhaNaBorda
         try{ $script:gemFade.Stop(); $script:gemFade.Start() }catch{}
@@ -32341,14 +32379,16 @@ function New-GemBolinha {
         if($ev.Button -ne 'Left' -or !$s.Tag.Down){ return }
         $s.Tag.Down=$false
         if($s.Tag.Arrastou){ return }
+        # clique na setinha so traz o robozinho de volta; o chat abre no clique seguinte
+        if($s.Tag.Voltou -and ([Environment]::TickCount-$s.Tag.Voltou) -lt 400){ return }
         Switch-GemChat
     })
     $b.add_MouseClick({param($s,$ev) if($ev.Button -eq 'Right'){ Show-GemMenuBolinha } })
     return $b
 }
 # Encaixe: gruda na borda esquerda ou direita mais perto; perto do alto ou do pe da tela, vai para o canto.
-function Get-GemEncaixe([int]$x,[int]$y,[int]$tam,[int]$esq,[int]$topo,[int]$dir,[int]$pe){
-    $nx=if(($x+$tam/2) -lt (($esq+$dir)/2)){ $esq+4 }else{ $dir-$tam-4 }
+function Get-GemEncaixe([int]$x,[int]$y,[int]$larg,[int]$tam,[int]$esq,[int]$topo,[int]$dir,[int]$pe){
+    $nx=if(($x+$larg/2) -lt (($esq+$dir)/2)){ $esq }else{ $dir-$larg }
     $yMin=$topo+4; $yMax=$pe-$tam-4; $ima=$tam*1.5
     $ny=[Math]::Max($yMin,[Math]::Min($y,$yMax))
     if(($ny-$yMin) -le $ima){ $ny=$yMin } elseif(($yMax-$ny) -le $ima){ $ny=$yMax }
@@ -32358,8 +32398,10 @@ function Set-GemBolinhaNaBorda {
     try{
         $b=$script:gemBola
         $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
-        $e=Get-GemEncaixe $b.Left $b.Top $b.Width $wa.Left $wa.Top $wa.Right $wa.Bottom
+        $e=Get-GemEncaixe $b.Left $b.Top $b.Width $b.Height $wa.Left $wa.Top $wa.Right $wa.Bottom
+        $script:gemDireita=($e[0] -gt $wa.Left)
         $b.Location=[Drawing.Point]::new($e[0],$e[1])
+        Set-GemEstado 1
         Save-GemPosBola
         if($script:gemChat -and $script:gemChat.Form.Visible){ Set-GemPosChat }
     }catch{ Write-GemErro 'borda' $_ }
@@ -32560,7 +32602,7 @@ function Show-GemChat {
     try{
         if(!$script:gemChat -or $script:gemChat.Form.IsDisposed){ [void](New-GemChat) }
         if($script:gemBola -and !$script:gemBola.Visible){ $script:gemBola.Show() }
-        Set-GemBolaRecolhida $false
+        Show-GemBolinha
         Set-GemPosChat
         $f=$script:gemChat.Form
         if(!$f.Visible){ $f.Show() }
@@ -32581,7 +32623,7 @@ function Switch-GemChat {
 # ---------- iniciar ----------
 function Initialize-PainelChatGPT {
     if(!(Test-GemLigado)){ return }
-    # Fica meio transparente depois de 5 s sem uso (chat fechado e mouse fora dela); o mouse em cima acende de novo.
+    # Depois de 5 s sem uso (chat fechado e mouse fora dela) vira a setinha meio transparente; o mouse em cima traz de volta.
     $script:gemFade=New-Object Windows.Forms.Timer
     $seg=5; try{ $seg=[int](Cfg 'CHATGPT_TRANSPARENTE_SEG' '5') }catch{}
     $script:gemFade.Interval=1000*[Math]::Max(1,[Math]::Min(600,$seg))
@@ -32590,7 +32632,11 @@ function Initialize-PainelChatGPT {
         try{
             if(!$script:gemBola -or $script:gemBola.IsDisposed){ return }
             $aberto=($script:gemChat -and !$script:gemChat.Form.IsDisposed -and $script:gemChat.Form.Visible)
-            if(!$aberto -and !$script:gemBola.Bounds.Contains([Windows.Forms.Cursor]::Position) -and !$script:gemBola.Tag.Down){ $script:gemBola.Opacity=Get-GemOpacidade; Set-GemBolaRecolhida $true }
+            if($aberto -or $script:gemBola.Tag.Down){ return }
+            # mouse parado em cima dela: espera mais 5 s
+            if($script:gemBola.Region.IsVisible($script:gemBola.PointToClient([Windows.Forms.Cursor]::Position))){ $script:gemFade.Start(); return }
+            if(Test-GemRecolher){ Set-GemEstado 2 }
+            $script:gemBola.Opacity=Get-GemOpacidade
         }catch{}
     })
     # Ctrl+Shift+G pelo menu invisivel de atalhos (KeyDown nao chega quando o foco esta num site).
@@ -32616,9 +32662,7 @@ function Initialize-PainelChatGPT {
         try{
             $script:gemBola=New-GemBolinha
             $script:gemBola.Owner=$form
-            $script:gemBolaBase=$script:gemBola.Location
             $script:gemBola.Show()
-            Set-GemBolaRecolhida $true
             $script:gemFade.Start()
         }catch{ Write-GemErro 'bolinha' $_ }
     })
