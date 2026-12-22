@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.0952'
+$script:painelVersao = '2026.12.22.1031'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -1358,7 +1358,18 @@ function Import-PainelAgendaAlert([string]$path) {
     } finally { $zip.Dispose() }
 }
 
-function Receive-PainelAlerts($message) {
+# 22/12: a mesma lista chega da Huggy varias vezes; refazer tudo prendia a janela. Igual e recente: so anota a hora.
+function Test-AlertasPodeEsperar {
+    if ($script:alertDrawer -and $script:alertDrawer.Visible) { return $false }
+    if ($script:alertLive -and $script:alertLive.Visible) { return $false }
+    return (([datetime]::Now-$script:alertRenderAt).TotalSeconds -lt 60)
+}
+function Receive-PainelAlerts($message,[string]$raw='') {
+    if ($raw -and $raw -ceq $script:alertRawAnterior -and (Test-AlertasPodeEsperar)) {
+        $script:alertHuggySnapshot = $message; $script:alertHuggyUpdated = [datetime]::Now; $script:g2WaitBrutoEm = [datetime]::Now
+        return
+    }
+    $script:alertRawAnterior = $raw
     $script:alertHuggySnapshot = $message
     $script:alertSoundLevelNew = Update-AlertSoundState $message.audible
     if ($script:alertSoundLevelNew -gt 0) { Invoke-AlertSoundForLevel $script:alertSoundLevelNew }
@@ -2118,7 +2129,7 @@ function Initialize-PainelAlerts($page) {
             $script:alertLive.BackColor = $script:alertLiveBase
         }
         # Rapido (26/11): os dados novos ja redesenham na hora; aqui so o relogio (antes a cada 2 s).
-        if (([datetime]::Now-$script:alertRenderAt).TotalSeconds -ge 10) { Update-PainelAlerts }
+        if (([datetime]::Now-$script:alertRenderAt).TotalSeconds -ge 10 -and !(Test-AlertasPodeEsperar)) { Update-PainelAlerts }
         # Som recorrente: enquanto houver alguem esperando mais de 30 min, toca a cada 30s.
         if ($script:alertSom -and $script:alertEsperaCritica) {
             if (-not $script:alertLastChime -or ([datetime]::Now-$script:alertLastChime).TotalSeconds -ge 30) {
@@ -29959,7 +29970,7 @@ function Get-Painel2ZrSer {
 function Initialize-Painel2ZrTipo {
     if(-not ('Painel2ZrJson' -as [type])){
         Add-PainelTipoRapido -Tipo 'Painel2ZrJson' -Codigo @'
-using System; using System.Collections; using System.Globalization; using System.Management.Automation; using System.Text;
+using System; using System.Collections; using System.Collections.Generic; using System.Globalization; using System.Management.Automation; using System.Text;
 public static class Painel2ZrJson {
     public static string Texto(object o){ StringBuilder b=new StringBuilder(); W(b,o,0); return b.ToString(); }
     static void S(StringBuilder b,string s){ b.Append('"'); foreach(char c in s){ if(c=='"'||c=='\\'){ b.Append('\\').Append(c); } else if(c<' '||c=='\u2028'||c=='\u2029'){ b.Append("\\u").Append(((int)c).ToString("x4")); } else { b.Append(c); } } b.Append('"'); }
@@ -29983,6 +29994,78 @@ public static class Painel2ZrJson {
         IEnumerable l=o as IEnumerable;
         if(l!=null&&!(o is string)){ ArrayList r=new ArrayList(); foreach(object x in l){ r.Add(Abrir(x)); } return r; }
         return o;
+    }
+}
+// 22/12: comparacao da agenda da Zelo e gravacao do historico. Em PowerShell isso segurava a janela (e o mouse) a cada leitura.
+public static class Painel2ZrHist {
+    public static bool Mudou, Sujo, NovaConf, NovoCanc; public static string Ultimo="", Erro="";
+    static string T(object o){ PSObject p=o as PSObject; if(p!=null){ o=p.BaseObject; } return o==null?"":Convert.ToString(o,CultureInfo.InvariantCulture); }
+    static int I(object o){ PSObject p=o as PSObject; if(p!=null){ o=p.BaseObject; } if(o==null){ return 0; } string s=o as string; if(s!=null){ int n; return int.TryParse(s,out n)?n:0; } try{ return Convert.ToInt32(o,CultureInfo.InvariantCulture); }catch{ return 0; } }
+    static object B(object o){ PSObject p=o as PSObject; return p!=null?p.BaseObject:o; }
+    static bool Ig(string a,string b){ return string.Equals(a,b,StringComparison.OrdinalIgnoreCase); }
+    static Hashtable H(){ return new Hashtable(StringComparer.OrdinalIgnoreCase); }
+    static Hashtable Canc(string d,string i,IDictionary o,string t,string nova,string q){ Hashtable h=H(); h["d"]=d; h["i"]=i; h["n"]=T(o["n"]); h["h"]=T(o["h"]); h["p"]=T(o["p"]); h["s"]=T(o["s"]); h["t"]=t; h["nova"]=nova; h["q"]=q; return h; }
+    public static object Ler(object bruto){ return Painel2ZrJson.Abrir(bruto); }
+    public static int Contar(IEnumerable canc,string dia){ int n=0; foreach(object x in canc){ IDictionary c=B(x) as IDictionary; if(c!=null&&Ig(T(c["d"]),dia)&&Ig(T(c["t"]),"cancelado")){ n++; } } return n; }
+    public static void Atualizar(IDictionary data,Hashtable zr,Hashtable pend,Hashtable leituras,DateTime agora){
+        Mudou=false; Sujo=false; NovaConf=false; NovoCanc=false; Ultimo="";
+        string dia=T(data["date"]); if(dia.Length==0){ return; }
+        string hhmm=agora.ToString("HH:mm",CultureInfo.InvariantCulture), q=agora.ToString("yyyy-MM-ddTHH:mm:ss",CultureInfo.InvariantCulture);
+        Hashtable conf=(Hashtable)B(zr["conf"]), snap=(Hashtable)B(zr["snap"]); ArrayList canc=(ArrayList)B(zr["canc"]);
+        Hashtable cur=H(); Dictionary<string,List<Hashtable>> porCli=new Dictionary<string,List<Hashtable>>(StringComparer.OrdinalIgnoreCase);
+        IEnumerable itens=B(data["items"]) as IEnumerable;
+        if(itens!=null){ foreach(object x in itens){
+            IDictionary it=B(x) as IDictionary; if(it==null){ continue; } string id=T(it["i"]); if(id.Length==0){ continue; }
+            Hashtable h=H(); h["n"]=T(it["n"]); h["h"]=T(it["h"]); h["p"]=T(it["p"]); h["s"]=T(it["s"]); h["k"]=T(it["k"]); h["c"]=I(it["c"]);
+            cur[id]=h; List<Hashtable> l; string k=(string)h["k"]; if(!porCli.TryGetValue(k,out l)){ l=new List<Hashtable>(); porCli[k]=l; }
+            Hashtable r=H(); r["i"]=id; r["h"]=h; l.Add(r);
+        } }
+        Hashtable prev=B(snap[dia]) as Hashtable; bool novoDia=prev==null;
+        int nl=I(leituras[dia])+1; leituras[dia]=nl; bool primeiras=nl<=3;
+        foreach(DictionaryEntry e in cur){
+            Hashtable h=(Hashtable)e.Value; string id=(string)e.Key, ck=dia+"|"+id;
+            if((int)h["c"]!=1||conf.ContainsKey(ck)){ continue; }
+            bool antes=false; if(!novoDia){ if(prev.ContainsKey(id)){ IDictionary a=B(prev[id]) as IDictionary; antes=a==null||I(a["c"])==0; }else{ antes=!primeiras; } }
+            conf[ck]=antes?hhmm:""; Mudou=true; if(antes){ NovaConf=true; Ultimo=(string)h["n"]; }
+        }
+        IEnumerable lc=B(data["canc"]) as IEnumerable;
+        if(lc!=null){
+            Dictionary<string,bool> ja=new Dictionary<string,bool>(StringComparer.OrdinalIgnoreCase); foreach(object x in canc){ IDictionary c=B(x) as IDictionary; if(c!=null&&Ig(T(c["d"]),dia)){ ja[T(c["i"])]=true; } }
+            foreach(object x in lc){ IDictionary it=B(x) as IDictionary; if(it==null){ continue; } string id=T(it["i"]); if(id.Length==0||ja.ContainsKey(id)){ continue; } ja[id]=true; canc.Add(Canc(dia,id,it,"cancelado","",q)); Mudou=true; NovoCanc=true; }
+        }
+        if(novoDia){ snap[dia]=cur; Sujo=true; }
+        else {
+            List<string> faltam=new List<string>(); foreach(object k in prev.Keys){ string id=T(k); if(!cur.ContainsKey(id)){ faltam.Add(id); } }
+            if(!(faltam.Count>8&&faltam.Count>0.25*prev.Count)){
+                foreach(string id in faltam){
+                    string pk=dia+"|"+id; int n=I(pend[pk])+1; pend[pk]=n; if(n<2){ continue; } pend.Remove(pk);
+                    IDictionary o=(B(prev[id]) as IDictionary)??H(); string tipo="cancelado", nova="", oh=T(o["h"]), ok=T(o["k"]); List<Hashtable> mesmo=null; if(ok.Length>0){ porCli.TryGetValue(ok,out mesmo); }
+                    if(mesmo!=null&&mesmo.Count>0){
+                        Hashtable outro=null; foreach(Hashtable r in mesmo){ if(!Ig((string)r["i"],id)&&!Ig(T(((Hashtable)r["h"])["h"]),oh)){ outro=(Hashtable)r["h"]; break; } }
+                        if(outro!=null){ tipo="remarcado"; string p=T(outro["p"]); nova=T(outro["h"])+(p.Length>0?" \u00b7 "+p:""); } else { tipo="servico"; }
+                    }
+                    canc.Add(Canc(dia,id,o,tipo,nova,q)); if(tipo=="cancelado"){ NovoCanc=true; }
+                    prev.Remove(id); Mudou=true;
+                }
+                List<string> sai=new List<string>(); foreach(object k in pend.Keys){ string pk=T(k); if(pk.StartsWith(dia+"|",StringComparison.Ordinal)&&cur.ContainsKey(pk.Substring(dia.Length+1))){ sai.Add(pk); } } foreach(string pk in sai){ pend.Remove(pk); }
+            }
+            foreach(DictionaryEntry e in cur){
+                string id=(string)e.Key; Hashtable b=(Hashtable)e.Value; IDictionary a=B(prev[id]) as IDictionary;
+                if(a!=null){ string ah=T(a["h"]), bh=(string)b["h"]; if(ah.Length>0&&!Ig(ah,bh)){ string p=(string)b["p"]; canc.Add(Canc(dia,id,a,"remarcado",bh+(p.Length>0?" \u00b7 "+p:""),q)); Mudou=true; } }
+                if(a==null||T(a["n"])!=(string)b["n"]||T(a["h"])!=(string)b["h"]||T(a["p"])!=(string)b["p"]||T(a["s"])!=(string)b["s"]||T(a["k"])!=(string)b["k"]||I(a["c"])!=(int)b["c"]){ prev[id]=b; Sujo=true; }
+            }
+        }
+        if(Mudou){ Sujo=true; }
+    }
+    // Gravacao fora da linha da janela: vale sempre o texto mais novo; ao fechar o painel, Gravar espera terminar.
+    static readonly object disco=new object(); static int pedido, gravado;
+    public static void GravarDepois(string arq,string txt){ int n=System.Threading.Interlocked.Increment(ref pedido); System.Threading.ThreadPool.QueueUserWorkItem(delegate(object x){ Escrever(arq,txt,n); }); }
+    public static void Gravar(string arq,string txt){ Escrever(arq,txt,System.Threading.Interlocked.Increment(ref pedido)); }
+    static void Escrever(string arq,string txt,int n){
+        lock(disco){
+            if(n<gravado){ return; }
+            try{ string tmp=arq+".tmp"; System.IO.File.WriteAllText(tmp,txt,new UTF8Encoding(false)); if(System.IO.File.Exists(arq)){ System.IO.File.Delete(arq); } System.IO.File.Move(tmp,arq); gravado=n; }catch(Exception ex){ Erro=ex.Message; }
+        }
     }
 }
 #PAINEL#'@
@@ -30018,12 +30101,17 @@ function Initialize-Painel2ZrHistorico {
     $script:zrPend=@{}
     $script:zrSujo=$false; $script:zrSalvoEm=[datetime]::MinValue
 }
-function Save-Painel2ZrHistorico([switch]$Agora){
-    if(!$script:zrSujo){ return }
-    if(!$Agora -and ([datetime]::Now-$script:zrSalvoEm).TotalSeconds -lt 30){ return }
+function Save-Painel2ZrHistorico([switch]$Agora,[switch]$Fechando){
+    if('Painel2ZrHist' -as [type]){ $er=[Painel2ZrHist]::Erro; if($er){ [Painel2ZrHist]::Erro=''; $script:zrSujo=$true; Write-Painel2ZrErro ('salvar historico: '+$er) } }
+    if(!$script:zrSujo -and !$Fechando){ return }
+    if(!$Agora -and !$Fechando -and ([datetime]::Now-$script:zrSalvoEm).TotalSeconds -lt 30){ return }
     try{
         $txt=''; try{ $txt=ConvertTo-Painel2ZrJson $script:zr }catch{ $txt=ConvertTo-Json -InputObject $script:zr -Depth 8 -Compress }
         $f=Get-Painel2ZrArquivo; $tmp=$f+'.tmp'
+        if('Painel2ZrHist' -as [type]){
+            if($Fechando){ [Painel2ZrHist]::Gravar($f,$txt) }else{ [Painel2ZrHist]::GravarDepois($f,$txt) }
+            $script:zrSujo=$false; $script:zrSalvoEm=[datetime]::Now; return
+        }
         [IO.File]::WriteAllText($tmp,$txt,(New-Object Text.UTF8Encoding $false))
         if([IO.File]::Exists($f)){ [IO.File]::Delete($f) }; [IO.File]::Move($tmp,$f)
         $script:zrSujo=$false; $script:zrSalvoEm=[datetime]::Now
@@ -30033,6 +30121,16 @@ function Update-Painel2ZrHistorico($data){
     # Compara a leitura atual da agenda com a anterior do MESMO dia: novas confirmacoes e cancelamentos.
     if(!$script:zr){ Initialize-Painel2ZrHistorico }
     $dia=[string]$data.date; if(!$dia){ return }
+    if($data -is [Collections.IDictionary] -and ('Painel2ZrHist' -as [type])){
+        if(!$script:zrLeituras){ $script:zrLeituras=@{} }
+        $agora=[datetime]::Now
+        [Painel2ZrHist]::Atualizar($data,$script:zr,$script:zrPend,$script:zrLeituras,$agora)
+        if([Painel2ZrHist]::NovaConf){ $script:zrConfNovoAte=$agora.AddMinutes(3); $script:zrConfUltimo=[Painel2ZrHist]::Ultimo }
+        if([Painel2ZrHist]::NovoCanc){ $script:zrCancNovoAte=$agora.AddMinutes(3) }
+        if([Painel2ZrHist]::Sujo){ $script:zrSujo=$true }
+        Save-Painel2ZrHistorico -Agora:([Painel2ZrHist]::Mudou)
+        return
+    }
     $agora=[datetime]::Now; $hhmm=$agora.ToString('HH:mm'); $q=$agora.ToString('yyyy-MM-ddTHH:mm:ss')
     $cur=@{}; $porCli=@{}
     foreach($it in @($data.items)){
@@ -30100,6 +30198,7 @@ function Update-Painel2ZrHistorico($data){
     Save-Painel2ZrHistorico -Agora:$mudou
 }
 function Get-Painel2ZrCancHoje([string]$dia){
+    if('Painel2ZrHist' -as [type]){ return [Painel2ZrHist]::Contar($script:zr.canc,$dia) }
     $n=0; foreach($c in $script:zr.canc){ if([string]$c.d -eq $dia -and [string]$c.t -eq 'cancelado'){ $n++ } }; return $n
 }
 
@@ -30109,7 +30208,10 @@ function Set-Painel2ZeloResumo($raw,$st) {
     if($raw -and [string]$raw -ceq [string]$st.UltRaw -and [int]$st.Iguais -ge 3 -and !$script:zrPend.Count -and $st.Dia -and $st.DiaHoje -eq [datetime]::Today){ $st.LidoEm=[datetime]::Now; if($script:zrSujo){ Save-Painel2ZrHistorico }; return }
     if([string]$raw -ceq [string]$st.UltRaw){ $st.Iguais=[int]$st.Iguais+1 }else{ $st.UltRaw=[string]$raw; $st.Iguais=0 }
     $data=$null
-    try{ $txt=$raw|ConvertFrom-Json; if($txt){ $data=$txt|ConvertFrom-Json } }catch{ $data=$null }
+    try{
+        Initialize-Painel2ZrTipo
+        if($raw -and [string]$raw -ne 'null'){ $ser=Get-Painel2ZrSer; $txt=$ser.DeserializeObject([string]$raw); if($txt){ $data=[Painel2ZrJson]::Abrir($ser.DeserializeObject([string]$txt)) } }
+    }catch{ $data=$null; try{ $txt=$raw|ConvertFrom-Json; if($txt){ $data=$txt|ConvertFrom-Json } }catch{ $data=$null } }
     $panel=$st.Panel
     if(!$panel){ return }
     $ci=[Globalization.CultureInfo]::GetCultureInfo('pt-BR')
@@ -30120,7 +30222,7 @@ function Set-Painel2ZeloResumo($raw,$st) {
     if($data -and $data.ok){
         $st.Falhas=0; $st.DiaHoje=[datetime]::Today
         try{
-            $diag=(ConvertTo-Json -InputObject $data.statuses -Compress)
+            $diag=if($data -is [Collections.IDictionary]){ConvertTo-Painel2ZrJson $data.statuses}else{ConvertTo-Json -InputObject $data.statuses -Compress}
             if($diag -ne $script:zeloResumoDiag){ $script:zeloResumoDiag=$diag; [IO.File]::WriteAllText((Get-PainelRegistro 'zelo-resumo-diag.txt'),((Get-Date).ToString('s')+' '+[string]$data.date+' status: '+$diag+' confirmados: '+[int]$data.confirmed),(New-Object Text.UTF8Encoding $false)) }
         }catch{}
         try{ Update-Painel2ZrHistorico $data }catch{ Write-Painel2ZrErro ('historico: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) }
@@ -30439,7 +30541,8 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
                 if(!$job.IsCompleted){ return }
                 $st.Job=$null
                 $raw=$null; try{ $raw=$job.GetAwaiter().GetResult() }catch{}
-                Set-Painel2ZeloResumo $raw $st
+                $rl=[Diagnostics.Stopwatch]::StartNew(); Set-Painel2ZeloResumo $raw $st
+                if($script:medirPartes){ [PainelMedidor]::Parte('agenda da Zelo',$rl.ElapsedMilliseconds) }
                 # 19/12: a cada RESUMO_ZELO_SEGUNDOS (8 s) para os confirmados acompanharem a Zelo quase ao vivo.
                 $st.Next=[datetime]::Now.AddSeconds([int]$script:zrSeg)
                 return
@@ -30462,7 +30565,7 @@ function Initialize-Painel2ZeloResumo {
     $zeloPane.Controls.Add($st.Panel)
     $script:wvZelo.BringToFront()
     $st.Next=[datetime]::Now.AddSeconds(5)
-    $form.add_FormClosed({ foreach($x in @($script:zrFaixas)){ try{ $x.Timer.Stop() }catch{} }; try{ Save-Painel2ZrHistorico -Agora }catch{} })
+    $form.add_FormClosed({ foreach($x in @($script:zrFaixas)){ try{ $x.Timer.Stop() }catch{} }; try{ if($script:zr){ Save-Painel2ZrHistorico -Fechando } }catch{} })
 }
 
 # 21/12: a mesma faixa na Zelo aberta separada (janela flutuante com o perfil da Zelo), logo abaixo da barra.
@@ -30679,6 +30782,7 @@ function Initialize-Painel2Visual {
     $row.SetBounds(16,62,($bar.ClientSize.Width-32),44)
     Set-Painel2DoubleBuffer $row
     $row.add_Paint({param($s,$e)
+        if($script:tpPintura -and $script:tpLigado){ return }   # 22/12: o premium pinta a faixa inteira; nao desenha duas vezes
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         # Vidro claro (mesmo estilo das acoes rapidas): sombra suave, fundo leitoso, borda clara e fio ameixa.
         $dark=[PainelTheme]::Dark
@@ -30715,6 +30819,7 @@ function Initialize-Painel2Visual {
     $script:g2WaitItems=@(); $script:g2WaitOffset=0; $script:g2WaitHits=@(); $script:g2WaitOverflow=$false
     $script:alertWaitSignature=$null
     $ticker.add_Paint({param($s,$e)
+        if($script:dqPinta -and (Test-DqFaixaForte)){ return }   # 22/12: o destaque redesenha a faixa inteira; nao desenha duas vezes
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         $bgc=if([PainelTheme]::Dark){[Drawing.Color]::FromArgb(46,40,53)}else{[Drawing.Color]::White}
         $g.Clear($bgc)
@@ -30789,7 +30894,7 @@ function Initialize-Painel2Visual {
     # Rotacao automatica da faixa (a cada 6 s, com esmaecimento) e pausa enquanto o mouse esta em cima dela.
     $script:alertRotatePaused=$false
     foreach($c in @($row,$script:alertWaitStrip,$more)){ if($c){ $c.add_MouseEnter({ $script:alertRotatePaused=$true }); $c.add_MouseLeave({ $script:alertRotatePaused=$false }) } }
-    $script:g2WaitFade=1.0; $script:g2WaitAnim=2.0
+    $script:g2WaitFade=1.0; $script:g2WaitAnim=2.0; $script:g2WaitAnimar=((Cfg 'FAIXA_ANIMADA' 'nao') -match '^(?i)s')
     $fadeT=New-Object Windows.Forms.Timer; $fadeT.Interval=40
     $fadeT.add_Tick({
         try{
@@ -30815,6 +30920,8 @@ function Initialize-Painel2Visual {
         if($n -lt 2){ return }
         # Passa um cartao por vez, com esmaecimento suave (~1 s) em vez de pular.
         if([double]$script:g2WaitAnim -lt 2){ return }
+        # 22/12: troca com um desenho so. O esmaecimento eram 25 desenhos seguidos, que prendiam o mouse. FAIXA_ANIMADA=sim volta.
+        if(!$script:g2WaitAnimar){ $script:g2WaitOffset=([int]$script:g2WaitOffset+1) % $n; $script:alertWaitStrip.Invalidate(); return }
         $script:g2WaitAnim=0.0
         $script:g2WaitFadeTimer.Start()
     })
@@ -31286,6 +31393,7 @@ function Add-FrostedSurface($control) {
     try{ $control.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($control,$true,$null) }catch{}
     $control.add_Paint({param($s,$e)
         if($s.Width -lt 1 -or $s.Height -lt 1){return}
+        if($script:tpPinturaBarra -and $script:tpLigado -and $s -eq $bar){return}   # 22/12: o premium cobre o cabecalho inteiro; nao pinta o degrade por baixo
         $actions=($s.Tag -eq 'action-glass')
         # Fase 2: a barra de acoes rapidas e sempre vidro fumê escuro (ameixa), nos dois temas.
         $surface=if($actions){[Drawing.Color]::FromArgb(246,52,30,44)}elseif([PainelTheme]::Dark){[Drawing.Color]::FromArgb(232,35,38,44)}else{[Drawing.Color]::FromArgb(228,250,250,249)}
@@ -33685,9 +33793,9 @@ function Initialize-DestaqueEspera {
             if(!(Test-DqFaixaForte)){ return }
             $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
             $c=Get-DqFaixaCor
+            if($script:tpLigado){ return }   # a faixa premium ja foi pintada lisa (tema-premium.ps1)
             $outer=[Drawing.Rectangle]::new(2,1,($s.Width-5),($s.Height-5))
             $p=New-Painel2RoundPath $outer 12
-            if($script:tpLigado){ return }   # a faixa premium ja foi pintada lisa (tema-premium.ps1)
             $c2=[Drawing.Color]::FromArgb([Math]::Max(0,$c.R-25),[Math]::Max(0,$c.G-25),[Math]::Max(0,$c.B-15))
             $gb=New-Object Drawing.Drawing2D.LinearGradientBrush($outer,$c,$c2,[single]0)
             try{ $g.FillPath($gb,$p) }finally{ $gb.Dispose(); $p.Dispose() }
@@ -33726,6 +33834,7 @@ function Initialize-DestaqueEspera {
             }
         }catch{ Write-DestaqueErro 'cartoes' $_ }
     })
+    $script:dqPinta=$true
     # "Esperando · N": maior e em negrito; pilula branca sobre a faixa colorida.
     if($script:alertText){ $script:alertText.Font=Get-DqFonte 12 -Forte }
     if($script:alertDot){ $script:alertDot.Font=Get-DqFonte 12 -Icone }
@@ -34105,7 +34214,9 @@ function Initialize-TpPintura {
                 try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
             }catch{ Write-PremiumErro 'faixa' $_ }
         })
+        $script:tpPintura=$true
     }
+    $script:tpPinturaBarra=$true
 }
 $script:tpSetTemaOriginal=${function:Set-PainelTheme}
 function Set-PainelTheme([bool]$dark,[switch]$remember) {
@@ -37531,12 +37642,18 @@ function Handle-InstaWebMessage($we, $ws) {
 
 # Roteia as mensagens que vêm de dentro das páginas (ponte confirmar/cancelar, log e captura F9).
 function Handle-WebMessage($we, $ws) {
+    if (-not $script:medirPartes) { Invoke-PainelMensagem $we $ws; return }
+    $rl = [Diagnostics.Stopwatch]::StartNew(); $script:medMsg = 'mensagem'
+    try { Invoke-PainelMensagem $we $ws } finally { [PainelMedidor]::Parte($script:medMsg, $rl.ElapsedMilliseconds) }
+}
+function Invoke-PainelMensagem($we, $ws) {
     try {
         $raw = $we.TryGetWebMessageAsString()
         if (-not $raw) { return }
         # 21/12: audio da Huggy para transcrever (grande, vem cru, sem JSON)
         if ($raw.StartsWith('TRANSCREVER|')) { Receive-TranscreverWav $raw $ws; return }
         $o = $raw | ConvertFrom-Json
+        $script:medMsg = 'mensagem ' + [string]$o.type
         switch ([string]$o.type) {
             'huggy-colar-diag' {
                 # Diagnostico do campo de mensagem do Huggy quando o texto nao entra (so em falha).
@@ -37767,7 +37884,7 @@ function Handle-WebMessage($we, $ws) {
             'exportar-agenda' { Receive-AgendaExport $o }
             'exportar-tabela' { Receive-PainelTabelaExport $o }
             'verificar-diagnostico' { try { $tDiag=[string]$o.texto; if($tDiag.Length -gt 0 -and $tDiag.Length -lt 3000000){ $dDiag=Join-Path $appDir 'registros'; if(-not (Test-Path -LiteralPath $dDiag)){ [void](New-Item -ItemType Directory -Path $dDiag) }; [IO.File]::WriteAllText((Join-Path $dDiag 'verificar-agenda-diagnostico.json'),$tDiag,(New-Object Text.UTF8Encoding $false)) } } catch { } }
-            'painel-alertas' { if($raw.Length -le 12000 -and (Test-VoiceMessage $we $script:wvHuggy 'huggy')){Receive-PainelAlerts $o} }
+            'painel-alertas' { if($raw.Length -le 12000 -and (Test-VoiceMessage $we $script:wvHuggy 'huggy')){Receive-PainelAlerts $o $raw} }
             'zelo-estrutura' { if(([string]$o.report).Length -lt 250000){ [IO.File]::WriteAllText((Get-PainelRegistro 'zelo-estrutura.json'),[string]$o.report,(New-Object Text.UTF8Encoding $false)) } }
             'salvar-posicoes' { try { if($o.pos){ $posJs=($o.pos|ConvertTo-Json -Depth 5 -Compress); if($posJs.Length -lt 8000){ $destPos=if([string]$o.side -eq 'zelo'){$script:posicoesZeloPath}else{$script:posicoesHuggyPath}; [IO.File]::WriteAllText($destPos,$posJs,(New-Object Text.UTF8Encoding $false)) } } } catch { } }
             'salvar-tarefas' { try { $estado=@{tarefas=@($o.tarefas);anotacoes=[string]$o.anotacoes}; $tj=($estado|ConvertTo-Json -Depth 6 -Compress); if($tj.Length -lt 300000){ [IO.File]::WriteAllText((Join-Path $dataDir 'tarefas-painel.json'),$tj,(New-Object Text.UTF8Encoding $false)) } } catch { } }
