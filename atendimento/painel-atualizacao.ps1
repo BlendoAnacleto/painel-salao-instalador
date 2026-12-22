@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1637'
+$script:painelVersao = '2026.12.22.1638'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -33054,7 +33054,8 @@ function varrer(){if(root.__painelInsta)return;
       pill.addEventListener('click',function(e){if(!e.isTrusted)return;e.preventDefault();e.stopPropagation();abrir(b.texto,lerPedido(b.texto));});b.wrap.appendChild(pill);}
     var html=textoPill(p,cachePill[chave]);if(pill.__h!==html){pill.innerHTML=html;pill.__h=html;}
     // Le sozinho so o pedido mais recente (uma consulta por mensagem), para a pilula ja dizer livre/ocupada.
-    if(i>=bs.length-3&&!cachePill[chave]&&ultimoAuto!==chave&&!carregando){ultimoAuto=chave;cachePill[chave]='lendo';
+    // Durante o "Confirmar todos" espera o lote acabar; o clique na pilula continua lendo na hora.
+    if(i>=bs.length-3&&!cachePill[chave]&&ultimoAuto!==chave&&!carregando&&!root.__painelLoteAtivo){ultimoAuto=chave;cachePill[chave]='lendo';
       pedir({texto:b.texto,dia:p.dia,hora:p.hora,nomes:p.nomes,auto:1},function(r){cachePill[chave]=r&&r.ok?r:null;if(r&&r.ok&&!r.entendi.pedida&&p.nomes.length)r.entendi.naoAchou=p.nomes[0];});}
   });
 }
@@ -38784,11 +38785,13 @@ try {
     $zl = 50; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_POR_MINUTO' '50'), [ref]$zl); if ($zl -lt 5) { $zl = 5 }
     $zp = 2;  [void][int]::TryParse([string](Cfg 'ZELO_SIMULTANEAS' '2'), [ref]$zp); if ($zp -lt 1) { $zp = 1 }
     # 22/12: central unica de consultas (central-zelo.js). ZELO_COMPUTADORES (5) divide o limite por minuto entre os
-    # computadores do salao; o da Gestao vale por 2 (Placar e Previsao): 50/min = 16 aqui e 8 em cada um dos outros 4. CENTRAL_ZELO=nao volta ao controle antigo, dentro de cada ferramenta e sem dividir.
+    # computadores do salao; desde 22/12 noite a Gestao fica com 30 e os outros 4 com 5 (ver abaixo). CENTRAL_ZELO=nao volta ao controle antigo, dentro de cada ferramenta e sem dividir.
     $zcen = (Cfg 'CENTRAL_ZELO' 'sim') -match '^(?i)s'
     $zpc = 5; [void][int]::TryParse([string](Cfg 'ZELO_COMPUTADORES' '5'), [ref]$zpc); if ($zpc -lt 1) { $zpc = 1 }; if ($zpc -gt 10) { $zpc = 10 }
-    $zpeso = if ($script:painelAtendimento -or $zpc -eq 1) { 1 } else { 2 }
-    $zlpc = if ($zpc -eq 1) { $zl } else { [int][Math]::Max(5, [Math]::Floor($zl * $zpeso / ($zpc + 1))) }
+    # 22/12 noite (ele escolheu "Subir para 30 no meu PC"): a Gestao fica com ZELO_LIMITE_GESTAO (30) e os outros dividem o resto:
+    # 50 - 30 = 20 / 4 = 5 por PC. A soma do salao continua em ZELO_LIMITE_POR_MINUTO.
+    $zg = 30; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_GESTAO' '30'), [ref]$zg); $zg = [int][Math]::Max(5, [Math]::Min($zg, $zl - 5 * ($zpc - 1)))
+    $zlpc = if ($zpc -eq 1) { $zl } elseif (-not $script:painelAtendimento) { $zg } else { [int][Math]::Max(5, [Math]::Floor(($zl - $zg) / ($zpc - 1))) }
     $zoff = if ((Cfg 'ZELO_AUTOMACOES' 'sim') -match '^(?i)n') { 'true' } else { 'false' }
     $zpre = if ((Cfg 'ZELO_PRECARGA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
     $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + '};'
