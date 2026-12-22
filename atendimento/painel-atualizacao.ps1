@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.1607'
+$script:painelVersao = '2026.12.22.1617'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -12708,6 +12708,24 @@ async function horarios(cliente,request){var dia=isoDia(request.date),inicio=dia
 async function releitura(cliente,id,request){var list=await horarios(cliente,{date:'',phone:request.phone});return list.find(function(r){return String(r.id)===String(id);})||null;}
 /* Atualiza o simbolo de confirmado na grade aberta sem recarregar a pagina (so visual, melhor esforco). */
 function marcarNaGrade(id){if(!root.angular)return;var n=0;try{Array.from(doc.querySelectorAll('[ng-repeat]')).slice(0,4000).forEach(function(el){var sc=root.angular.element(el).scope();if(!sc)return;Object.keys(sc).forEach(function(k){var v=sc[k];if(k[0]!=='$'&&v&&typeof v==='object'&&String(v.id)===String(id)&&'agendamentoConfirmado' in v&&v.agendamentoConfirmado!==true){v.agendamentoConfirmado=true;n++;}});});if(n){var rs=root.angular.element(doc.body).injector().get('$rootScope');if(!rs.$$phase)rs.$apply();}}catch(_){}}
+/* 22/12 noite (pedido "bem mais rapida"): no lote, le a agenda do DIA do lembrete uma vez (paginas de 100, guarda 3 min)
+   e acha a cliente pelo telefone ali, sem buscar cadastro nem a lista dela. "Ja estava confirmada" sai sem nenhuma consulta.
+   Para confirmar continua: leitura da lista DELA logo antes do POST e conferencia depois. Se nao achar no dia, segue o caminho antigo. */
+var diaCache={};
+async function agendaDia(iso){var c=diaCache[iso];if(c&&Date.now()-c.t<180000)return c.list;if(c&&c.p)return c.p;
+ var pr=(async function(){var out=[];for(var pg=1;pg<=8;pg++){var params={data:iso+'T00:00:00',dataFinal:iso+'T23:59:59',servicoId:0,profissionalId:0,fields:CAMPOS_HORARIOS,statusList:'AGENDADO,AGUARDANDO,',statusConfirmacaoList:'CONFIRMADO,NAO_CONFIRMADO,CONFIRMADO_CLIENTE,NAO_CONFIRMADO_CLIENTE',ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:100};
+   var l=lista(await apiGet('/api/agendamentos/horarios',params));out=out.concat(l);if(l.length<100)break;}
+  log('Agenda do dia '+iso+': '+out.length+' horario(s) lidos para o lote.');return out;})();
+ diaCache[iso]={t:0,p:pr,list:null};
+ try{var list=await pr;diaCache[iso]={t:Date.now(),list:list};return list;}catch(e){delete diaCache[iso];throw e;}}
+function marcarDia(id){Object.keys(diaCache).forEach(function(k){(diaCache[k].list||[]).forEach(function(r){if(String(r.id)===String(id))r.agendamentoConfirmado=true;});});}
+async function peloDia(request){var t=phone(request.phone),iso=isoDia(request.date);if(!t||!iso||!request.loteId||(request.modo||'confirmar')!=='confirmar')return null;
+ var list;try{list=await agendaDia(iso);}catch(e){log('Agenda do dia: falhou ('+(e&&e.message)+'), sigo pela cliente.');return null;}
+ var meus=list.filter(function(r){return r&&r.id!=null&&r.cliente&&r.cliente.id!=null&&samePhone(r.cliente,t);});
+ if(!meus.length)return null;var ids={};meus.forEach(function(r){ids[String(r.cliente.id)]=1;});if(Object.keys(ids).length>1)return null;
+ var cli={id:meus[0].cliente.id,nome:meus[0].cliente.nome||'',celular:t};
+ var recs=meus.map(function(r){var x=JSON.parse(JSON.stringify(r));x.cliente.celular=t;x.confirmado=x.agendamentoConfirmado===true;x.__lido=0;return x;});
+ log('Agenda do dia: cliente achada sem consultar ('+recs.length+' horario(s)).');return {cs:[cli],todos:recs};}
 var ultimaGravacao=0,ultimaLista=null;
 async function confirmarUm(selected,cs,request,target){
  var key=(target||norm(request.name))+'|'+selected.id;if(completed.has(key)){notice('Este agendamento já foi confirmado agora há pouco.');return false;}
@@ -12722,9 +12740,9 @@ async function confirmarUm(selected,cs,request,target){
  if(atual.agendamentoConfirmado===true){log('Ja estava confirmado: '+selected.id);return false;}
  completed.add(key);ultimaGravacao=Date.now();
  await apiPost('/api/agendamentos/confirmaragendamento/'+selected.id);
- var dl=await horarios(cli,{date:'',phone:request.phone});ultimaLista=dl;var depois=dl.find(function(r){return String(r.id)===String(selected.id);})||null;
+ var dl=await horarios(cli,{date:'',phone:request.phone});ultimaLista=dl;dl.forEach(function(r){if(r.agendamentoConfirmado===true)marcarDia(r.id);});var depois=dl.find(function(r){return String(r.id)===String(selected.id);})||null;
  if(!depois||depois.agendamentoConfirmado!==true){log('Aviso: depois do POST agendamentoConfirmado='+(depois&&depois.agendamentoConfirmado));throw Error('A Zelo não mostrou o agendamento como confirmado. Confira na tela.');}
- log('Confirmado via API: agendamento '+selected.id);marcarNaGrade(selected.id);return true;}
+ log('Confirmado via API: agendamento '+selected.id);marcarNaGrade(selected.id);marcarDia(selected.id);return true;}
 function linhaAg(r){var d=recordDay(r),svc=pick(r,['servico.nome']),pro=pick(r,['profissional.nomeAgenda']);return '<b style="color:#315d88">'+esc(weekday(d.iso))+', '+esc(d.date.slice(0,5))+' às '+esc(d.hour)+'</b>'+(svc?' · '+esc(svc):'')+(pro?' · '+esc(pro):'')+(r.agendamentoConfirmado?' <span style="color:#2e7d4f">✓</span>':'');}
 /* "Falar com equipe": so avisa (nada muda na Zelo). Fica na tela ate fechar. */
 function avisoResposta(modo,quem,list,request){var old=doc.getElementById('painelRespostaCard');if(old)old.remove();
@@ -12777,10 +12795,12 @@ async function run(request){
  if(!injector()){if(!request.retry){log('Zelo sem Angular: pedindo ao painel para recarregar a Zelo e tentar de novo.');try{root.chrome.webview.postMessage(JSON.stringify({type:'confirmacao-zelo-indisponivel',request:request}));}catch(_){}return 'pendente';}
   try{root.chrome.webview.postMessage(JSON.stringify({type:'resposta-lembrete',modo:'falhou',nome:quem,dia:'Abra a Zelo e confira'}));}catch(_){}throw Error('A Zelo não carregou. Abra a Zelo e confira '+quem+'.');}
  notice('Procurando o agendamento de '+quem+' na Zelo…');
- var cs=await clientes(request);
+ var pd=await peloDia(request),cs,todos;
+ if(pd){cs=pd.cs;todos=pd.todos;}else{
+ cs=await clientes(request);
  if(!cs.length)throw Error(target?'Nenhuma cliente com o telefone '+fmtPhone(target)+' na Zelo.':'Nenhuma cliente com este nome na Zelo.');
  if(cs.length>4)throw Error('Encontrei '+cs.length+' cadastros parecidos. Confirme manualmente.');
- var todos=[];for(var i=0;i<cs.length;i++){todos=todos.concat(await horarios(cs[i],request));}
+ todos=[];for(var i=0;i<cs.length;i++){todos=todos.concat(await horarios(cs[i],request));}}
  var found=candidates(todos,{phone:target?request.phone:'',name:request.name,date:request.date,hour:request.hour,minDate:todayIso()});
  log('Agendamentos futuros: '+found.length+' ('+cs.length+' cadastro(s)).');
  if(!found.length){if(modo!=='confirmar'){avisoResposta(modo,quem,[],request);return;}throw Error('Não encontrei agendamento futuro de '+(cs[0].nome||'cliente')+'.');}
@@ -12822,18 +12842,31 @@ async function run(request){
    na Huggy se ela estiver na tela; senao aqui, pelo api.aviso. */
 function doneCard(info,request,auto){ultimo.estado='confirmado';ultimo.msg=String(info.dia||'')+(info.servico?' · '+info.servico:'');var st=doc.getElementById('painelConfirmacaoStatus');if(st)st.remove();
  if(!root.chrome||!root.chrome.webview)avisoTopo(info);}
-var avisoTopo=function(o){try{o=o||{};var d=doc,old=d.getElementById('painelAvisoTopo');if(old)old.remove();
+var notifica=function(o){try{o=o||{};var d=doc,W=root,now=Date.now();
  var esc=function(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
- var det=[o.dia,o.servico].filter(Boolean).join(' · ');
- var el=d.createElement('div');el.id='painelAvisoTopo';el.setAttribute('role','status');
- el.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483646;pointer-events:none;display:flex;align-items:center;gap:11px;max-width:min(520px,calc(100vw - 32px));padding:9px 16px 9px 10px;border-radius:999px;background:rgba(255,255,255,.97);border:1px solid #DCE4ED;box-shadow:0 12px 30px rgba(23,43,70,.18);font:13px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#263548;animation:painelAvisoIn .18s ease-out';
- el.innerHTML='<style>@keyframes painelAvisoIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}</style><span style="width:26px;height:26px;border-radius:50%;background:#2B9B83;color:#fff;display:grid;place-items:center;font-weight:700;flex:none">✓</span><span style="min-width:0;line-height:1.3"><b style="color:#172B46">'+esc(o.nome||'Cliente')+'</b> <span style="color:#2B9B83;font-weight:600">confirmada</span>'+(det?'<br><span style="color:#78879A;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block">'+esc(det)+'</span>':'')+'</span>';
- d.body.appendChild(el);setTimeout(function(){if(!el.isConnected)return;el.style.transition='opacity .25s';el.style.opacity='0';setTimeout(function(){el.remove();},280);},1000);}catch(_){}};
+ var IC={ok:['✓','linear-gradient(145deg,#34c77b,#1f9a5c)'],msg:['✉','linear-gradient(145deg,#4a90e2,#2f6fca)'],aviso:['!','linear-gradient(145deg,#f5b740,#e08a12)'],can:['✕','linear-gradient(145deg,#f0736f,#d94a45)']};
+ var tipo=IC[o.tipo]?o.tipo:'ok',ms=+o.ms||1000,chave=String(o.chave||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ if(!d.getElementById('painelNotifCss')){var st=d.createElement('style');st.id='painelNotifCss';st.textContent='@keyframes painelNotifIn{0%{transform:translate(-50%,-140%) scale(.92);opacity:0}60%{transform:translate(-50%,6%) scale(1.01);opacity:1}100%{transform:translate(-50%,0) scale(1);opacity:1}}@keyframes painelNotifOut{to{transform:translate(-50%,-140%) scale(.94);opacity:0}}@keyframes painelNotifBump{50%{transform:translate(-50%,0) scale(1.03)}}#painelAvisoTopo{position:fixed;top:12px;left:50%;transform:translate(-50%,0);z-index:2147483646;pointer-events:none;width:min(380px,calc(100vw - 24px));display:flex;gap:11px;align-items:center;padding:11px 14px 11px 11px;border-radius:20px;background:rgba(246,246,248,.78);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:.5px solid rgba(255,255,255,.7);box-shadow:0 10px 34px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.06),inset 0 .5px 0 rgba(255,255,255,.8);font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1c1c1e;animation:painelNotifIn .48s cubic-bezier(.2,.9,.3,1)}#painelAvisoTopo.sai{animation:painelNotifOut .32s cubic-bezier(.5,0,.75,0) forwards}#painelAvisoTopo.bump{animation:painelNotifBump .28s ease}';(d.head||d.documentElement).appendChild(st);}
+ var el=d.getElementById('painelAvisoTopo'),mesmo=el&&!el.classList.contains('sai')&&chave&&el.__chave===chave&&now-el.__t<8000;
+ var U=W.__painelNotifUlt||{};if(o.junta&&!mesmo&&chave&&U.c===chave&&now-U.t<8000)return; /* mesma cliente ja avisada: nao aparece de novo */
+ W.__painelNotifUlt={c:chave,t:now};
+ var titulo=String(o.titulo||''),texto=String(o.texto||'');
+ if(mesmo){texto=el.__texto&&el.__texto.indexOf(texto)<0?el.__texto+' · '+texto:(el.__texto||texto);if(o.tipo==='aviso')tipo='aviso';else tipo=el.__tipo||tipo;}
+ else if(el){el.remove();el=null;}
+ if(!el){el=d.createElement('div');el.id='painelAvisoTopo';el.setAttribute('role','status');d.body.appendChild(el);}
+ else{el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+ el.__chave=chave;el.__texto=texto;el.__tipo=tipo;el.__t=now;
+ el.innerHTML='<span style="width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font:700 18px -apple-system,Segoe UI;background:'+IC[tipo][1]+';box-shadow:inset 0 .5px 0 rgba(255,255,255,.5)">'+IC[tipo][0]+'</span><span style="min-width:0;flex:1;line-height:1.3"><span style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#8a8a8e;text-transform:uppercase;letter-spacing:.02em"><span>Painel do Salão</span><span style="text-transform:none">agora</span></span><b style="display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(titulo)+'</b>'+(texto?'<span style="display:block;color:#3a3a3c;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(texto)+'</span>':'')+'</span>';
+ clearTimeout(el.__tm);el.__tm=setTimeout(function(){if(!el.isConnected)return;el.classList.add('sai');setTimeout(function(){if(el.classList.contains('sai'))el.remove();},340);},ms);
+}catch(_){}};
+function avisoTopo(o){o=o||{};notifica({tipo:'ok',chave:o.nome,titulo:o.nome||'Cliente',texto:'Confirmada'+(o.dia?' · '+o.dia:'')+(o.servico?' · '+o.servico:''),ms:1000});}
 /* 17/12: o "Confirmar todos" da Huggy espera o resultado de cada cliente antes de abrir a proxima. */
 function resultadoLote(request,r){if(!request||!request.loteId||!root.chrome||!root.chrome.webview)return;try{root.chrome.webview.postMessage(JSON.stringify({type:'lote-resultado',loteId:String(request.loteId),modo:request.modo||'confirmar',ok:!!r.ok,pendente:!!r.pendente,estado:r.estado||'',msg:String(r.msg||'').slice(0,200)}));}catch(_){}}
 /* 22/12 noite (central nova): no lote, espera ANTES de comecar a cliente ate caberem as consultas dela (folga), para nao parar no meio.
    As consultas seguintes da mesma cliente vao com meio:true. */
-async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=t&&memCli(t).length?2:3,t0=Date.now(),avisou=0;
+async function esperaFolga(request){var P=window.__painelPorteiro;if(!P||typeof P.folga!=='function')return;var t=phone(request.phone),n=t&&memCli(t).length?2:3,dc=diaCache[isoDia(request.date)];
+ if(t&&dc&&dc.list&&Date.now()-dc.t<180000){var mm=dc.list.filter(function(r){return r&&r.cliente&&samePhone(r.cliente,t);});if(mm.length&&mm.every(function(r){return r.agendamentoConfirmado===true;}))return;if(mm.length)n=3;}
+ var t0=Date.now(),avisou=0;
  while(Date.now()-t0<60000){var ms=0;try{ms=+P.folga(n,1)||0;}catch(_){ms=0;}if(ms<=0)return;
   var seg=Math.ceil(ms/1000);if(!avisou||Date.now()-avisou>2500){avisou=Date.now();resultadoLote(request,{pendente:true,msg:'Na fila da Zelo: '+String(request.name||'cliente').slice(0,30)+' em '+seg+' s'});}
   await new Promise(function(r){setTimeout(r,Math.min(ms,1000));});}}
@@ -37743,7 +37776,7 @@ $huggyTpl = @'
     return '';}
   function envioSistema(t){t=norm(t).replace(/\s+/g,' ');return /^(o )?(bot|agente auto|sistema)\b/.test(t)||/(definiu o departamento|colocou o atendimento|transferiu o atendimento|atribuiu o atendimento|encerrou o atendimento|iniciou o atendimento|finalizou o atendimento|entrou na conversa|assumiu o atendimento|na fila de espera|alterou o departamento|adicionou a tag|removeu a tag)/.test(t);}
   function envioLog(m){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Resposta automatica: '+m}));}catch(_){}}
-  function envioAviso(txt,cor){try{var el=document.createElement('div');el.style.cssText='position:fixed;right:18px;bottom:150px;max-width:340px;z-index:2147483646;background:#fff;border:1px solid '+(cor||'#9fd3b2')+';border-left:5px solid '+(cor||'#1f6b40')+';border-radius:10px;padding:10px 12px;font:13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#16202a;box-shadow:0 8px 24px rgba(0,0,0,.2)';el.textContent=txt;document.body.appendChild(el);setTimeout(function(){el.remove();},7000);}catch(_){}}
+  function envioAviso(txt,cor,nome){try{if(window.__painelNotifica){if(nome)window.__painelNotifica({tipo:'msg',chave:nome,titulo:nome,texto:txt,ms:1500,junta:true});else window.__painelNotifica({tipo:'aviso',titulo:'Mensagem não enviada',texto:String(txt).replace(/^✉\s*/,''),ms:4500});return;}}catch(_){}}
   async function enviarResposta(o){
     o=o||{};var nome=String(o.nome||'').trim(),modo=o.modo==='cancelado'?'cancelado':'confirmar',quer=modo==='cancelado'?'nao-vai':'confirmar';
     if(!envioLigado()){envioLog('desligada ('+nome.slice(0,30)+')');return false;}
@@ -37775,7 +37808,7 @@ $huggyTpl = @'
         var te=Date.now();while(Date.now()-te<1500&&cheio())await loteEspera(100);}
       if(cheio()){ok=false;envioLog(nome.slice(0,30)+': mensagem ficou no campo (Enter nao enviou)');envioAviso('A mensagem para '+nome+' ficou no campo: aperte Enter.','#b07a00');}
       else await loteEspera(200);}
-    if(ok){feitos.k.push(chave);if(feitos.k.length>400)feitos.k.shift();envioGrava(feitos);envioLog('"'+(o.acao||'')+'" enviada para '+nome.slice(0,30));envioAviso('✉ "'+(o.acao||'')+'" enviada para '+nome+'.');}
+    if(ok){feitos.k.push(chave);if(feitos.k.length>400)feitos.k.shift();envioGrava(feitos);envioLog('"'+(o.acao||'')+'" enviada para '+nome.slice(0,30));envioAviso('✉ "'+(o.acao||'')+'" enviada',null,nome);}
     else envioLog('"'+(o.acao||'')+'" nao foi enviada para '+nome.slice(0,30));
     return !!ok;
   }
@@ -37786,13 +37819,25 @@ $huggyTpl = @'
   // 16/12: pop-up de confirmado na Huggy (nome, dia/horario, servico), visivel mesmo com a Zelo escondida.
   /* 22/12 noite (pedido: "mais simples ... um pop up no topo ao inves de 2"): um aviso pequeno no topo, some em 6 s e nao pega clique.
      Durante o "Confirmar todos" nao aparece: o quadro do lote ja mostra cada cliente. */
-  window.__painelAvisoConfirmado=function(o){try{o=o||{};var d=document,old=d.getElementById('painelAvisoTopo');if(old)old.remove();
+  /* 22/12 noite (pedido "estilo apple ... popup no top"): notificacao unica no topo, vidro + icone + desliza. Mesma cliente = atualiza a mesma, nao empilha. */
+  window.__painelNotifica=function(o){try{o=o||{};var d=document,W=window,now=Date.now();
  var esc=function(t){return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});};
- var det=[o.dia,o.servico].filter(Boolean).join(' · ');
- var el=d.createElement('div');el.id='painelAvisoTopo';el.setAttribute('role','status');
- el.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:2147483646;pointer-events:none;display:flex;align-items:center;gap:11px;max-width:min(520px,calc(100vw - 32px));padding:9px 16px 9px 10px;border-radius:999px;background:rgba(255,255,255,.97);border:1px solid #DCE4ED;box-shadow:0 12px 30px rgba(23,43,70,.18);font:13px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;color:#263548;animation:painelAvisoIn .18s ease-out';
- el.innerHTML='<style>@keyframes painelAvisoIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}</style><span style="width:26px;height:26px;border-radius:50%;background:#2B9B83;color:#fff;display:grid;place-items:center;font-weight:700;flex:none">✓</span><span style="min-width:0;line-height:1.3"><b style="color:#172B46">'+esc(o.nome||'Cliente')+'</b> <span style="color:#2B9B83;font-weight:600">confirmada</span>'+(det?'<br><span style="color:#78879A;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block">'+esc(det)+'</span>':'')+'</span>';
- d.body.appendChild(el);setTimeout(function(){if(!el.isConnected)return;el.style.transition='opacity .25s';el.style.opacity='0';setTimeout(function(){el.remove();},280);},1000);}catch(_){}};
+ var IC={ok:['✓','linear-gradient(145deg,#34c77b,#1f9a5c)'],msg:['✉','linear-gradient(145deg,#4a90e2,#2f6fca)'],aviso:['!','linear-gradient(145deg,#f5b740,#e08a12)'],can:['✕','linear-gradient(145deg,#f0736f,#d94a45)']};
+ var tipo=IC[o.tipo]?o.tipo:'ok',ms=+o.ms||1000,chave=String(o.chave||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+ if(!d.getElementById('painelNotifCss')){var st=d.createElement('style');st.id='painelNotifCss';st.textContent='@keyframes painelNotifIn{0%{transform:translate(-50%,-140%) scale(.92);opacity:0}60%{transform:translate(-50%,6%) scale(1.01);opacity:1}100%{transform:translate(-50%,0) scale(1);opacity:1}}@keyframes painelNotifOut{to{transform:translate(-50%,-140%) scale(.94);opacity:0}}@keyframes painelNotifBump{50%{transform:translate(-50%,0) scale(1.03)}}#painelAvisoTopo{position:fixed;top:12px;left:50%;transform:translate(-50%,0);z-index:2147483646;pointer-events:none;width:min(380px,calc(100vw - 24px));display:flex;gap:11px;align-items:center;padding:11px 14px 11px 11px;border-radius:20px;background:rgba(246,246,248,.78);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:.5px solid rgba(255,255,255,.7);box-shadow:0 10px 34px rgba(0,0,0,.16),0 1px 2px rgba(0,0,0,.06),inset 0 .5px 0 rgba(255,255,255,.8);font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1c1c1e;animation:painelNotifIn .48s cubic-bezier(.2,.9,.3,1)}#painelAvisoTopo.sai{animation:painelNotifOut .32s cubic-bezier(.5,0,.75,0) forwards}#painelAvisoTopo.bump{animation:painelNotifBump .28s ease}';(d.head||d.documentElement).appendChild(st);}
+ var el=d.getElementById('painelAvisoTopo'),mesmo=el&&!el.classList.contains('sai')&&chave&&el.__chave===chave&&now-el.__t<8000;
+ var U=W.__painelNotifUlt||{};if(o.junta&&!mesmo&&chave&&U.c===chave&&now-U.t<8000)return; /* mesma cliente ja avisada: nao aparece de novo */
+ W.__painelNotifUlt={c:chave,t:now};
+ var titulo=String(o.titulo||''),texto=String(o.texto||'');
+ if(mesmo){texto=el.__texto&&el.__texto.indexOf(texto)<0?el.__texto+' · '+texto:(el.__texto||texto);if(o.tipo==='aviso')tipo='aviso';else tipo=el.__tipo||tipo;}
+ else if(el){el.remove();el=null;}
+ if(!el){el=d.createElement('div');el.id='painelAvisoTopo';el.setAttribute('role','status');d.body.appendChild(el);}
+ else{el.classList.remove('bump');void el.offsetWidth;el.classList.add('bump');}
+ el.__chave=chave;el.__texto=texto;el.__tipo=tipo;el.__t=now;
+ el.innerHTML='<span style="width:38px;height:38px;border-radius:10px;flex:none;display:grid;place-items:center;color:#fff;font:700 18px -apple-system,Segoe UI;background:'+IC[tipo][1]+';box-shadow:inset 0 .5px 0 rgba(255,255,255,.5)">'+IC[tipo][0]+'</span><span style="min-width:0;flex:1;line-height:1.3"><span style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#8a8a8e;text-transform:uppercase;letter-spacing:.02em"><span>Painel do Salão</span><span style="text-transform:none">agora</span></span><b style="display:block;font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(titulo)+'</b>'+(texto?'<span style="display:block;color:#3a3a3c;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">'+esc(texto)+'</span>':'')+'</span>';
+ clearTimeout(el.__tm);el.__tm=setTimeout(function(){if(!el.isConnected)return;el.classList.add('sai');setTimeout(function(){if(el.classList.contains('sai'))el.remove();},340);},ms);
+}catch(_){}};
+  window.__painelAvisoConfirmado=function(o){o=o||{};window.__painelNotifica({tipo:'ok',chave:o.nome,titulo:(o.nome||'Cliente'),texto:'Confirmada'+(o.dia?' · '+o.dia:'')+(o.servico?' · '+o.servico:''),ms:1000});};
   window.__painelSeloConfirmado=function(o){try{window.__painelLoteConfirmado&&window.__painelLoteConfirmado(o);}catch(_){}window.__painelAvisoConfirmado(o);}; /* 22/12 noite: aparece tambem no lote, some em 1 s */
   window.__painelSeloResposta=function(o){
     /* 22/12 noite (pedido "remover isso"): sem aviso vermelho de "Cancelado na Zelo"; o quadro do lote ja mostra. */
