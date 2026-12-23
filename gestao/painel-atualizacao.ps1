@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1712'
+$script:painelVersao = '2026.12.23.1747'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -7603,9 +7603,9 @@ $script:painelPacote['captura-agendamento.js'] = @'
       var msg={type:'agendamento-imagem',action:action,data:canvas.toDataURL('image/png'),nome:v[0].nome};
       if(action==='copiar')msg.resumo=(v.length>1)?('Agendamentos:\n'+v.map(function(d,i){return (i+1)+') '+resumoCompacto(d);}).join('\n')):montarResumo(v[0]);
       root.chrome.webview.postMessage(JSON.stringify(msg));
-      warning.textContent=action==='copiar'?'Copiando imagem…':'Escolha onde salvar na janela do Painel.';
+      warning.textContent=action==='equipe'?'Levando para o chat da equipe…':action==='copiar'?'Copiando imagem…':'Escolha onde salvar na janela do Painel.';
     }
-    [['Copiar imagem',function(){send('copiar');},true],['Salvar PNG',function(){send('salvar');},false],['Selecionar outro',function(){editor.remove();editor=null;start(items.length>1);},false],['Fechar',function(){editor.remove();editor=null;},false]].forEach(function(item){var b=document.createElement('button');b.textContent=item[0];if(item[2])b.className='primary';b.onclick=item[1];actions.appendChild(b);});
+    [['Copiar imagem',function(){send('copiar');},true],['Salvar PNG',function(){send('salvar');},false]].concat(root.__painelEquipeLigada?[['Mandar para a equipe',function(){send('equipe');},false]]:[],[['Selecionar outro',function(){editor.remove();editor=null;start(items.length>1);},false],['Fechar',function(){editor.remove();editor=null;},false]]).forEach(function(item){var b=document.createElement('button');b.textContent=item[0];if(item[2])b.className='primary';b.onclick=item[1];actions.appendChild(b);});
     root.__painelCaptureResult=function(message){if(warning.isConnected)warning.textContent=message;};
     shadow.addEventListener('keydown',function(e){if(e.key==='Escape'){editor.remove();editor=null;}});
     document.body.appendChild(editor);update();groups[0].inputs.nome.focus();
@@ -31835,6 +31835,8 @@ function Update-Painel2Header {
         }
         # Botao Modo simples / Modo completo (11/12).
         if($script:btnModoSimples){ $mw=Measure-ModoSimplesBotao; $script:btnModoSimples.SetBounds(($right-$mw),12,$mw,40); $right=$script:btnModoSimples.Left-12 }
+        # Chat da equipe (23/12): tambem no modo simples.
+        if($script:btnEquipe){ $ew=Measure-EqBotao; $script:btnEquipe.SetBounds(($right-$ew),12,$ew,40); $right=$script:btnEquipe.Left-12 }
         # Seletor da tela (09/12): Dividir / So Huggy / So Zelo, antes do relogio.
         if($script:telaSeletor -and -not $ms){ $script:telaSeletor.SetBounds(($right-$script:telaSeletor.Width),12,$script:telaSeletor.Width,40); $right=$script:telaSeletor.Left-12 }
         # Relogio + data (08/12): fica antes do clima; se faltar espaco para as abas, some em vez de empurrar as abas.
@@ -37316,8 +37318,8 @@ function Update-Painel2Header {
         # Reempacota da direita para a esquerda o que ficou (sem buracos).
         $W=$bar.ClientSize.Width; $right=$W-16
         if($greetingArea -and $greetingArea.Visible){ $right=$greetingArea.Left-12 }
-        $ordem=@($script:btnQuadro,$script:dqMenuBtn,$btnTheme,$script:btnLanguage,$script:btnAtualizar,$script:alertShowBtn,$btnForecast,$script:btnModoSimples,$script:telaSeletor,$script:g2Clock)
-        $gapGrande=@($script:btnModoSimples,$script:telaSeletor,$script:g2Clock)
+        $ordem=@($script:btnQuadro,$script:dqMenuBtn,$btnTheme,$script:btnLanguage,$script:btnAtualizar,$script:alertShowBtn,$btnForecast,$script:btnModoSimples,$script:btnEquipe,$script:telaSeletor,$script:g2Clock)
+        $gapGrande=@($script:btnEquipe,$script:btnModoSimples,$script:telaSeletor,$script:g2Clock)
         foreach($c in $ordem){
             if(!$c -or !$c.Visible){ continue }
             $gap=if($gapGrande -contains $c){12}else{6}
@@ -37524,7 +37526,7 @@ function Set-TpCabecalho {
     if(!$bar){ return }
     $claro=$script:tpCor.claro; $branco=$script:tpCor.branco; $medio=$script:tpCor.medio
     if($bar.BackColor -ne $script:tpCor.profundo){ $bar.BackColor=$script:tpCor.profundo }
-    foreach($b in @($btnTheme,$btnForecast,$script:btnLanguage,$script:btnQuadro,$script:dqMenuBtn,$script:btnAtualizar,$script:alertShowBtn,$script:alertHideBtn,$script:alertSoundBtn)){
+    foreach($b in @($btnTheme,$btnForecast,$script:btnLanguage,$script:btnQuadro,$script:dqMenuBtn,$script:btnEquipe,$script:btnAtualizar,$script:alertShowBtn,$script:alertHideBtn,$script:alertSoundBtn)){
         if(!$b){ continue }
         if($b -is [PainelGlassButton]){ $b.SobreEscuro=$true; $b.RestBorder=$false; $b.GlyphColor=[Drawing.Color]::Empty }
         $b.BackColor=[Drawing.Color]::Transparent
@@ -38882,6 +38884,784 @@ function Initialize-PainelEspera {
 }
 
 '@
+$script:painelPacote['equipe-painel.ps1'] = @'
+# Chat da equipe (23/12/2026), nas duas versoes. Gaveta ao lado da Huggy e da Zelo, aviso no canto e botao no cabecalho.
+#  - as mensagens passam pela troca direta entre os computadores (rede-painel.ps1), cifradas, sem internet e sem custo.
+#    Colecoes: 'equipe' (mensagens m-, cartoes de cliente c-, horarios reservados r-), 'equipe-img' (imagens em pedacos)
+#    e 'equipe-pc' (quem usa cada computador). Mensagens valem 45 dias e imagens 10 (Validade, no rede-painel.ps1);
+#  - quem esta com o painel fechado recebe ao abrir, de qualquer computador ligado que tenha a mensagem;
+#  - nada e gravado na Zelo e nada e enviado para cliente. "Reservar" so avisa a equipe;
+#  - "Horarios livres" usa a leitura por dia que a Lista de Espera ja faz (uma consulta por toque, se a leitura tiver mais de 5 min).
+# config.txt: CHAT_EQUIPE=nao tira tudo; CHAT_AVISO=nao tira so o aviso do canto.
+
+$script:eqWeb=$null; $script:eqGaveta=$null; $script:eqPronta=$false; $script:eqAberta=$false; $script:eqG='geral'
+$script:eqVisto=@{}; $script:eqMandado=@{}; $script:eqLidos=New-Object 'Collections.Generic.HashSet[string]'; $script:eqDesde=0L
+$script:eqNovas=[ordered]@{ geral=(New-Object Collections.ArrayList); encaixes=(New-Object Collections.ArrayList); avisos=(New-Object Collections.ArrayList) }
+$script:eqMeus=@{}; $script:eqRedeTx=''; $script:eqFila=New-Object Collections.ArrayList; $script:eqLivres=$null; $script:eqHuggy=$null; $script:eqAviso=$null; $script:eqAvisoSeg=0; $script:eqPcAtual=''; $script:eqMinhaTs=0L; $script:eqVia=$false
+$script:eqGrupos=@{ geral='Geral'; encaixes='Encaixes'; avisos='Avisos' }
+
+function Write-EqLog([string]$t){ try{ PLog ('Chat da equipe: '+$t) }catch{} }
+function Get-EqTexto($v,[int]$max){ $t=(([string]$v) -replace '[\x00-\x1f]+',' ').Trim(); if($t.Length -gt $max){ $t=$t.Substring(0,$max) }; return $t }
+function Get-EqMs { return [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
+function New-EqId([string]$p){ return ($p+'-'+(Get-EqMs)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)) }
+function Get-EqPc { return [string](Open-Rede).Pc }
+function Get-EqUm([string]$id){ $m=(Open-Rede).Um('equipe',$id); if($m){ try{ return ($m.Dados|ConvertFrom-Json) }catch{} }; return $null }
+function Send-Eq([string]$json){ try{ if($script:eqPronta -and $script:eqWeb -and $script:eqWeb.CoreWebView2){ $script:eqWeb.CoreWebView2.PostWebMessageAsString($json) } }catch{ Write-EqLog ('enviar para a tela: '+$_.Exception.Message) } }
+function Send-EqO($o){ Send-Eq (ConvertTo-Json -InputObject $o -Depth 6 -Compress) }
+function Send-EqToast([string]$t){ Send-EqO @{ tipo='aviso'; texto=$t } }
+
+# ---------- quem usa este computador ----------
+function Get-EqNomeSalvo { try{ $f=Join-Path $dataDir 'equipe-nome.txt'; if(Test-Path -LiteralPath $f){ return (Get-EqTexto ([IO.File]::ReadAllText($f,[Text.Encoding]::UTF8)) 30) } }catch{}; return '' }
+function Get-EqNome {
+    if($script:eqNome){ return $script:eqNome }
+    $n=Get-EqNomeSalvo; if($n){ $script:eqNome=$n; return $n }
+    $n=''; try{ $n=Get-AcaoAtendente }catch{}; if($n -match '^(?i)equipe'){ $n='' }
+    return (Get-EqTexto $n 30)
+}
+# Uma gravacao por dia: diz aos outros quem usa este computador.
+function Send-EqPresenca {
+    $n=Get-EqNome; if(!$n){ return }; $dia=(Get-Date).ToString('yyyy-MM-dd'); $pc=Get-EqPc; $a=(Open-Rede).Um('equipe-pc',$pc)
+    if($a){ try{ $x=$a.Dados|ConvertFrom-Json; if([string]$x.n -ceq $n -and [string]$x.dia -eq $dia){ return } }catch{} }
+    [void](Set-RedeItem 'equipe-pc' $pc ([ordered]@{ n=$n; papel=[string]$script:painelEdicao; dia=$dia }))
+}
+function Send-EqRede([bool]$sempre){
+    if(!$script:eqPronta -or !$script:eqAberta){ return }
+    $meu=Get-EqPc; $pares=@{}; if($script:redeLigada -and $script:redeNo){ foreach($p in $script:redeNo.Pares()){ $pares[[string]$p.Pc]=$p } }
+    $l=New-Object Collections.ArrayList; $lim=[DateTimeOffset]::UtcNow.AddDays(-14).ToUnixTimeMilliseconds()*1000
+    foreach($m in (Get-RedeItens 'equipe-pc')){
+        if($m.Id -ne $meu -and $m.Ts -lt $lim){ continue }
+        try{ $x=$m.Dados|ConvertFrom-Json }catch{ continue }
+        $on=$m.Id -eq $meu; $tr=0L; $p=$pares[$m.Id]
+        if($p){ $on=([DateTime]::UtcNow-$p.Visto).TotalSeconds -le 90; if($p.Trocou -ne [DateTime]::MinValue){ $tr=([DateTimeOffset]::new($p.Trocou,[TimeSpan]::Zero)).ToUnixTimeMilliseconds() } }
+        [void]$l.Add([ordered]@{ pc=$m.Id; nome=[string]$x.n; on=[bool]$on; trocou=$tr })
+    }
+    # A hora da troca so vai para a tela quando muda o que ela mostra (a ultima mensagem minha ja chegou ou nao).
+    $o=[ordered]@{ tipo='rede'; ligada=[bool]$script:redeLigada; pcs=$l.ToArray() }; $ch=''; foreach($p in $l){ $ch+=$p.pc+'|'+$p.nome+'|'+$p.on+'|'+($p.trocou*1000 -ge $script:eqMinhaTs)+';' }
+    $ch=[string]$o.ligada+$ch; if(!$sempre -and $ch -eq $script:eqRedeTx){ return }; $script:eqRedeTx=$ch; Send-EqO $o
+}
+
+# ---------- lidas ----------
+function Get-EqArqLidos { return (Join-Path $dataDir 'equipe-lidas.txt') }
+# So conta como nova o que foi escrito depois que o chat entrou neste computador.
+function Read-EqLidos {
+    $f=Get-EqArqLidos
+    try{ if(Test-Path -LiteralPath $f){ $l=[IO.File]::ReadAllLines($f); $d=0L; if($l.Count -and [long]::TryParse($l[0],[ref]$d)){ $script:eqDesde=$d; for($i=1;$i -lt $l.Count;$i++){ if($l[$i]){ [void]$script:eqLidos.Add($l[$i]) } }; return } } }catch{ Write-EqLog ('lidas: '+$_.Exception.Message) }
+    $script:eqDesde=(Get-EqMs)*1000; try{ [IO.File]::WriteAllText($f,[string]$script:eqDesde+"`n") }catch{}
+}
+function Set-EqLido([string]$g){
+    $l=$script:eqNovas[$g]; if(!$l -or !$l.Count){ return }
+    $t=New-Object Text.StringBuilder; foreach($id in $l){ if($script:eqLidos.Add([string]$id)){ [void]$t.Append([string]$id).Append("`n") } }; $l.Clear()
+    try{ [IO.File]::AppendAllText((Get-EqArqLidos),$t.ToString()) }catch{ Write-EqLog ('guardar lidas: '+$_.Exception.Message) }
+    if($script:eqAviso -and $script:eqAviso.Tag.G -eq $g){ Hide-EqAviso }
+    Update-EqBotao; Send-EqO @{ tipo='novas'; novas=(Get-EqNovas) }
+}
+# Tira da lista as que ja sairam da troca, para o arquivo nao crescer para sempre.
+function Clear-EqLidos {
+    $k=New-Object 'Collections.Generic.HashSet[string]'; foreach($id in $script:eqLidos){ if($script:eqVisto.ContainsKey($id)){ [void]$k.Add($id) } }; $script:eqLidos=$k
+    try{ [IO.File]::WriteAllText((Get-EqArqLidos),([string]$script:eqDesde+"`n"+(@($k) -join "`n")+"`n")) }catch{}
+}
+function Get-EqNovas { $r=[ordered]@{}; foreach($g in $script:eqNovas.Keys){ $r[$g]=@($script:eqNovas[$g].ToArray()) }; return $r }
+function Get-EqTotal { $n=0; foreach($g in $script:eqNovas.Keys){ $n+=$script:eqNovas[$g].Count }; return $n }
+# A janela da frente e deste painel? (o foco costuma estar dentro de um site, por isso pergunta ao Windows)
+function Test-EqAtiva { try{ Add-PainelTipoRapido -Tipo 'PainelPisca' -Codigo $script:eqPisca; return ($form.WindowState -ne 'Minimized' -and [PainelPisca]::NaFrente()) }catch{ return $true } }
+function Test-EqAba { try{ return ([object]::ReferenceEquals($script:painelTabs.SelectedTab,$pageAtendimento) -and !($script:homeOverlay -and $script:homeOverlay.Visible)) }catch{ return $true } }
+function Test-EqVendo { return ($script:eqAberta -and $script:eqPronta -and (Test-EqAba) -and (Test-EqAtiva)) }
+
+# ---------- o que mudou, aqui ou em outro computador ----------
+function Sync-Eq {
+    $meu=Get-EqPc
+    if($script:eqPcAtual -ne $meu){
+        # Abertura, ou este computador acabou de entrar no codigo do salao (ganha outra identidade na troca).
+        if($script:eqPcAtual){ $script:eqVisto=@{}; $script:eqMeus=@{}; $script:eqMinhaTs=0L; if((Open-Rede).Um('equipe-pc',$script:eqPcAtual)){ Remove-RedeItem 'equipe-pc' $script:eqPcAtual } }
+        $script:eqPcAtual=$meu; Send-EqPresenca; $novoPc=$true
+    }
+    $agora=@{}; $chegou=New-Object Collections.ArrayList; $tx=New-Object Text.StringBuilder; $n=0; $mudou=$false
+    foreach($m in (Get-RedeItens 'equipe')){
+        $id=[string]$m.Id; $agora[$id]=$m.Ts
+        if($script:eqVisto[$id] -eq $m.Ts){ continue }
+        $primeira=!$script:eqVisto.ContainsKey($id); $script:eqVisto[$id]=$m.Ts; $mudou=$true
+        if($n++){ [void]$tx.Append(',') }; Add-EqItem $tx $m
+        if($id.StartsWith('m-')){
+            if([string]$m.Pc -eq $meu){ if($m.Ts -gt $script:eqMinhaTs){ $script:eqMinhaTs=$m.Ts } }
+            elseif($primeira -and $m.Ts -gt $script:eqDesde -and !$script:eqLidos.Contains($id)){ try{ $o=$m.Dados|ConvertFrom-Json; if($script:eqNovas.Contains([string]$o.g)){ [void]$script:eqNovas[[string]$o.g].Add($id); [void]$chegou.Add(@{ Id=$id; O=$o }) } }catch{ Write-EqLog 'mensagem ilegivel ignorada' } }
+        } elseif($id.StartsWith('c-') -and $script:eqMeus.ContainsKey($id) -and [string]$m.Pc -ne $meu){
+            # Duas pessoas tocaram em "Eu atendo" quase juntas: vale a ultima, e quem perdeu fica sabendo.
+            try{ $o=$m.Dados|ConvertFrom-Json; if([string]$o.dp -ne $meu){ $script:eqMeus.Remove($id); if([string]$o.dn -and !$o.ok){ Send-EqToast ([string]$o.n+' ficou com '+[string]$o.dn+'.') } } }catch{}
+        }
+    }
+    $fora=@($script:eqVisto.Keys|Where-Object{ !$agora.ContainsKey($_) })
+    foreach($k in $fora){ $script:eqVisto.Remove($k); $mudou=$true; foreach($g in $script:eqNovas.Keys){ $script:eqNovas[$g].Remove($k) } }
+    if($novoPc){ Send-EqEstado; if($script:eqLidos.Count -gt 4000){ Clear-EqLidos } }
+    if(!$mudou){ Send-EqRede $false; return }
+    $vendo=Test-EqVendo
+    if($script:eqPronta){ Send-Eq ('{"tipo":"mudou","vendo":'+$(if($vendo){'true'}else{'false'})+',"novas":'+(ConvertTo-Json -InputObject (Get-EqNovas) -Compress)+',"fora":'+(ConvertTo-Json -InputObject $fora -Compress)+',"itens":['+$tx.ToString()+']}') }
+    Update-EqBotao; Send-EqRede $false
+    if($chegou.Count){ $fc=@($chegou.ToArray()|Where-Object{ !($vendo -and [string]$_.O.g -eq $script:eqG) }); if($fc.Count){ Show-EqAviso $fc } }
+}
+function Add-EqItem($tx,$m){ [void]$tx.Append('{"id":').Append((ConvertTo-Json -InputObject ([string]$m.Id) -Compress)).Append(',"ts":').Append([string]$m.Ts).Append(',"pc":').Append((ConvertTo-Json -InputObject ([string]$m.Pc) -Compress)).Append(',"d":').Append([string]$m.Dados).Append('}') }
+function Send-EqEstado {
+    $tx=New-Object Text.StringBuilder; $n=0; foreach($m in (Get-RedeItens 'equipe')){ if($n++){ [void]$tx.Append(',') }; Add-EqItem $tx $m }
+    $eu=@{ pc=(Get-EqPc); nome=(Get-EqNome) }
+    Send-Eq ('{"tipo":"estado","g":"'+$script:eqG+'","vendo":'+$(if(Test-EqVendo){'true'}else{'false'})+',"pedirNome":'+$(if(Get-EqNomeSalvo){'false'}else{'true'})+',"eu":'+(ConvertTo-Json -InputObject $eu -Compress)+',"novas":'+(ConvertTo-Json -InputObject (Get-EqNovas) -Compress)+',"itens":['+$tx.ToString()+']}')
+    Send-EqRede $true
+}
+
+# ---------- escrever ----------
+function ConvertTo-EqDia([string]$d){ if($d -notmatch '^\d{4}-\d{2}-\d{2}$'){ throw 'Escolha o dia.' }; return $d }
+function Add-EqMensagem($o){
+    $g=[string]$o.g; if(!$script:eqNovas.Contains($g)){ return }
+    $nome=Get-EqNome; if(!$nome){ $nome='Equipe' }
+    $t=(([string]$o.t) -replace "`r",'' -replace '[\x00-\x09\x0b-\x1f]+',' ').Trim(); if($t.Length -gt 2000){ $t=$t.Substring(0,2000) }
+    $m=[ordered]@{ g=$g; q=$nome; t=$t }; $id=New-EqId 'm'
+    if($o.c){
+        $c=[ordered]@{ n=(Get-EqTexto $o.c.n 80); tel=(([string]$o.c.tel) -replace '\D',''); ped=(Get-EqTexto $o.c.ped 300); hug=(([string]$o.c.hug) -replace '\D',''); dn=''; dp=''; ok=$false }
+        if(!$c.n -or $c.tel.Length -gt 13){ throw 'Confira o cartão da cliente.' }
+        $cid=New-EqId 'c'; [void](Set-RedeItem 'equipe' $cid $c); $m.c=$cid
+    }
+    if($o.a){ $m.a=[ordered]@{ n=(Get-EqTexto $o.a.n 80); s=(Get-EqTexto $o.a.s 120); p=(Get-EqTexto $o.a.p 80); d=(ConvertTo-EqDia ([string]$o.a.d)); h=(Get-EqTexto $o.a.h 5) } }
+    if($o.v){ $m.v=@(@($o.v)|Select-Object -First 8|ForEach-Object{ [ordered]@{ d=(ConvertTo-EqDia ([string]$_.d)); h=[int]$_.h; p=(Get-EqTexto $_.p 80) } }); $m.sv=Get-EqTexto $o.sv 60 }
+    if($o.i){
+        $b=[string]$o.i.b; if(!$b -or $b.Length -gt 230000 -or $b -notmatch '^/9j/[A-Za-z0-9+/=]+$'){ throw 'Não consegui usar essa imagem.' }
+        # Os pedacos vao antes da mensagem: quando ela aparece, a imagem ja esta inteira.
+        $im=[Guid]::NewGuid().ToString('N').Substring(0,16); $n=0
+        for($k=0;$k -lt $b.Length;$k+=45000){ [void](Set-RedeItem 'equipe-img' ($im+'-'+$n) @{ t=$b.Substring($k,[Math]::Min(45000,$b.Length-$k)) }); $n++ }
+        $m.i=[ordered]@{ id=$im; n=$n; w=[int]$o.i.w; h=[int]$o.i.h }
+    }
+    if(!$t -and !$m.c -and !$m.a -and !$m.v -and !$m.i){ return }
+    [void](Set-RedeItem 'equipe' $id $m); Step-Rede
+}
+function Remove-EqMensagem([string]$id){
+    $m=(Open-Rede).Um('equipe',$id); if(!$m -or !$id.StartsWith('m-') -or [string]$m.Pc -ne (Get-EqPc)){ return }
+    $o=$m.Dados|ConvertFrom-Json; Remove-RedeItem 'equipe' $id
+    if($o.c){ Remove-RedeItem 'equipe' ([string]$o.c) }
+    if($o.i){ for($k=0;$k -lt [int]$o.i.n;$k++){ Remove-RedeItem 'equipe-img' ([string]$o.i.id+'-'+$k) } }
+    if($o.v){ for($k=0;$k -lt @($o.v).Count;$k++){ if((Open-Rede).Um('equipe',"r-$id-$k")){ Remove-RedeItem 'equipe' "r-$id-$k" } } }
+    Step-Rede
+}
+function Set-EqCartao([string]$id,[string]$acao){
+    $o=Get-EqUm $id; if(!$o -or !$id.StartsWith('c-')){ throw 'Este cartão não existe mais.' }
+    $meu=Get-EqPc; $c=[ordered]@{}; foreach($p in $o.PSObject.Properties){ $c[$p.Name]=$p.Value }
+    switch($acao){
+        'pegar' { if([string]$o.dn -and [string]$o.dp -ne $meu){ throw ([string]$o.n+' já está com '+[string]$o.dn+'.') }; $c.dn=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }); $c.dp=$meu; $c.ok=$false; $script:eqMeus[$id]=1 }
+        'soltar' { if([string]$o.dp -ne $meu){ return }; $c.dn=''; $c.dp=''; $script:eqMeus.Remove($id) }
+        'feito' { if([string]$o.dp -ne $meu){ return }; $c.ok=$true; $script:eqMeus.Remove($id) }
+        'reabrir' { $c.ok=$false; $c.dn=''; $c.dp='' }
+    }
+    [void](Set-RedeItem 'equipe' $id $c); Step-Rede
+}
+function Set-EqReserva([string]$id,[int]$i,[bool]$sim){
+    $o=Get-EqUm $id; if(!$o -or !$o.v -or $i -lt 0 -or $i -ge @($o.v).Count){ return }
+    $k="r-$id-$i"; $a=(Open-Rede).Um('equipe',$k); $meu=Get-EqPc
+    if($sim){ if($a){ if([string]$a.Pc -ne $meu){ throw 'Este horário já foi reservado.' }; return }; [void](Set-RedeItem 'equipe' $k @{ q=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }) }) }
+    elseif($a -and [string]$a.Pc -eq $meu){ Remove-RedeItem 'equipe' $k }
+    Step-Rede
+}
+function Send-EqImagem([string]$id,[int]$n){
+    $id=$id -replace '[^0-9a-f]',''; $t=New-Object Text.StringBuilder; $ok=$n -gt 0 -and $n -le 6
+    for($k=0;$ok -and $k -lt $n;$k++){ $m=(Open-Rede).Um('equipe-img',"$id-$k"); if($m){ [void]$t.Append([string]($m.Dados|ConvertFrom-Json).t) }else{ $ok=$false } }
+    Send-EqO @{ tipo='imagem'; id=$id; b=$(if($ok){ $t.ToString() }else{ '' }) }
+}
+
+# ---------- horarios livres (a mesma leitura por dia da Lista de Espera) ----------
+function Send-EqLivres([string]$d){
+    $l=New-Object Collections.ArrayList; foreach($v in $script:espDias[$d].Vagas){ if(@($v.Livres).Count){ [void]$l.Add([ordered]@{ n=[string]$v.Prof; s=[string]$v.Setor; l=@($v.Livres) }) } }
+    Send-EqO @{ tipo='livres'; d=$d; profs=$l.ToArray() }
+}
+function Request-EqLivres([string]$d){
+    [void](ConvertTo-EqDia $d); $script:eqLivres=$null
+    if(!(Get-Command Request-EspVagas -ErrorAction SilentlyContinue) -or !$script:espDias){ Send-EqO @{ tipo='livres'; d=$d; erro='Os horários livres precisam da Lista de Espera ligada.' }; return }
+    if($script:espDias.ContainsKey($d) -and (Get-EqMs)-$script:espDias[$d].Em -lt 300000){ Send-EqLivres $d; return }
+    if(!(Request-EspVagas @($d) $true '' $false)){ Send-EqO @{ tipo='livres'; d=$d; erro='A Zelo ainda não abriu.' }; return }
+    $script:eqLivres=@{ D=$d; Em=$(if($script:espDias.ContainsKey($d)){ $script:espDias[$d].Em }else{ 0 }); Ate=(Get-EqMs)+25000 }
+}
+function Step-EqLivres {
+    $q=$script:eqLivres; if(!$q){ return }
+    if($script:espDias.ContainsKey($q.D) -and $script:espDias[$q.D].Em -gt $q.Em){ $script:eqLivres=$null; Send-EqLivres $q.D }
+    elseif((Get-EqMs) -gt $q.Ate){ $script:eqLivres=$null; Send-EqO @{ tipo='livres'; d=$q.D; erro='A Zelo não respondeu. Toque no dia para tentar de novo.' } }
+}
+
+# ---------- pedidos da tela ----------
+function Set-EqClip([string]$t){ try{ [Windows.Forms.Clipboard]::SetText($t) }catch{ throw 'Não consegui copiar. Tente de novo.' } }
+function Show-EqLado([string]$l){ try{ if($script:modoSimples){ Select-ModoSimplesAba $l }elseif($script:telaModo -and $script:telaModo -ne 'dividida' -and $script:telaModo -ne $l){ Set-PainelTela 'dividida' } }catch{} }
+function Invoke-EqMensagem([string]$raw){
+    if(!$raw -or $raw.Length -gt 300000){ return }
+    $o=$null; try{ $o=$raw|ConvertFrom-Json }catch{ return }; if(!$o -or [string]$o.type -ne 'equipe'){ return }
+    $id=Get-EqTexto $o.id 60
+    try{
+        switch([string]$o.acao){
+            'iniciar' { $script:eqPronta=$true; Send-EqEstado; foreach($x in $script:eqFila.ToArray()){ Send-Eq $x }; $script:eqFila.Clear() }
+            'nome' { $n=Get-EqTexto $o.n 30; if($n){ [IO.File]::WriteAllText((Join-Path $dataDir 'equipe-nome.txt'),$n,(New-Object Text.UTF8Encoding $false)); $script:eqNome=$n; Send-EqPresenca; Send-EqEstado } }
+            'grupo' { $g=[string]$o.g; if($script:eqNovas.Contains($g) -or $g -eq 'clientes'){ $script:eqG=$g } }
+            'lido' { if(Test-EqVendo){ Set-EqLido ([string]$o.g) } }
+            'enviar' { Add-EqMensagem $o }
+            'apagar' { Remove-EqMensagem $id }
+            { @('pegar','soltar','feito','reabrir') -contains $_ } { Set-EqCartao $id ([string]$o.acao) }
+            'reservar' { Set-EqReserva $id ([int]$o.i) $true }
+            'liberar' { Set-EqReserva $id ([int]$o.i) $false }
+            'imagem' { Send-EqImagem $id ([int]$o.n) }
+            'livres' { Request-EqLivres ([string]$o.d) }
+            'fechar' { Close-Equipe }
+            'ligar' { [void]$form.BeginInvoke([Action]{ try{ Show-RedeJanela $form; Step-Rede; Send-EqEstado }catch{ Write-EqLog ('janela da troca: '+$_.Exception.Message) } }) }
+            'copiar' { $t=[string]$o.t; if($t -and $t.Length -le 500){ Set-EqClip $t } }
+            'copiarimg' { $s=New-Object IO.MemoryStream(,[Convert]::FromBase64String([string]$o.b)); $im=[Drawing.Image]::FromStream($s); $bm=New-Object Drawing.Bitmap($im); try{ [Windows.Forms.Clipboard]::SetImage($bm); Send-EqToast 'Imagem copiada. Cole na conversa com Ctrl+V.' }finally{ $bm.Dispose(); $im.Dispose(); $s.Dispose() } }
+            'colar' {
+                $im=$null; try{ $im=[Windows.Forms.Clipboard]::GetImage() }catch{}; if(!$im){ throw 'Não há imagem copiada.' }
+                $s=New-Object IO.MemoryStream; try{ $im.Save($s,[Drawing.Imaging.ImageFormat]::Png); Send-EqO @{ tipo='usar'; url=('data:image/png;base64,'+[Convert]::ToBase64String($s.ToArray())); nome='Imagem copiada' } }finally{ $s.Dispose(); $im.Dispose() }
+            }
+            'cliente' { if($script:wvHuggy -and $script:wvHuggy.CoreWebView2){ [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelEquipe&&window.__painelEquipe.cliente()') } }
+            'huggy' {
+                $c=Get-EqUm $id; if(!$c){ throw 'Este cartão não existe mais.' }; Show-EqLado 'huggy'
+                $script:eqHuggy=@{ Ped=[Guid]::NewGuid().ToString('N'); Tel=[string]$c.tel; Nome=[string]$c.n }
+                if(!($script:wvHuggy -and $script:wvHuggy.CoreWebView2)){ throw 'A Huggy ainda não abriu.' }
+                if([string]$c.hug){ [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelEquipe&&window.__painelEquipe.abrir('+(@{ ped=$script:eqHuggy.Ped; id=[string]$c.hug }|ConvertTo-Json -Compress)+')') }else{ Complete-EqHuggy $false }
+            }
+            'zelo' {
+                $d=ConvertTo-EqDia ([string]$o.d); Show-EqLado 'zelo'; if(!($script:wvZelo -and $script:wvZelo.CoreWebView2)){ throw 'A Zelo ainda não abriu.' }
+                $a=@{ dia=($d.Substring(8,2)+'/'+$d.Substring(5,2)+'/'+$d.Substring(0,4)); hora=(([string]$o.h) -replace '[^0-9:]',''); id=''; key=''; name=(Get-EqTexto $o.p 80) }|ConvertTo-Json -Compress
+                [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync("window.__painelPreverIr&&window.__painelPreverIr($a);")
+            }
+        }
+    }catch{ if([string]$_.FullyQualifiedErrorId -ne $_.Exception.Message){ Write-EqLog ([string]$o.acao+': '+$_.Exception.Message) }; Send-EqToast $_.Exception.Message }   # os avisos nossos podem ter nome de cliente: nao vao para o registro
+}
+# Sem a conversa na lista: deixa o telefone copiado para a pessoa procurar.
+function Complete-EqHuggy([bool]$ok){
+    $h=$script:eqHuggy; $script:eqHuggy=$null; if(!$h -or $ok){ return }
+    if($h.Tel){ Set-EqClip $h.Tel; Send-EqToast 'A conversa não está na sua lista. O telefone foi copiado: cole na busca da Huggy.' }else{ Send-EqToast ('A conversa de '+$h.Nome+' não está na sua lista da Huggy.') }
+}
+# Mensagens que chegam da Huggy (chamado pelo Handle-WebMessage).
+function Receive-EquipeMensagem($o,$ws){
+    try{
+        if(!($script:wvHuggy -and [object]::ReferenceEquals($ws,$script:wvHuggy.CoreWebView2))){ return }
+        switch([string]$o.type){
+            'equipe-cliente' {
+                $px=@(@($o.prox)|Where-Object{ $_ }|Select-Object -First 8|ForEach-Object{ [ordered]@{ d=[string]$_.d; h=(Get-EqTexto $_.h 5); s=(Get-EqTexto $_.s 120); p=(Get-EqTexto $_.p 80) } })
+                Send-EqO ([ordered]@{ tipo='cliente'; n=(Get-EqTexto $o.n 80); t=(([string]$o.t) -replace '\D',''); id=(([string]$o.id) -replace '\D',''); prox=$px })
+            }
+            'equipe-abriu' { if($script:eqHuggy -and [string]$o.ped -eq $script:eqHuggy.Ped){ Complete-EqHuggy ([bool]$o.ok) } }
+            'equipe-mandar' { Open-Equipe ''; Send-EqDepois '{"tipo":"mandar"}' }
+        }
+    }catch{ Write-EqLog ([string]$o.type+': '+$_.Exception.Message) }
+}
+function Send-EqDepois([string]$j){ if($script:eqPronta){ Send-Eq $j }else{ [void]$script:eqFila.Add($j) } }
+# "Mandar para a equipe" na revisao da imagem do agendamento (Zelo).
+function Send-EqAgendamento([string]$png,[string]$nome){
+    Open-Equipe ''; $n=Get-EqTexto $nome 60
+    Send-EqDepois (ConvertTo-Json -InputObject @{ tipo='usar'; url=$png; nome=$(if($n){'Agendamento de '+$n}else{'Agendamento'}) } -Compress)
+}
+
+# ---------- gaveta ----------
+function Get-EqEscala { $k=1.0; try{ $k=[Math]::Max(1.0,$form.DeviceDpi/96.0) }catch{}; return $k }
+function Get-EqLargura { $w=$pageAtendimento.ClientSize.Width; $k=Get-EqEscala; return [int][Math]::Min([Math]::Max(330*$k,[Math]::Min(430*$k,$w*0.27)),[Math]::Max(300,$w-520)) }
+function Open-Equipe([string]$g){
+    if(!$script:eqGaveta){ return }
+    if($g){ $script:eqG=$g }
+    if(!(Test-EqAba)){ [void](Open-PainelDestino 'Atendimento') }
+    Hide-EqAviso
+    if(!$script:eqAberta){ $script:eqAberta=$true; $script:eqGaveta.Width=Get-EqLargura; $script:eqGaveta.Visible=$true; Write-EqLog 'aberta' }
+    if(!$script:eqWeb){ New-EqTela }elseif($script:eqPronta){ Send-Eq '{"tipo":"vendo"}'; if($g){ Send-EqO @{ tipo='ir'; g=$g } }else{ Send-Eq '{"tipo":"foco"}' }; Send-EqRede $true }
+    try{ [void]$script:eqWeb.Focus() }catch{}
+    Update-EqBotao
+}
+function Close-Equipe { if(!$script:eqAberta){ return }; $script:eqAberta=$false; $script:eqGaveta.Visible=$false; Update-EqBotao; try{ if($script:wvHuggy){ [void]$script:wvHuggy.Focus() } }catch{} }
+function Switch-Equipe { if($script:eqAberta -and (Test-EqAba)){ Close-Equipe }else{ $g=''; foreach($k in $script:eqNovas.Keys){ if($script:eqNovas[$k].Count){ $g=$k; break } }; Open-Equipe $g } }
+# O navegador da gaveta so nasce na primeira vez que ela abre.
+function New-EqTela {
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp; $script:eqWeb=$wv; try{ $wv.DefaultBackgroundColor=[PainelTheme]::Surface }catch{}
+    $wv.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ Write-EqLog 'a tela nao abriu'; return }
+        try{
+            $c=$s.CoreWebView2; try{ $c.Settings.AreDevToolsEnabled=$false; $c.Settings.IsStatusBarEnabled=$false; $c.Settings.AreDefaultContextMenusEnabled=$true }catch{}; try{ Set-SegWebView $c }catch{}
+            $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
+            $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
+            $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-EqMensagem $raw })
+            $x=[PainelTheme]::Surface; $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo 'equipe-painel.html'),[Text.Encoding]::UTF8).Replace('--fundo:#EAF0F6',('--fundo:#{0:X2}{1:X2}{2:X2}' -f $x.R,$x.G,$x.B)))
+            if(Get-Command Connect-PainelTelaCheiaWv -ErrorAction SilentlyContinue){ Connect-PainelTelaCheiaWv $s }
+        }catch{ Write-EqLog ('iniciar a tela: '+$_.Exception.Message) }
+    })
+    $script:eqGaveta.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-EqLog ('navegador da tela: '+$_.Exception.Message) }
+}
+
+# ---------- botao no cabecalho ----------
+function Measure-EqBotao { if(!$script:btnEquipe.Text){ return 40 }; return ([Windows.Forms.TextRenderer]::MeasureText([string]$script:btnEquipe.Text,$script:btnEquipe.Font).Width+48) }
+function Update-EqBotao {
+    $b=$script:btnEquipe; if(!$b){ return }
+    $n=Get-EqTotal; $t=if($n){ 'Equipe ('+$(if($n -gt 99){'99+'}else{$n})+')' }elseif($bar.ClientSize.Width -lt 1500){ '' }else{ 'Equipe' }
+    $b.ForeColor=if($n){ if($script:tpCabEscuro){ [Drawing.Color]::FromArgb(240,200,119) }else{ [Drawing.Color]::FromArgb(176,58,67) } }elseif($script:tpCabEscuro){ [Drawing.Color]::White }else{ $pinkDark }
+    if($b.Text -ne $t){ $b.Text=$t; $b.Width=Measure-EqBotao; try{ Update-Painel2Header }catch{} }
+    $b.Invalidate()
+}
+
+# ---------- aviso no canto ----------
+function Get-EqResumo($o){
+    if($o.c){ $c=Get-EqUm ([string]$o.c); if($c){ return ('Cliente: '+[string]$c.n) }; return 'Cartão de cliente' }
+    if($o.a){ return ('Agendamento: '+[string]$o.a.n+', '+[string]$o.a.h) }
+    if($o.v){ $n=@($o.v).Count; return $(if($n -eq 1){'1 horário livre'}else{"$n horários livres"}) }
+    if($o.i){ return 'Imagem' }
+    return ''
+}
+function Hide-EqAviso { if($script:eqAviso){ $script:eqAviso.Visible=$false; $script:eqAviso.Tag.G='' } }
+function Set-EqAvisoLugar { $p=$script:eqAviso; if(!$p){ return }; $y=12; try{ $y=$form.PointToClient($pageAtendimento.PointToScreen([Drawing.Point]::Empty)).Y+18 }catch{}; if($y -lt 60){ $y=$bar.Bottom+18 }; $p.Location=[Drawing.Point]::new([Math]::Max(8,$form.ClientSize.Width-$p.Width-26),$y) }
+function New-EqAviso {
+    $k=Get-EqEscala; $script:eqK=$k; $z={ param($n) [int]($n*$script:eqK) }
+    $p=New-Object Windows.Forms.Panel; $p.Size=[Drawing.Size]::new((& $z 356),(& $z 150)); $p.Visible=$false; $p.BackColor=[Drawing.Color]::White; $p.Tag=@{ G=''; Nome=''; Sub=''; Txt=''; Extra='' }
+    try{ Set-Painel2DoubleBuffer $p }catch{}
+    $script:eqFn=New-Object Drawing.Font('Segoe UI Semibold',11.5); $script:eqFt=New-Object Drawing.Font('Segoe UI',11); $script:eqFs=New-Object Drawing.Font('Segoe UI',9.5)
+    $gp=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,$p.Width,$p.Height)) (& $z 18); $p.Region=New-Object Drawing.Region($gp); $gp.Dispose()
+    $p.add_Paint({ param($s,$e)
+        try{
+            $z={ param($n) [int]($n*$script:eqK) }; $g=$e.Graphics; $g.SmoothingMode='AntiAlias'; $d=$s.Tag; $ink=[Drawing.Color]::FromArgb(20,33,58); $sub=[Drawing.Color]::FromArgb(80,98,122)
+            $q=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) (& $z 18); $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(190,207,224),1.6); try{ $g.DrawPath($pen,$q) }finally{ $pen.Dispose(); $q.Dispose() }
+            $b=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(211,229,245)); try{ $g.FillEllipse($b,(& $z 16),(& $z 14),(& $z 38),(& $z 38)) }finally{ $b.Dispose() }
+            $f=[Windows.Forms.TextFormatFlags]'NoPrefix,SingleLine,EndEllipsis,VerticalCenter'
+            $ini=if($d.Nome){ ([string]$d.Nome).Substring(0,1).ToUpper() }else{ '?' }
+            [Windows.Forms.TextRenderer]::DrawText($g,$ini,$script:eqFn,[Drawing.Rectangle]::new((& $z 16),(& $z 14),(& $z 38),(& $z 38)),[Drawing.Color]::FromArgb(20,80,125),($f -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter))
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Nome,$script:eqFn,[Drawing.Rectangle]::new((& $z 64),(& $z 12),($s.Width-(& $z 80)),(& $z 22)),$ink,$f)
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Sub,$script:eqFs,[Drawing.Rectangle]::new((& $z 64),(& $z 33),($s.Width-(& $z 80)),(& $z 20)),$sub,$f)
+            $y=& $z 62; if($d.Txt){ [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Txt,$script:eqFt,[Drawing.Rectangle]::new((& $z 16),$y,($s.Width-(& $z 32)),(& $z 24)),$ink,$f); $y+=& $z 24 }
+            if($d.Extra){ [Windows.Forms.TextRenderer]::DrawText($g,[string]$d.Extra,$script:eqFs,[Drawing.Rectangle]::new((& $z 16),$y,($s.Width-(& $z 32)),(& $z 20)),$sub,$f) }
+        }catch{}
+    })
+    $faz={ param($t,$x,$w,$forte)
+        $b=New-Object Windows.Forms.Button; $b.Text=$t; $b.SetBounds((& $z $x),(& $z 108),(& $z $w),(& $z 32)); $b.FlatStyle='Flat'; $b.FlatAppearance.BorderSize=0; $b.Font=New-Object Drawing.Font('Segoe UI Semibold',10); $b.Cursor='Hand'; $b.UseMnemonic=$false; $b.TabStop=$false
+        if($forte){ $b.BackColor=[Drawing.Color]::FromArgb(3,105,161); $b.ForeColor=[Drawing.Color]::White; $b.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(7,89,133) }else{ $b.BackColor=[Drawing.Color]::FromArgb(232,241,249); $b.ForeColor=[Drawing.Color]::FromArgb(11,92,140); $b.FlatAppearance.MouseOverBackColor=[Drawing.Color]::FromArgb(214,230,244) }
+        $r=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,$b.Width,$b.Height)) (& $z 9); $b.Region=New-Object Drawing.Region($r); $r.Dispose(); $p.Controls.Add($b); return $b
+    }
+    $a=& $faz 'Abrir conversa' 16 150 $true; $a.add_Click({ $g=[string]$script:eqAviso.Tag.G; Open-Equipe $(if($g){$g}else{$script:eqG}) })
+    $v=& $faz 'Já vi' 174 86 $false; $v.add_Click({ $g=[string]$script:eqAviso.Tag.G; Hide-EqAviso; if($g){ Set-EqLido $g } })
+    $form.Controls.Add($p); $script:eqAviso=$p; $form.add_Resize({ if($script:eqAviso -and $script:eqAviso.Visible){ Set-EqAvisoLugar } })
+}
+function Show-EqAviso($l){
+    if((Cfg 'CHAT_AVISO' 'sim') -notmatch '^(?i)s'){ return }
+    if(!$script:eqAviso){ New-EqAviso }
+    # Um recado em Avisos fica na tela ate alguem tocar: mensagem comum nao passa por cima.
+    $av=@($l|Where-Object{ [string]$_.O.g -eq 'avisos' }); if($script:eqAviso.Visible -and $script:eqAviso.Tag.G -eq 'avisos' -and !$av.Count){ return }
+    $u=if($av.Count){ $av[-1] }else{ @($l)[-1] }; $o=$u.O; $g=[string]$o.g; $n=$script:eqNovas[$g].Count
+    $d=$script:eqAviso.Tag; $d.G=$g; $d.Nome=Get-EqTexto $o.q 40; $d.Sub=$script:eqGrupos[$g]+$(if($n -gt 1){", $n mensagens novas"}else{', agora'}); $d.Txt=Get-EqTexto $o.t 160; $d.Extra=Get-EqResumo $o
+    $script:eqAvisoSeg=0; Set-EqAvisoLugar; $script:eqAviso.Visible=$true; $script:eqAviso.BringToFront(); $script:eqAviso.Invalidate()
+    if(!(Test-EqAtiva)){ try{ [PainelPisca]::Pisca($form.Handle) }catch{ Write-EqLog ('piscar na barra: '+$_.Exception.Message) } }
+}
+$script:eqPisca=@'
+using System;
+using System.Runtime.InteropServices;
+public static class PainelPisca {
+    [StructLayout(LayoutKind.Sequential)] struct F { public uint cb; public IntPtr h; public uint fl; public uint n; public uint t; }
+    [DllImport("user32.dll")] static extern bool FlashWindowEx(ref F f);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    public static bool NaFrente() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p == (uint)System.Diagnostics.Process.GetCurrentProcess().Id; }
+    // Pisca na barra de tarefas ate a janela voltar para a frente.
+    public static void Pisca(IntPtr h) { var f = new F(); f.cb = (uint)Marshal.SizeOf(typeof(F)); f.h = h; f.fl = 2 | 12; f.n = 5; FlashWindowEx(ref f); }
+}
+#PAINEL#'@
+
+# ---------- ligar ----------
+function Step-Eq {
+    Step-EqLivres; Send-EqRede $false
+    # Voltou para a frente com a conversa aberta: conta como lida.
+    $v=Test-EqVendo; if($v -and !$script:eqVia){ Send-Eq '{"tipo":"vendo"}' }; $script:eqVia=$v
+    if($script:eqAviso -and $script:eqAviso.Visible -and $script:eqAviso.Tag.G -ne 'avisos' -and (Test-EqAtiva) -and ++$script:eqAvisoSeg -ge 14){ Hide-EqAviso }
+}
+function Initialize-PainelEquipe {
+    if(!(Get-Command Get-RedeItens -ErrorAction SilentlyContinue) -or !$pageAtendimento){ return }
+    Read-EqLidos
+    $p=New-Object Windows.Forms.Panel; $p.Dock='Right'; $p.Width=380; $p.Visible=$false; try{ $p.BackColor=[PainelTheme]::Surface }catch{}
+    $script:eqGaveta=$p; $pageAtendimento.Controls.Add($p); $split.BringToFront()
+    $pageAtendimento.add_SizeChanged({ if($script:eqAberta){ $w=Get-EqLargura; if($script:eqGaveta.Width -ne $w){ $script:eqGaveta.Width=$w } } })
+    $b=New-BarBtn 'Equipe' ($bar.Width-260) 100 'Top,Left'; $b.Glyph=[string][char]0xE8BD; $b.Font=New-Object Drawing.Font('Segoe UI Semibold',10); $b.AccessibleName='Chat da equipe'
+    if($tipBar){ $tipBar.SetToolTip($b,'Chat da equipe (Ctrl+Shift+E)') }; $b.add_Click({ try{ Switch-Equipe }catch{ Write-EqLog ('abrir: '+$_.Exception.Message) } }); $script:btnEquipe=$b
+    $bar.add_SizeChanged({ try{ Update-EqBotao }catch{} })
+    if($script:tpLigado -and (Get-Command Set-TpCabecalho -ErrorAction SilentlyContinue)){ Set-TpCabecalho }
+    $b.Width=Measure-EqBotao; Update-EqBotao; try{ Update-Painel2Header }catch{}
+    $it=New-Object Windows.Forms.ToolStripMenuItem('Chat da equipe'); $it.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Shift -bor [Windows.Forms.Keys]::E); $it.ShowShortcutKeys=$false; $it.add_Click({ Switch-Equipe })
+    if($script:navAtalhos -and $script:navAtalhos.Items.Count){ [void]$script:navAtalhos.Items[0].DropDownItems.Add($it) }
+    Register-RedeAoMudar { Sync-Eq }
+    $script:eqTimer=New-Object Windows.Forms.Timer; $script:eqTimer.Interval=1000; $script:eqTimer.add_Tick({ try{ Step-Eq }catch{ Write-EqLog ('ciclo: '+$_.Exception.Message) } }); $script:eqTimer.Start()
+    $form.add_FormClosed({ try{ $script:eqTimer.Stop() }catch{} })
+}
+'@
+$script:painelPacote['equipe-painel.html'] = @'
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Equipe</title>
+<style>
+:root{--ink:#14213A;--sub:#50627A;--az:#0369A1;--soft:#E8F1F9;--softink:#0B5C8C;--linha:#DCE6F0;--fundo:#EAF0F6}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{padding:0 2px 6px 10px;background:var(--fundo);color:var(--ink);font:15px/1.45 'Segoe UI Variable Text','Segoe UI',Figtree,Arial,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--az);outline-offset:2px}
+[hidden]{display:none!important}
+#gaveta{height:100%;display:flex;flex-direction:column;position:relative;border-radius:18px;overflow:hidden;background:#F4F8FB;box-shadow:0 3px 10px rgba(20,33,58,.14)}
+header{flex:none;padding:13px 14px 13px 18px;background:linear-gradient(120deg,#14213A,#2C5F8E);color:#fff;display:flex;align-items:center;gap:10px}
+header h1{margin:0;font-size:19px;line-height:1.25;font-weight:600}
+header .quem{flex:1;min-width:0}
+header .quem span{font-size:13px;color:#D6E4F1}
+.avs{display:flex}.avs>*{margin-left:-6px;box-shadow:0 0 0 2px #234B73}
+.av{flex:none;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;font-weight:600;font-size:12px;width:32px;height:32px}
+.avs .av{width:28px;height:28px;font-size:11px}.avs .off{opacity:.45}
+.fechar{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.16);font-size:20px;line-height:1;display:flex;align-items:center;justify-content:center}
+.fechar:hover{background:rgba(255,255,255,.28)}
+.abas{flex:none;margin:12px 12px 0;padding:4px;display:flex;gap:2px;border-radius:14px;background:#E1EAF2}
+.abas button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 6px;border-radius:11px;color:#475A73;white-space:nowrap}
+.abas button[aria-selected=true]{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(20,33,58,.14)}
+.n{min-width:20px;padding:0 6px;border-radius:10px;background:#C0424C;color:#fff;font-size:12px;font-weight:600;line-height:20px;text-align:center}
+.faixa{flex:none;margin:10px 12px 0;padding:12px 14px;border-radius:14px;background:#FFF6E5;color:#6B3C05;font-size:14px}
+.faixa .bt{margin-top:8px}
+#rolo{flex:1;min-height:0;overflow-y:auto;padding:14px;scrollbar-width:thin;scrollbar-color:#B9CADB transparent}
+.vazio{margin:18vh auto 0;max-width:270px;text-align:center;color:var(--sub)}
+.vazio b{display:block;margin-bottom:4px;font-size:17px;font-weight:600;color:var(--ink)}
+.dia,.marco{display:flex;align-items:center;gap:10px;margin:16px 0 12px;font-size:13px;color:var(--sub)}
+.dia:first-child{margin-top:0}
+.dia:before,.dia:after,.marco:before,.marco:after{content:'';flex:1;height:1px;background:var(--linha)}
+.marco{color:#A8323C;font-weight:600}.marco:before,.marco:after{background:#EBC5C9}
+.m{display:flex;gap:10px;margin-top:16px;position:relative}.dia+.m,.marco+.m{margin-top:0}
+.m.seg{margin-top:6px;padding-left:42px}
+.m .c{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.m .topo{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.m .topo b{font-weight:600}.m .topo span{font-size:12.5px;color:var(--sub)}
+.m p{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
+.apagar{position:absolute;right:0;bottom:-4px;padding:2px 8px;border-radius:8px;background:#fff;border:1px solid var(--linha);font-size:12.5px;color:#A8323C;opacity:0;pointer-events:none}
+.m:hover .apagar,.apagar:focus-visible{opacity:1;pointer-events:auto}
+.fone{color:var(--az);font-weight:600;font-variant-numeric:tabular-nums}
+.cx{padding:13px 14px;border-radius:14px;background:#fff;border:1px solid var(--linha);display:flex;flex-direction:column;gap:5px}
+.cx .l{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.cx b{font-size:16px;font-weight:600;overflow-wrap:anywhere}.cx .s{color:var(--sub);overflow-wrap:anywhere}
+.tag{flex:none;padding:2px 10px;border-radius:11px;font-size:13px;font-weight:600;white-space:nowrap}
+.sem{background:#FBEBD3;color:#7A4306}.com{background:#E1EEF9;color:#0B5C8C}.ok{background:#DDF0E9;color:#15594A}
+.bts{display:flex;flex-wrap:wrap;align-items:center;gap:4px 2px;margin-top:5px}
+.bt{min-height:36px;padding:0 12px;border-radius:10px;font-weight:600;font-size:14.5px;background:var(--soft);color:var(--softink)}
+.bt.p{background:var(--az);color:#fff}.bt.t{background:none;padding:0 8px;color:var(--az)}
+.bt:hover,.chips button:hover,.vaga:hover{filter:brightness(.95)}
+.bt:disabled{opacity:.5;cursor:default}
+.agd{display:flex;gap:12px}
+.agd .q{flex:none;width:66px;padding:8px 0;border-radius:12px;background:var(--soft);color:var(--softink);text-align:center;line-height:1.25}
+.agd .q b{display:block;font-size:17px}.agd .q span{font-size:13px}
+.vl{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0}.vl+.vl{border-top:1px solid #EDF2F7}
+.vaga{min-height:32px;padding:0 12px;border-radius:9px;background:var(--soft);color:var(--softink);font-weight:600;font-size:14px}.vaga.on{background:#DDF0E9;color:#15594A}
+.foto{padding:0;border-radius:14px;overflow:hidden;border:1px solid var(--linha);background:#fff;align-self:flex-start;max-width:100%;min-height:60px;min-width:120px}
+.foto img{display:block;width:100%}
+.foto span{display:block;padding:18px;color:var(--sub);font-size:14px}
+.ent{font-size:13px;color:var(--sub)}
+footer{flex:none;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8px;position:relative}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button{min-height:32px;padding:0 10px;border-radius:16px;background:var(--soft);color:var(--softink);font-size:13.5px;font-weight:600}
+.chips button[aria-expanded=true]{background:#CFE3F4}
+.comp{display:flex;align-items:flex-end;gap:8px;padding:5px 5px 5px 18px;border-radius:24px;background:#fff;border:1px solid #C9D8E6}
+.comp:focus-within{border-color:var(--az)}
+.comp textarea{flex:1;min-width:0;border:0;outline:0!important;background:none;resize:none;height:36px;max-height:120px;padding:7px 0;line-height:22px}
+.comp textarea::placeholder,.f input::placeholder{color:var(--sub);opacity:1}
+.env{flex:none;width:38px;height:38px;border-radius:50%;background:var(--az);display:flex;align-items:center;justify-content:center}.env:hover{background:#075985}.env:disabled{background:#A9BFD2;cursor:default}
+.dica,.anexo{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 8px 14px;border-radius:12px;background:#fff;border:1px solid var(--linha);font-size:14px}
+.anexo span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.f{padding:14px;border-radius:16px;background:#fff;border:1px solid var(--linha);display:flex;flex-direction:column;gap:9px;max-height:56vh;overflow-y:auto;scrollbar-width:thin}
+.f h2{margin:0;font-size:16px;font-weight:600}
+.f label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--sub);min-width:0;flex:1}
+.f input,.f select{width:100%;min-height:36px;padding:0 10px;border-radius:9px;border:1px solid #C9D8E6;background:#fff;font-size:15px;color:var(--ink)}
+.f .d{display:flex;gap:8px}
+.f .fim{display:flex;justify-content:flex-end;gap:6px}
+.dias{display:flex;flex-wrap:wrap;gap:5px}.dias button{flex:1 1 auto;min-height:32px;padding:0 9px;border-radius:9px;background:#F0F5FA;font-size:14px}.dias button[aria-pressed=true]{background:var(--az);color:#fff;font-weight:600}
+.pr{display:flex;flex-direction:column;gap:5px}.pr>span{font-weight:600;font-size:14px}.pr div{display:flex;flex-wrap:wrap;gap:5px}
+.pr button{min-height:30px;padding:0 10px;border-radius:8px;background:#F0F5FA;font-size:14px;font-variant-numeric:tabular-nums}.pr button[aria-pressed=true]{background:var(--az);color:#fff;font-weight:600}
+.erro{color:#A8323C;font-size:14px}
+#toast{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:92%;padding:9px 16px;border-radius:12px;background:var(--ink);color:#fff;font-size:14px}
+#nome,#zoom{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(228,237,245,.97)}
+#nome form{width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px}
+#nome h2{margin:0;font-size:22px;font-weight:600}#nome p{margin:0;color:var(--sub)}
+#nome input{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #C9D8E6;background:#fff;font-size:16px}#nome .bt{min-height:44px;font-size:16px}
+#zoom{flex-direction:column;gap:14px;background:rgba(20,33,58,.94);padding:16px}#zoom img{max-width:100%;max-height:calc(100% - 60px);border-radius:10px;background:#fff}
+#zoom div{display:flex;gap:8px}
+@media (max-width:365px){.abas button{font-size:14px;padding:0 3px;gap:4px}.avs{display:none}}
+@media (prefers-reduced-motion:no-preference){.m.nova{animation:e .22s ease-out}@keyframes e{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<section id="gaveta" aria-label="Equipe">
+<header><div class="quem"><h1>Equipe</h1><span id="ligados"></span></div><div class="avs" id="avs"></div><button class="fechar" data-a="fechar" aria-label="Fechar a equipe" title="Fechar">×</button></header>
+<div class="abas" role="tablist" id="abas"></div>
+<div class="faixa" id="faixa" hidden></div>
+<div id="rolo" tabindex="-1"></div>
+<footer id="pe">
+<div id="toast" role="status" hidden></div>
+<div id="forma"></div>
+<div class="dica" id="dica" hidden></div>
+<div class="anexo" id="anexo" hidden></div>
+<div class="chips" id="chips"><button data-a="f-cli">Cliente</button><button data-a="f-ag">Agendamento</button><button data-a="f-liv">Horários</button><button data-a="f-img">Imagem</button></div>
+<div class="comp"><textarea id="tx" rows="1" maxlength="2000" aria-label="Mensagem para a equipe"></textarea><button class="env" id="env" data-a="enviar" aria-label="Enviar" title="Enviar (Enter)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
+</footer>
+<div id="nome" hidden><form id="fnome"><h2>Como a equipe chama você?</h2><p>Esse nome aparece nas suas mensagens neste computador.</p><input id="inome" maxlength="30" autocomplete="off" aria-label="Seu nome"><button class="bt p">Continuar</button></form></div>
+<div id="zoom" hidden></div>
+<input type="file" id="arq" accept="image/*" hidden>
+</section>
+<script>
+(function(){
+'use strict';
+var $=function(i){return document.getElementById(i);};
+var G=[['geral','Geral'],['encaixes','Encaixes'],['avisos','Avisos'],['clientes','Clientes']];
+var CORES=[['#D3E5F5','#14507D'],['#D5EDE3','#15594A'],['#FBE7C0','#70470A'],['#E4DCF5','#4C3785'],['#F8DADF','#8A2C3C'],['#D3ECEF','#12545C']];
+var FONE=/\(?\b\d{2}\)?[\s.-]?9?\d{4}[-\s.]?\d{4}\b/,HORA=/\b(hor[aá]rios?|encaixe|vagas?|livres?|amanh[ãa]|hoje)\b/i;
+var E={g:'geral',itens:{},eu:{pc:'',nome:''},novas:{},rede:{ligada:false,pcs:[]},max:120,marco:null,anexo:null,forma:null,imgs:{},agora:0,confirma:'',dicaNao:false};
+var ultimo='',tempoToast=0,pediu={};
+function post(a,o){o=o||{};o.type='equipe';o.acao=a;try{window.chrome.webview.postMessage(JSON.stringify(o));}catch(_){if(window.__teste)window.__teste(o);}}
+function e(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function d2(n){return (n<10?'0':'')+n;}
+function iso(d){return d.getFullYear()+'-'+d2(d.getMonth()+1)+'-'+d2(d.getDate());}
+function hora(m){return d2(Math.floor(m/60))+':'+d2(m%60);}
+function dig(s){var d=String(s||'').replace(/\D/g,'');return d.length>11&&d.indexOf('55')===0?d.slice(2):d;}
+function fone(s){var d=dig(s);return d.length===11?'('+d.slice(0,2)+') '+d.slice(2,7)+'-'+d.slice(7):d.length===10?'('+d.slice(0,2)+') '+d.slice(2,6)+'-'+d.slice(6):String(s||'');}
+function maisDias(n){var h=new Date();return new Date(h.getFullYear(),h.getMonth(),h.getDate()+n,12);}
+var SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+function diaNome(k,curto){if(k===iso(maisDias(0)))return 'Hoje';if(k===iso(maisDias(1)))return 'Amanhã';if(k===iso(maisDias(-1)))return 'Ontem';var p=k.split('-'),d=new Date(+p[0],p[1]-1,+p[2],12);return curto?SEM[d.getDay()]+' '+p[2]:SEM[d.getDay()]+', '+p[2]+'/'+p[1];}
+function cor(n){var h=0;n=String(n||'').toLowerCase();for(var i=0;i<n.length;i++)h=(h*31+n.charCodeAt(i))>>>0;return CORES[h%CORES.length];}
+function av(n,off,t){var c=cor(n);return '<span class="av'+(off?' off':'')+'" style="background:'+c[0]+';color:'+c[1]+'"'+(t?' title="'+e(t)+'"':' aria-hidden="true"')+'>'+e(ini(n))+'</span>';}
+function ini(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase();}
+function lista(pre){var r=[];for(var k in E.itens)if(k.indexOf(pre)===0)r.push(E.itens[k]);return r;}
+function msgs(g){return lista('m-').filter(function(m){return m.d.g===g;}).sort(function(a,b){return a.ts-b.ts||(a.id<b.id?-1:1);});}
+function meu(m){return m.pc===E.eu.pc;}
+function cards(){var usados={};lista('m-').forEach(function(m){if(m.d.c)usados[m.d.c]=1;});return lista('c-').filter(function(c){return usados[c.id]&&!c.d.ok;}).sort(function(a,b){return (a.d.dn?1:0)-(b.d.dn?1:0)||b.ts-a.ts;});}
+function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tempoToast);tempoToast=setTimeout(function(){$('toast').hidden=true;},3600);}
+
+// ---------- quem está ligado ----------
+function pessoas(){return (E.rede.pcs||[]);}
+function pintarTopo(){
+  var ps=pessoas(),on=ps.filter(function(p){return p.on;});
+  $('ligados').textContent=ps.length>1?on.length+' de '+ps.length+' com o painel aberto':'Só este computador por enquanto';
+  $('avs').innerHTML=ps.slice().sort(function(a,b){return b.on-a.on;}).slice(0,5).map(function(p){return av(p.nome,!p.on,p.nome+(p.on?', com o painel aberto':', painel fechado'));}).join('');
+  var f=$('faixa');f.hidden=!!E.rede.ligada;
+  if(!E.rede.ligada&&!f.innerHTML)f.innerHTML='Este computador ainda não está ligado aos outros do salão. Suas mensagens ficam guardadas e saem quando ele for ligado.<br><button class="bt p" data-a="ligar">Ligar os computadores</button>';
+}
+function juntar(l){return l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l[l.length-1];}
+function entrega(m){
+  var o=pessoas().filter(function(p){return p.pc!==E.eu.pc;});if(!o.length)return E.rede.ligada?'Enviada. Os outros recebem quando abrirem o painel.':'Guardada neste computador.';
+  var foi=[],falta=[];o.forEach(function(p){(p.trocou*1000>=m.ts?foi:falta).push(p);});
+  var on=falta.filter(function(p){return p.on;}).map(function(p){return p.nome;}),off=falta.filter(function(p){return !p.on;}).map(function(p){return p.nome;}),t=[];
+  if(foi.length)t.push(falta.length?'Chegou para '+juntar(foi.map(function(p){return p.nome;}))+'.':foi.length>1?'Chegou para todos.':'Chegou para '+foi[0].nome+'.');
+  if(on.length)t.push('Enviando para '+juntar(on)+'…');
+  if(off.length)t.push(juntar(off)+(off.length>1?' recebem quando abrirem o painel.':' recebe quando abrir o painel.'));
+  return t.join(' ');
+}
+
+// ---------- mensagens ----------
+function texto(t){var s=String(t||''),r='',m;while((m=s.match(FONE))){r+=e(s.slice(0,m.index))+'<button class="fone" data-a="copiar" data-t="'+e(m[0])+'" title="Copiar o telefone">'+e(m[0])+'</button>';s=s.slice(m.index+m[0].length);}return r+e(s);}
+function cartaoCli(c){
+  if(!c)return '<div class="cx"><span class="s">O cartão desta cliente ainda está chegando.</span></div>';
+  var o=c.d,est=o.ok?['ok','Resolvido']:o.dn?['com','Com '+(o.dp===E.eu.pc?'você':o.dn)]:['sem','Sem ninguém'],b='';
+  if(o.ok)b+='<button class="bt" data-a="reabrir" data-id="'+c.id+'">Reabrir</button>';
+  else if(!o.dn)b+='<button class="bt p" data-a="pegar" data-id="'+c.id+'">Eu atendo</button>';
+  else if(o.dp===E.eu.pc)b+='<button class="bt p" data-a="feito" data-id="'+c.id+'">Marcar resolvido</button><button class="bt t" data-a="soltar" data-id="'+c.id+'">Devolver</button>';
+  b+='<button class="bt t" data-a="huggy" data-id="'+c.id+'">Abrir na Huggy</button>';
+  if(o.tel)b+='<button class="bt t" data-a="copiar" data-t="'+e(fone(o.tel))+'">Copiar</button>';
+  return '<div class="cx"><div class="l"><b>'+e(o.n)+'</b><span class="tag '+est[0]+'">'+e(est[1])+'</span></div>'+(o.tel?'<span>'+e(fone(o.tel))+'</span>':'')+(o.ped?'<span class="s">'+e(o.ped)+'</span>':'')+'<div class="bts">'+b+'</div></div>';
+}
+function cartaoAg(m){var a=m.d.a;return '<div class="cx"><div class="agd"><div class="q"><b>'+e(a.h)+'</b><span>'+e(diaNome(a.d))+'</span></div><div style="min-width:0"><b>'+e(a.n)+'</b><div class="s">'+e([a.s,a.p&&'com '+a.p].filter(Boolean).join(' '))+'</div></div></div><div class="bts"><button class="bt" data-a="zelo" data-d="'+e(a.d)+'" data-h="'+e(a.h)+'" data-p="'+e(a.p)+'">Ver na Zelo</button><button class="bt t" data-a="copiar" data-t="'+e(a.n+', '+(a.s?a.s+' ':'')+diaNome(a.d).toLowerCase()+' às '+a.h+(a.p?' com '+a.p:''))+'">Copiar</button></div></div>';}
+function cartaoLiv(m){
+  var ds={},h='';(m.d.v||[]).forEach(function(v,i){(ds[v.d]=ds[v.d]||[]).push([v,i]);});
+  Object.keys(ds).sort().forEach(function(k){h+='<div><b>Livres '+e(diaNome(k).toLowerCase())+'</b>'+(m.d.sv?' <span class="s">'+e(m.d.sv)+'</span>':'')+'</div>'+ds[k].map(function(x){var v=x[0],r=E.itens['r-'+m.id+'-'+x[1]],mr=r&&r.pc===E.eu.pc;
+    return '<div class="vl"><span><b style="font-size:15px">'+hora(v.h)+'</b> com '+e(v.p)+'</span><button class="vaga'+(r?' on':'')+'" data-a="'+(mr?'liberar':'reservar')+'" data-id="'+m.id+'" data-i="'+x[1]+'"'+(r&&!mr?' disabled':'')+(mr?' title="Clique para liberar"':'')+'>'+(r?(mr?'Reservado por você':'Reservado por '+e(r.d.q)):'Reservar')+'</button></div>';}).join('');});
+  return '<div class="cx">'+h+'<span class="ent">Reservar avisa a equipe. O horário ainda precisa ser marcado na Zelo.</span></div>';
+}
+function cartaoImg(m){var i=m.d.i,u=E.imgs[i.id];if(!u&&!pediu[i.id]){pediu[i.id]=1;setTimeout(function(){post('imagem',{id:i.id,n:i.n});},0);}
+  return '<button class="foto"'+(u&&u!=='x'?' style="width:min(100%,'+Math.round(280*(+i.w||4)/(+i.h||3))+'px)"':'')+' data-a="zoom" data-id="'+e(i.id)+'" aria-label="Abrir a imagem">'+(u&&u!=='x'?'<img src="'+u+'" alt="Imagem enviada por '+e(m.d.q)+'" style="aspect-ratio:'+(+i.w||4)+'/'+(+i.h||3)+'">':'<span>'+(u==='x'?'Esta imagem não está mais guardada.':'Carregando a imagem…')+'</span>')+'</button>';}
+function pintarLista(descer){
+  var r=$('rolo'),fim=descer||r.scrollHeight-r.scrollTop-r.clientHeight<90,h='';
+  if(E.g==='clientes'){
+    var cs=cards();h=cs.length?cs.map(function(c){return '<div style="margin-bottom:10px">'+cartaoCli(c)+'</div>';}).join(''):'<div class="vazio"><b>Nenhuma cliente em aberto</b>Os cartões enviados nos grupos aparecem aqui até alguém marcar como resolvido.</div>';fim=false;
+  }else{
+    var ms=msgs(E.g),tot=ms.length;if(tot>E.max){ms=ms.slice(tot-E.max);h+='<div style="text-align:center;margin-bottom:12px"><button class="bt" data-a="mais">Ver as anteriores</button></div>';}
+    if(!tot)h={geral:'<div class="vazio"><b>Comece a conversa</b>O que você mandar aqui chega sozinho para quem está com o painel aberto.</div>',encaixes:'<div class="vazio"><b>Nenhum encaixe por aqui</b>Mande os horários livres para a equipe preencher.</div>',avisos:'<div class="vazio"><b>Nenhum aviso</b>Recados daqui ficam na tela das meninas até elas tocarem em Já vi.</div>'}[E.g];
+    var ant=null,dia='',minha=null;ms.forEach(function(m){if(meu(m))minha=m;});
+    ms.forEach(function(m){
+      var t=new Date(m.ts/1000),k=iso(t),q=m.d.q||'Equipe',marco=E.marco&&E.marco.id===m.id;
+      if(k!==dia){dia=k;h+='<div class="dia">'+e(diaNome(k))+'</div>';ant=null;}
+      if(marco){h+='<div class="marco">'+(E.marco.n===1?'1 mensagem nova':E.marco.n+' mensagens novas')+'</div>';ant=null;}
+      var seg=ant&&ant.pc===m.pc&&ant.d.q===m.d.q&&m.ts-ant.ts<3e8;
+      h+='<article class="m'+(seg?' seg':'')+'">'+(seg?'':av(q))+'<div class="c">'+(seg?'':'<div class="topo"><b>'+(meu(m)?'Você':e(q))+'</b><span>'+d2(t.getHours())+':'+d2(t.getMinutes())+'</span></div>')+(m.d.t?'<p>'+texto(m.d.t)+'</p>':'')+(m.d.c?cartaoCli(E.itens[m.d.c]):'')+(m.d.a?cartaoAg(m):'')+(m.d.v?cartaoLiv(m):'')+(m.d.i?cartaoImg(m):'')+(m===minha?'<span class="ent">'+e(entrega(m))+'</span>':'')+'</div>'+(meu(m)?'<button class="apagar" data-a="apagar" data-id="'+m.id+'">'+(E.confirma===m.id?'Apagar para todos?':'Apagar')+'</button>':'')+'</article>';
+      ant=m;});
+  }
+  if(h!==ultimo){var y=r.scrollTop;ultimo=h;r.innerHTML=h;r.scrollTop=fim?r.scrollHeight:y;}
+  else if(descer)r.scrollTop=r.scrollHeight;
+}
+function pintarAbas(){
+  $('abas').innerHTML=G.map(function(g){var n=(E.novas[g[0]]||[]).length,x=g[0]==='clientes'?cards().length:0;return '<button role="tab" data-a="grupo" data-g="'+g[0]+'" aria-selected="'+(E.g===g[0])+'">'+g[1]+(n?'<span class="n">'+(n>99?'99+':n)+'</span>':x?'<span>'+x+'</span>':'')+'</button>';}).join('');
+  var cli=E.g==='clientes';$('pe').hidden=cli;
+  $('tx').placeholder={geral:'Escreva para a equipe',encaixes:'Escreva sobre um encaixe',avisos:'Escreva um aviso para todas'}[E.g]||'';
+}
+function tudo(descer){pintarTopo();pintarAbas();pintarLista(descer);}
+function lerNovas(){var l=E.novas[E.g]||[];if(!l.length)return;if(!E.marco||!E.itens[E.marco.id]){var ms=msgs(E.g).filter(function(m){return l.indexOf(m.id)>=0;});if(ms.length)E.marco={id:ms[0].id,n:ms.length};}else E.marco.n+=l.length;post('lido',{g:E.g});}
+function irGrupo(g){if(!G.some(function(x){return x[0]===g;}))return;if(g!==E.g){E.g=g;E.marco=null;E.max=120;E.confirma='';ultimo='';forma(null);}post('grupo',{g:g});lerNovas();tudo(true);if(g!=='clientes')$('tx').focus();}
+
+// ---------- escrever ----------
+function altura(){var t=$('tx');t.style.height='36px';t.style.height=Math.min(120,t.scrollHeight)+'px';}
+function dica(){
+  var t=$('tx').value,d=$('dica'),h='';
+  if(!E.anexo&&!E.forma&&!E.dicaNao){var m=t.match(FONE);
+    if(m)h='<span>Mandar como cartão de cliente?</span><button class="bt" data-a="dica-cli">Criar o cartão</button>';
+    else if(HORA.test(t)&&/\?|livre|vaga|encaix|hor[aá]rio/i.test(t))h='<span>Quer mandar os horários livres junto?</span><button class="bt" data-a="f-liv">Escolher</button>';}
+  d.hidden=!h;if(d.innerHTML!==h)d.innerHTML=h;
+}
+function botaoEnviar(){$('env').disabled=!$('tx').value.trim()&&!E.anexo;}
+function anexar(a){E.anexo=a;forma(null);var x=$('anexo');x.hidden=!a;x.innerHTML=a?'<span>'+e(a.nome)+'</span><button class="bt t" data-a="tirar">Tirar</button>':'';dica();botaoEnviar();if(a)$('tx').focus();}
+function enviar(){
+  var t=$('tx').value.trim();if(!t&&!E.anexo||E.g==='clientes')return;
+  var o={g:E.g,t:t};if(E.anexo)for(var k in E.anexo.o)o[k]=E.anexo.o[k];
+  post('enviar',o);$('tx').value='';E.dicaNao=false;altura();E.marco=null;anexar(null);E.desce=true;
+}
+function forma(f){
+  E.forma=f;var x=$('forma');if(!f){x.innerHTML='';marcaChips();dica();return;}
+  var h='<form class="f" id="ff" autocomplete="off">';
+  if(f.k==='cli')h+='<h2>Cartão da cliente</h2><label>Nome<input name="n" maxlength="80" value="'+e(f.n)+'"></label><label>Telefone<input name="tel" maxlength="20" value="'+e(f.tel?fone(f.tel):'')+'"></label><label>O que ela precisa<input name="ped" maxlength="300" placeholder="Quer escova amanhã à tarde" value="'+e(f.ped)+'"></label>';
+  if(f.k==='ag'){var px=f.prox||[];h+='<h2>Agendamento</h2>'+(px.length?'<label>Próximos horários desta cliente<select name="px"><option value="">Escolher</option>'+px.map(function(p,i){return '<option value="'+i+'"'+(f.sel===i?' selected':'')+'>'+e(diaNome(p.d)+' '+p.h+' · '+p.s)+'</option>';}).join('')+'</select></label>':'')+'<label>Cliente<input name="n" maxlength="80" value="'+e(f.n)+'"></label><label>Serviço<input name="s" maxlength="120" value="'+e(f.s)+'"></label><label>Profissional<input name="p" maxlength="80" value="'+e(f.p)+'"></label><div class="d"><label>Dia<input type="date" name="d" value="'+e(f.d)+'"></label><label>Hora<input type="time" name="h" value="'+e(f.h)+'"></label></div>';}
+  if(f.k==='img')h+='<h2>Imagem</h2><span class="s" style="color:var(--sub)">Para mandar um agendamento da Zelo, abra a imagem dele lá e toque em Mandar para a equipe. Aqui você também pode colar com Ctrl+V.</span><div class="bts"><button type="button" class="bt p" data-a="arquivo">Escolher do computador</button><button type="button" class="bt" data-a="colar">Usar a imagem copiada</button></div>';
+  if(f.k==='liv')h+='<h2>Horários livres</h2>'+formaLivres(f);
+  if(f.erro)h+='<span class="erro" role="alert">'+e(f.erro)+'</span>';
+  h+='<div class="fim"><button type="button" class="bt t" data-a="f-fechar">Cancelar</button>'+(f.k==='img'?'':'<button class="bt p"'+(f.k==='liv'&&!f.esc.length?' disabled':'')+'>'+(f.k==='liv'&&f.esc.length?'Anexar '+f.esc.length:'Anexar')+'</button>')+'</div></form>';
+  var rs=$('ff')&&$('ff').scrollTop;x.innerHTML=h;if(rs)$('ff').scrollTop=rs;marcaChips();dica();
+}
+function marcaChips(){Array.prototype.forEach.call($('chips').children,function(b){b.setAttribute('aria-expanded',String(!!E.forma&&b.dataset.a==='f-'+E.forma.k));});}
+var DUR=[[30,'30 min'],[45,'45 min'],[60,'1 hora'],[90,'1h30'],[120,'2 horas'],[180,'3 horas']];
+function formaLivres(f){
+  var h='<div class="dias" role="group" aria-label="Dia">';for(var i=0;i<7;i++){var k=iso(maisDias(i));h+='<button type="button" data-a="liv-dia" data-d="'+k+'" aria-pressed="'+(k===f.d)+'">'+diaNome(k,true)+'</button>';}
+  h+='</div>';var l=f.livres,sets={};(l||[]).forEach(function(p){if(p.s)sets[p.s]=1;});
+  h+='<div class="d"><label>Quem<select name="set"><option value="">Todas</option>'+Object.keys(sets).sort().map(function(s){return '<option'+(s===f.set?' selected':'')+'>'+e(s)+'</option>';}).join('')+'</select></label><label>Duração<select name="dur">'+DUR.map(function(x){return '<option value="'+x[0]+'"'+(x[0]===f.dur?' selected':'')+'>'+x[1]+'</option>';}).join('')+'</select></label></div>';
+  if(!l)return h+'<span style="color:var(--sub)">'+(f.erro?'':'Lendo a agenda da Zelo…')+'</span>';
+  var ag=new Date(),min=f.d===iso(ag)?ag.getHours()*60+ag.getMinutes()+15:0,n=0,o='';
+  l.forEach(function(p){if(f.set&&p.s!==f.set)return;var hs=[];for(var i=0;i+1<p.l.length;i+=2)for(var x=Math.ceil(Math.max(p.l[i],min)/30)*30;x+f.dur<=p.l[i+1];x+=30)hs.push(x);
+    if(!hs.length)return;n++;o+='<div class="pr"><span>'+e(p.n)+'</span><div>'+hs.map(function(x){var on=f.esc.some(function(q){return q.d===f.d&&q.h===x&&q.p===p.n;});return '<button type="button" data-a="liv-h" data-h="'+x+'" data-p="'+e(p.n)+'" aria-pressed="'+on+'">'+hora(x)+'</button>';}).join('')+'</div></div>';});
+  return h+(n?o:'<span style="color:var(--sub)">Nenhum horário livre com essa duração.</span>');
+}
+function abrirLivres(d){var a=E.forma&&E.forma.k==='liv'?E.forma:{k:'liv',set:'',dur:60,esc:[]};a.d=d;a.livres=null;a.erro='';forma(a);post('livres',{d:d});}
+function guardarForma(){var f=E.forma,x=$('ff');if(!f||!x)return;['n','tel','ped','s','p','d','h'].forEach(function(c){if(x.elements[c]&&f.k!=='liv')f[c]=x.elements[c].value;});}
+function anexarForma(){
+  guardarForma();var f=E.forma;if(!f)return;f.erro='';
+  if(f.k==='cli'){var t=dig(f.tel);if(!f.n.trim())f.erro='Escreva o nome da cliente.';else if(f.tel.trim()&&(t.length<10||t.length>13))f.erro='Confira o telefone, com DDD.';if(f.erro)return forma(f);return anexar({nome:'Cartão de '+f.n.trim(),o:{c:{n:f.n.trim(),tel:t,ped:f.ped.trim(),hug:f.hug||''}}});}
+  if(f.k==='ag'){if(!f.n.trim())f.erro='Escreva o nome da cliente.';else if(!f.d||!f.h)f.erro='Escolha o dia e a hora.';if(f.erro)return forma(f);return anexar({nome:'Agendamento de '+f.n.trim()+', '+diaNome(f.d).toLowerCase()+' '+f.h,o:{a:{n:f.n.trim(),s:f.s.trim(),p:f.p.trim(),d:f.d,h:f.h}}});}
+  if(f.k==='liv'&&f.esc.length){var v=f.esc.slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:a.h-b.h;});return anexar({nome:v.length===1?'1 horário livre':v.length+' horários livres',o:{v:v,sv:f.set||''}});}
+}
+// A imagem vai reduzida: cabe na troca entre os computadores e continua legível.
+function usarImagem(src,nome){
+  var im=new Image();im.onerror=function(){toast('Não consegui abrir essa imagem.');};
+  im.onload=function(){var lado=1400,q=.82,u='',c=document.createElement('canvas');
+    for(var n=0;n<9;n++){var k=Math.min(1,lado/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);u=c.toDataURL('image/jpeg',q);if(u.length<=210000)break;if(q>.6)q-=.1;else lado=Math.round(lado*.8);}
+    if(u.length>210000)return toast('Essa imagem é grande demais.');
+    anexar({nome:nome||'Imagem',o:{i:{b:u.slice(u.indexOf(',')+1),w:c.width,h:c.height}}});};
+  im.src=src;
+}
+function lerArquivo(f){if(!f)return;if(!/^image\//.test(f.type)||f.size>25e6)return toast('Escolha uma imagem de até 25 MB.');var r=new FileReader();r.onload=function(){usarImagem(r.result,f.name&&f.name!=='image.png'?f.name:'Imagem colada');};r.readAsDataURL(f);}
+
+// ---------- cliques ----------
+document.addEventListener('click',function(ev){
+  var b=ev.target.closest('[data-a]');if(!b||b.disabled)return;var a=b.dataset.a,id=b.dataset.id;
+  if(E.confirma&&a!=='apagar'){E.confirma='';pintarLista();}
+  switch(a){
+    case 'fechar':post('fechar');break;
+    case 'grupo':irGrupo(b.dataset.g);break;
+    case 'ligar':post('ligar');break;
+    case 'mais':E.max+=200;pintarLista();$('rolo').scrollTop=0;break;
+    case 'enviar':enviar();break;
+    case 'tirar':anexar(null);break;
+    case 'copiar':post('copiar',{t:b.dataset.t});toast('Copiado.');break;
+    case 'pegar':case 'soltar':case 'feito':case 'reabrir':post(a,{id:id});break;
+    case 'reservar':case 'liberar':post(a,{id:id,i:+b.dataset.i});break;
+    case 'huggy':post('huggy',{id:id});break;
+    case 'zelo':post('zelo',{d:b.dataset.d,h:b.dataset.h,p:b.dataset.p});break;
+    case 'apagar':if(E.confirma===id){E.confirma='';post('apagar',{id:id});}else{E.confirma=id;pintarLista();}break;
+    case 'zoom':if(E.imgs[id]&&E.imgs[id]!=='x'){E.zoom=id;$('zoom').innerHTML='<img alt="Imagem ampliada" src="'+E.imgs[id]+'"><div><button class="bt p" data-a="copiarimg">Copiar imagem</button><button class="bt" data-a="zoomfim">Fechar</button></div>';$('zoom').hidden=false;}break;
+    case 'copiarimg':post('copiarimg',{b:E.imgs[E.zoom].split(',')[1]});$('zoom').hidden=true;break;
+    case 'zoomfim':$('zoom').hidden=true;break;
+    case 'f-fechar':forma(null);$('tx').focus();break;
+    case 'f-cli':if(E.forma&&E.forma.k==='cli')return forma(null);forma({k:'cli',n:'',tel:'',ped:'',hug:''});post('cliente');break;
+    case 'dica-cli':var m=$('tx').value.match(FONE);forma({k:'cli',n:'',tel:m?m[0]:'',ped:'',hug:'',doTexto:m?m[0]:''});post('cliente');break;
+    case 'f-ag':if(E.forma&&E.forma.k==='ag')return forma(null);forma({k:'ag',n:'',s:'',p:'',d:iso(maisDias(0)),h:''});post('cliente');break;
+    case 'f-liv':if(E.forma&&E.forma.k==='liv')return forma(null);abrirLivres(iso(maisDias(/amanh/i.test($('tx').value)?1:0)));break;
+    case 'liv-dia':abrirLivres(b.dataset.d);break;
+    case 'liv-h':var f=E.forma,q={d:f.d,h:+b.dataset.h,p:b.dataset.p},j=-1;f.esc.forEach(function(x,i){if(x.d===q.d&&x.h===q.h&&x.p===q.p)j=i;});if(j>=0)f.esc.splice(j,1);else if(f.esc.length>=8)return toast('Até 8 horários por mensagem.');else f.esc.push(q);forma(f);break;
+    case 'f-img':if(E.forma&&E.forma.k==='img')return forma(null);forma({k:'img'});break;
+    case 'arquivo':$('arq').value='';$('arq').click();break;
+    case 'colar':post('colar');break;
+  }
+});
+document.addEventListener('submit',function(ev){ev.preventDefault();if(ev.target.id==='ff')anexarForma();else{var n=$('inome').value.trim();if(n){post('nome',{n:n});$('nome').hidden=true;$('tx').focus();}}});
+document.addEventListener('change',function(ev){
+  var f=E.forma,n=ev.target.name;if(ev.target.id==='arq')return lerArquivo(ev.target.files[0]);if(!f)return;
+  if(f.k==='liv'){if(n==='set')f.set=ev.target.value;if(n==='dur')f.dur=+ev.target.value;forma(f);}
+  if(f.k==='ag'&&n==='px'&&ev.target.value!==''){guardarForma();proximo(f,+ev.target.value);forma(f);}
+});
+function proximo(f,i){var p=f.prox[i];f.sel=i;f.s=p.s;f.p=p.p;f.d=p.d;f.h=p.h;}
+$('tx').addEventListener('input',function(){if(!this.value)E.dicaNao=false;altura();dica();botaoEnviar();});
+$('tx').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();enviar();}});
+document.addEventListener('paste',function(ev){var fs=ev.clipboardData&&ev.clipboardData.files;if(fs&&fs.length&&E.g!=='clientes'){ev.preventDefault();lerArquivo(fs[0]);}});
+document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;if(!$('zoom').hidden)$('zoom').hidden=true;else if(E.forma){forma(null);$('tx').focus();}else if($('nome').hidden)post('fechar');});
+document.addEventListener('dragover',function(ev){ev.preventDefault();});
+document.addEventListener('drop',function(ev){ev.preventDefault();if(E.g!=='clientes')lerArquivo(ev.dataTransfer.files[0]);});
+
+// ---------- o que chega do painel ----------
+function receber(o){
+  switch(o.tipo){
+    case 'estado':E.itens={};
+    /* falls through */
+    case 'mudou':
+      (o.itens||[]).forEach(function(i){E.itens[i.id]=i;});(o.fora||[]).forEach(function(k){delete E.itens[k];});
+      E.novas=o.novas||{};if(o.eu)E.eu=o.eu;
+      if(o.g&&o.g!==E.g){E.g=o.g;E.marco=null;ultimo='';}
+      if(o.tipo==='estado'&&o.pedirNome){$('inome').value=E.eu.nome||'';$('nome').hidden=false;$('inome').focus();}
+      if(o.vendo)lerNovas();tudo(o.tipo==='estado'||E.desce);E.desce=false;break;
+    case 'novas':E.novas=o.novas||{};pintarAbas();break;
+    case 'vendo':lerNovas();pintarLista();break;
+    case 'ir':irGrupo(o.g);break;
+    case 'rede':E.rede=o;pintarTopo();pintarLista();break;
+    case 'aviso':toast(o.texto);break;
+    case 'cliente':var f=E.forma;if(!f||f.k!=='cli'&&f.k!=='ag')break;guardarForma();
+      if(f.k==='cli'){if(f.doTexto&&dig(o.t).slice(-8)!==dig(f.doTexto).slice(-8))break;if(!f.n)f.n=o.n||'';if(!f.tel)f.tel=o.t||'';f.hug=o.id||'';}
+      else{if(!f.n)f.n=o.n||'';f.prox=o.prox||[];if(f.prox.length&&!f.s&&!f.h)proximo(f,0);}
+      forma(f);break;
+    case 'livres':if(E.forma&&E.forma.k==='liv'&&E.forma.d===o.d){E.forma.livres=o.erro?null:o.profs;E.forma.erro=o.erro||'';forma(E.forma);}break;
+    case 'imagem':E.imgs[o.id]=o.b?'data:image/jpeg;base64,'+o.b:'x';if(!o.b)delete pediu[o.id];pintarLista();break;
+    case 'usar':if(E.g==='clientes')irGrupo('geral');usarImagem(o.url,o.nome);break;
+    case 'mandar':if(E.g==='clientes')irGrupo('geral');anexar(null);forma({k:'cli',n:'',tel:'',ped:'',hug:''});post('cliente');break;
+    case 'foco':if(E.g!=='clientes')$('tx').focus();break;
+  }
+}
+try{window.chrome.webview.addEventListener('message',function(ev){var o;try{o=typeof ev.data==='string'?JSON.parse(ev.data):ev.data;}catch(_){return;}receber(o);});}catch(_){window.__receber=receber;}
+altura();botaoEnviar();tudo();post('iniciar');
+})();
+</script>
+</body>
+</html>
+'@
+$script:painelPacote['equipe-huggy.js'] = @'
+/* CHAT DA EQUIPE - lado da Huggy (23/12/2026). cliente(): nome, telefone, conversa aberta e proximos horarios que o
+   Historico ja leu (nenhuma consulta nova). abrir(): abre a conversa do cartao na lista da Huggy. Nada e enviado. */
+(function(root){
+'use strict';
+if(root.__painelEquipe)return;
+var doc=root.document;
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
+function proximos(tel){
+  var r=[];try{var h=root.__painelHistorico,d=h&&h.dados&&h.dados(tel);if(d&&d.r&&!d.r.erro)(d.r.itens||[]).forEach(function(x){if(x.situacao==='agendado'&&/^\d{4}-\d{2}-\d{2}$/.test(x.dia||'')&&x.hora)r.push({d:x.dia,h:String(x.hora).slice(0,5),s:String(x.servico||'').slice(0,120),p:String(x.profissional||'').slice(0,80)});});}catch(_){}
+  return r.sort(function(a,b){return a.d+a.h<b.d+b.h?-1:1;}).slice(0,8);}
+function cliente(){
+  var c=null,t='';try{c=root.__painelHuggyContext&&root.__painelHuggyContext();}catch(_){}try{t=dig(root.__painelClientPhone&&root.__painelClientPhone());}catch(_){}
+  return {n:String(c&&c.name||'').slice(0,80),t:t,id:String(c&&c.id||'').replace(/\D/g,''),prox:t?proximos(t):[]};}
+var api=root.__painelEquipe={
+  cliente:function(){var o=cliente();o.type='equipe-cliente';post(o);},
+  abrir:async function(o){var ok=false;try{var c=root.__painelHuggyContext&&root.__painelHuggyContext();ok=!!(c&&o.id&&String(c.id)===String(o.id));if(!ok&&o.id&&root.__painelPendencias&&root.__painelPendencias.openAlertConversation)ok=await root.__painelPendencias.openAlertConversation(String(o.id));}catch(_){ok=false;}
+    post({type:'equipe-abriu',ped:o.ped,ok:!!ok});},
+  mandar:function(){post({type:'equipe-mandar'});}
+};
+// Item "Mandar para a equipe" no menu de tres pontos da barra do telefone.
+function botao(){
+  var m=doc.querySelector('#painelFone [role=menu]');if(!m||m.querySelector('[data-painel-equipe]'))return;
+  var b=doc.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.setAttribute('data-painel-equipe','');b.textContent='Mandar para a equipe';b.title='Criar o cartão desta cliente no chat da equipe';
+  b.addEventListener('click',function(e){e.stopPropagation();try{var bar=doc.getElementById('painelFone');bar&&bar.__fecharMenu&&bar.__fecharMenu();}catch(_){}api.mandar();});m.appendChild(b);}
+root.setInterval(botao,2000);
+})(window);
+'@
 $script:painelPacote['rede-painel.ps1'] = @'
 # Troca direta entre os computadores do salao (22/12/2026, etapa 4 da otimizacao).
 #  - cada computador guarda os dados divididos (a lista de espera e quem faz o que) primeiro nele mesmo, e troca so o que mudou
@@ -38970,6 +39750,9 @@ public class PainelRedeNo : IDisposable {
         Carregar();
     }
     static long Ms(DateTime d) { return (d.Ticks - 621355968000000000L) / 10000; }
+    // Chat da equipe: conversa vale 45 dias e imagem 10. Todos fazem a mesma conta, entao nada precisa ser marcado como apagado.
+    static long Validade(string col) { return col == "equipe-img" ? 10 : col.StartsWith("equipe", StringComparison.Ordinal) ? 45 : 0; }
+    bool Vencida(PainelRedeMudanca m) { long d = Validade(m.Col); return d > 0 && m.Ts < (Ms(Agora()) - d * 86400000L) * 1000; }
 
     // ---------- dados ----------
     public long Versao { get { return Interlocked.Read(ref versao); } }
@@ -39023,9 +39806,9 @@ public class PainelRedeNo : IDisposable {
     }
     // Versoes antigas: 60 dias. Marcas de apagado: 400 dias (para nao voltar pelo computador que ficou muito tempo desligado).
     void Limpar() {
-        long ag = Ms(Agora()) * 1000, d60 = ag - 60L * 86400000000L, d400 = ag - 400L * 86400000000L; var fora = new List<string>();
-        foreach (var p in todas) { var m = p.Value; bool at = atual[m.Col + "\n" + m.Id] == m; if (!at && m.Ts < d60 || at && m.Apagado && m.Ts < d400) fora.Add(p.Key); }
-        if (fora.Count < 200) return; foreach (var k in fora) { var m = todas[k]; todas.Remove(k); string a = m.Col + "\n" + m.Id; if (atual[a] == m) atual.Remove(a); } Regrava();
+        long ag = Ms(Agora()) * 1000, d60 = ag - 60L * 86400000000L, d400 = ag - 400L * 86400000000L; bool venceu = false; var fora = new List<string>();
+        foreach (var p in todas) { var m = p.Value; bool at = atual[m.Col + "\n" + m.Id] == m; if (Vencida(m)) venceu = true; else if (!(!at && m.Ts < d60 || at && m.Apagado && m.Ts < d400)) continue; fora.Add(p.Key); }
+        if (fora.Count < 200 && !venceu) return; foreach (var k in fora) { var m = todas[k]; todas.Remove(k); string a = m.Col + "\n" + m.Id; PainelRedeMudanca x; if (atual.TryGetValue(a, out x) && x == m) atual.Remove(a); } Regrava();
     }
 
     // ---------- mensagens ----------
@@ -39034,10 +39817,10 @@ public class PainelRedeNo : IDisposable {
     static string Hash(string s) { using (var h = SHA256.Create()) return Convert.ToBase64String(h.ComputeHash(Encoding.UTF8.GetBytes(s)), 0, 12); }
     string Eu() { return Pc + "\t" + Convert.ToBase64String(Encoding.UTF8.GetBytes(Nome)) + "\t" + Papel + "\t" + Porta.ToString(CultureInfo.InvariantCulture); }
     // Vetor e mudancas tirados juntos, na mesma trava: o vetor nunca promete algo que nao foi junto.
-    string Pacote(string vetorDoOutro) { lock (trava) { var v = VetorDe(vetorDoOutro); var sb = new StringBuilder(VetorTexto()); foreach (var m in todas.Values) { long t; if (!v.TryGetValue(m.Pc, out t) || m.Seq > t) sb.Append('\n').Append(m.Texto()); } return sb.ToString(); } }
+    string Pacote(string vetorDoOutro) { lock (trava) { var v = VetorDe(vetorDoOutro); var sb = new StringBuilder(VetorTexto()); foreach (var m in todas.Values) { long t; if ((!v.TryGetValue(m.Pc, out t) || m.Seq > t) && !Vencida(m)) sb.Append('\n').Append(m.Texto()); } return sb.ToString(); } }
     int Recebe(string pacote) {
         var l = pacote.Split('\n'); var ms = new List<PainelRedeMudanca>(); long lim = (Ms(Agora()) + 366L * 86400000L) * 1000;
-        for (int i = 1; i < l.Length; i++) { var m = PainelRedeMudanca.Ler(l[i]); if (m.Ts > lim) throw new FormatException("relogio do outro computador muito adiantado"); ms.Add(m); }
+        for (int i = 1; i < l.Length; i++) { var m = PainelRedeMudanca.Ler(l[i]); if (m.Ts > lim) throw new FormatException("relogio do outro computador muito adiantado"); if (!Vencida(m)) ms.Add(m); }
         lock (trava) { int n = Guarda(ms); foreach (var p in VetorDe(l[0])) { long v; if (!vetor.TryGetValue(p.Key, out v) || p.Value > v) vetor[p.Key] = p.Value; } return n; }
     }
     static void Manda(Stream s, byte[] b) { var h = BitConverter.GetBytes(IPAddress.HostToNetworkOrder(b.Length)); s.Write(h, 0, 4); s.Write(b, 0, b.Length); s.Flush(); }
@@ -39105,7 +39888,7 @@ public class PainelRedeNo : IDisposable {
             foreach (var p in Pares()) {
                 if ((ag - p.Visto).TotalSeconds > 90) continue; double desde = (ag - p.Tentou).TotalSeconds;
                 // Troca quando algo mudou aqui, quando o aviso do outro mostra dados diferentes ou a cada 5 minutos. Depois de erro, espera 15 s.
-                if (!(m || p.Resumo.Length > 0 && p.Resumo != meu && desde > 3 || (ag - p.Trocou).TotalSeconds > 300) || p.Erro.Length > 0 && desde < 15) continue;
+                if (!(m || p.Resumo.Length > 0 && p.Resumo != meu && desde > 0.9 || (ag - p.Trocou).TotalSeconds > 300) || p.Erro.Length > 0 && desde < 15) continue;
                 p.Tentou = ag; try { TrocarCom(p.Host, p.Porta); lock (trava) p.Resumo = Hash(VetorTexto()); } catch (Exception ex) { p.Erro = ex.Message; UltimoErro = "trocando com " + p.Nome + ": " + ex.Message; }
             }
         } finally { Interlocked.Exchange(ref girando, 0); }
@@ -39269,7 +40052,7 @@ function Show-RedeJanela($owner){
 function Initialize-PainelRede {
     # Abre 3 s depois da janela, para nao pesar na abertura do painel.
     $script:redeTimer=New-Object Windows.Forms.Timer; $script:redeTimer.Interval=3000
-    $script:redeTimer.add_Tick({ try{ if($script:redeTimer.Interval -ne 2000){ $script:redeTimer.Interval=2000; [void](Open-Rede) }; Step-Rede }catch{ $script:redeTimer.Stop(); Write-RedeLog ('parou: '+$_.Exception.Message) } })
+    $script:redeTimer.add_Tick({ try{ if($script:redeTimer.Interval -ne 500){ $script:redeTimer.Interval=500; [void](Open-Rede) }; Step-Rede }catch{ $script:redeTimer.Stop(); Write-RedeLog ('parou: '+$_.Exception.Message) } })
     $script:redeTimer.Start()
     $form.add_FormClosed({ try{ $script:redeTimer.Stop() }catch{}; Close-Rede })
 }
@@ -43393,6 +44176,7 @@ function Invoke-PainelMensagem($we, $ws) {
             { $_ -like 'saude-*' } { if (Get-Command Receive-SaudeMensagem -ErrorAction SilentlyContinue) { Receive-SaudeMensagem $o $ws } }
             { $_ -like 'gestor-*' } { if (Get-Command Receive-GestorMensagem -ErrorAction SilentlyContinue) { Receive-GestorMensagem $o $ws } }
             { $_ -like 'quemfaz-*' } { if (Get-Command Receive-QuemFazMensagem -ErrorAction SilentlyContinue) { Receive-QuemFazMensagem $o $ws } }
+            { $_ -like 'equipe-*' } { if (Get-Command Receive-EquipeMensagem -ErrorAction SilentlyContinue) { Receive-EquipeMensagem $o $ws } }
             { $_ -like 'espera-*' } { if (Get-Command Receive-EsperaMensagem -ErrorAction SilentlyContinue) { Receive-EsperaMensagem $o $ws } }
             'historico-cliente-resposta' {
                 try {
@@ -43504,7 +44288,10 @@ function Invoke-PainelMensagem($we, $ws) {
 }
 
 # Captura individual do agendamento: editor de imagem, sem alterar o cadastro.
+# 23/12: chat da equipe (equipe-painel.ps1), nas duas versoes. CHAT_EQUIPE=nao desliga.
+$script:eqLigado = (Cfg 'CHAT_EQUIPE' 'sim') -match '^(?i)s'
 $script:agendaCaptureJs = [IO.File]::ReadAllText((Get-PainelArquivo 'captura-agendamento.js'), [Text.Encoding]::UTF8)
+if ($script:eqLigado) { $script:agendaCaptureJs = "window.__painelEquipeLigada=true;`n" + $script:agendaCaptureJs }
 $script:zeloFastJs = [IO.File]::ReadAllText((Get-PainelArquivo 'praticidade-zelo.js'), [Text.Encoding]::UTF8)
 # Rolagem lateral facil da agenda do Zelo (setas flutuantes + rodinha na horizontal).
 # Liga/desliga em ROLAGEM_AGENDA_ZELO no config.txt (padrao sim).
@@ -43589,6 +44376,7 @@ function Set-CaptureResult([string]$message) {
 function Receive-AgendaImage($o) {
     $stream = $null; $image = $null; $bitmap = $null; $dialog = $null
     try {
+        if ([string]$o.action -eq 'equipe') { if ((Get-Command Send-EqAgendamento -ErrorAction SilentlyContinue) -and ([string]$o.data).Length -le 4000000 -and ([string]$o.data).StartsWith('data:image/png;base64,')) { Send-EqAgendamento ([string]$o.data) ([string]$o.nome); Set-CaptureResult 'A imagem está no chat da equipe. Escreva algo se quiser e envie.' }; return }
         if ([string]$o.action -notin @('copiar', 'salvar')) { return }
         $data = [string]$o.data
         if ($data.Length -gt 4000000 -or -not $data.StartsWith('data:image/png;base64,')) { throw 'Imagem de captura invalida.' }
@@ -43671,6 +44459,7 @@ if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
 if ((Cfg 'LISTA_ESPERA' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'espera-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Lista de espera: botao nao carregou ' + $_.Exception.Message) } catch { } }
 }
+if ($script:eqLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'equipe-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Chat da equipe: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
 # Inteligencia do Gestor (22/12): resumo por dia das conversas (horario, fim do telefone e tempo de resposta), sem nome nem texto.
 if (-not $script:painelAtendimento -and (Cfg 'INTELIGENCIA' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'inteligencia-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Inteligencia: resumo das conversas nao carregou ' + $_.Exception.Message) } catch { } }
@@ -44469,6 +45258,9 @@ Add-MarcaAbertura 'gestor'
 # 23/12: Quem faz o que (quemfaz-painel.ps1), nas duas versoes; a equipe so consulta.
 if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'quemfaz'
+# 23/12: chat da equipe, nas duas versoes.
+if ($script:eqLigado) { try { . (Get-PainelArquivo 'equipe-painel.ps1'); Initialize-PainelEquipe } catch { PLog ('Chat da equipe nao carregou: ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) } }
+Add-MarcaAbertura 'equipe'
 # 22/12: Saude do Sistema (saude-tela.ps1). So na Gestao, e so com o medidor ligado. SAUDE_TELA=nao tira a aba.
 if ($script:medirDesempenho -and -not $script:painelAtendimento -and (Cfg 'SAUDE_TELA' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'saude-tela.ps1'); Initialize-SaudeTela } catch { PLog ('Saude do Sistema nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'saude'
