@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1942'
+$script:painelVersao = '2026.12.23.2008'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38959,8 +38959,10 @@ function Send-EqRede([bool]$sempre){
         [void]$l.Add([ordered]@{ pc=$m.Id; nome=[string]$x.n; on=[bool]$on; trocou=$tr })
     }
     # A hora da troca so vai para a tela quando muda o que ela mostra (a ultima mensagem minha ja chegou ou nao).
-    $fora=0; $proc=0; if($script:redeLigada -and $script:redeNo){ $fora=@($script:redeNo.OutroCodigo()).Count; $proc=[int]$script:redeNo.Procuras }
-    $o=[ordered]@{ tipo='rede'; ligada=[bool]$script:redeLigada; pcs=$l.ToArray(); outro=$fora; procurou=($proc -gt 0) }; $ch='|'+$fora+'|'+($proc -gt 0)+'|'; foreach($p in $l){ $ch+=$p.pc+'|'+$p.nome+'|'+$p.on+'|'+($p.trocou*1000 -ge $script:eqMinhaTs)+';' }
+    $esp=''; $nv=(Get-Command Test-RedeNuvem -ErrorAction SilentlyContinue) -and (Test-RedeNuvem)
+    if($nv -and $script:redePorta){ $e=[string]$script:redePorta.Estado; if($e -in 'esperando','codigo','recusado'){ $esp=$e } }; if($nv -and !$esp -and (Test-RedeInternet) -and $script:redeNo -and !$script:redeNo.NuvemOk -and $script:redeNo.NuvemErro){ $esp='internet' }
+    $fora=0; $proc=0; if(!$nv -and $script:redeLigada -and $script:redeNo){ $fora=@($script:redeNo.OutroCodigo()).Count; $proc=[int]$script:redeNo.Procuras }
+    $o=[ordered]@{ tipo='rede'; ligada=[bool]$script:redeLigada; pcs=$l.ToArray(); outro=$fora; procurou=($proc -gt 0); espera=$esp }; $ch='|'+$esp+'|'+$fora+'|'+($proc -gt 0)+'|'; foreach($p in $l){ $ch+=$p.pc+'|'+$p.nome+'|'+$p.on+'|'+($p.trocou*1000 -ge $script:eqMinhaTs)+';' }
     $ch=[string]$o.ligada+$ch; if(!$sempre -and $ch -eq $script:eqRedeTx){ return }; $script:eqRedeTx=$ch; Send-EqO $o
 }
 
@@ -39451,6 +39453,7 @@ function pintarTopo(){
   $('avs').innerHTML=ps.slice().sort(function(a,b){return b.on-a.on;}).slice(0,5).map(function(p){return av(p.nome,!p.on,p.nome+(p.on?', com o painel aberto':', painel fechado'));}).join('');
   var f=$('faixa'),so=!on.some(function(p){return p.pc!==E.eu.pc;}),t='',b='';
   if(!E.rede.ligada){t='Este computador ainda não está ligado aos outros do salão. Suas mensagens ficam guardadas e saem quando ele for ligado.';b='Ligar os computadores';}
+  else if(E.rede.espera){t={esperando:'Falta o painel Gestão aceitar este computador. Só na primeira vez.',codigo:'Este código ainda não existe. Confira se é igual ao do painel Gestão.',recusado:'O painel Gestão não aceitou este computador.',internet:'Sem acesso à internet. As mensagens ficam guardadas e saem quando ela voltar.'}[E.rede.espera]||'';b=E.rede.espera==='esperando'?'Ver o número':'Ver o código e os computadores';}
   else if(E.rede.outro){t=(E.rede.outro>1?E.rede.outro+' computadores da rede estão':'Um computador da rede está')+' com outro código. Digite o mesmo código do salão em todos.';b='Ver o código e os computadores';}
   else if(so&&E.rede.procurou){t='Nenhum outro computador respondeu ainda. Confira se eles estão com o painel aberto, na mesma rede e com o mesmo código.';b='Ver o código e os computadores';}
   var h=t?t+'<br><button class="bt p" data-a="ligar">'+b+'</button>':'';if(h!==faixaAtual){faixaAtual=h;f.innerHTML=h;}f.hidden=!t;
@@ -39702,6 +39705,7 @@ using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 
 // Uma mudanca num item. Nunca e alterada depois de criada: editar cria outra.
@@ -39748,6 +39752,106 @@ public class PainelRedeCifra {
     byte[] Mac(string uso, byte[] d, int n) { using (var h = new HMACSHA256(km)) { var u = Encoding.UTF8.GetBytes(uso + "\0"); h.TransformBlock(u, 0, u.Length, null, 0); h.TransformFinalBlock(d, 0, n); return h.Hash; } }
 }
 
+// ---------- internet ----------
+// Uma conta no banco do salao (Firebase). Cada conta so enxerga a propria area; a regra fica no servidor.
+public class PainelNuvemConta {
+    readonly string banco, ns, login, chaveApp, email, senha; string token = "", uid = ""; DateTime vence = DateTime.MinValue; readonly object trava = new object();
+    public PainelNuvemConta(string banco, string login, string chaveApp, byte[] chave, string papel) {
+        try { ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12; } catch { }
+        int i = banco.IndexOf('?'); ns = i < 0 ? "" : banco.Substring(i + 1) + "&"; this.banco = (i < 0 ? banco : banco.Substring(0, i)).TrimEnd('/'); this.login = login.TrimEnd('/'); this.chaveApp = chaveApp;
+        using (var h = new HMACSHA256(chave)) { email = papel + Hex(h.ComputeHash(Encoding.UTF8.GetBytes(papel + "|conta")), 12) + "@example.com"; senha = Hex(h.ComputeHash(Encoding.UTF8.GetBytes(papel + "|senha")), 32); }
+    }
+    static string Hex(byte[] b, int n) { var s = new StringBuilder(); for (int i = 0; i < n; i++) s.Append(b[i].ToString("x2")); return s.ToString(); }
+    static string Campo(string j, string n) { var m = Regex.Match(j, "\"" + n + "\"\\s*:\\s*\"([^\"]*)\""); return m.Success ? m.Groups[1].Value : ""; }
+    static HttpWebRequest Pede(string url, string metodo, int ms) { var r = (HttpWebRequest)WebRequest.Create(url); r.Method = metodo; r.Timeout = ms; r.ReadWriteTimeout = ms; r.UserAgent = "PainelDoSalao"; r.ServicePoint.ConnectionLimit = 8; r.ServicePoint.Expect100Continue = false; return r; }
+    static string Http(string url, string metodo, string corpo, int ms) {
+        try {
+            var r = Pede(url, metodo, ms); if (corpo != null) { var b = Encoding.UTF8.GetBytes(corpo); r.ContentType = "application/json"; r.ContentLength = b.Length; using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length); }
+            using (var q = r.GetResponse()) using (var l = new StreamReader(q.GetResponseStream(), Encoding.UTF8)) return l.ReadToEnd();
+        } catch (WebException ex) {
+            string t = ""; int c = 0; var q = ex.Response as HttpWebResponse; if (q != null) { c = (int)q.StatusCode; try { using (var l = new StreamReader(q.GetResponseStream(), Encoding.UTF8)) t = l.ReadToEnd(); } catch { } q.Close(); }
+            throw new PainelNuvemErro(c, c == 0 ? "sem internet" : (Campo(t, "message").Length > 0 ? Campo(t, "message") : "resposta " + c));
+        }
+    }
+    // Falso quando a conta nao existe e nao era para criar (codigo errado).
+    public bool Entrar(bool criar) {
+        lock (trava) {
+            string corpo = "{\"email\":\"" + email + "\",\"password\":\"" + senha + "\",\"returnSecureToken\":true}", r;
+            try { r = Http(login + "/accounts:signInWithPassword?key=" + chaveApp, "POST", corpo, 15000); }
+            catch (PainelNuvemErro ex) { if (!(ex.Codigo == 400 && (ex.Message.StartsWith("EMAIL_NOT_FOUND") || ex.Message.StartsWith("INVALID_LOGIN_CREDENTIALS")))) throw; if (!criar) return false; r = Http(login + "/accounts:signUp?key=" + chaveApp, "POST", corpo, 15000); }
+            token = Campo(r, "idToken"); uid = Campo(r, "localId"); if (token.Length == 0 || uid.Length == 0) throw new PainelNuvemErro(0, "entrada recusada"); vence = DateTime.UtcNow.AddMinutes(50); return true;
+        }
+    }
+    void Vale() { lock (trava) if (DateTime.UtcNow > vence && !Entrar(false)) throw new PainelNuvemErro(401, "o acesso do salao nao existe mais"); }
+    string Url(string caminho, string q) { return banco + "/s/" + uid + caminho + ".json?" + ns + q + (q.Length > 0 ? "&" : "") + "auth=" + token; }
+    string Usa(string caminho, string q, string metodo, string corpo) { Vale(); try { return Http(Url(caminho, q), metodo, corpo, 30000); } catch (PainelNuvemErro ex) { if (ex.Codigo != 401) throw; lock (trava) vence = DateTime.MinValue; Vale(); return Http(Url(caminho, q), metodo, corpo, 30000); } }
+    public string Le(string caminho, string q) { return Usa(caminho, q, "GET", null); }
+    public string Muda(string corpo) { return Usa("", "", "PATCH", corpo); }
+    public void ApagarConta() { Vale(); Usa("", "", "PATCH", "{\"m\":null,\"v\":null}"); Http(login + "/accounts:delete?key=" + chaveApp, "POST", "{\"idToken\":\"" + token + "\"}", 15000); }
+    // Fica escutando; chama ao mudar. Volta quando a conexao cai ou o acesso vence.
+    HttpWebRequest escuta; public void Parar() { try { var e = escuta; if (e != null) e.Abort(); } catch { } }
+    public void Escutar(Action mudou) {
+        Vale(); var r = Pede(Url("/v", ""), "GET", 20000); r.Accept = "text/event-stream"; r.ReadWriteTimeout = 75000; r.KeepAlive = false; escuta = r;
+        using (var q = r.GetResponse()) using (var l = new StreamReader(q.GetResponseStream(), Encoding.UTF8)) { string x; while ((x = l.ReadLine()) != null) { if (x.StartsWith("event: put") || x.StartsWith("event: patch")) mudou(); else if (x.StartsWith("event: cancel") || x.StartsWith("event: auth_revoked")) { lock (trava) vence = DateTime.MinValue; return; } } }
+    }
+    public class Item { public string K, C; public long T; }
+    public static List<Item> Itens(string j) { var r = new List<Item>(); foreach (Match m in Regex.Matches(j, "\"([A-Za-z0-9_-]+)\"\\s*:\\s*\\{\\s*\"c\"\\s*:\\s*\"([^\"]*)\"\\s*,\\s*\"t\"\\s*:\\s*(\\d+)\\s*\\}")) { var i = new Item(); i.K = m.Groups[1].Value; i.C = m.Groups[2].Value; i.T = long.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture); r.Add(i); } return r; }
+    public const string AGORA = "{\".sv\":\"timestamp\"}";
+    public static string Linha(string k, byte[] c) { return "\"m/" + k + "\":{\"c\":\"" + Convert.ToBase64String(c) + "\",\"t\":" + AGORA + "}"; }
+}
+public class PainelNuvemErro : Exception { public int Codigo; public PainelNuvemErro(int c, string m) : base(m) { Codigo = c; } }
+
+// A porta: com o codigo do salao da para PEDIR para entrar, nunca para ler os dados. A chave dos dados e sorteada e so sai de um
+// painel Gestao que ja esta dentro, cifrada para o computador que ele aceitou.
+public class PainelRedePedido { public string Pc = "", Nome = "", Papel = "", Numero = ""; internal string Pub = ""; }
+public class PainelRedePorta : IDisposable {
+    readonly PainelNuvemConta conta; readonly PainelRedeCifra cifra; readonly string pc, nome, papel; readonly bool gestao; readonly RSACryptoServiceProvider rsa; readonly object trava = new object();
+    byte[] chave; volatile bool parado; volatile bool acorda; List<PainelRedePedido> pedidos = new List<PainelRedePedido>(); readonly List<string[]> respostas = new List<string[]>();
+    public volatile string Estado = "entrando", Erro = "", Numero = "";
+    public byte[] Chave { get { return Estado == "aceito" ? chave : null; } }
+    public PainelRedePorta(PainelNuvemConta c, byte[] chaveCodigo, string pc, string nome, string papel, bool gestao, byte[] chaveDados) {
+        conta = c; cifra = new PainelRedeCifra(chaveCodigo); this.pc = pc; this.nome = nome; this.papel = papel; this.gestao = gestao; chave = chaveDados; rsa = new RSACryptoServiceProvider(2048); rsa.PersistKeyInCsp = false;
+        Numero = DaChave(rsa.ToXmlString(false)); var t = new Thread(Roda); t.IsBackground = true; t.Name = "PainelRede porta"; t.Start();
+    }
+    static string DaChave(string pub) { using (var h = SHA256.Create()) { var b = h.ComputeHash(Encoding.UTF8.GetBytes(pub)); return (((b[0] << 16 | b[1] << 8 | b[2]) % 900000) + 100000).ToString(CultureInfo.InvariantCulture); } }
+    static string X(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s)); } static string Y(string s) { return Encoding.UTF8.GetString(Convert.FromBase64String(s)); }
+    string A(PainelNuvemConta.Item i) { return Encoding.UTF8.GetString(cifra.Abre("porta|" + i.K, Convert.FromBase64String(i.C))); }
+    string L(string k, string t) { return PainelNuvemConta.Linha(k, cifra.Fecha("porta|" + k, Encoding.UTF8.GetBytes(t))); }
+    public PainelRedePedido[] Pedidos() { lock (trava) return pedidos.ToArray(); }
+    public void Responder(string quem, bool sim) { lock (trava) { respostas.Add(new string[] { quem, sim ? "s" : "n" }); pedidos.RemoveAll(delegate(PainelRedePedido p) { return p.Pc == quem; }); } acorda = true; }
+    void Dorme(int ms) { for (int i = 0; i < ms && !parado && !acorda; i += 200) Thread.Sleep(200); acorda = false; }
+    void Roda() {
+        bool dentro = false, pedi = false;
+        while (!parado) { try {
+            if (!dentro) { if (!conta.Entrar(gestao)) { Estado = "codigo"; Dorme(20000); continue; } dentro = true; }
+            var l = PainelNuvemConta.Itens(conta.Le("/m", "")); Erro = "";
+            if (chave == null) {
+                bool dono = false; string r = null; foreach (var i in l) { try { if (i.K == "dono") { A(i); dono = true; } else if (i.K == "r_" + pc) r = A(i); } catch { } }
+                if (!dono && gestao) { var k = PainelRedeCifra.Sorteia(64); conta.Muda("{" + L("dono", nome) + "}"); chave = k; Estado = "aceito"; continue; }
+                if (pedi && r != null) {
+                    conta.Muda("{\"m/r_" + pc + "\":null,\"m/p_" + pc + "\":null}"); if (r == "n") { Estado = "recusado"; return; }
+                    try { var k = rsa.Decrypt(Convert.FromBase64String(r), true); if (k.Length == 64) { chave = k; Estado = "aceito"; if (!gestao) return; continue; } } catch (CryptographicException) { } pedi = false;
+                }
+                if (!pedi) { conta.Muda("{\"m/r_" + pc + "\":null," + L("p_" + pc, X(nome) + "\t" + papel + "\t" + X(rsa.ToXmlString(false))) + "}"); pedi = true; }
+                Estado = "esperando"; Dorme(2500); continue;
+            }
+            Estado = "aceito"; if (!gestao) return;
+            bool tem = false; foreach (var i in l) if (i.K == "dono") tem = true; if (!tem) conta.Muda("{" + L("dono", nome) + "}");
+            string[][] rs; lock (trava) { rs = respostas.ToArray(); } var novos = new List<PainelRedePedido>();
+            foreach (var i in l) if (i.K.StartsWith("p_", StringComparison.Ordinal)) { try { var q = A(i).Split('\t'); var p = new PainelRedePedido(); p.Pc = i.K.Substring(2); p.Nome = Y(q[0]); if (p.Nome.Length > 40) p.Nome = p.Nome.Substring(0, 40); p.Papel = q[1]; p.Pub = Y(q[2]); p.Numero = DaChave(p.Pub); novos.Add(p); } catch { } }
+            foreach (var r in rs) {
+                foreach (var p in novos) if (p.Pc == r[0]) { string v = "n"; if (r[1] == "s") using (var o = new RSACryptoServiceProvider()) { o.PersistKeyInCsp = false; o.FromXmlString(p.Pub); v = Convert.ToBase64String(o.Encrypt(chave, true)); } conta.Muda("{\"m/p_" + p.Pc + "\":null," + L("r_" + p.Pc, v) + "}"); }
+                novos.RemoveAll(delegate(PainelRedePedido p) { return p.Pc == r[0]; }); lock (trava) respostas.Remove(r);
+            }
+            lock (trava) { foreach (var r in respostas) { string q = r[0]; novos.RemoveAll(delegate(PainelRedePedido p) { return p.Pc == q; }); } pedidos = novos; }
+            Dorme(5000);
+        } catch (Exception ex) { Erro = ex.Message; dentro = dentro && !(ex is PainelNuvemErro && ((PainelNuvemErro)ex).Codigo == 401); Dorme(8000); } }
+    }
+    // O codigo antigo deixa de existir: ninguem mais pede entrada com ele.
+    public void Encerrar() { parado = true; ThreadPool.QueueUserWorkItem(delegate(object o) { try { conta.ApagarConta(); } catch { } }); }
+    public void Dispose() { parado = true; }
+}
+
 public class PainelRedeNo : IDisposable {
     const int MAX_PRIMEIRA = 65536, MAX_MSG = 48 * 1024 * 1024, ESPERA = 8000;
     readonly object trava = new object(); readonly string arq; readonly PainelRedeCifra cifra;
@@ -39789,7 +39893,7 @@ public class PainelRedeNo : IDisposable {
             m.Pc = Pc; m.Col = col; m.Id = id; m.Dados = dados ?? ""; m.Apagado = apagado;
             if (hora > 0) { m.Ts = hora; ultTs = Math.Max(ultTs, hora); } else m.Ts = ultTs = Math.Max(ultTs + 1, ms * 1000);
             m.Seq = ultSeq = Math.Max(ultSeq + 1, ms * 1000);
-            PainelRedeMudanca.Ler(m.Texto()); Guarda(new PainelRedeMudanca[] { m }); mudouAqui = true; return m;
+            PainelRedeMudanca.Ler(m.Texto()); Guarda(new PainelRedeMudanca[] { m }); mudouAqui = true; chama.Set(); return m;
         }
     }
     public PainelRedeMudanca Um(string col, string id) { lock (trava) { PainelRedeMudanca m; return atual.TryGetValue(col + "\n" + id, out m) && !m.Apagado ? m : null; } }
@@ -39920,6 +40024,63 @@ public class PainelRedeNo : IDisposable {
         } finally { Interlocked.Exchange(ref procurando, 0); } }); t.IsBackground = true; t.Name = "PainelRede procura"; t.Start();
     }
 
+    // ---------- troca pela internet ----------
+    // Sobe so a versao que vale de cada item, ja cifrada; baixa o que chegou depois da ultima leitura. O servidor avisa na hora.
+    PainelNuvemConta nuvem; readonly AutoResetEvent chama = new AutoResetEvent(false); readonly HashSet<string> laEm = new HashSet<string>(); long ultT, desvio, meuSinal; bool leuTudo; volatile bool escutando;
+    public volatile bool NuvemOk; public volatile string NuvemErro = "";
+    string ArqNuvem { get { return Path.Combine(Path.GetDirectoryName(arq), "rede-nuvem.txt"); } }
+    static string KN(PainelRedeMudanca m) { return (m.Col == "equipe-img" ? "i_" : m.Col.StartsWith("equipe", StringComparison.Ordinal) ? "e_" : "x_") + m.Pc + "_" + m.Seq.ToString(CultureInfo.InvariantCulture); }
+    public void LigarNuvem(PainelNuvemConta c, bool criar) {
+        nuvem = c; long v; try { if (File.Exists(ArqNuvem) && long.TryParse(File.ReadAllText(ArqNuvem).Trim(), out v) && todas.Count > 0 && vetor.Count > 0) ultT = v; } catch { }
+        var t = new Thread(delegate() { RodaNuvem(criar); }); t.IsBackground = true; t.Name = "PainelRede internet"; t.Start();
+    }
+    void RodaNuvem(bool criar) {
+        bool dentro = false; int falhas = 0;
+        while (!parado) { try {
+            if (!dentro) {
+                if (!nuvem.Entrar(criar)) throw new PainelNuvemErro(401, "o acesso do salao nao existe mais"); dentro = true;
+                var u = new Thread(delegate() { while (!parado) { try { escutando = true; nuvem.Escutar(delegate() { chama.Set(); }); } catch { } escutando = false; for (int i = 0; i < 15 && !parado; i++) Thread.Sleep(200); } }); u.IsBackground = true; u.Name = "PainelRede escuta"; u.Start();
+            }
+            bool veio = Baixa(); if (!leuTudo) { Arruma(); leuTudo = true; } Sobe(veio); NuvemOk = true; NuvemErro = ""; falhas = 0; chama.WaitOne(escutando ? 35000 : 5000);
+        } catch (Exception ex) { falhas++; if (falhas > 1) NuvemOk = false; NuvemErro = ex.Message; if (ex is PainelNuvemErro && ((PainelNuvemErro)ex).Codigo == 401 && !dentro) { for (int i = 0; i < 300 && !parado; i++) Thread.Sleep(200); } else chama.WaitOne(Math.Min(30000, 2000 * falhas)); } }
+    }
+    bool Baixa() {
+        var l = PainelNuvemConta.Itens(nuvem.Le("/m", "orderBy=%22t%22&startAt=" + Math.Max(0, ultT - 10000).ToString(CultureInfo.InvariantCulture))); var ms = new List<PainelRedeMudanca>(); long maior = ultT, lim = (Ms(Agora()) + 366L * 86400000L) * 1000;
+        foreach (var i in l) {
+            if (i.T > maior) maior = i.T; bool sinal = i.K.StartsWith("a_", StringComparison.Ordinal);
+            if (!sinal) { lock (trava) if (laEm.Contains(i.K)) continue; }
+            try { string x = A("nuvem|" + i.K, Convert.FromBase64String(i.C)); if (sinal) { Sinal(x, i.T); continue; } var m = PainelRedeMudanca.Ler(x); if (KN(m) == i.K && m.Ts <= lim && !Vencida(m)) ms.Add(m); } catch { } lock (trava) laEm.Add(i.K);
+        }
+        int n = 0; if (ms.Count > 0) lock (trava) n = Guarda(ms); if (maior != ultT) { ultT = maior; try { File.WriteAllText(ArqNuvem, maior.ToString(CultureInfo.InvariantCulture)); } catch { } } return n > 0;
+    }
+    // Quem esta com o painel aberto e ate quando ja leu.
+    void Sinal(string x, long t) {
+        var p = x.Split('\n'); var q = p[0].Split('\t'); if (p.Length != 2 || q.Length < 4 || q[0] == Pc) return; long ate = long.Parse(p[1], CultureInfo.InvariantCulture); long agora = Ms(DateTime.UtcNow);
+        lock (pares) { PainelRedePar r; if (!pares.TryGetValue(q[0], out r)) { r = new PainelRedePar(); r.Pc = q[0]; pares[q[0]] = r; } r.Nome = Encoding.UTF8.GetString(Convert.FromBase64String(q[1])); r.Papel = q[2];
+            var v = De(Math.Min(agora, t - desvio)); if (v > r.Visto) r.Visto = v; if (ate > 0) { var o = De(Math.Min(agora, ate - desvio)); if (o > r.Trocou) { r.Trocou = o; r.Erro = ""; } } }
+    }
+    static DateTime De(long ms) { return new DateTime(ms * 10000 + 621355968000000000L, DateTimeKind.Utc); }
+    void Arruma() {
+        var chaves = Regex.Matches(nuvem.Le("/m", "shallow=true"), "\"([A-Za-z0-9_-]+)\"\\s*:\\s*true"); long ag = Ms(Agora()); var fora = new List<string>();
+        lock (trava) { laEm.Clear(); foreach (Match m in chaves) laEm.Add(m.Groups[1].Value);
+            foreach (var k in laEm) { var p = k.Split('_'); long s; if (p.Length != 3 || !long.TryParse(p[2], out s)) continue; long dias = p[0] == "i" ? 11 : p[0] == "e" ? 46 : 0; if (dias > 0 && s / 1000 < ag - dias * 86400000L) { fora.Add(k); continue; }
+                PainelRedeMudanca m, a; if (todas.TryGetValue(p[1] + "|" + p[2], out m) && atual.TryGetValue(m.Col + "\n" + m.Id, out a) && a != m && laEm.Contains(KN(a))) fora.Add(k); }
+            foreach (var k in fora) laEm.Remove(k); }
+        for (int i = 0; i < fora.Count; i += 200) { var sb = new StringBuilder("{"); for (int j = i; j < Math.Min(fora.Count, i + 200); j++) sb.Append(j > i ? "," : "").Append("\"m/").Append(fora[j]).Append("\":null"); nuvem.Muda(sb.Append("}").ToString()); }
+    }
+    void Sobe(bool veio) {
+        while (true) {
+            var l = new List<PainelRedeMudanca>(); int tam = 0, q0 = 0; lock (trava) foreach (var m in atual.Values) if (!laEm.Contains(KN(m)) && !Vencida(m)) l.Add(m);
+            // Na ordem em que foram feitas, em partes.
+            l.Sort(delegate(PainelRedeMudanca a, PainelRedeMudanca b) { return a.Seq.CompareTo(b.Seq); }); while (q0 < l.Count && q0 < 200 && tam < 300000) tam += l[q0++].Dados.Length; l.RemoveRange(q0, l.Count - q0);
+            long ag = Ms(DateTime.UtcNow); bool sinal = veio || ag - meuSinal > 30000; if (l.Count == 0 && !sinal) return;
+            var sb = new StringBuilder("{"); foreach (var m in l) sb.Append(PainelNuvemConta.Linha(KN(m), F("nuvem|" + KN(m), m.Texto()))).Append(',');
+            string ks = "a_" + Pc; sb.Append(PainelNuvemConta.Linha(ks, F("nuvem|" + ks, Eu() + "\n" + (ag + desvio).ToString(CultureInfo.InvariantCulture)))); if (l.Count > 0 || veio || meuSinal == 0) sb.Append(",\"v\":").Append(PainelNuvemConta.AGORA);
+            string r = nuvem.Muda(sb.Append("}").ToString()); long volta = Ms(DateTime.UtcNow); var q = Regex.Match(r, "\"m/" + ks + "\"\\s*:\\s*\\{[^}]*\"t\"\\s*:\\s*(\\d+)"); if (!q.Success) q = Regex.Match(r, "\"" + ks + "\"\\s*:\\s*\\{[^}]*\"t\"\\s*:\\s*(\\d+)");
+            if (q.Success) desvio = long.Parse(q.Groups[1].Value, CultureInfo.InvariantCulture) - (ag + volta) / 2; meuSinal = ag; veio = false; lock (trava) foreach (var m in l) laEm.Add(KN(m)); if (l.Count == 0) return;
+        }
+    }
+
     // ---------- rede ----------
     public void Iniciar() {
         for (int i = 0; ; i++) { try { ouvinte = new TcpListener(IPAddress.Any, portaUdp + i); ouvinte.Start(16); Porta = portaUdp + i; break; } catch (SocketException) { if (i >= 7) throw; } }
@@ -39933,7 +40094,7 @@ public class PainelRedeNo : IDisposable {
     // Um computador em que o Windows bloqueia a entrada so recebe resposta de quem ele mesmo chamou. Por isso cada um tambem
     // avisa os conhecidos direto e responde ao aviso deles: o bloqueado descobre os outros e e ele quem abre a conversa.
     byte[] AvisoPronto() { string v; lock (trava) v = Hash(VetorTexto()); return F("aviso", Eu() + "\n" + v); }
-    void AvisaPar(PainelRedePar p, byte[] b) { var u = udp; if (u == null || p == null) return; p.Avisei = DateTime.UtcNow; try { u.Send(b, b.Length, new IPEndPoint(IPAddress.Parse(p.Host), portaUdp)); } catch { } }
+    void AvisaPar(PainelRedePar p, byte[] b) { var u = udp; if (u == null || p == null || p.Host.Length == 0) return; p.Avisei = DateTime.UtcNow; try { u.Send(b, b.Length, new IPEndPoint(IPAddress.Parse(p.Host), portaUdp)); } catch { } }
     void OuveUdp() {
         while (!parado) { try { var de = new IPEndPoint(IPAddress.Any, 0); var b = udp.Receive(ref de); if (b.Length > 2000) continue; string[] p; try { p = A("aviso", b).Split('\n'); } catch { if (b.Length >= 64) Estranho(de.Address.ToString()); continue; } if (p.Length == 2) { var q = Anota(p[0], de.Address.ToString(), false, p[1]); if (q != null) q.Ouvi = DateTime.UtcNow; if (q != null && (DateTime.UtcNow - q.Avisei).TotalSeconds > 2) AvisaPar(q, AvisoPronto()); } } catch { if (!parado) Thread.Sleep(200); } }
     }
@@ -39951,7 +40112,7 @@ public class PainelRedeNo : IDisposable {
             if ((g == 4 || g > 4 && g < 300 && g % 30 == 0 || g % 120 == 0) && g > 0 && Sozinho()) Procura();
             if (g % 30 == 5) foreach (var f in Fixos) { try { var x = f.Trim().Split(':'); if (x[0].Length > 0) TrocarCom(x[0], x.Length > 1 ? int.Parse(x[1]) : portaUdp); } catch { } }
             foreach (var p in Pares()) {
-                if ((ag - p.Visto).TotalSeconds > 90) continue; double desde = (ag - p.Tentou).TotalSeconds;
+                if (p.Host.Length == 0 || (ag - p.Visto).TotalSeconds > 90) continue; double desde = (ag - p.Tentou).TotalSeconds;
                 // Troca quando algo mudou aqui, quando o aviso do outro mostra dados diferentes ou a cada 5 minutos. Depois de erro, espera 15 s.
                 // Quem alcanco mas nunca ouco (o aviso dele e barrado aqui): pergunto a cada 2 s se ha novidade.
                 bool mudo = (ag - p.Alcancei).TotalSeconds < 90 && (ag - p.Ouvi).TotalSeconds > 25 && desde > 1.5;
@@ -39960,12 +40121,18 @@ public class PainelRedeNo : IDisposable {
             }
         } finally { Interlocked.Exchange(ref girando, 0); }
     }
-    public void Dispose() { if (parado) return; parado = true; try { if (relogio != null) relogio.Dispose(); } catch { } try { if (ouvinte != null) ouvinte.Stop(); } catch { } try { if (udp != null) udp.Close(); } catch { } }
+    public void Dispose() { if (parado) return; parado = true; chama.Set(); if (nuvem != null) nuvem.Parar(); try { if (relogio != null) relogio.Dispose(); } catch { } try { if (ouvinte != null) ouvinte.Stop(); } catch { } try { if (udp != null) udp.Close(); } catch { } }
 }
 #PAINEL#'@
 }
 $script:redeNo=$null; $script:redeLigada=$false; $script:redeErro=''; $script:redeAvisar=New-Object Collections.ArrayList
 $script:redeVersaoVista=-1; $script:redeRegra='PainelDoSalaoTroca'
+# Banco do salao na internet (Firebase, plano gratis). Estes dois valores so dizem onde fica o banco; nao abrem nada sozinhos.
+# O codigo do salao so serve para PEDIR para entrar. A chave dos dados e sorteada e sai de um painel Gestao, depois do Aceitar.
+$script:redeNuvemBanco='https://painel-979eb-default-rtdb.firebaseio.com'; $script:redeNuvemChave='AIzaSyC2AJK597rLVKE3GWaIvu7GVlzuzi_SaLQ'; $script:redeNuvemLogin='https://identitytoolkit.googleapis.com/v1'
+$script:redePorta=$null; $script:redePortaVista=''; $script:redeAdiados=@{}; $script:redeAviso=$null
+function Test-RedeNuvem { return ($script:redeNuvemBanco -like 'http*' -and $script:redeNuvemChave -and $script:redeNuvemChave -notlike '@@*' -and (Test-RedePermitida) -and (Cfg 'REDE_INTERNET' 'sim') -match '^(?i)s') }
+function Test-RedeGestao { return ($script:painelEdicao -ne 'atendimento') }
 function Write-RedeLog([string]$t){ try{ PLog ('Troca entre computadores: '+$t) }catch{} }
 function Get-RedePorta { $p=0; if([int]::TryParse([string](Cfg 'REDE_PORTA' '47820'),[ref]$p) -and $p -ge 1024 -and $p -le 65500){ return $p }; return 47820 }
 function Test-RedePermitida { return ((Cfg 'REDE_SALAO' 'sim') -match '^(?i)s') }
@@ -39983,17 +40150,58 @@ function New-RedeNo([byte[]]$chave){
     $ips=[string](Cfg 'REDE_IPS' ''); if($ips){ $no.Fixos=[string[]]@($ips -split '[,;\s]+' | Where-Object { $_ }) }
     return $no
 }
+function Get-RedeDados($s){ if($s -and $s.PSObject.Properties['dados'] -and $s.dados){ return ,[Convert]::FromBase64String([string]$s.dados) }; return $null }
+function New-RedeConta([byte[]]$chave,[string]$papel){ return (New-Object PainelNuvemConta -ArgumentList @($script:redeNuvemBanco,$script:redeNuvemLogin,$script:redeNuvemChave,$chave,$papel)) }
 function Open-Rede([switch]$SemEspera){
     if($script:redeNo){ return $script:redeNo }
     Initialize-RedeTipo
-    $s=Get-RedeSalao
+    $s=Get-RedeSalao; $script:redeSalaoVisto=$s
     if($s){
-        $no=New-RedeNo ([Convert]::FromBase64String([string]$s.chave)); $script:redeNo=$no
-        if(Test-RedePermitida){ try{ $no.Iniciar(); $script:redeLigada=$true; Write-RedeLog ('ligada na porta '+$no.Porta) }catch{ $script:redeErro='A troca não ligou: '+$_.Exception.Message; Write-RedeLog $script:redeErro } }
+        [byte[]]$k=[Convert]::FromBase64String([string]$s.chave); $nv=Test-RedeNuvem; $da=$null; if($nv){ $da=Get-RedeDados $s }
+        $no=New-RedeNo $(if($da){,$da}else{,$k}); $script:redeNo=$no
+        if(Test-RedePermitida){ try{ $no.Iniciar(); $script:redeLigada=$true; Write-RedeLog ('ligada na porta '+$no.Porta) }catch{ if($da){ $script:redeLigada=$true; Write-RedeLog ('sem a rede do salao: '+$_.Exception.Message) }else{ $script:redeErro='A troca não ligou: '+$_.Exception.Message; Write-RedeLog $script:redeErro } } }
+        if($da){ $no.LigarNuvem((New-RedeConta $da 'dados'),(Test-RedeGestao)); Write-RedeLog 'troca pela internet: ligada' }
+        if($nv -and !$script:redePorta -and (!$da -or (Test-RedeGestao))){ $script:redePorta=New-Object PainelRedePorta -ArgumentList @((New-RedeConta $k 'porta'),$k,$no.Pc,[string][Environment]::MachineName,[string]$script:painelEdicao,[bool](Test-RedeGestao),$da) }
     } else { $script:redeNo=New-RedeNo (Get-RedeChaveLocal) }
     return $script:redeNo
 }
-function Close-Rede { $script:redeVistos=@{}; if($script:redeNo){ try{ $script:redeNo.Dispose() }catch{} }; $script:redeNo=$null; $script:redeLigada=$false; $script:redeVersaoVista=-1 }
+function Close-RedePorta { if($script:redePorta){ $script:redePorta.Dispose() }; $script:redePorta=$null; $script:redePortaVista=''; Close-RedeAviso }
+function Close-Rede([switch]$FicaPorta){ $script:redeVistos=@{}; if(!$FicaPorta){ Close-RedePorta }; if($script:redeNo){ try{ $script:redeNo.Dispose() }catch{} }; $script:redeNo=$null; $script:redeLigada=$false; $script:redeVersaoVista=-1 }
+# Aceito: guarda a chave dos dados e leva para la o que este computador ja tinha.
+function Enter-RedeDados([byte[]]$dados){
+    $s=Get-RedeSalao; $antes=Open-Rede; $novo=New-RedeNo $dados; try{ $n=$novo.Juntar($antes) }finally{ $novo.Dispose() }
+    Write-SegArquivo 'rede-salao.dat' @{ codigo=[string]$s.codigo; chave=[string]$s.chave; dados=[Convert]::ToBase64String($dados); desde=(Get-Date).ToString('s') }
+    Close-Rede -FicaPorta:(Test-RedeGestao); $script:redeErro=''; [void](Open-Rede); Write-RedeLog ('entrou na troca pela internet; itens levados: '+$n)
+}
+# Acompanha a porta: pedidos para aceitar (Gestao) e a resposta ao meu pedido.
+function Step-RedePorta {
+    $p=$script:redePorta; if(!$p){ return }
+    $e=[string]$p.Estado; if($e -ne $script:redePortaVista){ $script:redePortaVista=$e; Write-RedeLog ('entrada no salao: '+$e) }
+    if($e -eq 'aceito' -and !(Get-RedeDados (Get-RedeSalao))){ Close-RedeAviso; Enter-RedeDados $p.Chave; return }
+    if($e -eq 'esperando'){ if(!$script:redeUI -and !$script:redeAviso -and !$script:redeAdiados['eu']){ $script:redeAdiados['eu']=$true; Show-RedeAviso $null } }
+    elseif($script:redeAviso -and !$script:redeAviso.Pc){ Close-RedeAviso }
+    if($e -ne 'aceito'){ return }
+    $l=@($p.Pedidos()); if($script:redeAviso -and !@($l | Where-Object { $_.Pc -eq $script:redeAviso.Pc -and $_.Numero -eq $script:redeAviso.Numero }).Count){ Close-RedeAviso }
+    if(!$script:redeAviso){ foreach($q in $l){ $a=$script:redeAdiados[$q.Pc+$q.Numero]; if(!$a -or ([DateTime]::UtcNow-$a).TotalMinutes -gt 5){ Write-RedeLog ('pedido para entrar: '+$q.Nome); Show-RedeAviso $q; break } } }
+}
+function Close-RedeAviso { $a=$script:redeAviso; $script:redeAviso=$null; if($a -and $a.D){ try{ $a.D.Close(); $a.D.Dispose() }catch{} } }
+function Submit-RedePedido($a,[bool]$sim){ $script:redeAdiados[$a.Pc+$a.Numero]=[DateTime]::UtcNow; if($script:redePorta){ $script:redePorta.Responder($a.Pc,$sim) }; Write-RedeLog ($(if($sim){'aceito: '}else{'recusado: '})+$a.Nome) }
+# Aviso pequeno, sem prender o painel. Com pedido: Aceitar ou Recusar. Sem pedido: o numero deste computador, enquanto espera.
+function Show-RedeAviso($q){
+    $n=if($q){[string]$q.Numero}else{[string]$script:redePorta.Numero}
+    $d=New-SegDialogo $(if($q){'Novo computador no salão'}else{'Computadores do salão'}) 440 250; $d.TopMost=$true
+    $t=Add-SegRotulo $d $(if($q){$q.Nome+' quer entrar'}else{'Falta o painel Gestão aceitar'}) 24 18 392 28; $t.Font=New-Object Drawing.Font('Segoe UI Semibold',13); $t.ForeColor=[Drawing.Color]::FromArgb(23,43,70)
+    $s=Add-SegRotulo $d $(if($q){'Só aceite se for um computador do salão e se este mesmo número estiver na tela dele. Quem entra vê o chat e os dados das clientes.'}else{'No painel Gestão vai aparecer um aviso com este mesmo número. É só clicar em Aceitar, uma vez.'}) 24 50 392 62; $s.ForeColor=[Drawing.Color]::FromArgb(94,108,128)
+    $c=Add-SegRotulo $d ($n.Substring(0,3)+' '+$n.Substring(3)) 24 116 392 52; $c.Font=New-Object Drawing.Font('Segoe UI Semibold',24); $c.ForeColor=[Drawing.Color]::FromArgb(49,93,136); $c.TextAlign='MiddleCenter'
+    $script:redeAviso=@{ D=$d; Pc=$(if($q){$q.Pc}else{''}); Numero=$n; Nome=$(if($q){$q.Nome}else{''}) }
+    if($q){
+        $bA=Add-SegBotao $d 'Aceitar' 296 194 120; Set-RedeBotaoForte $bA; $bA.add_Click({ $a=$script:redeAviso; if($a){ Submit-RedePedido $a $true; Close-RedeAviso } })
+        $bR=Add-SegBotao $d 'Recusar' 166 194 120; $bR.add_Click({ $a=$script:redeAviso; if($a){ Submit-RedePedido $a $false; Close-RedeAviso } })
+    } else { $bO=Add-SegBotao $d 'Entendi' 296 194 120; $bO.add_Click({ Close-RedeAviso }) }
+    # Fechar no X deixa para depois: o aviso volta em 5 minutos.
+    $d.add_FormClosed({ $a=$script:redeAviso; if($a -and $a.Pc){ $script:redeAdiados[$a.Pc+$a.Numero]=[DateTime]::UtcNow }; $script:redeAviso=$null })
+    $d.Show($form)
+}
 
 # ---------- Para os outros modulos ----------
 # Guarda um item (objeto simples) numa colecao; devolve $true quando gravou no disco deste computador.
@@ -40005,6 +40213,9 @@ function Get-RedeItens([string]$col){ return ,(Open-Rede).Lista($col) }
 function Register-RedeAoMudar([scriptblock]$b){ [void]$script:redeAvisar.Add($b) }
 # Registro: quando cada computador entra, para de responder ou aparece com outro codigo (uma linha por mudanca).
 $script:redeVistos=@{}; $script:redeOlhar=[DateTime]::MinValue
+# Verdadeiro quando este computador ja foi aceito e troca pela internet.
+function Test-RedeInternet { return ((Test-RedeNuvem) -and [bool](Get-RedeDados $script:redeSalaoVisto)) }
+$script:redeSalaoVisto=$null; $script:redeInternetVista=''
 function Watch-RedePares {
     if(!$script:redeLigada -or ([DateTime]::UtcNow-$script:redeOlhar).TotalSeconds -lt 5){ return }; $script:redeOlhar=[DateTime]::UtcNow
     foreach($p in $script:redeNo.Pares()){ $e=Get-RedeEstado $p; if($script:redeVistos[$p.Pc] -ne $e){ $script:redeVistos[$p.Pc]=$e; Write-RedeLog ($p.Nome+': '+$e) } }
@@ -40018,6 +40229,10 @@ function Get-RedeEstado($p){
 function Step-Rede {
     if(!$script:redeNo){ return }
     try{ Watch-RedePares }catch{}
+    try{ Step-RedePorta }catch{ Write-RedeLog ('entrada no salao: '+$_.Exception.Message) }
+    if(!$script:redeNo){ return }
+    $i=if(Test-RedeInternet){ if($script:redeNo.NuvemOk){'ok'}elseif($script:redeNo.NuvemErro){'sem acesso: '+$script:redeNo.NuvemErro}else{''} }else{''}
+    if($i -and $i -ne $script:redeInternetVista){ $script:redeInternetVista=$i; Write-RedeLog ('internet: '+$i) }
     $v=$script:redeNo.Versao
     if($v -ne $script:redeVersaoVista){ $script:redeVersaoVista=$v; foreach($b in $script:redeAvisar.ToArray()){ try{ & $b }catch{ Write-RedeLog ('aviso de mudanca: '+$_.Exception.Message) } } }
     $e=[string]$script:redeNo.UltimoErro
@@ -40033,14 +40248,23 @@ function Format-RedeCodigo([string]$t){
 }
 function Connect-Rede([string]$codigo){
     $c=Format-RedeCodigo $codigo; if(!$c){ throw $script:redeRegraCodigo }
-    $s=Get-RedeSalao; if($s -and [string]$s.codigo -ceq $c -and $script:redeLigada){ return }
-    $antes=Open-Rede; [byte[]]$k=[PainelRedeCifra]::ChaveDoCodigo($c)
-    $novo=New-RedeNo $k; try{ $n=$novo.Juntar($antes) }finally{ $novo.Dispose() }
-    Write-SegArquivo 'rede-salao.dat' @{ codigo=$c; chave=[Convert]::ToBase64String($k); desde=(Get-Date).ToString('s') }
+    $s=Get-RedeSalao; if($s -and [string]$s.codigo -ceq $c -and $script:redeLigada -and $script:redePortaVista -ne 'recusado'){ return }
+    $antes=Open-Rede; [byte[]]$k=[PainelRedeCifra]::ChaveDoCodigo($c); $script:redeAdiados=@{}
+    $novo=@{ codigo=$c; chave=[Convert]::ToBase64String($k); desde=(Get-Date).ToString('s') }; $n=0
+    if(Test-RedeNuvem){
+        # Trocar o codigo na Gestao muda so a porta: quem ja foi aceito continua. O codigo antigo deixa de valer.
+        $da=Get-RedeDados $s; $g=Read-SegArquivo 'rede-guardado.dat'
+        if($da -and (Test-RedeGestao)){ $novo.dados=[string]$s.dados; if($script:redePorta -and [string]$s.codigo -cne $c){ $script:redePorta.Encerrar() } }
+        elseif($g.Status -eq 'ok' -and $g.Dados -and [string]$g.Dados.codigo -ceq $c){ $novo.dados=[string]$g.Dados.dados }
+    }
+    [byte[]]$kd=if($novo.dados){ [Convert]::FromBase64String($novo.dados) }else{ $k }
+    if(!($s -and $novo.dados -and $novo.dados -ceq [string]$s.dados)){ $no=New-RedeNo $kd; try{ $n=$no.Juntar($antes) }finally{ $no.Dispose() } }
+    Write-SegArquivo 'rede-salao.dat' $novo
     Close-Rede; $script:redeErro=''; [void](Open-Rede)
     Write-RedeLog ('codigo guardado; itens levados: '+$n)
 }
 function Disconnect-Rede {
+    $s=Get-RedeSalao; if($s -and (Get-RedeDados $s)){ Write-SegArquivo 'rede-guardado.dat' @{ codigo=[string]$s.codigo; dados=[string]$s.dados } }
     $antes=Open-Rede; $novo=New-RedeNo (Get-RedeChaveLocal); try{ [void]$novo.Juntar($antes) }finally{ $novo.Dispose() }
     foreach($a in 'rede-salao.dat','rede-salao.dat.bak'){ $p=Join-Path $script:segDir $a; if(Test-Path -LiteralPath $p){ Remove-Item -LiteralPath $p -Force } }
     Close-Rede; $script:redeErro=''; [void](Open-Rede); Write-RedeLog 'desligada neste computador; os dados continuam aqui'
@@ -40086,41 +40310,52 @@ function Show-RedeJanela($owner){
     $tit=Add-SegRotulo $d '' 24 18 532 28; $tit.Font=New-Object Drawing.Font('Segoe UI Semibold',13); $tit.ForeColor=[Drawing.Color]::FromArgb(23,43,70)
     $sub=Add-SegRotulo $d '' 24 48 532 66; $sub.ForeColor=$cinza
     $lc=Add-SegRotulo $d 'Código do salão' 24 122 532 24
-    $cx=Add-SegCaixa $d 24 148 260 $false; $cx.CharacterCasing='Upper'; $cx.MaxLength=50; $cx.Font=New-Object Drawing.Font('Consolas',13)
-    $bL=Add-SegBotao $d 'Ligar' 296 145 120; Set-RedeBotaoForte $bL
-    $bC=Add-SegBotao $d 'Criar código' 426 145 130
+    $cx=Add-SegCaixa $d 24 148 208 $false; $cx.CharacterCasing='Upper'; $cx.MaxLength=50; $cx.Font=New-Object Drawing.Font('Consolas',13)
+    $bL=Add-SegBotao $d 'Ligar' 242 145 150; Set-RedeBotaoForte $bL
+    $bC=Add-SegBotao $d 'Criar código' 402 145 154
     $lista=New-Object Windows.Forms.ListBox; $lista.SetBounds(24,194,532,126); $lista.BorderStyle='FixedSingle'; $lista.SelectionMode='None'; $lista.IntegralHeight=$false; [void]$d.Controls.Add($lista)
     $av=Add-SegRotulo $d '' 24 328 532 44; $av.ForeColor=[Drawing.Color]::FromArgb(178,52,60)
-    $bF=Add-SegBotao $d 'Liberar no Windows' 24 378 180
-    $bD=Add-SegBotao $d 'Desligar deste computador' 214 378 210
+    $bF=Add-SegBotao $d 'Liberar no Windows' 24 378 196
+    $bD=Add-SegBotao $d 'Sair da troca' 230 378 150
     $bX=Add-SegBotao $d 'Fechar' 456 378 100; $bX.DialogResult='Cancel'; $d.CancelButton=$bX
-    $script:redeUI=@{ D=$d; Tit=$tit; Sub=$sub; Cx=$cx; L=$bL; C=$bC; Lista=$lista; Av=$av; F=$bF; Desl=$bD; Gestao=$gestao; Fw=(Test-RedeFirewall); Texto=''; Trocar=$false }
+    $script:redeUI=@{ D=$d; Tit=$tit; Sub=$sub; Cx=$cx; L=$bL; C=$bC; Lista=$lista; Av=$av; F=$bF; Desl=$bD; Gestao=$gestao; Fw=((Test-RedeNuvem) -or (Test-RedeFirewall)); Nv=(Test-RedeNuvem); Texto=''; Trocar=$false }
     $script:redeUIPintar={
-        $U=$script:redeUI; $s=Get-RedeSalao
+        $U=$script:redeUI; $s=Get-RedeSalao; $U.Est=if($script:redePorta){[string]$script:redePorta.Estado}else{''}; $U.Dentro=[bool](Get-RedeDados $s)
         $tr=[bool]$U.Trocar; $U.Cx.ReadOnly=[bool]$s -and !$tr; $U.L.Text=if($s -and !$tr){'Trocar código'}elseif($tr){'Usar este'}else{'Ligar'}; $U.Desl.Visible=[bool]$s
-        $U.C.Visible=$U.Gestao -or $tr; $U.C.Text=if($tr){'Voltar'}elseif($s){'Copiar código'}else{'Sortear código'}
+        $U.L.Visible=!($s -and !$tr -and $U.Nv -and $U.Dentro -and !$U.Gestao); $U.C.Visible=$U.Gestao -or $tr; $U.C.Text=if($tr){'Voltar'}elseif($s){'Copiar código'}else{'Sortear código'}
         if($tr){
             $U.Tit.Text='Trocar o código do salão'
-            $U.Sub.Text='Digite um código fácil de lembrar, com 8 letras e números ou mais. Use o mesmo código em todos os computadores: quem ficar com o antigo para de receber.'
+            $U.Sub.Text=if($U.Nv -and $U.Gestao -and $U.Dentro){'Use 8 letras e números ou mais. Quem já entrou continua; o código novo vale para os próximos.'}else{'Use 8 letras e números ou mais, e o mesmo código em todos os computadores.'}
             $U.F.Visible=-not $U.Fw; & $script:redeUILista; return
+        }
+        if($s -and $U.Nv -and !$U.Dentro){
+            $U.Cx.Text=[string]$s.codigo; $U.F.Visible=$false
+            $U.Tit.Text=switch($U.Est){ 'esperando'{'Falta o painel Gestão aceitar'} 'codigo'{'Este código ainda não existe'} 'recusado'{'O painel Gestão não aceitou'} default{'Entrando na troca...'} }
+            $U.Sub.Text=switch($U.Est){
+                'esperando'{ $x=[string]$script:redePorta.Numero; 'No painel Gestão aparece um aviso com o número '+$x.Substring(0,3)+' '+$x.Substring(3)+'. É só clicar em Aceitar, uma vez.'+$(if($U.Gestao){' Se não houver outro painel Gestão, troque por um código novo.'}) }
+                'codigo'{'Confira se é igual ao do painel Gestão e se ele já foi aberto com esse código.'}
+                'recusado'{'Clique em Trocar código e digite de novo para pedir outra vez.'} default{'Isso leva alguns segundos.'} }
+            & $script:redeUILista; return
         }
         if($s){
             $U.Tit.Text=if($script:redeLigada){'Este computador está na troca'}else{'A troca está parada neste computador'}
-            $U.Sub.Text=if($U.Gestao){'Nos outros computadores, abra esta mesma janela e digite o código abaixo. Quem tem o código vê a lista de espera e quem faz o quê.'}else{'O que mudar aqui aparece nos outros computadores ligados, e o que mudar neles aparece aqui.'}
+            $U.Sub.Text=if($U.Gestao){if($U.Nv){'Nos outros computadores, digite o código abaixo. Na primeira vez, aparece aqui um aviso para você aceitar.'}else{'Nos outros computadores, abra esta janela e digite o código abaixo.'}}else{'O que mudar aqui aparece nos outros computadores ligados.'}
             $U.Cx.Text=if($U.Gestao){[string]$s.codigo}else{'••••-••••-••••-••••'}
         } else {
             $U.Tit.Text='Este computador ainda não está na troca'
-            $U.Sub.Text=if($U.Gestao){'Escolha um código fácil, com 8 letras e números ou mais, e digite o mesmo nos outros computadores. Os dados passam só pela rede do salão, nunca pela internet.'}else{'Digite o código do salão. Ele aparece nesta mesma janela, no Painel Gestão.'}
+            $U.Sub.Text=if($U.Gestao){'Escolha um código com 8 letras e números ou mais e digite o mesmo nos outros computadores.'}else{'Digite o código do salão. Ele aparece nesta mesma janela, no Painel Gestão.'}
         }
         $U.F.Visible=-not $U.Fw
         & $script:redeUILista
     }
     $script:redeUILista={
         $U=$script:redeUI; if(!$U){ return }
-        $l=@(); if($script:redeLigada -and $script:redeNo){ $l=Get-RedeLinhas $script:redeNo.Pares(); if(!$l.Count){ $l=@($(if($script:redeNo.Procuras){'Nenhum outro computador respondeu ainda. Procurando de novo...'}else{'Procurando os outros computadores...'})) }
-            $ou=@($script:redeNo.OutroCodigo()); foreach($ip in $ou){ $l+=('Um painel ('+$ip+') está com outro código. Digite nele o mesmo código daqui.') } }
+        if(!$U.Trocar -and $script:redePorta -and [string]$script:redePorta.Estado -ne $U.Est){ $U.Est=[string]$script:redePorta.Estado; & $script:redeUIPintar; return }
+        if(!$U.Trocar -and !$U.Dentro -and (Test-RedeInternet)){ & $script:redeUIPintar; return }
+        $l=@(); if($script:redeLigada -and $script:redeNo){ $l=Get-RedeLinhas $script:redeNo.Pares(); if(!$l.Count){ $l=@($(if($U.Nv){ if($U.Dentro){'Nenhum outro computador entrou ainda.'}else{'Os outros computadores aparecem aqui depois do Aceitar.'} }elseif($script:redeNo.Procuras){'Ninguém respondeu ainda. Procurando de novo...'}else{'Procurando os outros computadores...'})) }
+            $ou=@(if(!$U.Nv){ $script:redeNo.OutroCodigo() }); foreach($ip in $ou){ $l+=('Outro código em '+$ip+'. Digite nele o mesmo daqui.') } }
         $tx=$l -join "`n"; if($tx -ne $U.Texto){ $U.Texto=$tx; $U.Lista.BeginUpdate(); $U.Lista.Items.Clear(); foreach($x in $l){ [void]$U.Lista.Items.Add($x) }; $U.Lista.EndUpdate() }
-        $a=if($script:redeErro){ $script:redeErro }elseif(!(Test-RedePermitida)){ 'A troca foi desligada no config.txt (REDE_SALAO=nao).' }elseif($script:redeLigada -and !$U.Fw){ 'O Windows pode impedir os outros de chegarem a este computador. Clique em "Liberar no Windows" uma vez.' }else{''}
+        $a=if($script:redeErro){ $script:redeErro }elseif($U.Nv -and $script:redePorta -and $script:redePorta.Erro){ 'Sem acesso à internet da troca. Tentando de novo... ('+$script:redePorta.Erro+')' }elseif($U.Dentro -and $script:redeNo -and !$script:redeNo.NuvemOk -and $script:redeNo.NuvemErro){ 'Sem acesso à internet da troca. Tentando de novo... ('+$script:redeNo.NuvemErro+')' }elseif(!(Test-RedePermitida)){ 'A troca foi desligada no config.txt (REDE_SALAO=nao).' }elseif($script:redeLigada -and !$U.Fw){ 'O Windows pode impedir os outros de chegarem a este computador. Clique em "Liberar no Windows" uma vez.' }else{''}
         if($U.Av.Text -ne $a){ $U.Av.Text=$a }
     }
     $script:redeUILigar={ param($cod)
