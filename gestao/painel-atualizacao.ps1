@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1540'
+$script:painelVersao = '2026.12.23.1622'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -25104,7 +25104,7 @@ var ultFundo=0,tentFundo=0;
 function confereOcupada(){return Object.keys(conf).some(function(k){return conf[k].ativo;});}
 function conferirOntem(){
   if(!modelo.lista||root.__painelLoteAtivo||analise&&analise.ativo||confereOcupada())return;
-  var iv=intervaloDe('ontem'),de=iv[0],ate=iv[1],k=de+'|'+ate,h=confFeita(k),zf=confFeita(k+'|z'),z=zeloPor[k];
+  var iv=intervaloDe('ontem'),de=iv[0],ate=iv[1],k=de+'|'+ate,h=confFeita(k),zf=confFeita(k+'|z2'),z=zeloPor[k];
   if(h&&zf||tentFundo>12)return;
   if(!h&&!leu[k]){if(Date.now()-ultFundo<4*MIN)return;ultFundo=Date.now();tentFundo++;log('conferencia de ontem: lendo as conversas');analisarTodas(de,ate,function(){});return;}
   if(!h){conferir(de,ate);return;}
@@ -25117,7 +25117,7 @@ function cartaoConf(M){var k=M.de+'|'+M.ate,C=conf[k],h='<div class="card" data-
   else if(C&&C.erro)h+='<p>A conferência parou: '+esc(C.erro)+'</p>';
   else if(C&&C.ag)h+='<p>'+(C.igual?'<b>Huggy: os números batem.</b> '+C.total+' conversas relidas uma a uma às '+hhmm(C.fim)+'.':'<b>Huggy: a releitura às '+hhmm(C.fim)+' deu diferença</b>'+(C.erros?' ('+C.erros+' conversas não abriram)':'')+'.')+'</p>'+(C.igual?'':C.ag.filter(function(a){return a.placar!==a.relido||a.soPlacar.length||a.soRelido.length;}).map(function(a){return '<div class="row"><span>'+esc(a.nome)+'</span><span>Placar '+a.placar+', releitura '+a.relido+'</span></div>';}).join(''));
   else h+='<p>'+(confFeita(k)?'Última conferência às '+hhmm(confFeita(k))+'. ':'')+'Relê cada conversa e cada agendamento por outro caminho e compara com o Placar. O dia anterior é conferido sozinho.</p>';
-  var Z=C&&C.z;if(Z)h+='<p>'+(Z.erro?'Zelo: '+esc(Z.erro):Z.igual?'<b>Zelo: os números batem.</b> '+Z.total+' agendamentos conferidos às '+hhmm(Z.t)+'.':'<b>Zelo: deu diferença.</b> '+esc((Z.dif||[]).map(function(d){return d[0]+': Placar '+d[1]+', releitura '+d[2];}).join('; ')))+'</p>';
+  var Z=C&&C.z;if(Z)h+='<p>'+(Z.erro?'Zelo: '+esc(Z.erro):Z.igual?'<b>Zelo: os números batem.</b> '+Z.total+' agendamentos conferidos às '+hhmm(Z.t)+'.'+(Z.mudou?' '+Z.mudou+(Z.mudou===1?' foi conferido':' foram conferidos')+' na ficha da cliente.':''):'<b>Zelo: deu diferença.</b> '+esc((Z.dif||[]).map(function(d){return d[0]+': Placar '+d[1]+', releitura '+d[2];}).join('; ')))+'</p>';
   return h+(C&&C.ativo?'':'<div class="foot" style="margin-top:8px"><button class="sec" data-a="conferir"'+(leu[k]?'':' disabled')+'>Conferir de novo</button></div>')+'</div>';}
 
 function desenhar(b){return desenharTela(b).catch(function(e){log('erro ao montar o placar: '+(e&&e.message||e)+' '+String(e&&e.stack||'').split('\n').slice(1,3).join(' | '));});}
@@ -25368,7 +25368,7 @@ root.__painelPlacar={
   abrir:abrir,
   liberado:function(ok){liberado=!!ok;if(!ui)return;if(liberado)desenhar(true);else trancado();},
   agendamentos:function(json){var d=null;try{d=typeof json==='string'?JSON.parse(json):json;}catch(_){d={erro:'resposta da Zelo ilegível'};}if(zelo.espera)zelo.espera(d||{erro:'sem resposta'});},
-  conferido:function(json){try{var d=typeof json==='string'?JSON.parse(json):json,k=confZ&&confZ.k;if(!k)return;d.t=Date.now();conf[k]=conf[k]||{};conf[k].z=d;if(!d.erro)confFeita(k+'|z',Date.now());log('conferencia Zelo: '+(d.erro||(d.igual?'IGUAL, ':'DIFERENTE, ')+d.total+' agendamentos'));pintar();}catch(e){log('conferencia Zelo: '+e.message);}},
+  conferido:function(json){try{var d=typeof json==='string'?JSON.parse(json):json,k=confZ&&confZ.k;if(!k)return;d.t=Date.now();conf[k]=conf[k]||{};conf[k].z=d;if(!d.erro)confFeita(k+'|z2',Date.now());log('conferencia Zelo: '+(d.erro||(d.igual?'IGUAL, ':'DIFERENTE, ')+d.total+' agendamentos'));pintar();}catch(e){log('conferencia Zelo: '+e.message);}},
   volta:receberVolta,
   // 22/12: leitura por dia para a Inteligencia do Gestor (inteligencia-huggy.js), sem mexer no que o Placar guarda.
   leitor:function(){return modelo.lista?{url:modelo.lista.url,
@@ -25497,6 +25497,8 @@ async function lerPlacar(o){
       for(var dd=new Date(d0);dd<=dF&&dias.length<70;dd.setDate(dd.getDate()+1))dias.push(iso(dd));
       // 21/12 (3): agendamento de hoje para daqui a mais de 21 dias tambem conta: le em semanas ate 90 dias.
       var uD=diaNum(dias[dias.length-1]);for(var sm=0;sm<10;sm++)dias.push(numDia(uD+1+sm*7)+'~'+numDia(uD+7+sm*7));
+      // 23/12: e o resto, ate 1 ano a frente, num pedaco so (poucos horarios).
+      dias.push(numDia(uD+71)+'~'+numDia(uD+366));
       var comData=0,estimados=0,lidos=0,falhas=0,porTempo=false,expirou=false,erroUlt='';
       // Reserva: se a Zelo nao mandar a data de criacao, usa a ordem dos ids. Os baloes ja lidos dao pares id/data;
       // so vale se a ordem bater em 98% deles, e so quando os vizinhos sao do mesmo dia.
@@ -25599,23 +25601,36 @@ root.__painelPlacarConferir=async function(o){
       return Promise.race([http.get('/api/agendamentos/horarios',{params:pr}),new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},30000);})]).then(function(r){ok=true;clearInterval(tk);return r;},function(e){ok=true;clearInterval(tk);throw e;});};
       return root.__painelPorteiro?root.__painelPorteiro.pedir('conferencia',g,{p:2}):g();};
     // Foto do que o Placar usou (mesmas chaves de dia), antes de reler.
-    var mem=root.__painelPlacarDias2||{},d0=diaNum(de),dF=diaNum(ate)+21,ks=[],i;for(i=d0;i<=dF;i++)ks.push(numDia(i));for(i=0;i<10;i++)ks.push(numDia(dF+1+i*7)+'~'+numDia(dF+7+i*7));
+    var mem=root.__painelPlacarDias2||{},d0=diaNum(de),dF=diaNum(ate)+21,ks=[],i;for(i=d0;i<=dF;i++)ks.push(numDia(i));for(i=0;i<10;i++)ks.push(numDia(dF+1+i*7)+'~'+numDia(dF+7+i*7));ks.push(numDia(dF+71)+'~'+numDia(dF+366));
     var doPlacar={},corte=Infinity;ks.forEach(function(k){var e=mem[k];if(!e)return;corte=Math.min(corte,e.t);e.l.forEach(function(x){var q=String(x[2]||'').slice(0,10);if(q>=de&&q<=ate)doPlacar[x[0]]=x.slice(0,5);});});
     var faltam=ks.filter(function(k){return !mem[k];}).length,minuto=function(t){var d=new Date(t);return iso(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes());},cm=isFinite(corte)?minuto(corte):'';
-    var blocos=[[d0-7,d0-1]];for(i=d0;i<=dF+70;i+=7)blocos.push([i,Math.min(i+6,dF+70)]);blocos.push([dF+71,d0+365]);
+    var blocos=[[d0-7,d0-1]],semLista=!!root.__painelPlacarSemLista;for(i=d0;i<=dF+70;i+=7)blocos.push([i,Math.min(i+6,dF+70)]);blocos.push([dF+71,dF+366]);
     var todos={},pedidos=0,rpp=200,t0=Date.now();
     for(var b=0;b<blocos.length;b++)for(var pg=1;pg<=80;pg++){
-      var r;try{pedidos++;r=await get({data:numDia(blocos[b][0])+'T00:00:00',dataFinal:numDia(blocos[b][1])+'T23:59:59',servicoId:0,profissionalId:0,fields:F[f],ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp});}
+      var r;try{pedidos++;r=await get(Object.assign({data:numDia(blocos[b][0])+'T00:00:00',dataFinal:numDia(blocos[b][1])+'T23:59:59',servicoId:0,profissionalId:0,fields:F[f],ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp},semLista?{}:{statusList:'AGENDADO,AGUARDANDO,EM_ATENDIMENTO,PAGO,FALTOU'}));}
       catch(e){var st=e&&e.status;if(st===401)return fim({erro:'a sessão da Zelo venceu durante a conferência; entre de novo'});if(st==='demorou'&&rpp>100){rpp=100;pg=0;continue;}if((st===400||st===500)&&f<2){f++;pg=0;continue;}return fim({erro:'a Zelo não respondeu à conferência ('+st+')'});}
       var l=listaDe(r);l.forEach(function(it){if(it&&it.id!=null&&!todos[it.id])todos[it.id]=[it.id,autorDe(it),quandoDe(it).slice(0,16),it.cliente&&(it.cliente.id||it.cliente.nome)||'',it.agendamentoMobile===true?1:0,String(it.status||''),String(it.dataHora||'').slice(0,16),cancelado(it)?1:0,b];});
       if(l.length<rpp)break;}
     var per=Object.keys(todos).map(function(k){return todos[k];}).filter(function(x){return x[2].slice(0,10)>=de&&x[2].slice(0,10)<=ate;});
     var vale=function(x){return !x[7]&&!/BLOQUEIO|FILA_ESPERA|EXCLU/i.test(x[5]);},contar=function(l){var u=new Set(),n={};l.forEach(function(x){var q=x[4]?'Cliente pelo app':x[1];if(!q)return;var c=[q,x[2],x[3]].join('|');if(u.has(c))return;u.add(c);n[q]=(n[q]||0)+1;});return n;};
+    // 23/12: agendamento que so aparece em um dos lados e conferido na ficha da cliente (sem filtro). A agenda muda durante a
+    // leitura: cancelado, apagado ou pulado na virada de pagina. So sobra como diferenca o que a ficha nao explicar.
+    var temR={},mudou=[];per.filter(vale).forEach(function(x){temR[x[0]]=1;});
+    var duv=Object.keys(doPlacar).filter(function(k){return !temR[k];}).map(function(k){return doPlacar[k];}).concat(per.filter(vale).filter(function(x){return !doPlacar[x[0]]&&(!cm||x[2]<cm);}));
+    for(var q=0;q<duv.length&&q<25;q++){var dv=duv[q];if(!/^\d+$/.test(String(dv[3])))continue;var fi=null,okF=true;
+      for(var pf=1;pf<=5&&okF&&!fi;pf++){pedidos++;try{var rf=await get({clienteId:dv[3],data:numDia(d0-7)+'T00:00:00',dataFinal:numDia(dF+366)+'T23:59:59',servicoId:0,profissionalId:0,fields:F[f],ocultarFilaEspera:true,ocultarHorarios:false,page:pf,rpp:100});if(!rf||!rf.data||!rf.data.content||!Array.isArray(rf.data.content.resultList))throw 0;var lf=listaDe(rf);fi=lf.find(function(it){return it&&String(it.id)===String(dv[0]);});if(lf.length<100)break;}catch(e){okF=false;}}
+      if(!okF)continue;
+      var est=fi?(cancelado(fi)?'cancelado':'vale'):'apagado',eraP=!!doPlacar[dv[0]];mudou.push([dv[0],dv[1],dv[2],est,eraP?'so no Placar':'so na releitura',fi?String(fi.status||''):'',fi?String(fi.dataHora||'').slice(0,16):'']);
+      if(est==='vale'){if(eraP)per.push([dv[0],dv[1],dv[2],dv[3],dv[4],String(fi.status||''),String(fi.dataHora||'').slice(0,16),0,-1]);}
+      else{delete doPlacar[dv[0]];per=per.filter(function(x){return String(x[0])!==String(dv[0]);});}}
+    // O Placar rele os pedacos onde algo mudou.
+    if(mudou.length){var idsM={};mudou.forEach(function(x){idsM[x[0]]=x[6];});ks.forEach(function(k){var e=mem[k];if(!e)return;var a0=k.slice(0,10),b0=k.slice(-10);
+      if(e.l.some(function(x){return idsM[x[0]]!=null;})||Object.keys(idsM).some(function(i){var d=idsM[i].slice(0,10);return d&&d>=a0&&d<=b0;}))e.t=0;});try{root.localStorage.setItem('painelPlacarDias2',JSON.stringify(mem));}catch(_){}}
     // Compara so o que ja existia na hora em que o Placar leu.
     var antes=function(x){return !cm||x[2]<cm;},A=contar(Object.keys(doPlacar).map(function(k){return doPlacar[k];}).filter(antes)),R=contar(per.filter(vale).filter(antes)),ns=Object.keys(Object.assign({},A,R)),dif=ns.filter(function(n){return A[n]!==R[n];}).map(function(n){return [n,A[n]||0,R[n]||0];});
     var tot=ns.reduce(function(a,n){return a+(R[n]||0);},0);
     log('conferencia: '+Object.keys(todos).length+' horarios em '+pedidos+' consultas e '+Math.round((Date.now()-t0)/1000)+' s; '+per.length+' criados no periodo; '+(dif.length?'diferencas '+JSON.stringify(dif).slice(0,250):'igual'));
-    fim({igual:!dif.length&&!faltam,dif:dif,total:tot},{v:1,de:de,ate:ate,corte:cm,feito:Date.now(),pedidos:pedidos,faltam:faltam,placar:A,relido:R,relidoAgora:contar(per.filter(vale)),semAutor:per.filter(function(x){return !x[1]&&!x[4];}).length,semData:Object.keys(todos).filter(function(k){return !todos[k][2];}).length,linhas:per,doPlacar:Object.keys(doPlacar).map(function(k){return doPlacar[k];})});
+    fim({igual:!dif.length&&!faltam,dif:dif,total:tot,mudou:mudou.length},{v:2,mudou:mudou,de:de,ate:ate,corte:cm,feito:Date.now(),pedidos:pedidos,faltam:faltam,placar:A,relido:R,relidoAgora:contar(per.filter(vale)),semAutor:per.filter(function(x){return !x[1]&&!x[4];}).length,semData:Object.keys(todos).filter(function(k){return !todos[k][2];}).length,linhas:per,doPlacar:Object.keys(doPlacar).map(function(k){return doPlacar[k];})});
   }catch(e){fim({erro:'a conferência parou ('+(e&&e.message||e)+')'});}
 };
 /* ---------- 21/12: CLIENTES PARA CHAMAR DE VOLTA ----------
@@ -27060,7 +27075,8 @@ function juntar(itens){
     var dh=String(x[5]||''),m=/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(dh),quem=String(x[1]||'').trim(),grupo='at',prof=semProf(x[8]||'');
     if(x[4]&&!quem){quem=APP;grupo='app';}
     else if(!quem){quem=SEM;grupo='sem';}
-    else if(prof&&norm(quem).split(' ')[0]===norm(prof).split(' ')[0])grupo='propria';
+    // 23/12: quem atende na Huggy nunca vira "propria profissional" so por ter o mesmo primeiro nome.
+    else if(prof&&!(liga&&liga[quem])&&!/atend/i.test(quem)&&norm(quem).split(' ')[0]===norm(prof).split(' ')[0])grupo='propria';
     else if(liga&&!liga[quem])grupo='outro';
     var cn=String(x[6]||'').trim();
     out.push({id:k,dia:m?m[3]+'/'+m[2]+'/'+m[1]:'',hora:m?m[4]+':'+m[5]:'',cliente:cn||'(cliente)',tel:'',cid:x[3]!==''&&x[3]!=null?'c:'+x[3]:'n:'+norm(cn),servico:String(x[7]||''),prof:prof,setor:setorDe(x[8]||''),status:'',canc:false,quem:quem,huggy:liga&&liga[quem]||'',grupo:grupo,em:String(x[2]||''),chave:quem+'|'+String(x[2]||'').slice(0,16)+'|'+(x[3]||'')});
@@ -27836,6 +27852,7 @@ function qcChaves(de,ate){
   const dias=[],d0=new Date(de+'T12:00:00'),dF=new Date(ate+'T12:00:00');dF.setDate(dF.getDate()+21);
   for(const dd=new Date(d0);dd<=dF&&dias.length<70;dd.setDate(dd.getDate()+1))dias.push(qcIsoLocal(dd));
   const u=qcNum(dias[dias.length-1]);for(let s=0;s<10;s++)dias.push(qcDia(u+1+s*7)+'~'+qcDia(u+7+s*7));
+  dias.push(qcDia(u+71)+'~'+qcDia(u+366)); // 23/12: ate 1 ano a frente, igual ao Placar
   return dias;
 }
 function qcFora(it){return /CANCEL|EXCLU|DESMARC/i.test(String(it.status||'')+' '+String(it.descricaoStatus||''))||/BLOQUEIO|FILA_ESPERA|EXCLU/i.test(String(it.status||''));}
@@ -27844,7 +27861,9 @@ function qcLinha(it){const a=authorOf(it).name||'';return [it.id,a,qaIso(it.data
 async function qaCriados(de,ate,onProgresso,signal,opc){
   opc=opc||{};const m=qcMem(),chaves=qcChaves(de,ate),ctx={p:opc.p!=null?opc.p:2,g:1};
   const montar=function(){const out=[];chaves.forEach(function(k){const e=m[k];if(!e||!Array.isArray(e.l))return;e.l.forEach(function(x){const q=String(x[2]||'').slice(0,10);if(q&&q>=de&&q<=ate)out.push(x);});});return out;};
-  const fila=chaves.filter(function(k){return opc.forcar||!qcValido(m,k);});
+  // Periodo encerrado: leitura feita antes do fim dele nao vale (faltaria o que foi marcado depois).
+  const fimPer=new Date(ate+'T23:59:59').getTime();
+  const fila=chaves.filter(function(k){return opc.forcar||!qcValido(m,k)||(m[k].t<fimPer&&Date.now()>fimPer);});
   if(opc.aoAndar)try{opc.aoAndar(montar(),chaves.length-fila.length,chaves.length);}catch(_){}
   const inj=fila.length?qaInjector():null;
   if(fila.length&&!inj)return {itens:montar(),dias:chaves.length,lidos:chaves.length-fila.length,faltam:fila.length,erro:'A Zelo ainda não carregou.'};

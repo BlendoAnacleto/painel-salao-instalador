@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1540'
+$script:painelVersao = '2026.12.23.1622'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -26183,6 +26183,7 @@ function qcChaves(de,ate){
   const dias=[],d0=new Date(de+'T12:00:00'),dF=new Date(ate+'T12:00:00');dF.setDate(dF.getDate()+21);
   for(const dd=new Date(d0);dd<=dF&&dias.length<70;dd.setDate(dd.getDate()+1))dias.push(qcIsoLocal(dd));
   const u=qcNum(dias[dias.length-1]);for(let s=0;s<10;s++)dias.push(qcDia(u+1+s*7)+'~'+qcDia(u+7+s*7));
+  dias.push(qcDia(u+71)+'~'+qcDia(u+366)); // 23/12: ate 1 ano a frente, igual ao Placar
   return dias;
 }
 function qcFora(it){return /CANCEL|EXCLU|DESMARC/i.test(String(it.status||'')+' '+String(it.descricaoStatus||''))||/BLOQUEIO|FILA_ESPERA|EXCLU/i.test(String(it.status||''));}
@@ -26191,7 +26192,9 @@ function qcLinha(it){const a=authorOf(it).name||'';return [it.id,a,qaIso(it.data
 async function qaCriados(de,ate,onProgresso,signal,opc){
   opc=opc||{};const m=qcMem(),chaves=qcChaves(de,ate),ctx={p:opc.p!=null?opc.p:2,g:1};
   const montar=function(){const out=[];chaves.forEach(function(k){const e=m[k];if(!e||!Array.isArray(e.l))return;e.l.forEach(function(x){const q=String(x[2]||'').slice(0,10);if(q&&q>=de&&q<=ate)out.push(x);});});return out;};
-  const fila=chaves.filter(function(k){return opc.forcar||!qcValido(m,k);});
+  // Periodo encerrado: leitura feita antes do fim dele nao vale (faltaria o que foi marcado depois).
+  const fimPer=new Date(ate+'T23:59:59').getTime();
+  const fila=chaves.filter(function(k){return opc.forcar||!qcValido(m,k)||(m[k].t<fimPer&&Date.now()>fimPer);});
   if(opc.aoAndar)try{opc.aoAndar(montar(),chaves.length-fila.length,chaves.length);}catch(_){}
   const inj=fila.length?qaInjector():null;
   if(fila.length&&!inj)return {itens:montar(),dias:chaves.length,lidos:chaves.length-fila.length,faltam:fila.length,erro:'A Zelo ainda não carregou.'};
