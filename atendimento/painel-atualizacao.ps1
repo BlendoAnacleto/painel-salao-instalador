@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1433'
+$script:painelVersao = '2026.12.23.1435'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3694,11 +3694,15 @@ $script:btnAtualizar     = $null
 # Edicao Atendimento (18/12/2026): em vez do Google Drive, busca o pacote assinado no link publico do
 # GitHub (repositorio BlendoAnacleto/painel-salao-instalador, pasta atendimento/) ao abrir e a cada 3 min.
 # Achou versao nova: ja baixa o painel em segundo plano e o botao vira "Atualizar"; um clique troca e reinicia.
-$script:atuWeb       = ([string]$script:painelEdicao -eq 'atendimento')
-$script:atuProduto   = if($script:atuWeb){ 'PainelDeAtendimento' }else{ 'PainelDoSalao' }
+# 23/12: a Gestao tambem atualiza pelo GitHub (pasta gestao/, chave propria). ATUALIZAR_PELO_DRIVE=sim volta ao Drive.
+$script:atuChaveWebGestao = '<RSAKeyValue><Modulus>01wmvImc8/wp5pwoxIjlRWlMZBeI9QHkv/Lvf8NaGqjeAdKVnFvaU0lUHYWHz7g7zd4AtOP32Ki9lb92Eawhr7XZapJurZNFGNy9VYwt3TFGEcgEUy/vO+xHsxgFrrQitgJX6AO75Xpg2/ZihGMTnC5IKZEjsvgf+dfgPSf3TKFdics64HeRNKnXEnaAtThAnZY61HlICL2ZjN1CmCPz9YzcEGhXmZyfaGzpox89pKDuvzD9vqPd84kVTsUBIl4kxCYccYLtU/Hyjpozcq/IbnROXC0Lz0EyCSAFwg2+yL1cS1bHlt+m8teM6eL0ipADhNWJ69KjcG28oLkbtG8WcwnwzCBOvxmbQAA2nD7NRZzh4nh5PvcI6G+eYK7de7NHISoVuwSGou2wzyVVJFeyR9WnhhIr5Riflvdrymf8mZYEAOQ1HQnrY21Y0ErdYT0jX+sxwOCBVtxUWf/14saoiIEXN318SvAbzaiRZZ2M1TT3pwnO3gQbatoeZN+VOfvB</Modulus><Exponent>AQAB</Exponent></RSAKeyValue>'
+$script:atuEquipe    = ([string]$script:painelEdicao -eq 'atendimento')
+$script:atuWeb       = $script:atuEquipe -or -not ((Cfg 'ATUALIZAR_PELO_DRIVE' 'nao') -match '^(?i)s')
+if($script:atuWeb -and -not $script:atuEquipe){ $script:atuChavePublica = $script:atuChaveWebGestao }
+$script:atuProduto   = if($script:atuEquipe){ 'PainelDeAtendimento' }else{ 'PainelDoSalao' }
 $script:atuNomeApp   = if($script:painelNomeApp){ [string]$script:painelNomeApp }else{ 'Painel do Salão' }
-$script:atuWebBase   = 'https://raw.githubusercontent.com/BlendoAnacleto/painel-salao-instalador/main/atendimento/'
-$script:atuWebDir    = Join-Path $dataDir 'atualizacao-atendimento'
+$script:atuWebBase   = 'https://raw.githubusercontent.com/BlendoAnacleto/painel-salao-instalador/main/' + $(if($script:atuEquipe){'atendimento/'}else{'gestao/'})
+$script:atuWebDir    = Join-Path $dataDir $(if($script:atuEquipe){'atualizacao-atendimento'}else{'atualizacao-gestao'})
 $script:atuWebTarefa = $null
 $script:atuWebErro   = ''
 $script:atuWebRemota = ''
