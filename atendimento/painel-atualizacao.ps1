@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2019'
+$script:painelVersao = '2026.12.23.2026'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -36652,6 +36652,10 @@ function Get-EqTexto($v,[int]$max){ $t=(([string]$v) -replace '[\x00-\x1f]+',' '
 function Get-EqMs { return [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() }
 function New-EqId([string]$p){ return ($p+'-'+(Get-EqMs)+'-'+[Guid]::NewGuid().ToString('N').Substring(0,8)) }
 function Get-EqPc { return [string](Open-Rede).Pc }
+# Quem escreveu. Nao da para usar o Pc da troca: ele muda quando o computador entra no salao, e as mensagens levadas na entrada
+# ficam com o Pc de quem as levou. As antigas, sem essa marca, valem pelo nome.
+function Get-EqMaq { if(!$script:eqMaq){ $f=Join-Path $dataDir 'equipe-maq.txt'; $x=''; try{ if(Test-Path -LiteralPath $f){ $x=[IO.File]::ReadAllText($f).Trim() } }catch{}; if($x -notmatch '^q[0-9a-f]{32}$'){ $x='q'+[Guid]::NewGuid().ToString('N'); [IO.File]::WriteAllText($f,$x) }; $script:eqMaq=$x }; return $script:eqMaq }
+function Test-EqMeu([string]$w,[string]$q){ if($w -like 'q*'){ return ($w -ceq (Get-EqMaq)) }; return ($q -and $q -ceq (Get-EqNome)) }
 function Get-EqUm([string]$id){ $m=(Open-Rede).Um('equipe',$id); if($m){ try{ return ($m.Dados|ConvertFrom-Json) }catch{} }; return $null }
 function Send-Eq([string]$json){ try{ if($script:eqPronta -and $script:eqWeb -and $script:eqWeb.CoreWebView2){ $script:eqWeb.CoreWebView2.PostWebMessageAsString($json) } }catch{ Write-EqLog ('enviar para a tela: '+$_.Exception.Message) } }
 function Send-EqO($o){ Send-Eq (ConvertTo-Json -InputObject $o -Depth 6 -Compress) }
@@ -36732,15 +36736,16 @@ function Sync-Eq {
         $primeira=!$script:eqVisto.ContainsKey($id); $script:eqVisto[$id]=$m.Ts; $mudou=$true
         if($n++){ [void]$tx.Append(',') }; Add-EqItem $tx $m
         if($id.StartsWith('m-')){
-            if([string]$m.Pc -eq $meu){ if($m.Ts -gt $script:eqMinhaTs){ $script:eqMinhaTs=$m.Ts } }
-            elseif($primeira -and $m.Ts -gt $script:eqDesde -and !$script:eqLidos.Contains($id)){ try{ $o=$m.Dados|ConvertFrom-Json; if($script:eqNovas.Contains([string]$o.g)){ [void]$script:eqNovas[[string]$o.g].Add($id); [void]$chegou.Add(@{ Id=$id; O=$o }) } }catch{ Write-EqLog 'mensagem ilegivel ignorada' } }
+            $nova=$primeira -and $m.Ts -gt $script:eqDesde -and !$script:eqLidos.Contains($id)
+            if($nova -or $m.Ts -gt $script:eqMinhaTs){ try{ $o=$m.Dados|ConvertFrom-Json; if(Test-EqMeu ([string]$o.w) ([string]$o.q)){ if($m.Ts -gt $script:eqMinhaTs){ $script:eqMinhaTs=$m.Ts } }elseif($nova -and $script:eqNovas.Contains([string]$o.g)){ [void]$script:eqNovas[[string]$o.g].Add($id); [void]$chegou.Add(@{ Id=$id; O=$o }) } }catch{ Write-EqLog 'mensagem ilegivel ignorada' } }
         } elseif($id.StartsWith('c-') -and $script:eqMeus.ContainsKey($id) -and [string]$m.Pc -ne $meu){
             # Duas pessoas tocaram em "Eu atendo" quase juntas: vale a ultima, e quem perdeu fica sabendo.
-            try{ $o=$m.Dados|ConvertFrom-Json; if([string]$o.dp -ne $meu){ $script:eqMeus.Remove($id); if([string]$o.dn -and !$o.ok){ Send-EqToast ([string]$o.n+' ficou com '+[string]$o.dn+'.') } } }catch{}
+            try{ $o=$m.Dados|ConvertFrom-Json; if(!(Test-EqMeu ([string]$o.dp) ([string]$o.dn))){ $script:eqMeus.Remove($id); if([string]$o.dn -and !$o.ok){ Send-EqToast ([string]$o.n+' ficou com '+[string]$o.dn+'.') } } }catch{}
         }
     }
     $fora=@($script:eqVisto.Keys|Where-Object{ !$agora.ContainsKey($_) })
     foreach($k in $fora){ $script:eqVisto.Remove($k); $mudou=$true; foreach($g in $script:eqNovas.Keys){ $script:eqNovas[$g].Remove($k) } }
+    if($fora.Count -and $script:eqAviso -and $script:eqNovas.Contains([string]$script:eqAviso.Tag.G) -and !$script:eqNovas[[string]$script:eqAviso.Tag.G].Count){ Hide-EqAviso }
     if($novoPc){ Send-EqEstado; if($script:eqLidos.Count -gt 4000){ Clear-EqLidos } }
     if(!$mudou){ Send-EqRede $false; return }
     $vendo=Test-EqVendo
@@ -36751,7 +36756,7 @@ function Sync-Eq {
 function Add-EqItem($tx,$m){ [void]$tx.Append('{"id":').Append((ConvertTo-Json -InputObject ([string]$m.Id) -Compress)).Append(',"ts":').Append([string]$m.Ts).Append(',"pc":').Append((ConvertTo-Json -InputObject ([string]$m.Pc) -Compress)).Append(',"d":').Append([string]$m.Dados).Append('}') }
 function Send-EqEstado {
     $tx=New-Object Text.StringBuilder; $n=0; foreach($m in (Get-RedeItens 'equipe')){ if($n++){ [void]$tx.Append(',') }; Add-EqItem $tx $m }
-    $eu=@{ pc=(Get-EqPc); nome=(Get-EqNome) }
+    $eu=@{ pc=(Get-EqPc); maq=(Get-EqMaq); nome=(Get-EqNome); limpar=(Test-EqGestao) }
     Send-Eq ('{"tipo":"estado","g":"'+$script:eqG+'","vendo":'+$(if(Test-EqVendo){'true'}else{'false'})+',"pedirNome":'+$(if(Get-EqNomeSalvo){'false'}else{'true'})+',"eu":'+(ConvertTo-Json -InputObject $eu -Compress)+',"novas":'+(ConvertTo-Json -InputObject (Get-EqNovas) -Compress)+',"itens":['+$tx.ToString()+']}')
     Send-EqRede $true
 }
@@ -36762,7 +36767,7 @@ function Add-EqMensagem($o){
     $g=[string]$o.g; if(!$script:eqNovas.Contains($g)){ return }
     $nome=Get-EqNome; if(!$nome){ $nome='Equipe' }
     $t=(([string]$o.t) -replace "`r",'' -replace '[\x00-\x09\x0b-\x1f]+',' ').Trim(); if($t.Length -gt 2000){ $t=$t.Substring(0,2000) }
-    $m=[ordered]@{ g=$g; q=$nome; t=$t }; $id=New-EqId 'm'
+    $m=[ordered]@{ g=$g; q=$nome; w=(Get-EqMaq); t=$t }; $id=New-EqId 'm'
     if($o.c){
         $c=[ordered]@{ n=(Get-EqTexto $o.c.n 80); tel=(([string]$o.c.tel) -replace '\D',''); ped=(Get-EqTexto $o.c.ped 300); hug=(([string]$o.c.hug) -replace '\D',''); dn=''; dp=''; ok=$false }
         if(!$c.n -or $c.tel.Length -gt 13){ throw 'Confira o cartão da cliente.' }
@@ -36782,21 +36787,39 @@ function Add-EqMensagem($o){
 }
 function Set-EqCartao([string]$id,[string]$acao){
     $o=Get-EqUm $id; if(!$o -or !$id.StartsWith('c-')){ throw 'Este cartão não existe mais.' }
-    $meu=Get-EqPc; $c=[ordered]@{}; foreach($p in $o.PSObject.Properties){ $c[$p.Name]=$p.Value }
+    $meu=Test-EqMeu ([string]$o.dp) ([string]$o.dn); $c=[ordered]@{}; foreach($p in $o.PSObject.Properties){ $c[$p.Name]=$p.Value }
     switch($acao){
-        'pegar' { if([string]$o.dn -and [string]$o.dp -ne $meu){ throw ([string]$o.n+' já está com '+[string]$o.dn+'.') }; $c.dn=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }); $c.dp=$meu; $c.ok=$false; $script:eqMeus[$id]=1 }
-        'soltar' { if([string]$o.dp -ne $meu){ return }; $c.dn=''; $c.dp=''; $script:eqMeus.Remove($id) }
-        'feito' { if([string]$o.dp -ne $meu){ return }; $c.ok=$true; $script:eqMeus.Remove($id) }
+        'pegar' { if([string]$o.dn -and !$meu){ throw ([string]$o.n+' já está com '+[string]$o.dn+'.') }; $c.dn=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }); $c.dp=Get-EqMaq; $c.ok=$false; $script:eqMeus[$id]=1 }
+        'soltar' { if(!$meu){ return }; $c.dn=''; $c.dp=''; $script:eqMeus.Remove($id) }
+        'feito' { if(!$meu){ return }; $c.ok=$true; $script:eqMeus.Remove($id) }
         'reabrir' { $c.ok=$false; $c.dn=''; $c.dp='' }
     }
     [void](Set-RedeItem 'equipe' $id $c); Step-Rede
 }
 function Set-EqReserva([string]$id,[int]$i,[bool]$sim){
     $o=Get-EqUm $id; if(!$o -or !$o.v -or $i -lt 0 -or $i -ge @($o.v).Count){ return }
-    $k="r-$id-$i"; $a=(Open-Rede).Um('equipe',$k); $meu=Get-EqPc
-    if($sim){ if($a){ if([string]$a.Pc -ne $meu){ throw 'Este horário já foi reservado.' }; return }; [void](Set-RedeItem 'equipe' $k @{ q=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }) }) }
-    elseif($a -and [string]$a.Pc -eq $meu){ Remove-RedeItem 'equipe' $k }
+    $k="r-$id-$i"; $a=(Open-Rede).Um('equipe',$k); $meu=$false; if($a){ try{ $x=$a.Dados|ConvertFrom-Json; $meu=Test-EqMeu ([string]$x.w) ([string]$x.q) }catch{} }
+    if($sim){ if($a){ if(!$meu){ throw 'Este horário já foi reservado.' }; return }; [void](Set-RedeItem 'equipe' $k @{ q=$(if(Get-EqNome){ Get-EqNome }else{ 'Equipe' }); w=(Get-EqMaq) }) }
+    elseif($a -and $meu){ Remove-RedeItem 'equipe' $k }
     Step-Rede
+}
+# Limpar a conversa: so no painel Gestao. Some em todos os computadores: mensagens, imagens, cartoes e reservas do grupo.
+function Test-EqGestao { return ([string]$script:painelEdicao -ne 'atendimento') }
+function Clear-EqConversa([string]$g){
+    if(!(Test-EqGestao)){ throw 'Só o painel Gestão pode limpar a conversa.' }
+    if($g -ne 'tudo' -and !$script:eqNovas.Contains($g)){ return }
+    $ids=New-Object 'Collections.Generic.HashSet[string]'; $ims=New-Object 'Collections.Generic.HashSet[string]'; $ficam=New-Object 'Collections.Generic.HashSet[string]'; $l=Get-RedeItens 'equipe'
+    foreach($m in $l){
+        $id=[string]$m.Id; if($g -eq 'tudo'){ [void]$ids.Add($id); continue }; if(!$id.StartsWith('m-')){ continue }
+        try{ $o=$m.Dados|ConvertFrom-Json }catch{ continue }
+        if([string]$o.g -ne $g){ if($o.c){ [void]$ficam.Add([string]$o.c) }; continue }
+        [void]$ids.Add($id); if($o.c){ [void]$ids.Add([string]$o.c) }; if($o.i){ [void]$ims.Add([string]$o.i.id) }
+    }
+    foreach($c in $ficam){ [void]$ids.Remove($c) }
+    if($g -ne 'tudo'){ foreach($m in $l){ $id=[string]$m.Id; if($id.StartsWith('r-') -and $ids.Contains(($id.Substring(2) -replace '-\d+$',''))){ [void]$ids.Add($id) } } }
+    $im=@(foreach($m in (Get-RedeItens 'equipe-img')){ $id=[string]$m.Id; if($g -eq 'tudo' -or $ims.Contains(($id -replace '-\d+$',''))){ $id } })
+    $no=Open-Rede; $n=$no.ApagarVarios('equipe',[string[]]@($ids)); [void]$no.ApagarVarios('equipe-img',[string[]]$im)
+    Write-EqLog ('conversa limpa: '+$g+', '+$n+' itens'); Step-Rede; Send-EqToast 'Conversa limpa em todos os computadores.'
 }
 function Send-EqImagem([string]$id,[int]$n){
     $id=$id -replace '[^0-9a-f]',''; $t=New-Object Text.StringBuilder; $ok=$n -gt 0 -and $n -le 6
@@ -36837,6 +36860,7 @@ function Invoke-EqMensagem([string]$raw){
             'lido' { if(Test-EqVendo){ Set-EqLido ([string]$o.g) } }
             'enviar' { Add-EqMensagem $o }
             { @('pegar','soltar','feito','reabrir') -contains $_ } { Set-EqCartao $id ([string]$o.acao) }
+            'limpar' { Clear-EqConversa ([string]$o.g) }
             'reservar' { Set-EqReserva $id ([int]$o.i) $true }
             'liberar' { Set-EqReserva $id ([int]$o.i) $false }
             'imagem' { Send-EqImagem $id ([int]$o.n) }
@@ -36999,7 +37023,18 @@ public static class PainelPisca {
 #PAINEL#'@
 
 # ---------- ligar ----------
+# A bolinha da janela flutuante minimizada (Zelo) fica no canto de baixo, em cima do botao de enviar: vai para o lado da gaveta.
+$script:eqBolas=@{}
+function Move-EqBolinhas {
+    $ab=$script:eqAberta -and (Test-EqAba); $r=if($ab){ $script:eqGaveta.RectangleToScreen($script:eqGaveta.ClientRectangle) }
+    foreach($j in @($script:flutJanelas)){
+        $b=if($j){ $j.Bolinha }; if(!$b -or $b.IsDisposed){ continue }; $h=[string]$b.Handle
+        if($ab -and $b.Bounds.IntersectsWith($r)){ if(!$script:eqBolas.ContainsKey($h)){ $script:eqBolas[$h]=$b.Left }; $b.Left=$r.Left-$b.Width-16 }
+        elseif(!$ab -and $script:eqBolas.ContainsKey($h)){ $b.Left=$script:eqBolas[$h]; $script:eqBolas.Remove($h) }
+    }
+}
 function Step-Eq {
+    try{ Move-EqBolinhas }catch{}
     Step-EqLivres; Send-EqRede $false
     # Voltou para a frente com a conversa aberta: conta como lida.
     $v=Test-EqVendo; if($v -and !$script:eqVia){ Send-Eq '{"tipo":"vendo"}' }; $script:eqVia=$v
@@ -37112,10 +37147,11 @@ footer{flex:none;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8p
 .pr button{min-height:30px;padding:0 10px;border-radius:8px;background:#F0F5FA;font-size:14px;font-variant-numeric:tabular-nums}.pr button[aria-pressed=true]{background:var(--az);color:#fff;font-weight:600}
 .erro{color:#A8323C;font-size:14px}
 #toast{position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);width:max-content;max-width:92%;padding:9px 16px;border-radius:12px;background:var(--ink);color:#fff;font-size:14px}
-#nome,#zoom{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(228,237,245,.97)}
+#nome,#limpa,#zoom{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:26px;background:rgba(228,237,245,.97)}
 #nome form{width:100%;max-width:300px;display:flex;flex-direction:column;gap:12px}
 #nome h2{margin:0;font-size:22px;font-weight:600}#nome p{margin:0;color:var(--sub)}
 #nome input{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid #C9D8E6;background:#fff;font-size:16px}#nome .bt{min-height:44px;font-size:16px}
+#limpa>div{width:100%;max-width:300px;display:flex;flex-direction:column;gap:10px}#limpa h2{margin:0;font-size:20px;font-weight:600}#limpa p{margin:0 0 6px;color:var(--sub)}#limpa .bt{min-height:42px}#limpa .r{background:#B23A45;color:#fff}
 #zoom{flex-direction:column;gap:14px;background:rgba(20,33,58,.94);padding:16px}#zoom img{max-width:100%;max-height:calc(100% - 60px);border-radius:10px;background:#fff}
 #zoom div{display:flex;gap:8px}
 @media (max-width:365px){.abas button{font-size:14px;padding:0 3px;gap:4px}.avs{display:none}}
@@ -37124,7 +37160,7 @@ footer{flex:none;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8p
 </head>
 <body>
 <section id="gaveta" aria-label="Equipe">
-<header><div class="quem"><h1>Equipe</h1><span id="ligados"></span></div><div class="avs" id="avs"></div><button class="fechar" data-a="fechar" aria-label="Fechar a equipe" title="Fechar">×</button></header>
+<header><div class="quem"><h1>Equipe</h1><span id="ligados"></span></div><div class="avs" id="avs"></div><button class="fechar" id="blimpar" data-a="limpar" aria-label="Limpar a conversa" title="Limpar a conversa" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg></button><button class="fechar" data-a="fechar" aria-label="Fechar a equipe" title="Fechar">×</button></header>
 <div class="abas" role="tablist" id="abas"></div>
 <div class="faixa" id="faixa" hidden></div>
 <div id="rolo" tabindex="-1"></div>
@@ -37137,6 +37173,7 @@ footer{flex:none;padding:8px 12px 12px;display:flex;flex-direction:column;gap:8p
 <div class="comp"><textarea id="tx" rows="1" maxlength="2000" aria-label="Mensagem para a equipe"></textarea><button class="env" id="env" data-a="enviar" aria-label="Enviar" title="Enviar (Enter)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button></div>
 </footer>
 <div id="nome" hidden><form id="fnome"><h2>Como a equipe chama você?</h2><p>Esse nome aparece nas suas mensagens neste computador.</p><input id="inome" maxlength="30" autocomplete="off" aria-label="Seu nome"><button class="bt p">Continuar</button></form></div>
+<div id="limpa" role="dialog" aria-label="Limpar a conversa" hidden></div>
 <div id="zoom" hidden></div>
 <input type="file" id="arq" accept="image/*" hidden>
 </section>
@@ -37164,7 +37201,8 @@ function av(n,off,t){var c=cor(n);return '<span class="av'+(off?' off':'')+'" st
 function ini(n){var p=String(n||'?').trim().split(/\s+/);return ((p[0]||'?').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase();}
 function lista(pre){var r=[];for(var k in E.itens)if(k.indexOf(pre)===0)r.push(E.itens[k]);return r;}
 function msgs(g){return lista('m-').filter(function(m){return m.d.g===g;}).sort(function(a,b){return a.ts-b.ts||(a.id<b.id?-1:1);});}
-function meu(m){return m.pc===E.eu.pc;}
+function eMeu(w,q){return w&&w.charAt(0)==='q'?w===E.eu.maq:!!q&&q===E.eu.nome;}
+function meu(m){return eMeu(m.d.w,m.d.q);}
 function cards(){var usados={};lista('m-').forEach(function(m){if(m.d.c)usados[m.d.c]=1;});return lista('c-').filter(function(c){return usados[c.id]&&!c.d.ok;}).sort(function(a,b){return (a.d.dn?1:0)-(b.d.dn?1:0)||b.ts-a.ts;});}
 function toast(t){$('toast').textContent=t;$('toast').hidden=false;clearTimeout(tempoToast);tempoToast=setTimeout(function(){$('toast').hidden=true;},3600);}
 
@@ -37174,6 +37212,7 @@ var faixaAtual='';
 function pintarTopo(){
   var ps=pessoas(),on=ps.filter(function(p){return p.on;});
   $('ligados').textContent=ps.length>1?on.length+' de '+ps.length+' com o painel aberto':'Só este computador por enquanto';
+  $('blimpar').hidden=!E.eu.limpar;
   $('avs').innerHTML=ps.slice().sort(function(a,b){return b.on-a.on;}).slice(0,5).map(function(p){return av(p.nome,!p.on,p.nome+(p.on?', com o painel aberto':', painel fechado'));}).join('');
   var f=$('faixa'),so=!on.some(function(p){return p.pc!==E.eu.pc;}),t='',b='';
   if(!E.rede.ligada){t='Este computador ainda não está ligado aos outros do salão. Suas mensagens ficam guardadas e saem quando ele for ligado.';b='Ligar os computadores';}
@@ -37197,10 +37236,10 @@ function entrega(m){
 function texto(t){var s=String(t||''),r='',m;while((m=s.match(FONE))){r+=e(s.slice(0,m.index))+'<button class="fone" data-a="copiar" data-t="'+e(m[0])+'" title="Copiar o telefone">'+e(m[0])+'</button>';s=s.slice(m.index+m[0].length);}return r+e(s);}
 function cartaoCli(c){
   if(!c)return '<div class="cx"><span class="s">O cartão desta cliente ainda está chegando.</span></div>';
-  var o=c.d,est=o.ok?['ok','Resolvido']:o.dn?['com','Com '+(o.dp===E.eu.pc?'você':o.dn)]:['sem','Sem ninguém'],b='';
+  var o=c.d,mm=!!o.dn&&eMeu(o.dp,o.dn),est=o.ok?['ok','Resolvido']:o.dn?['com','Com '+(mm?'você':o.dn)]:['sem','Sem ninguém'],b='';
   if(o.ok)b+='<button class="bt" data-a="reabrir" data-id="'+c.id+'">Reabrir</button>';
   else if(!o.dn)b+='<button class="bt p" data-a="pegar" data-id="'+c.id+'">Eu atendo</button>';
-  else if(o.dp===E.eu.pc)b+='<button class="bt p" data-a="feito" data-id="'+c.id+'">Marcar resolvido</button><button class="bt t" data-a="soltar" data-id="'+c.id+'">Devolver</button>';
+  else if(mm)b+='<button class="bt p" data-a="feito" data-id="'+c.id+'">Marcar resolvido</button><button class="bt t" data-a="soltar" data-id="'+c.id+'">Devolver</button>';
   b+='<button class="bt t" data-a="huggy" data-id="'+c.id+'">Abrir na Huggy</button>';
   if(o.tel)b+='<button class="bt t" data-a="copiar" data-t="'+e(fone(o.tel))+'">Copiar</button>';
   return '<div class="cx"><div class="l"><b>'+e(o.n)+'</b><span class="tag '+est[0]+'">'+e(est[1])+'</span></div>'+(o.tel?'<span>'+e(fone(o.tel))+'</span>':'')+(o.ped?'<span class="s">'+e(o.ped)+'</span>':'')+'<div class="bts">'+b+'</div></div>';
@@ -37208,7 +37247,7 @@ function cartaoCli(c){
 function cartaoAg(m){var a=m.d.a;return '<div class="cx"><div class="agd"><div class="q"><b>'+e(a.h)+'</b><span>'+e(diaNome(a.d))+'</span></div><div style="min-width:0"><b>'+e(a.n)+'</b><div class="s">'+e([a.s,a.p&&'com '+a.p].filter(Boolean).join(' '))+'</div></div></div><div class="bts"><button class="bt" data-a="zelo" data-d="'+e(a.d)+'" data-h="'+e(a.h)+'" data-p="'+e(a.p)+'">Ver na Zelo</button><button class="bt t" data-a="copiar" data-t="'+e(a.n+', '+(a.s?a.s+' ':'')+diaNome(a.d).toLowerCase()+' às '+a.h+(a.p?' com '+a.p:''))+'">Copiar</button></div></div>';}
 function cartaoLiv(m){
   var ds={},h='';(m.d.v||[]).forEach(function(v,i){(ds[v.d]=ds[v.d]||[]).push([v,i]);});
-  Object.keys(ds).sort().forEach(function(k){h+='<div><b>Livres '+e(diaNome(k).toLowerCase())+'</b>'+(m.d.sv?' <span class="s">'+e(m.d.sv)+'</span>':'')+'</div>'+ds[k].map(function(x){var v=x[0],r=E.itens['r-'+m.id+'-'+x[1]],mr=r&&r.pc===E.eu.pc;
+  Object.keys(ds).sort().forEach(function(k){h+='<div><b>Livres '+e(diaNome(k).toLowerCase())+'</b>'+(m.d.sv?' <span class="s">'+e(m.d.sv)+'</span>':'')+'</div>'+ds[k].map(function(x){var v=x[0],r=E.itens['r-'+m.id+'-'+x[1]],mr=r&&eMeu(r.d.w,r.d.q);
     return '<div class="vl"><span><b style="font-size:15px">'+hora(v.h)+'</b> com '+e(v.p)+'</span><button class="vaga'+(r?' on':'')+'" data-a="'+(mr?'liberar':'reservar')+'" data-id="'+m.id+'" data-i="'+x[1]+'"'+(r&&!mr?' disabled':'')+(mr?' title="Clique para liberar"':'')+'>'+(r?(mr?'Reservado por você':'Reservado por '+e(r.d.q)):'Reservar')+'</button></div>';}).join('');});
   return '<div class="cx">'+h+'<span class="ent">Reservar avisa a equipe. O horário ainda precisa ser marcado na Zelo.</span></div>';
 }
@@ -37226,7 +37265,7 @@ function pintarLista(descer){
       var t=new Date(m.ts/1000),k=iso(t),q=m.d.q||'Equipe',marco=E.marco&&E.marco.id===m.id;
       if(k!==dia){dia=k;h+='<div class="dia">'+e(diaNome(k))+'</div>';ant=null;}
       if(marco){h+='<div class="marco">'+(E.marco.n===1?'1 mensagem nova':E.marco.n+' mensagens novas')+'</div>';ant=null;}
-      var seg=ant&&ant.pc===m.pc&&ant.d.q===m.d.q&&m.ts-ant.ts<3e8;
+      var seg=ant&&(ant.d.w||'')===(m.d.w||'')&&ant.d.q===m.d.q&&m.ts-ant.ts<3e8;
       h+='<article class="m'+(seg?' seg':'')+'">'+(seg?'':av(q))+'<div class="c">'+(seg?'':'<div class="topo"><b>'+(meu(m)?'Você':e(q))+'</b><span>'+d2(t.getHours())+':'+d2(t.getMinutes())+'</span></div>')+(m.d.t?'<p>'+texto(m.d.t)+'</p>':'')+(m.d.c?cartaoCli(E.itens[m.d.c]):'')+(m.d.a?cartaoAg(m):'')+(m.d.v?cartaoLiv(m):'')+(m.d.i?cartaoImg(m):'')+(m===minha?'<span class="ent">'+e(entrega(m))+'</span>':'')+'</div>'+'</article>';
       ant=m;});
   }
@@ -37307,6 +37346,11 @@ document.addEventListener('click',function(ev){
     case 'fechar':post('fechar');break;
     case 'grupo':irGrupo(b.dataset.g);break;
     case 'ligar':post('ligar');break;
+    case 'limpar':var ng={geral:'Geral',encaixes:'Encaixes',avisos:'Avisos'}[E.g];
+      $('limpa').innerHTML='<div><h2>Limpar a conversa?</h2><p>As mensagens e as imagens somem de todos os computadores. Não dá para desfazer.'+(cards().length?' Os cartões de cliente que estão nelas também somem.':'')+'</p>'+(ng?'<button class="bt r" data-a="limpar-ok" data-g="'+E.g+'">Limpar só '+ng+'</button>':'')+'<button class="bt'+(ng?'':' r')+'" data-a="limpar-ok" data-g="tudo">Limpar todas as conversas</button><button class="bt t" data-a="limpar-nao">Cancelar</button></div>';
+      $('limpa').hidden=false;$('limpa').querySelector('[data-a=limpar-nao]').focus();break;
+    case 'limpar-ok':$('limpa').hidden=true;E.marco=null;post('limpar',{g:b.dataset.g});break;
+    case 'limpar-nao':$('limpa').hidden=true;break;
     case 'mais':E.max+=200;pintarLista();$('rolo').scrollTop=0;break;
     case 'enviar':enviar();break;
     case 'tirar':anexar(null);break;
@@ -37340,7 +37384,7 @@ function proximo(f,i){var p=f.prox[i];f.sel=i;f.s=p.s;f.p=p.p;f.d=p.d;f.h=p.h;}
 $('tx').addEventListener('input',function(){if(!this.value)E.dicaNao=false;altura();dica();botaoEnviar();});
 $('tx').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&!ev.shiftKey&&!ev.isComposing){ev.preventDefault();enviar();}});
 document.addEventListener('paste',function(ev){var fs=ev.clipboardData&&ev.clipboardData.files;if(fs&&fs.length&&E.g!=='clientes'){ev.preventDefault();lerArquivo(fs[0]);}});
-document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;if(!$('zoom').hidden)$('zoom').hidden=true;else if(E.forma){forma(null);$('tx').focus();}else if($('nome').hidden)post('fechar');});
+document.addEventListener('keydown',function(ev){if(ev.key!=='Escape')return;if(!$('zoom').hidden)$('zoom').hidden=true;else if(!$('limpa').hidden)$('limpa').hidden=true;else if(E.forma){forma(null);$('tx').focus();}else if($('nome').hidden)post('fechar');});
 document.addEventListener('dragover',function(ev){ev.preventDefault();});
 document.addEventListener('drop',function(ev){ev.preventDefault();if(E.g!=='clientes')lerArquivo(ev.dataTransfer.files[0]);});
 
@@ -37620,6 +37664,15 @@ public class PainelRedeNo : IDisposable {
             PainelRedeMudanca.Ler(m.Texto()); Guarda(new PainelRedeMudanca[] { m }); mudouAqui = true; chama.Set(); return m;
         }
     }
+    // Apaga varios de uma vez, com uma gravacao so. O apagado vale em todos os computadores, e as copias antigas saem do banco.
+    public int ApagarVarios(string col, string[] ids) {
+        lock (trava) {
+            var l = new List<PainelRedeMudanca>(); long ms = Ms(Agora());
+            foreach (var id in ids) { PainelRedeMudanca a; if (!atual.TryGetValue(col + "\n" + id, out a) || a.Apagado) continue; var m = new PainelRedeMudanca(); m.Pc = Pc; m.Col = col; m.Id = id; m.Dados = ""; m.Apagado = true; m.Ts = ultTs = Math.Max(ultTs + 1, ms * 1000); m.Seq = ultSeq = Math.Max(ultSeq + 1, ms * 1000); l.Add(m); }
+            if (l.Count > 0) { Guarda(l); mudouAqui = true; faxina = true; chama.Set(); } return l.Count;
+        }
+    }
+    volatile bool faxina;
     public PainelRedeMudanca Um(string col, string id) { lock (trava) { PainelRedeMudanca m; return atual.TryGetValue(col + "\n" + id, out m) && !m.Apagado ? m : null; } }
     public PainelRedeMudanca[] Lista(string col) { lock (trava) { var r = new List<PainelRedeMudanca>(); foreach (var m in atual.Values) if (m.Col == col && !m.Apagado) r.Add(m); r.Sort(delegate(PainelRedeMudanca a, PainelRedeMudanca b) { return string.CompareOrdinal(a.Id, b.Id); }); return r.ToArray(); } }
     // Todas as versoes de um item, da mais nova para a mais antiga (inclui a que perdeu quando dois mudaram juntos).
@@ -37655,7 +37708,7 @@ public class PainelRedeNo : IDisposable {
     // Versoes antigas: 60 dias. Marcas de apagado: 400 dias (para nao voltar pelo computador que ficou muito tempo desligado).
     void Limpar() {
         long ag = Ms(Agora()) * 1000, d60 = ag - 60L * 86400000000L, d400 = ag - 400L * 86400000000L; bool venceu = false; var fora = new List<string>();
-        foreach (var p in todas) { var m = p.Value; bool at = atual[m.Col + "\n" + m.Id] == m; if (Vencida(m)) venceu = true; else if (!(!at && m.Ts < d60 || at && m.Apagado && m.Ts < d400)) continue; fora.Add(p.Key); }
+        foreach (var p in todas) { var m = p.Value; bool at = atual[m.Col + "\n" + m.Id] == m; if (Vencida(m) || !at && atual[m.Col + "\n" + m.Id].Apagado && m.Col.StartsWith("equipe", StringComparison.Ordinal)) venceu = true; else if (!(!at && m.Ts < d60 || at && m.Apagado && m.Ts < d400)) continue; fora.Add(p.Key); }
         if (fora.Count < 200 && !venceu) return; foreach (var k in fora) { var m = todas[k]; todas.Remove(k); string a = m.Col + "\n" + m.Id; PainelRedeMudanca x; if (atual.TryGetValue(a, out x) && x == m) atual.Remove(a); } Regrava();
     }
 
@@ -37765,7 +37818,7 @@ public class PainelRedeNo : IDisposable {
                 if (!nuvem.Entrar(criar)) throw new PainelNuvemErro(401, "o acesso do salao nao existe mais"); dentro = true;
                 var u = new Thread(delegate() { while (!parado) { try { escutando = true; nuvem.Escutar(delegate() { chama.Set(); }); } catch { } escutando = false; for (int i = 0; i < 15 && !parado; i++) Thread.Sleep(200); } }); u.IsBackground = true; u.Name = "PainelRede escuta"; u.Start();
             }
-            bool veio = Baixa(); if (!leuTudo) { Arruma(); leuTudo = true; } Sobe(veio); NuvemOk = true; NuvemErro = ""; falhas = 0; chama.WaitOne(escutando ? 35000 : 5000);
+            bool limpa = faxina; faxina = false; bool veio; try { veio = Baixa(); if (!leuTudo) { Arruma(); leuTudo = true; } Sobe(veio); if (limpa) Arruma(); } catch { if (limpa) faxina = true; throw; } NuvemOk = true; NuvemErro = ""; falhas = 0; chama.WaitOne(escutando ? 35000 : 5000);
         } catch (Exception ex) { falhas++; if (falhas > 1) NuvemOk = false; NuvemErro = ex.Message; if (ex is PainelNuvemErro && ((PainelNuvemErro)ex).Codigo == 401 && !dentro) { for (int i = 0; i < 300 && !parado; i++) Thread.Sleep(200); } else chama.WaitOne(Math.Min(30000, 2000 * falhas)); } }
     }
     bool Baixa() {
@@ -37972,7 +38025,7 @@ function Format-RedeCodigo([string]$t){
 }
 function Connect-Rede([string]$codigo){
     $c=Format-RedeCodigo $codigo; if(!$c){ throw $script:redeRegraCodigo }
-    $s=Get-RedeSalao; if($s -and [string]$s.codigo -ceq $c -and $script:redeLigada -and $script:redePortaVista -ne 'recusado'){ return }
+    $s=Get-RedeSalao; if($s -and [string]$s.codigo -ceq $c -and $script:redeLigada -and !($script:redePorta -and [string]$script:redePorta.Estado -eq 'recusado')){ return }
     $antes=Open-Rede; [byte[]]$k=[PainelRedeCifra]::ChaveDoCodigo($c); $script:redeAdiados=@{}
     $novo=@{ codigo=$c; chave=[Convert]::ToBase64String($k); desde=(Get-Date).ToString('s') }; $n=0
     if(Test-RedeNuvem){
