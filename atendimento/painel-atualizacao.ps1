@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1747'
+$script:painelVersao = '2026.12.23.1755'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3830,14 +3830,26 @@ function Get-AtuHttp {
     }
     return $script:atuHttp
 }
-function Start-AtuWebBaixar([string]$nome){
-    return (Get-AtuHttp).GetByteArrayAsync($script:atuWebBase+$nome+'?t='+[DateTime]::UtcNow.Ticks)
+function Start-AtuWebBaixar([string]$nome,[string]$base=$script:atuWebBase){
+    return (Get-AtuHttp).GetByteArrayAsync($base+$nome+'?t='+[DateTime]::UtcNow.Ticks)
 }
 function Test-AtuTarefaFalhou($t){ return [bool]($t.IsFaulted -or $t.IsCanceled) }
+# 23/12: o link "main" pode mostrar a versao anterior por ate 5 min. Quando a pessoa clica em Atualizar, pergunta antes
+# qual e o ultimo envio e baixa direto dele. Sem resposta em 8 s, segue pelo link normal. (So no clique: ha limite por hora.)
+$script:atuWebApi='https://api.github.com/repos/BlendoAnacleto/painel-salao-instalador/commits/main'
+function Start-AtuWebAgora {
+    if(!$script:atuWeb){ return }
+    $script:atuWebTarefa=$null
+    try{
+        $q=New-Object Net.Http.HttpRequestMessage([Net.Http.HttpMethod]::Get,$script:atuWebApi)
+        [void]$q.Headers.TryAddWithoutValidation('Accept','application/vnd.github.sha')
+        $script:atuWebTarefa=@{ Fase='envio'; C=(Get-AtuHttp).SendAsync($q); J=$null; S=$null; P=$null; Base=$script:atuWebBase; Inicio=(Get-Date) }
+    }catch{ $script:atuWebTarefa=$null; Start-AtuWeb }
+}
 function Start-AtuWeb {
     if(!$script:atuWeb -or $script:atuWebTarefa){ return }
     try{
-        $script:atuWebTarefa=@{ Fase='manifesto'; J=(Start-AtuWebBaixar $script:atuArqManifesto); S=(Start-AtuWebBaixar $script:atuArqAssinatura); P=$null; Inicio=(Get-Date) }
+        $script:atuWebTarefa=@{ Fase='manifesto'; J=(Start-AtuWebBaixar $script:atuArqManifesto); S=(Start-AtuWebBaixar $script:atuArqAssinatura); P=$null; Base=$script:atuWebBase; Inicio=(Get-Date) }
     }catch{ $script:atuWebErro='Não consegui procurar atualização: '+$_.Exception.Message; $script:atuWebTarefa=$null }
 }
 function Save-AtuWebPacote([byte[]]$mb,[string]$sig){
@@ -3848,6 +3860,17 @@ function Step-AtuWeb {
     $t=$script:atuWebTarefa; if(!$t){ return }
     try{
         if(((Get-Date)-$t.Inicio).TotalSeconds -gt 240){ throw 'a internet está lenta; tento de novo daqui a pouco' }
+        if($t.Fase -eq 'envio'){
+            if(!$t.C.IsCompleted -and ((Get-Date)-$t.Inicio).TotalSeconds -lt 8){ return }
+            try{
+                if($t.C.IsCompleted -and !(Test-AtuTarefaFalhou $t.C) -and $t.C.Result.IsSuccessStatusCode){
+                    $sha=([string]$t.C.Result.Content.ReadAsStringAsync().Result).Trim()
+                    if($sha -match '^[0-9a-f]{40}$'){ $t.Base=$script:atuWebBase.Replace('/main/','/'+$sha+'/') }
+                }
+            }catch{}
+            $t.J=Start-AtuWebBaixar $script:atuArqManifesto $t.Base; $t.S=Start-AtuWebBaixar $script:atuArqAssinatura $t.Base; $t.Fase='manifesto'
+            return
+        }
         if($t.Fase -eq 'manifesto'){
             if(!$t.J.IsCompleted -or !$t.S.IsCompleted){ return }
             if((Test-AtuTarefaFalhou $t.J) -or (Test-AtuTarefaFalhou $t.S)){ throw 'sem internet ou o link de atualização não respondeu' }
@@ -3867,7 +3890,7 @@ function Step-AtuWeb {
                 Save-AtuWebPacote $mb $sigTxt; $script:atuWebErro=''; $script:atuWebTarefa=$null; [void](Update-AtuEstado); return
             }
             $t.MB=$mb; $t.Sig=$sigTxt; $t.Sha=([string]$m.sha256).ToUpperInvariant()
-            $t.P=Start-AtuWebBaixar $script:atuArqPainel; $t.Fase='painel'
+            $t.P=Start-AtuWebBaixar $script:atuArqPainel $t.Base; $t.Fase='painel'
             return
         }
         if($t.Fase -eq 'painel'){
@@ -3888,7 +3911,7 @@ function Step-AtuWeb {
     }
 }
 function Wait-AtuWeb([int]$seg){
-    Start-AtuWeb
+    Start-AtuWebAgora
     $fim=(Get-Date).AddSeconds($seg)
     while($script:atuWebTarefa -and (Get-Date) -lt $fim){ [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 120; Step-AtuWeb }
 }
