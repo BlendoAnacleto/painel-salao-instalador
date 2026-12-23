@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.22.2027'
+$script:painelVersao = '2026.12.23.1433'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -7211,13 +7211,18 @@ $script:painelPacote['captura-agendamento.js'] = @'
     canvas.height=Math.max(180,pad*2+name.length*34+16+proc.length*31,pad*2+72+status.length*31,preferred?pad*2+40+professional.length*30:0)+(ajustado?26:0);
     ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.fillRect(0,0,width,canvas.height);
     ctx.fillStyle='#d4537e';ctx.fillRect(0,0,5,canvas.height);
+    var N=natalAtivo(); // letras douradas/verdes no Natal
     var y=pad+25;ctx.fillStyle='#201c20';ctx.font='700 26px Segoe UI, Arial';
-    name.forEach(function(t){ctx.fillText(t,pad,y);y+=34;});
-    y+=12;ctx.font='23px Segoe UI, Arial';proc.forEach(function(t){ctx.fillText(t,pad,y);y+=31;});
-    ctx.fillStyle='#30252b';ctx.font='23px Segoe UI, Arial';
+    name.forEach(function(t){
+      if(N){var w=ctx.measureText(t).width,g=ctx.createLinearGradient(pad,y-24,pad+Math.max(80,w),y+4);g.addColorStop(0,'#8a5d12');g.addColorStop(.45,'#c39535');g.addColorStop(.6,'#d9b157');g.addColorStop(1,'#7c5310');
+        ctx.save();ctx.shadowColor='rgba(120,80,10,.25)';ctx.shadowBlur=2;ctx.shadowOffsetY=1;ctx.fillStyle=g;ctx.fillText(t,pad,y);ctx.restore();}
+      else ctx.fillText(t,pad,y);y+=34;});
+    y+=12;ctx.fillStyle=N?'#4a3b32':'#201c20';ctx.font='23px Segoe UI, Arial';proc.forEach(function(t){ctx.fillText(t,pad,y);y+=31;});
+    ctx.fillStyle=N?'#1d5e38':'#30252b';ctx.font=N?'600 23px Segoe UI, Arial':'23px Segoe UI, Arial';
     ctx.fillText(tidy(data.data+' '+data.hora),rightX,pad+25);
+    ctx.fillStyle=N?'#4a3b32':'#30252b';ctx.font='23px Segoe UI, Arial';
     ctx.fillText(dateInfo(data.data)||'Data não informada',rightX,pad+59);
-    ctx.fillStyle='#72243e';ctx.font='600 23px Segoe UI, Arial';
+    ctx.fillStyle=N?'#b3122d':'#72243e';ctx.font='600 23px Segoe UI, Arial';
     y=pad+93;status.forEach(function(t){ctx.fillText(t,rightX,y);y+=31;});
     if(preferred){
       ctx.fillStyle='#e84b52';ctx.font='600 23px Segoe UI, Arial';ctx.fillText('♥ Preferência',850,pad+25);
@@ -7291,6 +7296,35 @@ $script:painelPacote['captura-agendamento.js'] = @'
     var lg=logoSalao(doc),lw=r*1.38,lh=lw*lg.height/lg.width;
     ctx.save();ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(lg,x-lw/2+1,y-lh/2,lw,lh);ctx.restore();
   }
+  function guirlandaLaco(ctx,x,y,s){ // x,y = centro da guirlanda
+    ctx.save();ctx.translate(x,y);ctx.scale(s,s);var rnd=rng(11),R=27;
+    ctx.save();ctx.shadowColor='rgba(0,0,0,.22)';ctx.shadowBlur=6;ctx.shadowOffsetY=2;
+    ctx.strokeStyle='#1d5e38';ctx.lineWidth=15;ctx.beginPath();ctx.arc(0,0,R,0,7);ctx.stroke();ctx.restore();
+    ctx.lineCap='round';
+    for(var i=0;i<150;i++){var a=rnd()*Math.PI*2,rr=R+(rnd()-.5)*15,px=Math.cos(a)*rr,py=Math.sin(a)*rr,ang=a+Math.PI/2+(rnd()-.5)*1.4,l=5+rnd()*5;
+      ctx.strokeStyle=['#0f4d2e','#17603a','#1f7a49','#2c8f58','#3a9a62'][i%5];ctx.lineWidth=1.6;
+      ctx.beginPath();ctx.moveTo(px-Math.cos(ang)*l/2,py-Math.sin(ang)*l/2);ctx.lineTo(px+Math.cos(ang)*l/2,py+Math.sin(ang)*l/2);ctx.stroke();}
+    // luzinhas
+    for(var k=0;k<14;k++){var a2=k/14*Math.PI*2+.2,lx=Math.cos(a2)*(R+(k%2?5:-5)),ly=Math.sin(a2)*(R+(k%2?5:-5));
+      ctx.save();ctx.shadowColor='#ffd76a';ctx.shadowBlur=6;ctx.fillStyle='#fff3c4';ctx.beginPath();ctx.arc(lx,ly,1.6,0,7);ctx.fill();ctx.restore();}
+    // bolinhas
+    [[.35,'#c8102e',5],[1.25,'#d4a63c',4.5],[2.1,'#c8102e',5],[2.75,'#d4a63c',4],[3.6,'#c8102e',4.5],[2.45,'#e8e8e8',3.5],[.9,'#e8e8e8',3.5]].forEach(function(o){
+      var bx=Math.cos(o[0])*(R+2),by=Math.sin(o[0])*(R+2),g=ctx.createRadialGradient(bx-o[2]*.35,by-o[2]*.35,o[2]*.1,bx,by,o[2]);
+      g.addColorStop(0,'#fff');g.addColorStop(.3,o[1]);g.addColorStop(1,o[1]==='#c8102e'?'#6d0617':o[1]==='#d4a63c'?'#7a5a12':'#9a9a9a');ctx.fillStyle=g;ctx.beginPath();ctx.arc(bx,by,o[2],0,7);ctx.fill();});
+    // laço vermelho no topo, com as fitas caindo na frente
+    var top=-R-2;ctx.save();ctx.shadowColor='rgba(60,0,10,.3)';ctx.shadowBlur=4;ctx.shadowOffsetY=1;
+    function fita(sx){var g=ctx.createLinearGradient(0,top,sx*14,top+48);g.addColorStop(0,'#e3203f');g.addColorStop(1,'#a50d25');ctx.fillStyle=g;
+      ctx.beginPath();ctx.moveTo(sx*3,top+4);ctx.bezierCurveTo(sx*12,top+24,sx*6,top+44,sx*18,top+62);ctx.lineTo(sx*11,top+58);ctx.lineTo(sx*7,top+67);
+      ctx.bezierCurveTo(sx*-1,top+46,sx*3,top+24,sx*-3,top+6);ctx.closePath();ctx.fill();}
+    fita(-1);fita(1);
+    function aba(sx){var g=ctx.createLinearGradient(0,top-14,sx*22,top+6);g.addColorStop(0,'#c8102e');g.addColorStop(.5,'#ee2a48');g.addColorStop(1,'#9c0b22');ctx.fillStyle=g;
+      ctx.beginPath();ctx.moveTo(0,top);ctx.bezierCurveTo(sx*7,top-22,sx*30,top-26,sx*30,top-7);ctx.bezierCurveTo(sx*30,top+8,sx*12,top+8,0,top);ctx.fill();
+      ctx.strokeStyle='rgba(110,0,20,.45)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(sx*4,top-2);ctx.quadraticCurveTo(sx*16,top-11,sx*25,top-6);ctx.stroke();}
+    aba(-1);aba(1);
+    var gn=ctx.createRadialGradient(-2,top-2,1,0,top,7);gn.addColorStop(0,'#ff5068');gn.addColorStop(1,'#a50d25');ctx.fillStyle=gn;
+    ctx.beginPath();ctx.ellipse(0,top,7.5,6.5,0,0,7);ctx.fill();ctx.restore();
+    ctx.restore();
+  }
   function papaiNoel(ctx,x,y,s){ // x,y = centro do rosto
     ctx.save();ctx.translate(x,y);ctx.scale(s,s);
     ctx.shadowColor='rgba(0,0,0,.18)';ctx.shadowBlur=6;ctx.shadowOffsetY=2;
@@ -7329,14 +7363,16 @@ $script:painelPacote['captura-agendamento.js'] = @'
       for(var x=b;x<c.width-b+30;x+=28){var yy=b+10+Math.sin(x/70)*3;ramo(ctx,x,yy,Math.sin(x/70)*.15,40,rnd);}
       var n=0;for(var x2=340;x2<c.width-30;x2+=78){var yb=b+36+(n%2)*10;ctx.strokeStyle='#e3c77a';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x2,b+14);ctx.lineTo(x2,yb-12);ctx.stroke();
         bola(ctx,x2,yb,8+(n%2)*2,['#d4a63c','#1f6b45'][n%2]);n++;}
-      ctx.fillStyle='#f6e7c1';ctx.font='italic 700 24px Georgia, serif';ctx.fillText('Boas Festas',b+26,b+52);
-      estrela(ctx,b+26+ctx.measureText('Boas Festas').width+16,b+44,8,'#e8b931');
+      ctx.font='italic 700 27px Georgia, serif';var bfw=ctx.measureText('Boas Festas').width,bfg=ctx.createLinearGradient(b+26,b+30,b+26+bfw,b+56);
+      bfg.addColorStop(0,'#f3d58a');bfg.addColorStop(.5,'#fff1c4');bfg.addColorStop(1,'#d9ad4e');
+      ctx.save();ctx.shadowColor='rgba(255,214,120,.55)';ctx.shadowBlur=6;ctx.fillStyle=bfg;ctx.fillText('Boas Festas',b+26,b+53);ctx.restore();
+      estrela(ctx,b+26+bfw+16,b+44,8,'#e8b931');
       // borda bengala completa
       ctx.save();ctx.beginPath();ctx.rect(0,0,c.width,c.height);ctx.rect(b,b,c.width-2*b,c.height-2*b);ctx.clip('evenodd');
       ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.strokeStyle='#c8102e';ctx.lineWidth=7;
       for(var d=-c.height;d<c.width+c.height;d+=17){ctx.beginPath();ctx.moveTo(d,0);ctx.lineTo(d+c.height,c.height);ctx.stroke();}
       ctx.restore();ctx.strokeStyle='rgba(120,10,30,.35)';ctx.lineWidth=1;ctx.strokeRect(b-.5,b-.5,c.width-2*b+1,c.height-2*b+1);
-      (fundosCartoes.length?fundosCartoes:[card.height]).forEach(function(fim){papaiNoel(ctx,c.width-b-64,b+top+fim-56,1.05);});
+      (fundosCartoes.length?fundosCartoes:[card.height]).forEach(function(fim){guirlandaLaco(ctx,c.width-b-62,b+top+fim-56,1.1);});
       return c;
   }
   function aplicarNatal(canvas){
@@ -7695,7 +7731,6 @@ $script:painelPacote['captura-agendamento.js'] = @'
   // 20/12: abre a revisao da imagem com dados prontos (vindo do Historico da Huggy).
   root.__painelCapturaEditor=function(d){try{if(editor){editor.remove();editor=null;}}catch(_){}showEditor(d);};
 })(typeof window==='undefined'?null:window);
-
 '@
 $script:painelPacote['catalogo-painel.html'] = @'
 <!doctype html>
@@ -25635,8 +25670,9 @@ function visualRelatorio(dados){
   const total=setores.reduce((s,r)=>s+r.ag,0)||ranking.reduce((s,r)=>s+r.count,0);
   const media=dados.media!=null?dados.media:total/ranking.length,max=Math.max(1,...ranking.map(r=>r.count));
   let html='<div class="rv">';
+  const so=!!(dados&&dados.soCartoes); // o PDF novo ja traz setores e prioridades na Resposta direta
   // 01 Setores: rosca da participacao + media por profissional contra a media geral
-  if(setores.length){
+  if(setores.length&&!so){
     const R=62,C=2*Math.PI*R;let off=0,arcos='';
     setores.forEach(s=>{if(!total||!s.ag)return;const L=s.ag/total*C;arcos+='<circle r="'+R+'" cx="80" cy="80" fill="none" stroke="'+rvCor(s.nome)+'" stroke-width="22" stroke-dasharray="'+Math.max(L-(setores.length>1?2:0),.5).toFixed(2)+' '+C.toFixed(2)+'" stroke-dashoffset="'+(-off).toFixed(2)+'" transform="rotate(-90 80 80)"><title>'+esc(s.nome)+': '+s.ag+' ('+s.part+'%)</title></circle>';off+=L;});
     const smax=Math.max(media,...setores.map(s=>s.media))*1.15||1;
@@ -25655,21 +25691,122 @@ function visualRelatorio(dados){
   const ordemSetores=setores.length?setores.map(s=>s.nome):Array.from(porSetor.keys());
   let prio='';
   ordemSetores.forEach(nome=>{const a=porSetor.get(nome);if(!a)return;a.sort((x,y)=>x.count-y.count||String(x.nome).localeCompare(String(y.nome),'pt-BR'));prio+='<div class="rv-pr"><div class="rv-prh"><i class="rv-dot" style="background:'+rvCor(nome)+'"></i>'+esc(rvCurto(nome))+'<em>'+a.length+'</em></div><div class="rv-chips">'+a.map(r=>'<span class="rv-chip'+(r.count===0?' rv-z':'')+'" title="'+esc(r.nome)+' · '+esc(r.setor)+'"><b>'+r.count+'</b>'+esc(r.nome)+'</span>').join('')+'</div></div>';});
-  html+='<div class="rv-box"><div class="rv-h"><span>02</span>Painel de gestão</div><div class="rv-g2"><div class="rv-gc"><div class="rv-h3">Equilíbrio da equipe</div><div class="rv-eq">'+eq+'</div><ul class="rv-leg">'+leg+'</ul><p class="rv-one">'+fracos+' de '+ranking.length+' profissionais com agenda abaixo de 60% da média ('+media.toFixed(1)+').</p></div>'+
+  if(!so)html+='<div class="rv-box"><div class="rv-h"><span>02</span>Painel de gestão</div><div class="rv-g2"><div class="rv-gc"><div class="rv-h3">Equilíbrio da equipe</div><div class="rv-eq">'+eq+'</div><ul class="rv-leg">'+leg+'</ul><p class="rv-one">'+fracos+' de '+ranking.length+' profissionais com agenda abaixo de 60% da média ('+media.toFixed(1)+').</p></div>'+
     '<div class="rv-gc"><div class="rv-h3">Maior volume</div><div class="rv-podium">'+pod+'</div><p class="rv-one">Direcione novas clientes para quem está livre.</p></div></div>'+
     '<div class="rv-gc"><div class="rv-h3">Prioridade para agendar <small>abaixo de 60% da média · menor primeiro</small></div>'+(prio||'<p class="rv-vazio">✓ Ninguém com agenda fraca no período.</p>')+'</div></div>';
   // 03 Cartoes por profissional: numero em destaque em cima, nome embaixo
   const cards=ranking.map(r=>{const k=rvClasse(r.count,media);return '<div class="rv-pc rv-'+k+'" title="'+esc(r.nome)+' · '+esc(r.setor)+': '+r.count+'"><div class="rv-pt"><span class="rv-pos">'+r.pos+'º</span><span class="rv-num">'+r.count+'</span></div><div class="rv-pn">'+esc(r.nome)+'</div><div class="rv-ps"><i class="rv-dot" style="background:'+rvCor(r.setor)+'"></i>'+esc(rvCurto(r.setor))+'</div><div class="rv-pb"><span style="width:'+Math.round(r.count/max*100)+'%;background:'+rvCor(r.setor)+'"></span></div></div>';}).join('');
-  html+='<div class="rv-box"><div class="rv-h"><span>03</span>Agendamentos por profissional <small>maior para menor</small></div><div class="rv-cards">'+cards+'</div><ul class="rv-leg rv-inline"><li><i class="rv-dot" style="background:#2d6e55"></i>Acima da média</li><li><i class="rv-dot" style="background:#cf8f2f"></i>Agenda fraca</li><li><i class="rv-dot" style="background:#a8324a"></i>Sem agendamento</li></ul></div>';
+  html+='<div class="rv-box"><div class="rv-h">'+(so?'':'<span>03</span>')+'Agendamentos por profissional <small>maior para menor</small></div><div class="rv-cards">'+cards+'</div><ul class="rv-leg rv-inline"><li><i class="rv-dot" style="background:#2d6e55"></i>Acima da média</li><li><i class="rv-dot" style="background:#cf8f2f"></i>Agenda fraca</li><li><i class="rv-dot" style="background:#a8324a"></i>Sem agendamento</li></ul></div>';
   return {css:RV_CSS,html:html+'</div>'};
 }
+// ===== Resposta direta (22/12/2026) =====
+// Tela nova da Analise da agenda: uma frase diz como esta o periodo, 3 cartoes respondem e so um grafico
+// aparece por vez. Tudo sai da agenda ja lida: nada aqui consulta a Zelo. Funcoes PURAS (tela e PDF usam as mesmas).
+const RD_NAO_AGENDA=/^(Administrativo e recepção|Mídia)$/;
+const RD_CORTE=.6;
+function rdEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function rdNum(n){return (Math.round(n*10)/10).toFixed(1).replace('.',',');}
+function rdNome(v){const s=String(v||'').trim();if(s!==s.toUpperCase())return s;return s.toLowerCase().replace(/(^|[\s'’-])(\S)/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (Da|De|Do|Das|Dos|E) /g,m=>m.toLowerCase());}
+function rdQtd(n,um,varios){return n+' '+(n===1?um:varios);}
+//  dias = Map('dd/mm/aaaa' -> profissionais com items), passa(nome) = filtros da tela,
+//  hoje = 'dd/mm/aaaa', agora = minutos do dia (para separar o que ainda vai comecar do que ja devia ter baixa)
+function respostaDados(dias,passa,hoje,agora){
+  const filt=new Map();dias.forEach((rows,day)=>filt.set(day,rows.filter(p=>!passa||passa(p.name))));
+  const totais=summarize(filt).totals,work=workloadAnalysis(filt),chave=d=>String(d).split('/').reverse().join(''),hj=chave(hoje);
+  const gente=work.professionals.map(p=>({nome:rdNome(professionalLabel(p.name)),setor:sectorOfProfessional(p.name),n:p.total}));
+  const total=gente.reduce((s,p)=>s+p.n,0),media=gente.length?total/gente.length:0;
+  const horas=new Array(24).fill(0),vistos=new Set();let comecar=0,semBaixa=0,faltou=0;
+  filt.forEach((rows,day)=>{const iso=day.split('/').reverse().join('-'),dk=chave(day);rows.forEach(p=>(p.items||[]).forEach(it=>{
+    const st=normalize(it.status).replace(/[ -]+/g,'_');
+    if(!it.cliente||/bloque|excluid|cancelad/.test(st)||!belongsToDay(it.dataHora,iso))return;
+    const k=day+'|'+(it.id!=null?it.id:JSON.stringify([p.id||p.key||p.name,it.dataHora,it.cliente.id||it.cliente.nome,it.servico&&it.servico.nome,st]));
+    if(vistos.has(k))return;vistos.add(k);
+    const m=/T(\d{2}):(\d{2})/.exec(String(it.dataHora||'')),h=m?+m[1]:-1;if(h>=0&&h<24)horas[h]++;
+    if(/atendimento|atendend|conclu|finalizad|^pago$|^atendid[oa]$|^compareceu$/.test(st))return;
+    if(/falt|nao_comparec|no_show/.test(st)){faltou++;return;}
+    if(dk>hj||(dk===hj&&(!m||h*60+ +m[2]>=agora)))comecar++;else semBaixa++;
+  }));});
+  let a=horas.findIndex(v=>v),b=23;while(b>a&&!horas[b])b--;
+  const faixa=a<0?[]:horas.slice(a,b+1).map((v,i)=>({h:a+i,n:v}));
+  const pico=faixa.reduce((m,x)=>!m||x.n>m.n?x:m,null);
+  const ord=(x,y)=>x.n-y.n||x.nome.localeCompare(y.nome,'pt-BR');
+  const agendaveis=gente.filter(p=>!RD_NAO_AGENDA.test(p.setor));
+  const g=new Map();gente.forEach(p=>{const s=g.get(p.setor)||{nome:p.setor,prof:0,ag:0};s.prof++;s.ag+=p.n;g.set(p.setor,s);});
+  const setores=Array.from(g.values()).map(s=>({nome:s.nome,prof:s.prof,ag:s.ag,media:s.ag/s.prof,baixo:media>0&&s.ag/s.prof<media*.65})).sort((x,y)=>y.media-x.media||x.nome.localeCompare(y.nome,'pt-BR'));
+  const com=setores.filter(s=>s.nome!=='Setor não identificado');
+  const ks=Array.from(filt.keys());
+  return {total,prof:gente.length,media,fin:totais.finished,ate:totais.attending,comecar,semBaixa,faltou,
+    horas:faixa,pico,setores,cheio:(com[0]&&com[0].ag?com[0]:setores[0])||null,
+    fracas:agendaveis.filter(p=>p.n>0&&p.n<media*RD_CORTE).sort(ord),zeradas:agendaveis.filter(p=>!p.n).sort(ord),
+    dia:ks.length===1?(ks[0]===hoje?'hoje':chave(ks[0])<hj?'passado':'futuro'):'varios',cancelados:null};
+}
+function respostaFrase(d,quando){
+  const ag=rdQtd(d.total,'agendamento','agendamentos'),pico=d.pico?' O pico é às '+d.pico.h+'h.':'';
+  if(!d.total)return 'Nenhum agendamento encontrado '+(d.dia==='hoje'?'hoje.':'nesse período.');
+  if(d.dia==='hoje'&&d.fin+d.ate>0){
+    const p=Math.round(d.fin/d.total*100);
+    return p+'% da agenda de hoje já foi finalizada. '+(d.comecar?(d.comecar===1?'Falta 1 agendamento começar.':'Faltam '+d.comecar+' agendamentos começarem.'):d.ate?rdQtd(d.ate,'agendamento está','agendamentos estão')+' em atendimento.':'Não falta nenhum começar.');
+  }
+  if(d.dia==='passado')return quando+' teve '+ag+', '+Math.round(d.fin/d.total*100)+'% finalizados.';
+  return quando+' tem '+ag+'.'+pico;
+}
+function respostaTopo(d,quando){
+  const seg=[['fin','finalizados',d.fin],['ate','em atendimento',d.ate],['com','por começar',d.comecar],['bai','sem baixa na Zelo',d.semBaixa],['fal','faltas',d.faltou]].filter(s=>s[2]>0);
+  const barra=d.dia==='hoje'||d.dia==='passado'?seg:[];
+  let h='<p class="rd-frase">'+rdEsc(respostaFrase(d,quando))+'</p>';
+  if(!d.total)return h;
+  if(barra.length)h+='<div class="rd-barra" role="img" aria-label="'+rdEsc(barra.map(s=>s[2]+' '+s[1]).join(', '))+'">'+barra.map(s=>'<i class="rd-'+s[0]+'" style="flex:'+s[2]+'" title="'+s[2]+' '+s[1]+'"></i>').join('')+'</div>';
+  h+='<div class="rd-nums">'+barra.map(s=>'<span'+(s[0]==='bai'?' title="O horário já passou e o agendamento continua aberto na Zelo"':'')+'><i class="rd-'+s[0]+'"></i><b>'+s[2]+'</b> '+s[1]+'</span>').join('')+
+    (barra.length?'<span><b>'+d.total+'</b> no total</span>':'<span><b>'+d.prof+'</b> profissionais</span><span><b>'+rdNum(d.media)+'</b> agendamentos por profissional</span>')+
+    (d.cancelados!=null?'<span><b>'+rdEsc(d.cancelados)+'</b> cancelados</span>':'')+'</div>';
+  return h;
+}
+function respostaCartoes(d){
+  const nomes=d.fracas.slice(0,2).map(p=>p.nome).join(' e ');
+  return [
+    {q:'Quem precisa de cliente?',r:rdQtd(d.fracas.length,'profissional','profissionais'),t:nomes?'Comece por '+nomes:d.zeradas.length?rdQtd(d.zeradas.length,'está','estão')+' sem nenhum agendamento':'Ninguém com agenda fraca'},
+    {q:'Qual setor está mais cheio?',r:d.cheio?d.cheio.nome:'Nenhum',t:d.cheio?rdNum(d.cheio.media)+' por profissional, a média é '+rdNum(d.media):''},
+    {q:'Qual é o horário de pico?',r:d.pico?d.pico.h+'h':'Nenhum',t:d.pico?rdQtd(d.pico.n,'agendamento','agendamentos')+' nessa hora':''}
+  ];
+}
+function respostaDetalhe(d,qual,max){
+  if(qual===1){
+    const mx=Math.max(d.media,...d.setores.map(s=>s.media))*1.05||1;
+    return '<h3 class="rd-tit">Agendamentos por profissional em cada setor</h3>'+d.setores.filter(s=>s.ag||!RD_NAO_AGENDA.test(s.nome)).map(s=>'<div class="rd-set" title="'+rdEsc(s.nome)+': '+rdNum(s.media)+' por profissional"><div><b>'+rdEsc(s.nome)+'</b><small>'+rdQtd(s.prof,'profissional','profissionais')+', '+rdQtd(s.ag,'agendamento','agendamentos')+'</small></div><div class="rd-tr"><i class="'+(s.baixo?'rd-lar':'rd-azu')+'" style="width:'+(s.media/mx*100).toFixed(1)+'%"></i><u style="left:'+(d.media/mx*100).toFixed(1)+'%"></u></div><strong>'+rdNum(s.media)+'</strong></div>').join('')+
+      '<p class="rd-pe">O risco escuro é a média geral, '+rdNum(d.media)+' por profissional. Laranja fica bem abaixo dela.'+(d.setores.some(s=>s.nome==='Setor não identificado')?' “Setor não identificado” são profissionais sem o código do setor no nome da Zelo, como MARIA (man) ou ANA (cab).':'')+'</p>';
+  }
+  if(qual===2){
+    const mx=Math.max(1,...d.horas.map(x=>x.n));
+    return '<h3 class="rd-tit">Agendamentos por horário</h3><div class="rd-cols">'+d.horas.map(x=>'<div title="'+x.h+'h: '+rdQtd(x.n,'agendamento','agendamentos')+'"><b>'+x.n+'</b><i class="'+(d.pico&&x.h===d.pico.h?'rd-azu':'rd-cla')+'" style="height:'+Math.max(2,Math.round(x.n/mx*170))+'px"></i><span>'+x.h+'h</span></div>').join('')+'</div>';
+  }
+  const lista=max?d.fracas.slice(0,max):d.fracas,mais=d.fracas.length-lista.length,ref=d.media||1;
+  return '<h3 class="rd-tit">Encaixe primeiro com estas profissionais</h3>'+(lista.length?'<div class="rd-gente">'+lista.map(p=>'<div title="'+rdEsc(p.nome)+': '+rdQtd(p.n,'agendamento','agendamentos')+'"><div><b>'+rdEsc(p.nome)+'</b><small>'+rdEsc(p.setor)+'</small></div><div class="rd-tr"><i class="rd-lar" style="width:'+Math.min(100,p.n/ref*100).toFixed(1)+'%"></i></div><strong>'+p.n+'</strong></div>').join('')+'</div>':'<p class="rd-pe">Ninguém tem menos de 60% da média.</p>')+
+    (mais>0?'<button type="button" class="rd-mais" data-mais>Ver mais '+mais+'</button>':'')+
+    '<p class="rd-pe">São as que têm menos de 60% da média, que é '+rdNum(d.media)+' por profissional.</p>'+
+    (d.zeradas.length?'<p class="rd-pe"><b>'+rdQtd(d.zeradas.length,'profissional sem nenhum agendamento','profissionais sem nenhum agendamento')+'</b> (confira se não é folga): '+rdEsc(d.zeradas.slice(0,max?12:999).map(p=>p.nome).join(', '))+(max&&d.zeradas.length>12?' e mais '+(d.zeradas.length-12):'')+'.</p>':'');
+}
+const RD_CSS='.rd-frase{margin:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.01em;color:#14213a;text-wrap:balance}'+
+  '.rd-barra{display:flex;gap:2px;height:18px;margin:18px 0 0;border-radius:4px;overflow:hidden}.rd-barra i{display:block;min-width:3px}'+
+  '.rd-fin{background:#1f5c8c}.rd-ate{background:#6fa6cf}.rd-com{background:#c4d3e2}.rd-bai{background:#d98a1f}.rd-fal{background:#7c8794}'+
+  '.rd-nums{display:flex;flex-wrap:wrap;gap:8px 26px;margin-top:12px;font-size:15px;color:#14213a}.rd-nums span{display:inline-flex;align-items:center;gap:7px}.rd-nums i{width:12px;height:12px;border-radius:3px}'+
+  '.rd-carts{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin:22px 0 16px}'+
+  '.rd-cart,button.rd-cart,button.rd-cart[aria-pressed=true],button.rd-cart:hover{display:flex;flex-direction:column;justify-content:flex-start;align-items:flex-start;margin:0;text-align:left;padding:16px 18px;border-radius:16px;border:2px solid #dce4ed;background:#fff;color:#14213a;font:inherit;font-weight:400}button.rd-cart:hover{border-color:#a9c6df}button.rd-cart[aria-pressed=true]{background:#e3eff9;border-color:#1f5c8c}'+
+  '.rd-cart span{display:block;font-size:14px;color:#4c5f75}.rd-cart b{display:block;font-size:24px;line-height:1.25;margin:3px 0;font-weight:700}.rd-cart em{display:block;font-style:normal;font-size:14px}'+
+  '.rd-det{background:#fff;border:1px solid #dce4ed;border-radius:16px;padding:20px 24px;color:#14213a}.rd-tit,h3.rd-tit{margin:0 0 14px;font-size:18px;font-weight:700;color:#14213a}'+
+  '.rd-det small{display:block;font-size:13px;color:#4c5f75}.rd-det b{font-weight:600}.rd-det strong{text-align:right;font-variant-numeric:tabular-nums}'+
+  '.rd-tr{position:relative;background:#edf2f7}.rd-tr i{display:block;height:12px;border-radius:0 4px 4px 0;min-width:2px}.rd-tr u{position:absolute;top:-5px;width:2px;height:22px;background:#14213a}.rd-azu{background:#1f5c8c}.rd-lar{background:#d98a1f}.rd-cla{background:#a9c6df}'+
+  '.rd-gente{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:0 36px}.rd-gente>div{display:grid;grid-template-columns:minmax(0,150px) minmax(0,1fr) 28px;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid #e6ecf3;break-inside:avoid}.rd-gente b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}'+
+  '.rd-set{display:grid;grid-template-columns:minmax(110px,230px) minmax(0,1fr) 40px;align-items:center;gap:14px;padding:7px 0;break-inside:avoid}.rd-set strong{font-size:17px}'+
+  '.rd-cols{display:flex;align-items:flex-end;gap:6px;overflow-x:auto}.rd-cols>div{flex:1 0 30px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}.rd-cols i{display:block;width:100%;max-width:44px;border-radius:4px 4px 0 0}.rd-cols span{color:#4c5f75}'+
+  '.rd-pe{margin:14px 0 0;font-size:13.5px;line-height:1.5;color:#4c5f75}';
+// ===== fim Resposta direta =====
 if(root)root.__painelSectorOfProfessional=sectorOfProfessional;
 const metrics=[['scheduled','Agendamentos'],['canceled','Cancelados'],['finished','Finalizados'],['attending','Em atendimento']];
 function mobileReport(report,period='Nenhum resumo importado'){
   const esc=value=>String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Painel do Salão</title><style>:root{color-scheme:light dark;--ink:#273849;--glass:#fffbffb8;--edge:#bfd1e2;--bg:#dfe7f0}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(150deg,var(--bg),#b2c0cf);color:var(--ink);font:16px system-ui,sans-serif}main{width:min(100%,760px);margin:auto;padding:max(24px,env(safe-area-inset-top)) 16px 40px}section,nav{background:var(--glass);backdrop-filter:blur(18px);border:1px solid var(--edge);border-radius:20px;padding:18px;margin:14px 0}h1{margin:0;font-size:32px}h2{font-size:17px;margin:0 0 12px}small{font-weight:650;letter-spacing:.08em}p{line-height:1.45}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile,a{display:block;border:1px solid var(--edge);border-radius:12px;padding:12px;color:inherit}.tile strong{display:block;font-size:24px}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{text-decoration:none;text-align:center;font-weight:650}li{padding:7px 0;overflow-wrap:anywhere}@media(prefers-color-scheme:dark){:root{--ink:#e5ecf4;--glass:#302735dc;--edge:#505f6e;--bg:#221925}body{background:linear-gradient(150deg,var(--bg),#2c3946)}}@media(min-width:620px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}</style><main><small>PAINEL DO SALÃO</small><h1>Agenda e atendimento</h1><nav aria-label="Abrir serviços"><a href="https://app.zelo.tec.br/">Zelo</a><a href="https://huggy.app/">Huggy</a></nav><section><h2>Resumo da agenda</h2><p>'+esc(period)+'</p><div class="tiles">'+metrics.map(([key,label])=>'<div class="tile"><strong>'+esc(report?.totals?.[key]??'—')+'</strong>'+label+'</div>').join('')+'</div><p>'+ (report?'Retrato exportado pelo Painel. Consulte o Zelo para ver mudanças posteriores.':'No computador, abra o relatório da agenda e escolha Exportar para iPhone para gerar um resumo com os números.')+'</p></section><section><h2>Agendamentos por autor</h2>'+(report?.authors?.length?'<ul>'+report.authors.map(([name,count])=>'<li>'+esc(name)+' · '+esc(count)+'</li>').join('')+'</ul>':'<p>Nenhuma contagem por autor disponível neste arquivo.</p>')+'</section></main></html>';
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={summarize,authorOf,mobileReport,nextWeekDays,workloadAnalysis,sectorOfProfessional,professionalLabel,managementTips,belongsToDay,visualRelatorio};
+if(typeof module!=='undefined'&&module.exports)module.exports={summarize,authorOf,mobileReport,nextWeekDays,workloadAnalysis,sectorOfProfessional,professionalLabel,managementTips,belongsToDay,visualRelatorio,respostaDados,respostaFrase,respostaTopo,respostaCartoes,respostaDetalhe};
 if(!root||root.top!==root||root.__painelRelatorios)return;
 const doc=root.document;
 // ===== Quem agendou (F0, 01/12/2026) =====
@@ -25684,7 +25821,7 @@ function qaLer(k){try{return JSON.parse(root.localStorage.getItem(k)||'null');}c
 function qaGravar(k,v){try{root.localStorage.setItem(k,JSON.stringify(v));}catch(_){}}
 let qaCache=qaLer(QA_CACHE)||{},qaSujo=false,qaTimer=0;
 function qaSalvar(){qaSujo=true;clearTimeout(qaTimer);qaTimer=setTimeout(function(){if(!qaSujo)return;qaSujo=false;const ks=Object.keys(qaCache);if(ks.length>QA_MAX)ks.slice(0,ks.length-QA_MAX).forEach(function(k){delete qaCache[k];});qaGravar(QA_CACHE,qaCache);},800);}
-function qaQuando(o){for(const k in o){if(/^(data|dt)(hora)?(create|criacao|cadastro|inclusao)|^(create|created|criado)(at|em|date|data)?$|datacreate/i.test(k)&&o[k])return String(o[k]).slice(0,19);}return '';}
+function qaQuando(o){for(const k in o){if(/^(data|dt)(hora)?(create|criacao|cadastro|inclusao)|^(create|created|criado)(at|em|date|data)?$|datacreate/i.test(k)&&o[k])return qaIso(o[k]);}return '';}
 function qaAutorObj(o){
   if(!o||typeof o!=='object'||o.id==null)return null;
   if(!('usuarioCreate' in o||'nomeUsuarioCriacao' in o||'usuarioCriacao' in o||'criadoPor' in o))return null;
@@ -25749,7 +25886,7 @@ function qaInjector(){
   try{const fs=doc.querySelectorAll('iframe');for(let k=0;k<fs.length;k++){i=tenta(fs[k].contentWindow);if(i)return i;}}catch(_){}
   return null;
 }
-function qaGet(inj,url,params,ms){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('quem-agendou',function(){return qaGet0(inj,url,params,ms);});}
+function qaGet(inj,url,params,ms,ctx){return (window.__painelPorteiro?window.__painelPorteiro.pedir:function(t,f){return f();})('quem-agendou',function(){return qaGet0(inj,url,params,ms);},ctx||{p:2,g:1});}
 function qaGet0(inj,url,params,ms){
   const http=inj.get('$http');let rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   let fim=false;const tk=setInterval(function(){if(fim)return;try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}},300);
@@ -25758,7 +25895,7 @@ function qaGet0(inj,url,params,ms){
 }
 function qaLista(r){const c=r&&r.data&&r.data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(r&&r.data)?r.data:[];}
 // info: {id:{c:clienteId,d:'aaaa-mm-dd'}} vindo da agenda lida (Gestao > Quem agendou).
-async function qaPorCliente(falta,info,onProgresso,signal){
+async function qaPorCliente(falta,info,onProgresso,signal,opc){
   const inj=qaInjector();if(!inj)return {buscados:0,achados:0,erro:'A Zelo ainda não carregou (abra a agenda e tente de novo).'};
   const grupos=new Map();
   falta.forEach(function(id){const x=info[id];if(!x||x.c==null||x.c==='')return;const k=String(x.c);let g=grupos.get(k);if(!g){g={c:k,ids:[],de:x.d,ate:x.d};grupos.set(k,g);}g.ids.push(id);if(x.d&&(!g.de||x.d<g.de))g.de=x.d;if(x.d&&(!g.ate||x.d>g.ate))g.ate=x.d;});
@@ -25772,7 +25909,7 @@ async function qaPorCliente(falta,info,onProgresso,signal){
     const um=async function(g){
       while(true){
         let r;
-        try{r=await qaGet(inj,'/api/agendamentos/horarios',params(g));}
+        try{r=await qaGet(inj,'/api/agendamentos/horarios',params(g),20000,{p:opc&&opc.p!=null?opc.p:2,g:1});}
         catch(e){
           if(e&&e.status!=='demorou'&&e.status!==-1&&variante<QA_CAMPOS.length-1&&!logou){qaLog('Zelo recusou os campos #'+variante+' ('+(e&&e.status)+'); tentando outro formato');variante++;continue;}
           throw e;
@@ -25805,11 +25942,158 @@ async function qaPorCliente(falta,info,onProgresso,signal){
   qaLog('busca por cliente: '+achados+' de '+falta.length+' agendamento(s) identificados em '+feitos+' consulta(s)'+(parou?' · parou: '+parou:''));
   return {buscados:feitos,achados:achados,erro:parou?'A Zelo parou de responder no meio. Clique em Buscar de novo para continuar.':'',resto:fila.length};
 }
+// 22/12: MAIS RAPIDO. Antes era 1 consulta por cliente (1 dia = ~40 consultas na fila de 30/min = ~3 min).
+// Agora: (1) aproveita o que o Placar ja guardou (localStorage painelPlacarDias2), sem consultar;
+// (2) le a agenda do DIA INTEIRO com o autor (2 ou 3 paginas por dia); (3) so quem voltar sem autor
+// cai na consulta por cliente. aoAndar() avisa a tela a cada pagina, para o ranking ir enchendo.
+function qaSemearDoPlacar(){
+  let n=0;
+  try{
+    const mem=root.__painelPlacarDias2||JSON.parse(root.localStorage.getItem('painelPlacarDias2')||'{}')||{};
+    Object.keys(mem).forEach(function(d){const m=mem[d];if(!m||!Array.isArray(m.l))return;m.l.forEach(function(x){
+      if(!x||x[0]==null||!x[1])return;const k=String(x[0]),c=qaCache[k];if(c&&c.n)return;
+      qaCache[k]={n:String(x[1]).trim(),q:qaIso(x[2]||''),pid:''};n++;});});
+  }catch(_){}
+  if(n)qaSalvar();
+  return n;
+}
+function qaIso(v){const s=String(v||''),m=/^(\d{2})\/(\d{2})\/(\d{4})\s*(\d{1,2}:\d{2})?/.exec(s);if(m)return m[3]+'-'+m[2]+'-'+m[1]+'T'+(m[4]||'00:00').padStart(5,'0')+':00';return s.slice(0,19);}
+const QA_DIA_BASE='id,dataHora,status,agendamentoMobile,cliente(id)';
+const QA_DIA_CAMPOS=[QA_DIA_BASE+',usuarioCreate(id,nome),dataCriacaoFormatado',QA_DIA_BASE+',usuarioCreate(id,nome)',QA_DIA_BASE+',usuarioCreate'];
+const QA_LISTA='AGENDADO,AGUARDANDO,EM_ATENDIMENTO,PAGO,FALTOU';
+async function qaPorDia(falta,info,onProgresso,signal,opc){
+  const inj=qaInjector();if(!inj)return {erro:'A Zelo ainda não carregou (abra a agenda e tente de novo).',sobra:falta};
+  const porDia=new Map();falta.forEach(function(id){const x=info[id],d=x&&x.d;if(!d)return;if(!porDia.has(d))porDia.set(d,[]);porDia.get(d).push(id);});
+  const dias=Array.from(porDia.keys()),ctx={p:opc&&opc.p!=null?opc.p:2,g:1};
+  let forma=+(qaLer('painelQuemAgendouCamposDia')||0),rpp=+(qaLer('painelQuemAgendouRpp')||200),semLista=false,feitos=0,consultas=0,erro='',parou=false,t0=Date.now();
+  if(!(forma>=0&&forma<QA_DIA_CAMPOS.length))forma=0;if(rpp!==100&&rpp!==200)rpp=200;
+  const sobra=[];
+  root.__painelQuemAgendouRepetindo=true;
+  try{
+    for(const d of dias){
+      if(signal&&signal.aborted||parou)break;
+      let ok=false;
+      for(let pg=1;pg<=30;pg++){
+        if(signal&&signal.aborted)break;
+        const p={data:d+'T00:00:00',dataFinal:d+'T23:59:59',servicoId:0,profissionalId:0,fields:QA_DIA_CAMPOS[forma],ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp};
+        if(!semLista)p.statusList=QA_LISTA;
+        let r;
+        try{r=await qaGet(inj,'/api/agendamentos/horarios',p,30000,ctx);consultas++;}
+        catch(e){
+          const st=e&&e.status;
+          if(st==='demorou'&&rpp>100){rpp=100;qaGravar('painelQuemAgendouRpp',100);qaLog('agenda do dia demorou; pedindo de 100 em 100');pg=0;continue;}
+          if(st===400||st===500){
+            if(forma<QA_DIA_CAMPOS.length-1){forma++;qaLog('Zelo recusou os campos do dia ('+st+'); tentando formato #'+forma);pg=0;continue;}
+            if(!semLista){semLista=true;forma=0;qaLog('Zelo recusou o filtro de status ('+st+'); lendo sem ele');pg=0;continue;}
+          }
+          if(st===401||st==='desligado'){parou=true;erro=st===401?'A Zelo pediu login de novo.':'Consultas à Zelo desligadas no config.';}
+          else erro='A agenda de '+d.split('-').reverse().join('/')+' não respondeu ('+st+').';
+          break;
+        }
+        const lst=qaLista(r);
+        if(pg===1&&!root.__painelQuemAgendouDiaLogou&&lst.length){root.__painelQuemAgendouDiaLogou=1;const a0=lst.find(function(x){return x&&x.usuarioCreate;})||lst[0];
+          qaLog('agenda do dia: campos '+Object.keys(lst[0]).join(',')+(a0.usuarioCreate?' · usuarioCreate='+(typeof a0.usuarioCreate==='object'?'{'+Object.keys(a0.usuarioCreate).join(',')+'}':typeof a0.usuarioCreate):' · SEM usuarioCreate')+' · formato #'+forma+' · '+rpp+' por pagina');
+          qaGravar('painelQuemAgendouCamposDia',forma);}
+        qaColher(lst);
+        // veio na lista sem autor (ex.: cliente pelo app): nao adianta perguntar por cliente
+        lst.forEach(function(x){if(!x||x.id==null)return;const k=String(x.id),c=qaCache[k];if(!(c&&c.n))qaCache[k]={n:'',q:'',pid:'',vazio:Date.now(),app:x.agendamentoMobile===true?1:0};});
+        if(opc&&opc.aoAndar)try{opc.aoAndar();}catch(_){}
+        if(lst.length<rpp){ok=true;break;}
+      }
+      feitos++;
+      (porDia.get(d)||[]).forEach(function(id){const c=qaCache[id];if(!(c&&(c.n||c.vazio)))sobra.push(id);});
+      if(onProgresso)try{onProgresso(feitos,dias.length,{fase:'dia',dia:d,ms:Date.now()-t0,ok:ok});}catch(_){}
+    }
+  }finally{root.__painelQuemAgendouRepetindo=false;qaSalvar();}
+  // dias que nem foram lidos (parou/abortou) voltam como sobra
+  dias.slice(feitos).forEach(function(d){(porDia.get(d)||[]).forEach(function(id){sobra.push(id);});});
+  falta.forEach(function(id){if(!(info[id]&&info[id].d)&&!(qaCache[id]&&qaCache[id].n))sobra.push(id);});
+  qaLog('agenda do dia: '+feitos+' de '+dias.length+' dia(s) em '+consultas+' consulta(s), '+Math.round((Date.now()-t0)/1000)+' s; '+(falta.length-sobra.length)+' de '+falta.length+' identificados'+(erro?' · '+erro:''));
+  return {dias:feitos,totalDias:dias.length,consultas:consultas,erro:erro,parou:parou,sobra:sobra};
+}
+// 23/12: REGRA UNICA com o Placar (placar-zelo.js): conta agendamento CRIADO no periodo (dataCriacaoFormatado),
+// qualquer que seja a data do horario; fica com quem criou; cancelados, bloqueios e fila de espera fora;
+// varios servicos da mesma cliente criados pela mesma pessoa no mesmo minuto = 1; cliente pelo app separado.
+// Le do 1o dia do periodo ate 21 dias depois do ultimo (dia a dia) e mais 10 semanas, com o MESMO cache do
+// Placar (localStorage painelPlacarDias2: {dia:{t,l:[[id,autor,criado,cli,app, dataHora,cliNome,servico,prof]]}}).
+const QC_CH='painelPlacarDias2',QC_LISTA='AGENDADO,AGUARDANDO,EM_ATENDIMENTO,PAGO,FALTOU';
+const QC_BASE='id,dataHora,status,descricaoStatus,agendamentoMobile,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)';
+const QC_FORMAS=[QC_BASE+',usuarioCreate(id,nome),dataCriacaoFormatado',QC_BASE+',usuarioCreate,dataCriacaoFormatado'];
+function qcIsoLocal(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function qcNum(s){return Math.round(Date.parse(s+'T00:00:00Z')/86400000);}
+function qcDia(n){return new Date(n*86400000).toISOString().slice(0,10);}
+function qcMem(){let m=root.__painelPlacarDias2;if(!m){m={};try{m=JSON.parse(root.localStorage.getItem(QC_CH)||'{}')||{};}catch(_){}root.__painelPlacarDias2=m;}return m;}
+function qcGuardar(m){try{const h=qcNum(qcIsoLocal(new Date()));Object.keys(m).forEach(function(d){if(qcNum(d.slice(0,10))<h-40)delete m[d];});root.localStorage.setItem(QC_CH,JSON.stringify(m));}catch(_){}}
+function qcValido(m,dia){const e=m[dia];if(!e)return false;const f=qcNum(dia.slice(0,10))-qcNum(qcIsoLocal(new Date())),ttl=f<0?12*60:f<2?10:f<8?20:45;return Date.now()-e.t<ttl*60000;}
+function qcChaves(de,ate){
+  const dias=[],d0=new Date(de+'T12:00:00'),dF=new Date(ate+'T12:00:00');dF.setDate(dF.getDate()+21);
+  for(const dd=new Date(d0);dd<=dF&&dias.length<70;dd.setDate(dd.getDate()+1))dias.push(qcIsoLocal(dd));
+  const u=qcNum(dias[dias.length-1]);for(let s=0;s<10;s++)dias.push(qcDia(u+1+s*7)+'~'+qcDia(u+7+s*7));
+  return dias;
+}
+function qcFora(it){return /CANCEL|EXCLU|DESMARC/i.test(String(it.status||'')+' '+String(it.descricaoStatus||''))||/BLOQUEIO|FILA_ESPERA|EXCLU/i.test(String(it.status||''));}
+function qcLinha(it){const a=authorOf(it).name||'';return [it.id,a,qaIso(it.dataCriacaoFormatado||it.dataCreate||'').slice(0,16),it.cliente&&(it.cliente.id||it.cliente.nome)||'',it.agendamentoMobile===true?1:0,String(it.dataHora||'').slice(0,16),it.cliente&&it.cliente.nome||'',it.servico&&it.servico.nome||'',it.profissional&&(it.profissional.nomeAgenda||it.profissional.nome)||''];}
+// de/ate 'aaaa-mm-dd'. opc {p, aoAndar(), forcar}. Devolve {itens, dias, lidos, faltam, erro}
+async function qaCriados(de,ate,onProgresso,signal,opc){
+  opc=opc||{};const m=qcMem(),chaves=qcChaves(de,ate),ctx={p:opc.p!=null?opc.p:2,g:1};
+  const montar=function(){const out=[];chaves.forEach(function(k){const e=m[k];if(!e||!Array.isArray(e.l))return;e.l.forEach(function(x){const q=String(x[2]||'').slice(0,10);if(q&&q>=de&&q<=ate)out.push(x);});});return out;};
+  const fila=chaves.filter(function(k){return opc.forcar||!qcValido(m,k);});
+  if(opc.aoAndar)try{opc.aoAndar(montar(),chaves.length-fila.length,chaves.length);}catch(_){}
+  const inj=fila.length?qaInjector():null;
+  if(fila.length&&!inj)return {itens:montar(),dias:chaves.length,lidos:chaves.length-fila.length,faltam:fila.length,erro:'A Zelo ainda não carregou.'};
+  let forma=+(qaLer('painelQuemAgendouFormaCriados')||0),rpp=+(qaLer('painelQuemAgendouRpp')||200),feitos=0,erro='',t0=Date.now();
+  if(!(forma>=0&&forma<QC_FORMAS.length))forma=0;if(rpp!==100&&rpp!==200)rpp=200;
+  root.__painelQuemAgendouRepetindo=true;
+  try{
+    for(const k of fila){
+      if(signal&&signal.aborted)break;
+      const a=k.slice(0,10),b=k.slice(-10);let todos=[],ok=false;
+      for(let pg=1;pg<=60;pg++){
+        if(signal&&signal.aborted)break;
+        const p={data:a+'T00:00:00',dataFinal:b+'T23:59:59',servicoId:0,profissionalId:0,fields:QC_FORMAS[forma],statusList:QC_LISTA,ocultarFilaEspera:true,ocultarHorarios:false,page:pg,rpp:rpp};
+        let r;
+        try{r=await qaGet(inj,'/api/agendamentos/horarios',p,30000,ctx);}
+        catch(e){const st=e&&e.status;
+          if(st==='demorou'&&rpp>100){rpp=100;qaGravar('painelQuemAgendouRpp',100);todos=[];pg=0;continue;}
+          if((st===400||st===500)&&forma<QC_FORMAS.length-1){forma++;qaGravar('painelQuemAgendouFormaCriados',forma);todos=[];pg=0;continue;}
+          erro=st===401?'A Zelo pediu login de novo.':'Parte da agenda não respondeu ('+st+').';break;}
+        const lst=qaLista(r);qaColher(lst);
+        todos=todos.concat(lst.filter(function(it){return it&&it.id!=null&&!qcFora(it);}).map(qcLinha));
+        if(lst.length<rpp){ok=true;break;}
+      }
+      if(signal&&signal.aborted)break;
+      if(ok){m[k]={t:Date.now(),l:todos};qcGuardar(m);}
+      feitos++;
+      if(onProgresso)try{onProgresso(feitos,fila.length,{fase:'criados',dia:k,ms:Date.now()-t0});}catch(_){}
+      if(opc.aoAndar)try{opc.aoAndar(montar(),chaves.length-fila.length+feitos,chaves.length);}catch(_){}
+      if(erro)break;
+    }
+  }finally{root.__painelQuemAgendouRepetindo=false;qaSalvar();}
+  const lidos=chaves.filter(function(k){return qcValido(m,k)||m[k];}).length;
+  qaLog('criados '+de+' a '+ate+': '+feitos+' de '+fila.length+' trecho(s) lidos agora ('+Math.round((Date.now()-t0)/1000)+' s), '+(chaves.length-fila.length)+' do cache'+(erro?' · '+erro:''));
+  return {itens:montar(),dias:chaves.length,lidos:lidos,faltam:chaves.length-lidos,erro:erro};
+}
 // Busca o autor dos ids que faltam. onProgresso(feitos,total). Devolve {buscados,achados,semModelo,erro}.
-async function qaBuscar(ids,onProgresso,signal,info){
+async function qaBuscar(ids,onProgresso,signal,info,opc){
   const falta=Array.from(new Set(ids.map(String))).filter(function(id){const c=qaCache[id];return id&&!(c&&(c.n||c.vazio>1&&Date.now()-c.vazio<21600000))&&!/[^0-9]/.test(id);});
   if(!falta.length)return {buscados:0,achados:0};
-  if(info)return qaPorCliente(falta,info,onProgresso,signal);
+  if(info){
+    // 1) o que o Placar ja guardou; 2) agenda do dia; 3) por cliente so para os que sobrarem (ate 60 clientes)
+    qaSemearDoPlacar();
+    let f2=falta.filter(function(id){const c=qaCache[id];return !(c&&c.n);});
+    if(opc&&opc.aoAndar)try{opc.aoAndar();}catch(_){}
+    if(!f2.length)return {buscados:0,achados:falta.length,doCache:true};
+    const rd=await qaPorDia(f2,info,onProgresso,signal,opc);
+    if(signal&&signal.aborted)return {buscados:rd.consultas||0,achados:0,erro:''};
+    const sobra=Array.from(new Set(rd.sobra||[])).filter(function(id){const c=qaCache[id];return !(c&&(c.n||c.vazio>1&&Date.now()-c.vazio<21600000));});
+    let rc={buscados:0,achados:0,erro:'',resto:0};
+    if(sobra.length&&!rd.parou){
+      const cli=new Set(sobra.map(function(id){return info[id]&&String(info[id].c);}));
+      if(cli.size<=60){if(onProgresso)try{onProgresso(0,cli.size,{fase:'cliente'});}catch(_){}rc=await qaPorCliente(sobra,info,function(a,b){if(onProgresso)onProgresso(a,b,{fase:'cliente'});},signal,opc);}
+      else sobra.forEach(function(id){if(!qaCache[id])qaCache[id]={n:'',q:'',pid:'',vazio:Date.now()};});
+    }
+    return {buscados:(rd.consultas||0)+(rc.buscados||0),achados:falta.length-sobra.length+(rc.achados||0),erro:rd.erro||rc.erro||'',resto:rc.resto||0};
+  }
   const modelo=qaLer(QA_MODELO);
   if(!modelo)return {buscados:0,achados:0,semModelo:true,falta:falta.length};
   let http;try{const inj=root.angular.element(doc.body).injector()||root.angular.element(doc.documentElement).injector();http=inj.get('$http');}catch(_){}
@@ -25845,7 +26129,7 @@ const learnedAuthors={
 };
 root.__painelQuemAgendou={
   autor:function(id){const c=qaCache[String(id)];return c&&c.n?{nome:c.n,quando:c.q||'',profissionalId:c.pid||''}:null;},
-  buscar:qaBuscar,temModelo:function(){return !!qaLer(QA_MODELO);},total:function(){return Object.keys(qaCache).length;}
+  buscar:qaBuscar,criados:qaCriados,semear:function(){return qaSemearDoPlacar();},temModelo:function(){return !!qaLer(QA_MODELO);},total:function(){return Object.keys(qaCache).length;}
 };
 // ===== fim Quem agendou =====
 function metricCards(container,totals,iso){
@@ -25943,6 +26227,22 @@ function mountSummary(){
   doc.addEventListener('click',()=>{clearTimeout(timer);timer=setTimeout(refresh,300);},true);
   root.setInterval(refresh,4000);refresh();
 }
+// Ultima leitura de cada dia: a tela abre na hora com ela e troca pelos numeros novos quando a Zelo responder.
+// Guarda so numero, horario e situacao do agendamento e o numero da cliente (sem nome nem telefone).
+const AN_CACHE='painelAnaliseLeitura',AN_VALE=43200000;
+let anLeituras=null;
+function anLer(){
+  if(anLeituras)return anLeituras;anLeituras=new Map();
+  try{const g=JSON.parse(root.localStorage.getItem(AN_CACHE)||'null');if(Array.isArray(g))g.forEach(x=>{if(x&&Date.now()-x.t<AN_VALE&&Array.isArray(x.rows))anLeituras.set(x.day,{t:x.t,rows:x.rows});});}catch(_){}
+  return anLeituras;
+}
+function anGuardar(day,rows){
+  const m=anLer(),enxuto=rows.map(p=>({id:p.id,key:p.key,name:p.name,items:(p.items||[]).map((it,i)=>({id:it.id!=null?it.id:undefined,status:it.status,dataHora:it.dataHora,confirmado:it.confirmado===true||undefined,cliente:it.cliente?{id:it.cliente.id!=null?it.cliente.id:'s'+i}:undefined}))}));
+  m.set(day,{t:Date.now(),rows:enxuto});while(m.size>31)m.delete(m.keys().next().value);
+}
+function anSalvar(hoje,amanha){
+  try{const l=[];[hoje,amanha].forEach(d=>{const x=anLer().get(d);if(x)l.push({day:d,t:x.t,rows:x.rows});});const t=JSON.stringify(l);if(t.length<900000)root.localStorage.setItem(AN_CACHE,t);}catch(_){}
+}
 function open(){
   if(doc.getElementById('painelRelatoriosZelo'))return;
   const host=doc.createElement('div');host.id='painelRelatoriosZelo';
@@ -25952,7 +26252,7 @@ function open(){
   const panel=doc.createElement('section');panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Gestão e distribuição da agenda');
   const header=doc.createElement('header'),title=doc.createElement('h2');title.textContent='Análise da agenda';header.appendChild(title);
   const close=doc.createElement('button');close.textContent='Fechar';header.appendChild(close);panel.appendChild(header);
-  const buttons=doc.createElement('div'),status=doc.createElement('p'),tables=doc.createElement('div');buttons.className='quick';
+  const buttons=doc.createElement('div'),status=doc.createElement('p'),tables=doc.createElement('div');buttons.className='rd-per';buttons.setAttribute('role','group');buttons.setAttribute('aria-label','Período');
   // ----- Multisseleção reutilizável (setores / profissionais) -----
   function makeMulti(rotulo,aria){
     const wrap=doc.createElement('div');wrap.className='ms';
@@ -26008,15 +26308,29 @@ function open(){
   WEEK.forEach(function(par){const l=doc.createElement('label');l.className='wd';const c=doc.createElement('input');c.type='checkbox';c.checked=par[0]!=='0';c.value=par[0];const s=doc.createElement('span');s.textContent=par[1];l.append(c,s);weekWrap.appendChild(l);weekBoxes[par[0]]=c;});
   const linhaPeriodo=doc.createElement('div');linhaPeriodo.className='filtros-linha';linhaPeriodo.append(deLbl,dateFrom,ateLbl,dateTo,periodButton);
   const linhaFiltros=doc.createElement('div');linhaFiltros.className='filtros-linha';linhaFiltros.append(searchInput,sectorMS.element,profMS.element,hideUnidWrap);
-  const summary=doc.createElement('div');summary.className='metrics';
+  const resumo=doc.createElement('div');resumo.className='rd-resumo';
+  const aviso=doc.createElement('p');aviso.className='rd-aviso';aviso.setAttribute('role','status');aviso.hidden=true;
+  let avisoTimer=0;function avisar(t){aviso.textContent=t;aviso.hidden=false;clearTimeout(avisoTimer);avisoTimer=setTimeout(()=>{aviso.hidden=true;},7000);}
   const ativosBar=doc.createElement('div');ativosBar.className='ativos';ativosBar.hidden=true;
-  const exportExcel=doc.createElement('button');exportExcel.textContent='Exportar Excel';exportExcel.className='exp';exportExcel.disabled=true;exportExcel.title='Baixar os dados do período em .csv (abre no Excel)';
-  const copiarGrupo=doc.createElement('button');copiarGrupo.textContent='Copiar para o grupo';copiarGrupo.className='exp exp-claro';copiarGrupo.disabled=true;copiarGrupo.title='Copia um resumo curto (com os filtros atuais) para colar no WhatsApp';
-  const exportPdf=doc.createElement('button');exportPdf.textContent='Exportar PDF';exportPdf.className='exp';exportPdf.disabled=true;exportPdf.title='Gerar um relatório bonito para salvar como PDF';
-  const acoesTopo=doc.createElement('div');acoesTopo.className='acoes-topo';header.insertBefore(acoesTopo,close);acoesTopo.append(copiarGrupo,exportExcel,exportPdf);
+  const exportExcel=doc.createElement('button');exportExcel.textContent='Excel';exportExcel.disabled=true;exportExcel.title='Baixar os dados do período em .csv (abre no Excel)';
+  const copiarGrupo=doc.createElement('button');copiarGrupo.textContent='Copiar para o grupo';copiarGrupo.disabled=true;copiarGrupo.title='Copia um resumo curto (com os filtros atuais) para colar no WhatsApp';
+  const exportPdf=doc.createElement('button');exportPdf.textContent='PDF';exportPdf.disabled=true;exportPdf.title='Gerar um relatório bonito para salvar como PDF';
+  const btFiltros=doc.createElement('button');btFiltros.type='button';btFiltros.className='rd-bt';btFiltros.textContent='Filtros';btFiltros.setAttribute('aria-expanded','false');
+  const btExportar=doc.createElement('button');btExportar.type='button';btExportar.className='rd-bt rd-forte';btExportar.textContent='Exportar';btExportar.setAttribute('aria-expanded','false');
+  const menu=doc.createElement('div');menu.className='rd-menu';menu.hidden=true;menu.append(copiarGrupo,exportExcel,exportPdf);
+  const caixaExp=doc.createElement('div');caixaExp.className='rd-exp';caixaExp.append(btExportar,menu);close.className='rd-bt';
+  const cabTxt=doc.createElement('div');cabTxt.className='rd-cab';header.insertBefore(cabTxt,title);cabTxt.append(title,status);
+  const filtros=doc.createElement('div');filtros.className='rd-filtros';filtros.hidden=true;
+  header.insertBefore(buttons,close);header.insertBefore(btFiltros,close);header.insertBefore(caixaExp,close);
+  function abreMenu(v){menu.hidden=!v;btExportar.setAttribute('aria-expanded',String(v));}
+  function abreFiltros(v){filtros.hidden=!v;btFiltros.setAttribute('aria-expanded',String(v));}
+  btExportar.onclick=()=>abreMenu(menu.hidden);btFiltros.onclick=()=>abreFiltros(filtros.hidden);
+  menu.addEventListener('click',()=>abreMenu(false));
   style.textContent+=tileStyle;
-  status.className='status';status.setAttribute('role','status');tables.className='tables';panel.append(linhaPeriodo,buttons,weekWrap,linhaFiltros,ativosBar,summary,status,tables);
-  const note=doc.createElement('p');note.textContent='Comparação baseada na quantidade de procedimentos agendados no Zelo. A participação do setor e o alerta de baixa agenda não medem duração, expediente ou capacidade; confira esses fatores antes de redistribuir. Cancelamentos reais e situação de comandas dependem da Base do dia sincronizada.';panel.appendChild(note);
+  status.className='status';status.setAttribute('role','status');tables.className='tables';
+  const completas=doc.createElement('details');completas.className='rd-tabelas';const sumTab=doc.createElement('summary');sumTab.textContent='Ver tabelas completas e quem agendou';completas.append(sumTab,tables);
+  filtros.append(linhaPeriodo,weekWrap,linhaFiltros);panel.append(filtros,ativosBar,aviso,resumo,completas);
+  const note=doc.createElement('p');note.textContent='Comparação baseada na quantidade de procedimentos agendados no Zelo. A participação do setor e o alerta de baixa agenda não medem duração, expediente ou capacidade; confira esses fatores antes de redistribuir. Cancelamentos reais e situação de comandas dependem da Base do dia sincronizada.';completas.appendChild(note);
   style.textContent+='.rank-chart{max-height:360px;overflow:auto;padding:6px 10px;background:#fff;border:1px solid #dce4ed;border-radius:9px}.rank-row{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(120px,2fr) 42px;align-items:center;gap:10px;padding:6px 2px;border-bottom:1px solid #edf1f5}.rank-row:last-child{border-bottom:0}.rank-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rank-track{height:10px;background:#edf1f6;border-radius:99px;overflow:hidden}.rank-fill{height:100%;border-radius:inherit;background:linear-gradient(90deg,#6488ab,#3c5670)}.rank-row.low .rank-fill{background:#d6a65c}.rank-count{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.rank-guidance{padding:10px 12px;border-radius:8px;background:#f0f5f9;color:#40556a;line-height:1.5}.rank-title{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.rank-title small{font-weight:400;color:#718093}select{cursor:pointer}';
   style.textContent+='.quick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}.filtros-linha{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:5px 0}.campo-lbl{font-size:13px;color:#51657c;font-weight:600}.weekdays{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:5px 0}.wd{display:inline-flex;align-items:center;gap:4px;font-size:13px;background:#eef2f7;border:1px solid #d6e0ea;border-radius:999px;padding:3px 10px;cursor:pointer}.wd input{cursor:pointer;margin:0}.chk{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:#33465c;cursor:pointer}.ms{position:relative;display:inline-block}.ms-btn{min-width:160px;text-align:left}.ms-pop{position:absolute;z-index:6;top:calc(100% + 4px);left:0;width:260px;max-height:300px;overflow:auto;background:#fff;border:1px solid #cbd7e4;border-radius:10px;box-shadow:0 12px 30px #1b2a3b2e;padding:8px}.ms-head{display:flex;gap:6px;margin-bottom:6px}.ms-head button{flex:1;margin:0;padding:5px}.ms-item{display:flex;align-items:center;gap:8px;padding:5px 4px;border-radius:6px;font-size:13.5px;cursor:pointer}.ms-item:hover{background:#eef3f9}.ms-item input{cursor:pointer;margin:0}.ms-vazio{font-size:12.5px;color:#7a8aa0;padding:6px 4px}.exp{background:#315d88;border-color:#315d88;color:#fff;font-weight:600}.exp:hover{background:#172b46}.exp:disabled{opacity:.45;cursor:default}';
   style.textContent+='.rank-chart{padding:10px 12px}.rank-row{grid-template-columns:minmax(160px,1.3fr) minmax(150px,2.4fr) 48px;padding:7px 2px}.rank-track{height:14px;background:#f0eef2}.rank-fill{background:linear-gradient(90deg,#4a84be,#315d88)}.rank-row.low .rank-fill{background:linear-gradient(90deg,#e6b45a,#cf8f2f)}.rank-sector{font-size:11px;color:#8a7790;font-weight:600;margin:14px 0 2px}.info-setor{border-left:3px solid #91aac4;background:#f1f5f9;padding:10px 12px;color:#364e65;border-radius:0 7px 7px 0;line-height:1.5;margin:10px 0}';
@@ -26032,24 +26346,21 @@ function open(){
     'th{background:#e5ecf3;color:#172b46}table{border-color:#d7e2ed;border-radius:10px}td,th{border-bottom-color:#e2eaf2}'+
     '.selo{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px}.selo-baixo{background:#fdf0dc;color:#8a5a12}.selo-ok{background:#e7f4ec;color:#22603f}'+
     '.aviso-ok{color:#22603f}';
-  // Visual de gestao: estilos do relatorio + faixa com as marcas (logo do salao e AB Painel User).
-  style.textContent+=RV_CSS+'.rv-wrap{padding:14px;margin:4px 0 12px;border-radius:20px;background:#fbf7f5;background-image:radial-gradient(600px 260px at 100% 0,#dde6f0 0,transparent 60%),radial-gradient(500px 300px at 0 100%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
-    '.rv-ctx{margin:2px 4px 6px;font-size:12px;color:#637588}'+
-    '.rv-marca{display:flex;align-items:center;gap:16px;margin:12px 0 4px;padding:12px 16px;border-radius:16px;background:linear-gradient(120deg,#fff,#f6f9fb);border:1px solid #d3dfeb;position:relative}.rv-marca:after{content:"";position:absolute;left:16px;right:16px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#3d6e9e)}'+
-    '.rv-marca .rv-logo{height:34px}.rv-marca .rv-tit{flex:1;border-left:1px solid #c7d6e6;padding-left:16px}.rv-marca .rv-kick{display:block;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#b08a4e;font-weight:700}.rv-marca .rv-tit b{font:600 19px Georgia,serif;color:#172b46}'+
-    '.rv-sig{display:flex;gap:8px;align-items:center;padding:7px 11px;border-radius:12px;background:#18222d;color:#e3eaf2}.rv-sig img{height:22px;filter:invert(1) sepia(.5) saturate(2) hue-rotate(-10deg) brightness(1.05)}.rv-sig b{display:block;font-size:11.5px;letter-spacing:.04em}.rv-sig span{font-size:10px;color:#b4c8dd}';
-  function marcaTopo(){
-    const m=root.__painelMarcas||{},w=doc.createElement('div');w.className='rv-marca';
-    if(m.logo){const i=doc.createElement('img');i.className='rv-logo';i.src=m.logo;i.alt='Aline Bianca Professional';w.appendChild(i);}
-    const t=doc.createElement('div');t.className='rv-tit';const k=doc.createElement('span');k.className='rv-kick';k.textContent='Relatório de gestão';const b=doc.createElement('b');b.textContent='Análise da agenda';t.append(k,b);w.appendChild(t);
-    const sig=doc.createElement('div');sig.className='rv-sig';if(m.ab){const i=doc.createElement('img');i.src=m.ab;i.alt='';sig.appendChild(i);}
-    const tx=doc.createElement('div');const n=doc.createElement('b');n.textContent='AB Painel User';const sp=doc.createElement('span');sp.textContent='Blendo Anacleto';tx.append(n,sp);sig.appendChild(tx);w.appendChild(sig);
-    return w;
-  }
+  // Resposta direta: vem por ultimo para valer sobre os estilos antigos, que ainda servem as tabelas e os filtros.
+  style.textContent+=RD_CSS+':host{color:#14213a;font-size:15px;place-items:start center;padding-top:3vh}section{padding:0 0 24px;background:#f3f6fa;width:min(1240px,96vw);max-height:94vh}[hidden]{display:none!important}'+
+    'header{position:sticky;top:0;z-index:8;flex-wrap:wrap;justify-content:flex-start;gap:10px;padding:14px 26px;background:#fff;border-bottom:1px solid #dce4ed}.rd-cab{margin-right:auto;min-width:200px}h2{font-size:21px;line-height:1.2;color:#14213a}'+
+    '.status{margin:2px 0 0;padding:0;background:none;font-size:13.5px;color:#4c5f75}.status.rd-erro{color:#8a3a00;font-weight:600}'+
+    '.rd-per{display:flex;flex-wrap:wrap;background:#e9eff6;border-radius:12px;padding:4px}.rd-per button,.rd-per button:hover{margin:0;border:0;background:transparent;border-radius:9px;padding:9px 13px;font-weight:600;color:#43566b}.rd-per button:hover{color:#14213a}.rd-per button[aria-pressed=true]{background:#fff;color:#14304e;box-shadow:0 1px 4px #14304e33}'+
+    '.rd-bt{margin:0;min-height:42px;padding:0 15px;font-weight:600;color:#14304e}.rd-forte,.rd-forte:hover{background:#1f4e7a;border-color:#1f4e7a;color:#fff}.rd-forte:hover{background:#14304e}'+
+    '.rd-exp{position:relative}.rd-menu{position:absolute;right:0;top:48px;z-index:9;width:210px;padding:6px;background:#fff;border:1px solid #c3d0de;border-radius:12px;box-shadow:0 12px 32px #14304e2e}.rd-menu button{display:block;width:100%;margin:0;padding:11px 12px;border:0;text-align:left;color:#14213a}.rd-menu button:disabled{opacity:.45;cursor:default}'+
+    '.rd-filtros{padding:12px 26px;background:#fff;border-bottom:1px solid #dce4ed}.ativos{margin:14px 26px 0}.rd-aviso{margin:14px 26px 0;padding:11px 14px;border-radius:10px;background:#e3eff9}'+
+    '.rd-resumo{padding:24px 26px 0}.rd-mais{margin:14px 0 0;font-weight:600}.rd-lendo{height:6px;margin-top:18px;border-radius:3px;background:#dce4ed;overflow:hidden}.rd-lendo i{display:block;height:100%;background:#1f5c8c;transition:width .2s}'+
+    '.rd-tabelas{margin:18px 26px 0}.rd-tabelas summary{cursor:pointer;padding:10px 0;font-weight:600;color:#1f4e7a}.rd-tabelas summary:focus-visible{outline:2px solid #5c83a9}.rd-tabelas p{font-size:13.5px;color:#4c5f75}'+
+    '@media(max-width:760px){.rd-frase{font-size:25px}header,.rd-filtros{padding-left:16px;padding-right:16px}.rd-resumo{padding:18px 16px 0}.ativos,.rd-aviso,.rd-tabelas{margin-left:16px;margin-right:16px}.rd-det{padding:16px}.rd-set{grid-template-columns:minmax(0,130px) minmax(0,1fr) 36px}}';
   shadow.appendChild(panel);doc.body.appendChild(host);
-  let controller,loading=false,lastDay='',liveTimer;
-  function dismiss(){if(controller)controller.abort();if(liveTimer)clearInterval(liveTimer);host.remove();}
-  close.onclick=dismiss;shadow.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(typeof sectorMS!=='undefined'&&(sectorMS.isOpen()||profMS.isOpen())){sectorMS.close();profMS.close();return;}dismiss();});
+  let controller,loading=false,lastDay='',liveTimer,cancTimer,cartao=0,verTodas=false,semCancelados=false;
+  function dismiss(){if(controller)controller.abort();if(liveTimer)clearInterval(liveTimer);if(cancTimer)clearInterval(cancTimer);clearTimeout(avisoTimer);host.remove();}
+  close.onclick=dismiss;shadow.addEventListener('keydown',event=>{if(event.key!=='Escape')return;if(typeof sectorMS!=='undefined'&&(sectorMS.isOpen()||profMS.isOpen())){sectorMS.close();profMS.close();return;}if(!menu.hidden){abreMenu(false);btExportar.focus();return;}if(!filtros.hidden){abreFiltros(false);btFiltros.focus();return;}dismiss();});
   function table(title,headers,rows,greenCols){
     const heading=doc.createElement('h3');heading.textContent=title;tables.appendChild(heading);
     const grid=doc.createElement('table'),head=doc.createElement('thead'),line=head.insertRow();
@@ -26063,7 +26374,7 @@ function open(){
   const WD_LONGO=['domingo','segunda-feira','terça-feira','quarta-feira','quinta-feira','sexta-feira','sábado'];
   function weekdayNum(day){const p=String(day).split('/');return new Date(Date.UTC(+p[2],+p[1]-1,+p[0])).getUTCDay();}
   function diasSemanaAtivos(){return Object.keys(weekBoxes).filter(k=>weekBoxes[k].checked);}
-  function diasVisiveis(days){const ativos=new Set(diasSemanaAtivos().map(Number));if(!ativos.size||ativos.size===7)return days.slice();const f=days.filter(d=>ativos.has(weekdayNum(d)));return f.length?f:days.slice();}
+  function diasVisiveis(days){if(days.length<2)return days.slice();const ativos=new Set(diasSemanaAtivos().map(Number));if(!ativos.size||ativos.size===7)return days.slice();return days.filter(d=>ativos.has(weekdayNum(d)));}
   function diasDoPeriodo(a,b){
     const ma=/^(\d{4})-(\d{2})-(\d{2})$/.exec(a),mb=/^(\d{4})-(\d{2})-(\d{2})$/.exec(b);
     if(!ma||!mb)return null;
@@ -26086,7 +26397,7 @@ function open(){
     const sp=profMS.getSelected();if(sp)p.push('Profissionais: '+Array.from(sp).join(', '));
     if(hideUnid.checked)p.push('sem “Setor não identificado”');
     if(normalize(searchInput.value))p.push('busca: '+searchInput.value);
-    const wd=diasSemanaAtivos();if(diasFiltrados(wd))p.push('dias: '+wd.map(n=>WD_CURTO[n]).join(', '));
+    const wd=diasSemanaAtivos();if(baseDaysRef.length>1&&diasFiltrados(wd))p.push('dias: '+wd.map(n=>WD_CURTO[n]).join(', '));
     return p.join(' · ');
   }
   function sectorTable(analysis,days){
@@ -26099,43 +26410,77 @@ function open(){
     const setoresRows=groups.map(g=>{const mean=g.people.length?g.count/g.people.length:0,share=total?Math.round(g.count/total*100):0,low=overall>0&&mean<overall*.65;return {nome:g.name,prof:g.people.length,ag:g.count,part:share,media:mean,leitura:low?'Abaixo da média':'Dentro da faixa'};});
     const ranked=visible.map(p=>({name:professionalLabel(p.name),count:days.reduce((sum,day)=>sum+(p.byDay[day]||0),0),sector:sectorOfProfessional(p.name)})).sort((a,b)=>b.count-a.count||a.name.localeCompare(b.name,'pt-BR'));
     const rankingExport=ranked.map((p,i)=>({pos:i+1,nome:p.name,setor:p.sector,count:p.count}));
-    // Visual de gestao (setores, painel de gestao e cartoes por profissional): o mesmo do PDF.
-    if(ranked.length){
-      const vis=visualRelatorio({setores:setoresRows,ranking:rankingExport,media:overall});
-      const ss=sectorMS.getSelected(),ctx=doc.createElement('p');ctx.className='rv-ctx';ctx.textContent=(ss?Array.from(ss).join(', '):'Todos os setores')+' · média geral '+overall.toFixed(1)+' por profissional';
-      const box=doc.createElement('div');box.className='rv-wrap';box.innerHTML=vis.html;tables.append(marcaTopo(),ctx,box);
-    }
-    if(groups.some(g=>g.name==='Setor não identificado')){
-      const info=doc.createElement('p');info.className='info-setor';info.textContent='“Sem setor” = profissionais cujo nome no Zelo está sem o código do setor entre parênteses (ex.: MARIA (man), ANA (cab)). Para tirá-los daqui, marque “Ocultar Setor não identificado” acima; para resolver de vez, ajuste o nome no cadastro do Zelo.';tables.appendChild(info);
-    }
-    // Dicas de gestao continuam calculadas para Excel e WhatsApp; na tela viram o painel visual acima.
     const dicas=managementTips(groups,ranked,overall);
     return {setores:setoresRows,ranking:rankingExport,dicas:dicas};
   }
   let baseDaysRef=[],loadedRef=new Map();
+  // Cancelados: a grade da Zelo esconde. Usa o que a faixa do dia ou a Base do dia JA leram; sem consulta nova.
+  // Devolve null quando algum dia do periodo ainda nao foi lido por elas.
+  function cancelados(days){
+    let n=0,mais=false;const filtro=!!(sectorMS.getSelected()||profMS.getSelected()||hideUnid.checked||normalize(searchInput.value));
+    for(const day of days){
+      const iso=day.split('/').reverse().join('-');let v=null;
+      try{const r=root.__painelFaixaApi&&root.__painelFaixaApi.res&&root.__painelFaixaApi.res[iso];if(r&&Array.isArray(r.canc)){v=r.canc.filter(c=>!filtro||passa(c.p)).length;if(r.inc)mais=true;}}catch(_){}
+      if(v==null&&!filtro)try{const b=root.__painelBaseDia&&root.__painelBaseDia.lerBaseGuardada&&root.__painelBaseDia.lerBaseGuardada(iso);if(b&&b.lista&&typeof b.lista.cancelados==='number')v=b.lista.cancelados+(b.lista.excluidos||0);}catch(_){}
+      if(v==null)return null;n+=v;
+    }
+    return days.length?n+(mais?'+':''):null;
+  }
+  function agoraMin(){const p=new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date()).split(':');return (+p[0]%24)*60+ +p[1];}
+  function horaDe(t){return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(new Date(t));}
+  let buscarAutores=()=>{};
   async function carregar(baseDays,selected,labelPeriodo){
-    exportExcel.disabled=true;exportPdf.disabled=true;copiarGrupo.disabled=true;metricCards(summary,null);
+    exportExcel.disabled=true;exportPdf.disabled=true;copiarGrupo.disabled=true;
     if(controller)controller.abort();
     const request=new AbortController();controller=request;
     for(const b of buttons.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b===selected));
     periodButton.setAttribute('aria-pressed',String(selected===periodButton));
-    const api=root.__painelDisponibilidade,loaded=new Map();
-    baseDaysRef=baseDays.slice();loadedRef=loaded;
+    const api=root.__painelDisponibilidade,loaded=new Map(),guardadas=anLer(),novos=new Set(),horarios=new Map();
+    baseDaysRef=baseDays.slice();loadedRef=loaded;ultimoRelatorio=null;
     loading=true;lastDay=baseDays.length===1?baseDays[0]:'';tables.replaceChildren();
-    status.textContent='Carregando agenda de '+baseDays[0]+' a '+baseDays[baseDays.length-1]+'…';
-    let fromGrade=false;
+    baseDays.forEach(d=>{const x=guardadas.get(d);if(x&&Date.now()-x.t<AN_VALE){loaded.set(d,x.rows);horarios.set(d,x.t);}});
+    let erro='',fimLeitura=false,autores='';
+    function quandoTxt(days){
+      if(days.length!==1)return labelPeriodo==='Próxima semana'?'A próxima semana':labelPeriodo==='Próximos 15 dias'?'Os próximos 15 dias':'O período';
+      const h=hojeStr();return days[0]===h?'Hoje':days[0]===api.dates(h,2)[1]?'Amanhã':'O dia '+days[0].slice(0,5);
+    }
+    function pintarStatus(days){
+      const nome=d=>{const w=WD_LONGO[weekdayNum(d)];return w.charAt(0).toUpperCase()+w.slice(1).replace('-feira','')+', '+d;};
+      const p=[days.length===1?nome(days[0]):days.length?days[0]+' a '+days[days.length-1]+', '+days.length+' dias':baseDays[0]+' a '+baseDays[baseDays.length-1]];
+      const ts=days.map(d=>horarios.get(d)).filter(Boolean),velha=ts.length?Math.min(...ts):0;
+      if(velha)p.push('leitura das '+horaDe(velha)+(Date.now()-velha>AN_VALE/2?' de '+new Date(velha).toLocaleDateString('pt-BR').slice(0,5):''));
+      if(!fimLeitura)p.push('atualizando'+(baseDays.length>1?' '+novos.size+' de '+baseDays.length:'')+'…');
+      let t=p.join(' · ');
+      if(erro)t+=loaded.size?(loaded.size<baseDays.length?'. Só consegui ler '+loaded.size+' de '+baseDays.length+' dias: ':'. Não consegui atualizar agora: ')+erro:'. Não consegui ler: '+erro;
+      status.textContent=t;status.classList.toggle('rd-erro',!!erro);
+      status.title='Se a agenda aberta na Zelo estiver com filtro, o dia dela segue esse filtro.';
+    }
     function render(){
+      if(controller!==request)return;
       tables.replaceChildren();pintarAtivos();
-      const activeDays=diasVisiveis(baseDaysRef),activeSet=new Set(activeDays);
+      const activeDays=diasVisiveis(baseDaysRef),activeSet=new Set(activeDays);pintarStatus(activeDays);
       const loadedAtivo=new Map(Array.from(loaded).filter(e=>activeSet.has(e[0])));
-      const report=summarize(loadedAtivo,learnedAuthors),analysis=workloadAnalysis(loadedAtivo);
-      metricCards(summary,report.totals);
-      if(loaded.size){exportExcel.disabled=false;exportPdf.disabled=false;copiarGrupo.disabled=false;}
-      const periodo=activeDays.length?(labelPeriodo?labelPeriodo+' · ':'')+(activeDays.length===1?activeDays[0]:activeDays[0]+' a '+activeDays[activeDays.length-1]+' ('+activeDays.length+' dias)'):'';
-      const st=sectorTable(analysis,activeDays);
-      ultimoRelatorio={periodo:periodo,totais:report.totals,setores:st.setores,ranking:st.ranking,dicas:st.dicas||[]};
+      const vazio=t=>{resumo.replaceChildren();const p=doc.createElement('p');p.className='rd-frase';p.textContent=t;resumo.appendChild(p);exportExcel.disabled=exportPdf.disabled=copiarGrupo.disabled=true;ultimoRelatorio=null;semCancelados=false;};
+      if(!activeDays.length){vazio('Nenhum dia desse período cai nos dias da semana marcados.');return;}
+      // Total de periodo pela metade enganaria: enquanto falta dia, mostra o andamento.
+      if(loadedAtivo.size<activeDays.length&&!fimLeitura){
+        vazio('Lendo a agenda…');const b=doc.createElement('div'),i=doc.createElement('i');b.className='rd-lendo';i.style.width=Math.max(4,Math.round(loadedAtivo.size/activeDays.length*100))+'%';b.appendChild(i);resumo.appendChild(b);return;
+      }
+      if(!loadedAtivo.size){vazio('Não consegui ler a agenda agora.');return;}
+      const analysis=workloadAnalysis(loadedAtivo),report=summarize(loadedAtivo,learnedAuthors),st=sectorTable(analysis,activeDays);
+      const d=respostaDados(loadedAtivo,passa,hojeStr(),agoraMin()),quando=quandoTxt(activeDays);
+      d.cancelados=cancelados(activeDays);semCancelados=d.cancelados==null;
+      if(!d.prof){vazio('Nenhuma profissional encontrada com esses filtros.');return;}
+      const periodo=(labelPeriodo?labelPeriodo+' · ':'')+(activeDays.length===1?activeDays[0]:activeDays[0]+' a '+activeDays[activeDays.length-1]+' ('+activeDays.length+' dias)');
+      ultimoRelatorio={periodo:periodo,quando:quando,resp:d,totais:Object.assign({},report.totals,{canceled:d.cancelados!=null?d.cancelados:report.totals.canceled||null}),setores:st.setores,ranking:st.ranking,dicas:st.dicas||[]};
+      exportExcel.disabled=exportPdf.disabled=copiarGrupo.disabled=false;
+      resumo.innerHTML=respostaTopo(d,quando)+(d.total?'<div class="rd-carts">'+respostaCartoes(d).map((c,i)=>'<button type="button" class="rd-cart" data-v="'+i+'" aria-pressed="'+(i===cartao)+'"><span>'+rdEsc(c.q)+'</span><b>'+rdEsc(c.r)+'</b><em>'+rdEsc(c.t)+'</em></button>').join('')+'</div><div class="rd-det">'+respostaDetalhe(d,cartao,verTodas?0:12)+'</div>':'');
+      if(completas.open)tabelas(activeDays,activeSet,report,analysis);
+    }
+    // As tabelas grandes so sao montadas quando a pessoa abre "Ver tabelas completas".
+    function tabelas(activeDays,activeSet,report,analysis){
+      if(autores){const p=doc.createElement('p');p.textContent=autores;tables.appendChild(p);}
       if(activeDays.length===1){
-        if(!report.professionals.length&&!analysis.professionals.length){tables.append('Nenhum agendamento ou profissional encontrado para esse dia.');return;}
         const visible=report.professionals.filter(r=>passa(r.name));
         if(visible.length)table('Por profissional',['Setor','Profissional','Agendamentos','Clientes','Cancelados','Confirmados','Em atendimento','Finalizados','Pelo profissional','Recepção','Outros autores','Sem autor'],visible.map(r=>[sectorOfProfessional(r.name),professionalLabel(r.name),r.scheduled,r.clients,r.canceled,r.confirmed,r.attending,r.finished,r.self,r.reception,r.other,r.unknown]),[7]);
         if(!window.__painelSemQuemAgendou)table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
@@ -26143,7 +26488,6 @@ function open(){
         return;
       }
       const profs=analysis.professionals.filter(p=>passa(p.name));
-      if(!profs.length){tables.append('Nenhuma profissional ou agenda foi identificada nos dias escolhidos.');return;}
       if(activeDays.length<=8){
         const cols=activeDays.map(d=>WD_CURTO[weekdayNum(d)]+' '+d.slice(0,5));
         const rows=profs.map(p=>[sectorOfProfessional(p.name),professionalLabel(p.name),...activeDays.map(d=>p.byDay[d]||0),activeDays.reduce((s,d)=>s+(p.byDay[d]||0),0),p.clients,p.canceled]);
@@ -26156,25 +26500,26 @@ function open(){
       table('Quantidade de agendamentos por dia',['Dia','Agendamentos','Clientes','Menor agenda (até 3)','Maior agenda'],porDia.map(d=>{const low=d.lowest.map(p=>p.name+' ('+p.count+')').join(' · ')||'—',high=d.highest.map(p=>p.name+' ('+p.count+')').join(' · ')||'—';return [WD_LONGO[weekdayNum(d.day)]+' · '+d.day,d.scheduled,d.clients,low,high];}));
       if(!window.__painelSemQuemAgendou)table('Quem agendou (atendente que marcou)',['Quem marcou','Agendamentos'],report.authors);
     }
-    rerender=render;
-    let error='';
-    try{await api.readReportDays(baseDays,(day,rows,source)=>{loaded.set(day,rows);fromGrade=fromGrade||source==='grade aberta';status.textContent=loaded.size+' de '+baseDays.length+' dias lidos · '+day;render();},request.signal);}catch(e){error=e.message;}
-    if(request.signal.aborted){if(controller===request)loading=false;return;}
-    loading=false;
-    const ativos=diasVisiveis(baseDaysRef),ativoSet=new Set(ativos),loadedAtivo=new Map(Array.from(loaded).filter(e=>ativoSet.has(e[0])));
-    const result=summarize(loadedAtivo,learnedAuthors),work=workloadAnalysis(loadedAtivo),people=work.professionals.length,clients=work.daily.reduce((sum,d)=>sum+d.clients,0);
-    status.textContent=loaded.size+' de '+baseDays.length+' dias lidos · '+ativos[0]+' a '+ativos[ativos.length-1]+' · '+people+' profissionais · '+result.totals.scheduled+' agendamentos · '+clients+' clientes distintos'+(error?' · '+(loaded.size?'Leitura parcial. ':'Falha na leitura. ')+error:'');
-    if(fromGrade)status.textContent+=' Os dados da grade aberta seguem os filtros ativos.';
+    rerender=render;buscarAutores=()=>{};
     render();
-    // Quem agendou: busca o autor dos agendamentos que ainda nao estao no cache.
-    if(!window.__painelSemQuemAgendou)try{
-      const ids=[];loaded.forEach(rows=>rows.forEach(p=>(p.items||[]).forEach(it=>{if(it&&it.cliente&&it.id!=null)ids.push(String(it.id));})));
-      const base=status.textContent;
-      const r=await qaBuscar(ids,(f,t)=>{if(controller===request)status.textContent=base+' · Buscando quem agendou: '+f+' de '+t;},request.signal);
-      if(request.signal.aborted||controller!==request)return;
-      if(r.semModelo)status.textContent=base+' · Quem agendou: clique em 1 agendamento na agenda da Zelo (abra o balão "Agendado por") para o painel aprender a buscar os outros '+r.falta+'.';
-      else if(r.buscados){status.textContent=base+' · Quem agendou: '+r.achados+' de '+r.buscados+' encontrados'+(r.resto>0?' (faltam '+r.resto+', abra de novo para continuar)':'')+(r.erro?' · '+r.erro:'');render();}
-    }catch(_){}
+    try{await api.readReportDays(baseDays,(day,rows)=>{loaded.set(day,rows);horarios.set(day,Date.now());novos.add(day);anGuardar(day,rows);render();},request.signal);}catch(e){erro=e&&e.message||String(e);}
+    if(request.signal.aborted||controller!==request){if(controller===request)loading=false;return;}
+    loading=false;fimLeitura=true;anSalvar(hojeStr(),amanhaStr());
+    render();
+    // Quem agendou: so busca os nomes que faltam quando as tabelas estao abertas (antes buscava sempre).
+    let buscou=false;
+    buscarAutores=async()=>{
+      if(window.__painelSemQuemAgendou||buscou||controller!==request)return;buscou=true;
+      try{
+        const ids=[];loaded.forEach(rows=>rows.forEach(p=>(p.items||[]).forEach(it=>{if(it&&it.cliente&&it.id!=null)ids.push(String(it.id));})));
+        const r=await qaBuscar(ids,null,request.signal);
+        if(request.signal.aborted||controller!==request)return;
+        if(r.semModelo)autores='Faltam '+r.falta+' nomes de quem agendou. Eles aparecem na aba Quem agendou, em Gestão agenda.';
+        else if(r.buscados)autores='Quem agendou: '+r.achados+' de '+r.buscados+' encontrados'+(r.resto>0?', faltam '+r.resto:'')+(r.erro?'. '+r.erro:'')+'.';
+        if(autores)render();
+      }catch(_){}
+    };
+    if(completas.open)buscarAutores();
   }
   // Padrao (seg a sab) nao conta como filtro: so avisa quando a pessoa mudou os dias.
   function diasFiltrados(wd){return wd.length&&wd.length<7&&wd.slice().sort().join()!=='1,2,3,4,5,6';}
@@ -26184,35 +26529,30 @@ function open(){
     if(sp)itens.push('Profissionais: '+Array.from(sp).join(', '));
     if(q)itens.push('Busca: “'+q+'”');
     if(hideUnid.checked)itens.push('Sem “Setor não identificado”');
-    if(diasFiltrados(wd))itens.push('Dias: '+wd.map(n=>WD_CURTO[n]).join(', '));
-    ativosBar.replaceChildren();ativosBar.hidden=!itens.length;if(!itens.length)return;
+    if(baseDaysRef.length>1&&diasFiltrados(wd))itens.push('Dias: '+wd.map(n=>WD_CURTO[n]).join(', '));
+    btFiltros.textContent=itens.length?'Filtros ('+itens.length+')':'Filtros';weekWrap.hidden=baseDaysRef.length<2;ativosBar.replaceChildren();ativosBar.hidden=!itens.length;if(!itens.length)return;
     const r=doc.createElement('span');r.className='rot';r.textContent='Filtros ativos';ativosBar.appendChild(r);
     itens.forEach(t=>{const c=doc.createElement('span');c.className='chip';c.textContent=t;ativosBar.appendChild(c);});
     const l=doc.createElement('button');l.type='button';l.className='limpa';l.textContent='Limpar filtros';
     l.onclick=()=>{sectorMS.clear();profMS.clear();searchInput.value='';searchInput.classList.remove('busca-ativa');hideUnid.checked=false;Object.keys(weekBoxes).forEach(k=>{weekBoxes[k].checked=k!=='0';});rerender();};
     ativosBar.appendChild(l);
   }
+  // Resumo curto para o WhatsApp; a lista de todas as profissionais fica no Excel e no PDF.
   function textoGrupo(){
-    const R=ultimoRelatorio;if(!R)return '';const t=R.totais||{},L=[];
-    L.push('*Análise da agenda*');L.push(R.periodo);
+    const R=ultimoRelatorio;if(!R||!R.resp)return '';const d=R.resp,L=['*Análise da agenda*',R.periodo];
     const f=filtrosTexto();if(f)L.push('Filtros: '+f);
-    const noFiltro=(R.setores||[]).reduce((a,r)=>a+r.ag,0);
-    if(f)L.push('','📅 Agendamentos no filtro: '+noFiltro+' (de '+(t.scheduled!=null?t.scheduled:'—')+' no salão)');
-    else L.push('','📅 Agendamentos: '+(t.scheduled!=null?t.scheduled:'—')+(t.finished?' · Finalizados: '+t.finished:'')+(t.canceled?' · Cancelados: '+t.canceled:''));
-    if(R.setores&&R.setores.length){L.push('');L.push('*Por setor*');R.setores.forEach(r=>L.push((r.leitura==='Abaixo da média'?'🟠 ':'🟢 ')+r.nome+': '+r.ag+' ('+r.part+'%)'));}
-    if(R.ranking&&R.ranking.length){
-      L.push('');L.push('*Por profissional*');R.ranking.forEach(r=>L.push(r.pos+'. '+r.nome+' — '+r.count));
-    }
-    const baixos=(R.dicas||[]).filter(d=>d.tipo!=='alto');
-    if(baixos.length){L.push('');L.push('*Prioridade para encaixes*');baixos.slice(0,6).forEach(d=>L.push('• '+d.texto));}
+    L.push('','📅 '+respostaFrase(d,R.quando));
+    L.push('Total: '+d.total+(d.fin?' · Finalizados: '+d.fin:'')+(d.ate?' · Em atendimento: '+d.ate:'')+(d.cancelados!=null?' · Cancelados: '+d.cancelados:''));
+    if(d.pico)L.push('Pico às '+d.pico.h+'h ('+d.pico.n+')');
+    if(d.setores.length){L.push('','*Por setor*');d.setores.slice().sort((a,b)=>b.ag-a.ag).forEach(x=>L.push((x.baixo?'🟠 ':'🟢 ')+x.nome+': '+x.ag+' ('+rdNum(x.media)+' por profissional)'));}
+    if(d.fracas.length){L.push('','*Prioridade para encaixes*');d.fracas.slice(0,8).forEach(p=>L.push('• '+p.nome+' ('+p.n+')'));if(d.fracas.length>8)L.push('e mais '+(d.fracas.length-8));}
     return L.join('\n');
   }
   async function copiarParaGrupo(){
     const txt=textoGrupo();if(!txt)return;let ok=false;
     try{await root.navigator.clipboard.writeText(txt);ok=true;}catch(_){}
     if(!ok){try{const ta=doc.createElement('textarea');ta.value=txt;ta.style.cssText='position:fixed;left:-9999px';shadow.appendChild(ta);ta.select();ok=doc.execCommand('copy');ta.remove();}catch(_){}}
-    status.textContent=ok?'Resumo copiado. É só colar no grupo do WhatsApp.':'Não consegui copiar automaticamente. Use Exportar PDF ou Excel.';
-    status.classList.toggle('aviso-ok',ok);setTimeout(()=>status.classList.remove('aviso-ok'),4000);
+    avisar(ok?'Resumo copiado. É só colar no grupo do WhatsApp.':'Não consegui copiar automaticamente. Use Exportar, PDF ou Excel.');
   }
   // ----- Exportação -----
   function nomeArquivo(){return (ultimoRelatorio&&ultimoRelatorio.periodo||'relatorio').replace(/[^\dA-Za-zÀ-ú]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'relatorio';}
@@ -26234,20 +26574,18 @@ function open(){
       ultimoRelatorio.dicas.forEach(d=>L.push([(d.tipo==='alto'?'Destaque':'Atenção'),d.setor,d.texto].map(csvEsc).join(sep)));
     }
     baixar('Analise-agenda-'+nomeArquivo()+'.csv','﻿'+L.join('\r\n'),'text/csv;charset=utf-8');
-    status.textContent='Arquivo .csv gerado. Abra no Excel (os campos já vêm separados por ponto e vírgula).';
+    avisar('Arquivo .csv gerado. Abra no Excel (os campos já vêm separados por ponto e vírgula).');
   }
   function exportarPDF(){
     if(!ultimoRelatorio)return;
     const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const R=ultimoRelatorio,t=R.totais||{},m=root.__painelMarcas||{};
     const media=R.ranking.length?R.ranking.reduce((s,r)=>s+r.count,0)/R.ranking.length:0;
-    const vis=visualRelatorio({setores:R.setores,ranking:R.ranking,media:media});
-    const k=(v,l,c)=>'<div class="k'+(c?' main':'')+'"><b>'+(v!=null?v:'—')+'</b><span>'+l+'</span></div>';
-    const kpis=k(t.scheduled,'Agendamentos',1)+k(t.finished,'Finalizados')+k(t.attending,'Em atendimento')+k(t.canceled,'Cancelados')+k(media.toFixed(1),'Média por profissional');
+    const vis=visualRelatorio({setores:R.setores,ranking:R.ranking,media:media,soCartoes:true}),d=R.resp;
     const f=filtrosTexto(),hoje=hojeStr(),sigImg=m.ab?'<img src="'+m.ab+'" alt="">':'';
     const html='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Análise da agenda · '+esc(R.periodo)+'</title><style>'+
       '@page{size:A4;margin:12mm 11mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
-      'body{margin:0;padding:26px 30px;font:12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;background:#fbf7f5;background-image:radial-gradient(900px 420px at 100% -5%,#dde6f0 0,transparent 60%),radial-gradient(700px 500px at -10% 110%,#f3e7d3 0,transparent 60%),repeating-linear-gradient(135deg,transparent 0 22px,#c9a2621a 22px 23px)}'+
+      'body{margin:0;padding:26px 30px;font:12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#1f272f;background:#f3f6fa}'+
       '.wm{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:0}.wm img{width:70%;opacity:.045}header,section,footer,.filt,.kpis,.rv{position:relative;z-index:1}'+
       '.top{display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;padding:18px 22px;border-radius:18px;background:linear-gradient(120deg,#ffffffee,#f6f9fbe6);border:1px solid #d3dfeb;box-shadow:0 10px 30px #26436112;position:relative;overflow:hidden}'+
       '.top:after{content:"";position:absolute;left:22px;right:22px;bottom:0;height:3px;background:linear-gradient(90deg,#c9a262,#e9cf9a,#3d6e9e)}.logo{height:44px;display:block}'+
@@ -26256,25 +26594,27 @@ function open(){
       '.filt{margin:10px 4px 14px;color:#637588;font-size:11px}.kpis{display:grid;grid-template-columns:1.4fr repeat(4,1fr);gap:10px;margin-bottom:14px}'+
       '.k{background:#fffffff0;border:1px solid #d5e1ec;border-radius:14px;padding:12px 14px}.k b{display:block;font:600 26px/1 Georgia,serif;color:#172b46}.k span{font-size:11px;color:#697a8b}.k.main{background:linear-gradient(135deg,#172b46,#345a81);border:0;color:#fff}.k.main b{color:#fff;font-size:32px}.k.main span{color:#d3dfeb}'+
       'footer{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 4px 0;border-top:1px solid #ccdae8;font-size:10.5px;color:#6a7b8d}footer img{height:16px;opacity:.7}.fr{margin-left:auto;text-align:right}@media print{body{padding:0}}'+
-      vis.css+'</style></head><body>'+
+      RD_CSS+'.rd{position:relative;z-index:1;margin-bottom:16px}.rd-frase{font-size:25px}.rd-carts{grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0 12px}.rd-cart{padding:11px 13px}.rd-cart b{font-size:19px}.rd-cart span,.rd-cart em{font-size:12px}.rd-det{margin-bottom:12px;padding:14px 18px}.rd-det h3{break-after:avoid}.rd-cols{break-inside:avoid;overflow:visible}.rd-gente{grid-template-columns:1fr 1fr}'+vis.css+'.rv .rv-box{break-inside:auto}.rv .rv-pc{break-inside:avoid}'+'</style></head><body>'+
       (m.ab?'<div class="wm"><img src="'+m.ab+'" alt=""></div>':'')+
       '<header class="top"><div>'+(m.logo?'<img class="logo" src="'+m.logo+'" alt="Aline Bianca Professional">':'<b style="font:600 18px Georgia;color:#172b46">Salão Aline Bianca</b>')+'</div>'+
       '<div class="htxt"><span class="kick">Relatório de gestão</span><h1>Análise da agenda</h1><p>'+esc(R.periodo)+'</p></div>'+
       '<div class="sig">'+sigImg+'<div><b>AB Painel User</b><span>Blendo Anacleto</span></div></div></header>'+
       (f?'<div class="filt">'+esc(f)+'</div>':'<div class="filt"></div>')+
-      '<section class="kpis">'+kpis+'</section>'+vis.html+
+      '<div class="rd">'+respostaTopo(d,R.quando)+'<div class="rd-carts">'+respostaCartoes(d).map(c=>'<div class="rd-cart"><span>'+rdEsc(c.q)+'</span><b>'+rdEsc(c.r)+'</b><em>'+rdEsc(c.t)+'</em></div>').join('')+'</div>'+[1,2,0].map(q=>'<div class="rd-det">'+respostaDetalhe(d,q,0)+'</div>').join('')+'</div>'+vis.html+
       '<footer>'+sigImg+'<span><b>AB Painel User</b> · Blendo Anacleto</span><span class="fr">Gerado em '+esc(hoje)+' · base: procedimentos agendados no Zelo (não pondera duração nem expediente)</span></footer>'+
       '<script>window.onload=function(){setTimeout(function(){window.print();},450);};<\/script></body></html>';
-    try{const w=root.open('','_blank');if(!w)throw 0;w.document.open();w.document.write(html);w.document.close();w.focus();status.textContent='Abri o relatório para impressão. Na janela, escolha “Salvar como PDF” (deixe “Gráficos de plano de fundo” ligado).';}
-    catch(_){baixar('Analise-agenda-'+nomeArquivo()+'.html',html,'text/html;charset=utf-8');status.textContent='Baixei o relatório em .html — abra o arquivo e use Ctrl+P para salvar como PDF.';}
+    try{const w=root.open('','_blank');if(!w)throw 0;w.document.open();w.document.write(html);w.document.close();w.focus();avisar('Abri o relatório para impressão. Na janela, escolha “Salvar como PDF” (deixe “Gráficos de plano de fundo” ligado).');}
+    catch(_){baixar('Analise-agenda-'+nomeArquivo()+'.html',html,'text/html;charset=utf-8');avisar('Baixei o relatório em .html — abra o arquivo e use Ctrl+P para salvar como PDF.');}
   }
   exportExcel.onclick=exportarExcel;exportPdf.onclick=exportarPDF;
   // ----- Botões de período -----
   function hojeStr(){return new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo'}).format(new Date());}
   const todayButton=doc.createElement('button');todayButton.textContent='Hoje';todayButton.onclick=()=>carregar([hojeStr()],todayButton,'Hoje');buttons.appendChild(todayButton);
-  const nextButton=doc.createElement('button');nextButton.textContent='Próximos 15 dias';nextButton.onclick=()=>carregar(root.__painelDisponibilidade.dates(hojeStr(),15),nextButton,'Próximos 15 dias');buttons.appendChild(nextButton);
-  const weekButton=doc.createElement('button');weekButton.textContent='Próxima semana';weekButton.onclick=()=>carregar(nextWeekDays(hojeStr()),weekButton,'Próxima semana');buttons.appendChild(weekButton);
-  periodButton.onclick=()=>{const days=diasDoPeriodo(dateFrom.value,dateTo.value);if(!days||!days.length){status.textContent='Escolha as duas datas (início e fim) do período.';return;}carregar(days,periodButton,'Período '+days[0]+' a '+days[days.length-1]);};
+  const amanhaStr=()=>root.__painelDisponibilidade.dates(hojeStr(),2)[1];
+  const amanhaButton=doc.createElement('button');amanhaButton.textContent='Amanhã';amanhaButton.onclick=()=>carregar([amanhaStr()],amanhaButton,'Amanhã');buttons.appendChild(amanhaButton);
+  const nextButton=doc.createElement('button');nextButton.textContent='15 dias';nextButton.title='Próximos 15 dias';nextButton.onclick=()=>carregar(root.__painelDisponibilidade.dates(hojeStr(),15),nextButton,'Próximos 15 dias');
+  const weekButton=doc.createElement('button');weekButton.textContent='Próxima semana';weekButton.onclick=()=>carregar(nextWeekDays(hojeStr()),weekButton,'Próxima semana');buttons.append(weekButton,nextButton);
+  periodButton.onclick=()=>{const days=diasDoPeriodo(dateFrom.value,dateTo.value);if(!days||!days.length){avisar('Escolha as duas datas (início e fim) do período.');return;}carregar(days,periodButton,'Período '+days[0]+' a '+days[days.length-1]);};
   let buscaTimer=0;
   function aplicarBusca(){clearTimeout(buscaTimer);searchInput.classList.toggle('busca-ativa',!!normalize(searchInput.value));rerender();}
   searchInput.addEventListener('input',()=>{clearTimeout(buscaTimer);buscaTimer=setTimeout(aplicarBusca,180);});
@@ -26284,11 +26624,18 @@ function open(){
   // A Zelo tem atalhos de teclado proprios: sem isto o Enter digitado aqui era "comido" pela pagina.
   ['keydown','keypress','keyup'].forEach(t=>shadow.addEventListener(t,e=>{e.stopPropagation();}));
   // Clique fora fecha as listas de Setores/Profissionais.
-  shadow.addEventListener('mousedown',e=>{[sectorMS,profMS].forEach(ms=>{if(ms.isOpen()&&!e.composedPath().includes(ms.element))ms.close();});});
+  shadow.addEventListener('mousedown',e=>{[sectorMS,profMS].forEach(ms=>{if(ms.isOpen()&&!e.composedPath().includes(ms.element))ms.close();});if(!menu.hidden&&!e.composedPath().includes(caixaExp))abreMenu(false);});
   copiarGrupo.onclick=copiarParaGrupo;
   sectorMS.onChange(()=>rerender());profMS.onChange(()=>rerender());
   hideUnid.addEventListener('change',()=>rerender());
   Object.values(weekBoxes).forEach(c=>c.addEventListener('change',()=>rerender()));
+  resumo.addEventListener('click',e=>{
+    const c=e.target.closest('[data-v]');if(c){cartao=+c.dataset.v;verTodas=false;rerender();const f=resumo.querySelector('[data-v="'+cartao+'"]');if(f)f.focus();return;}
+    if(e.target.closest('[data-mais]')){verTodas=true;rerender();}
+  });
+  completas.addEventListener('toggle',()=>{if(completas.open){rerender();buscarAutores();}});
+  // Os cancelados vem da leitura que a faixa do dia ja faz: quando ela chega depois da tela, o numero entra sozinho.
+  cancTimer=setInterval(()=>{if(!host.isConnected){clearInterval(cancTimer);return;}if(semCancelados&&!loading&&!doc.hidden&&cancelados(diasVisiveis(baseDaysRef))!=null)rerender();},5000);
   todayButton.click();
   liveTimer=setInterval(()=>{const today=hojeStr();if(!doc.hidden&&host.isConnected&&!loading&&lastDay===today)carregar([today],todayButton,'Hoje');},300000);
 }
@@ -35001,23 +35348,33 @@ function preferencias(itens){
   var vis=Object.keys(dias).sort(),u=f[f.length-1];
   return {visitas:vis.length,total:f.length,ultima:vis[vis.length-1]||'',servico:u?u.servico:'',prof:moda(f.map(function(x){return x.profissional;})),sem:moda(vis.map(function(d){return SEM[deIso(d).getDay()];})),per:moda(hs)};}
 function futuros(itens,hoje){return (itens||[]).filter(function(x){return x.situacao==='agendado'&&x.dia>=hoje;}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);});}
-// Horarios livres vindos da Agenda rapida: setor do servico, periodo e hora pedida.
-function opcoes(r,q,agora){
+// 23/12 (Quem faz o quê): inicios livres para a duracao DELA. A Agenda rapida calcula com o tempo do setor; aqui a conta
+// e refeita com a agenda ocupada do dia, do mesmo jeito (logo depois da cliente anterior e de meia em meia hora).
+function inicios(x,r,d,hm){
+  var a=min(r.abre),z=min(r.fecha),l=[],cur=a;if(!d||d===x.dur||!Array.isArray(x.busy)||!Number.isFinite(a)||!Number.isFinite(z))return (x.livres||[]).map(min);
+  function vao(i,f){var m=Math.ceil(i/5)*5,u=f-d;if(m>u)return;l.push(m);for(var k=Math.floor(m/30)*30+30;k<=u;k+=30)l.push(k);if(Number.isFinite(hm)&&hm>=m&&hm<=u&&l.indexOf(hm)<0)l.push(hm);}
+  x.busy.forEach(function(b){if(b[1]<=a||b[0]>=z)return;if(b[0]>cur)vao(cur,b[0]);cur=Math.max(cur,b[1]);});if(cur<z)vao(cur,z);
+  return l.sort(function(m,n){return m-n;});}
+// Quem faz o servico: {id:min, nome:min}. Sem lista (ou servico fora dela), vale o setor, como antes.
+function fazDe(l){if(!l||!l.length)return null;var o={};l.forEach(function(p){o['#'+p.id]=p;o[p.c]=o[p.c]||p;});return o;}
+function quemE(faz,x){return faz&&(faz['#'+x.id]||faz[norm(String(x.name||'').replace(/\([^)]*\)/g,''))])||null;}
+// Horarios livres vindos da Agenda rapida: quem faz o servico (ou o setor dele), periodo e hora pedida.
+function opcoes(r,q,agora,faz){
   var e=r.entendi||{},hm=min(q.hora),hoje=q.dia===brDe(hojeMeio());
-  var l=(r.profs||[]).filter(function(x){return !x.erro&&(x.key===e.pedida||(e.setor&&x.setor===e.setor));}).map(function(x){
-    var hs=(x.livres||[]).map(min).filter(function(m){return Number.isFinite(m)&&(!hoje||m>agora)&&(!q.per||(q.per==='manha'?m<720:q.per==='tarde'?m>=720&&m<1080:m>=1080));});
+  var l=(r.profs||[]).filter(function(x){return !x.erro&&(x.key===e.pedida||(faz?!!quemE(faz,x):e.setor&&x.setor===e.setor));}).map(function(x){
+    var ela=quemE(faz,x),du=ela&&ela.dur||x.dur||e.dur||0,hs=inicios(x,r,ela&&ela.dur||0,hm).filter(function(m){return Number.isFinite(m)&&(!hoje||m>agora)&&(!q.per||(q.per==='manha'?m<720:q.per==='tarde'?m>=720&&m<1080:m>=1080));});
     var exato=Number.isFinite(hm)&&hs.indexOf(hm)>=0;
     if(Number.isFinite(hm))hs=hs.slice().sort(function(a,b){return Math.abs(a-hm)-Math.abs(b-hm)||a-b;}).slice(0,3).sort(function(a,b){return a-b;});
-    return {id:x.id,key:x.key,name:x.name,dur:x.dur||e.dur||0,hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
+    return {id:x.id,key:x.key,name:x.name,dur:du,naoFaz:!!(faz&&!ela),hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
   }).filter(function(x){return x.hs.length||x.pedida;});
   return l.sort(function(a,b){return (b.pedida-a.pedida)||(b.exato-a.exato)||(a.vazia-b.vazia)||(a.perto-b.perto)||(a.cl-b.cl)||a.name.localeCompare(b.name);});}
-var regras={etapaDe:etapaDe,pedidoDe:pedidoDe,montarServicos:montarServicos,acharServicos:acharServicos,preferencias:preferencias,futuros:futuros,opcoes:opcoes,periodoDe:periodoDe};
+var regras={etapaDe:etapaDe,pedidoDe:pedidoDe,montarServicos:montarServicos,acharServicos:acharServicos,preferencias:preferencias,futuros:futuros,opcoes:opcoes,periodoDe:periodoDe,fazDe:fazDe,inicios:inicios};
 if(typeof module!=='undefined'&&module.exports)module.exports=regras;
 if(!root||!root.document||root.top!==root||root.__painelContexto)return;
 
 /* ---------- ligacao com o painel ---------- */
 var doc=root.document,cfg=root.__painelContextoCfg||{},esq=cfg.lado==='esquerda',CH='painelContextoAberta';
-var host=null,ui=null,rol=null,aberta=lerAberta(),servicos=[],precosEm=0,precosLidos=false,conv=null,marca='',agendaMemo={},ultimoHtml='',avisoT=0,avisoTxt='',ouvindo=false,visto=false,modoReserva='';
+var host=null,ui=null,rol=null,aberta=lerAberta(),servicos=[],precosEm=0,precosLidos=false,conv=null,marca='',agendaMemo={},ultimoHtml='',avisoT=0,avisoTxt='',ouvindo=false,visto=false,modoReserva='',qfB=null,qfVer='';
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function log(m){post({type:'log',msg:'Atendimento inteligente: '+m});}
 function lerAberta(){try{return root.localStorage.getItem(CH)!=='0';}catch(_){return true;}}
@@ -35034,6 +35391,10 @@ function valorTxt(p){p=String(p||'').replace(/R\$\s+/g,'R$\u00a0');return p?(/pa
 function valorPuro(p){return String(p||'').replace(/^\s*a\s+partir\s+de\s*/i,'');}
 function hist(){return root.__painelHistorico&&root.__painelHistorico.dados?root.__painelHistorico:null;}
 function achar(t){return acharServicos(servicos,t);}
+// Quem faz o quê (23/12, so na Gestao): a lista chega do painel, ja com os ajustes de quem usa.
+function listaFaz(s){var G=root.__painelQuemFazRegras;if(!qfB||!G||!s||G.fraca(qfB))return [];if(qfB.memo[s.nome]===undefined)qfB.memo[s.nome]=G.quem(qfB,G.achar(qfB,s.nome));return qfB.memo[s.nome];}
+function tempoTxt(m){return !m?'':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');}
+function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
 function porNome(n){return servicos.find(function(s){return s.nome===n;})||null;}
 
 /* ---------- o que se sabe da conversa ---------- */
@@ -35091,18 +35452,20 @@ function caixaHorario(q){
   var a=agenda(q);conv.opc=null;
   if(!a.r&&!a.erro)return h+'<p class="sub"><i class="sp"></i>Lendo a agenda da Zelo…</p></div>';
   if(!a.r)return h+'<p class="sub">'+esc(a.erro)+'</p><button type="button" class="b full" data-a="reagenda">Tentar de novo</button></div>';
-  if(!a.r.entendi.setor&&!a.r.entendi.pedida)return h+'<p class="sub">Não sei qual setor faz este serviço.</p><button type="button" class="b full" data-a="verdia">Abrir a Agenda rápida</button></div>';
-  var d=new Date(),l=opcoes(a.r,q,d.getHours()*60+d.getMinutes()),nao=a.r.entendi.naoAchou;conv.opc=l;conv.dia=q.dia;
+  var faz=fazDe(listaFaz(q.servico));
+  if(!faz&&!a.r.entendi.setor&&!a.r.entendi.pedida)return h+'<p class="sub">Não sei qual setor faz este serviço.</p><button type="button" class="b full" data-a="verdia">Abrir a Agenda rápida</button></div>';
+  var d=new Date(),l=opcoes(a.r,q,d.getHours()*60+d.getMinutes(),faz),nao=a.r.entendi.naoAchou;conv.opc=l;conv.dia=q.dia;
   if(nao)h+='<p class="sub">“'+esc(nao)+'” não está na agenda deste dia.</p>';
   var com=l.filter(function(x){return x.hs.length;}),semv=l.find(function(x){return x.pedida&&!x.hs.length;});
+  var nf=l.find(function(x){return x.naoFaz;});if(nf)h+='<p class="sub">'+esc(nomeP(nf.name))+' não está na lista de quem faz '+esc(q.servico.nome.toLowerCase())+'.</p>';
   if(semv)h+='<p class="sub">'+esc(nomeP(semv.name))+' está sem horário livre.</p>';
-  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
+  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(faz&&x.dur&&!x.naoFaz?' · '+tempoTxt(x.dur):'')+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
   if(!com.length)h+='<p class="sub">Ninguém livre '+(q.per?'nesse período':'nesse dia')+'.</p>';
   else if(com.length>5)h+='<p class="sub">Mais '+(com.length-5)+' com horário na agenda.</p>';
   return h+(a.r.lidoEm?'<p class="sub">'+(Date.now()-a.r.lidoEm<120000?'Agenda lida agora':'Agenda lida há '+Math.round((Date.now()-a.r.lidoEm)/60000)+' min')+'. <button type="button" class="lk" data-a="reagenda">Ler de novo</button></p>':'')+'<div class="acs">'+(com.length?'<button type="button" class="b" data-a="opcoes">'+ic('copia')+'Escrever opções</button>':'')+'<button type="button" class="b" data-a="verdia">Ver na agenda</button></div></div>';}
 function caixaEscolha(q){
   var p=conv.pick;
-  if(!p&&q.hora&&q.dia&&(q.servico||q.nomes.length)){var a=agenda(q),d=new Date();if(a.r){conv.opc=opcoes(a.r,q,d.getHours()*60+d.getMinutes());conv.dia=q.dia;}}
+  if(!p&&q.hora&&q.dia&&(q.servico||q.nomes.length)){var a=agenda(q),d=new Date();if(a.r){conv.opc=opcoes(a.r,q,d.getHours()*60+d.getMinutes(),fazDe(listaFaz(q.servico)));conv.dia=q.dia;}}
   if(!p&&q.hora&&q.dia&&conv.opc&&conv.dia===q.dia){var x=conv.opc.find(function(o){return o.exato&&(o.pedida||conv.opc.filter(function(y){return y.exato;}).length===1);});if(x)p={id:x.id,key:x.key,name:x.name,dur:x.dur,dia:q.dia,hora:q.hora,serv:q.servico?q.servico.nome:'',sug:true};}
   if(!p)return '<div class="ag"><h3>Escolha um horário primeiro</h3><p class="sub">Clique em um horário livre para conferir os dados antes de marcar.</p><button type="button" class="b full" data-a="et" data-k="horario">Procurar horário</button></div>';
   conv.conf=p;var s=porNome(p.serv);
@@ -35130,6 +35493,7 @@ function corpo(){
   var o='<div class="quem"><span class="av" aria-hidden="true">'+esc(iniciais(nome))+'</span><div><b>'+esc(tc(nome))+'</b><span class="sub">'+esc(sub)+(n>1?'<br>'+n+' cadastros com este telefone':'')+'</span></div></div>'+
     '<div class="et" role="group" aria-label="Etapa do atendimento">'+ETAPAS.map(function(x){return '<button type="button" data-a="et" data-k="'+x[0]+'" class="'+(e===x[0]?'on':'')+'" aria-pressed="'+(e===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
   o+=e==='preco'?caixaPreco(q):e==='horario'?caixaHorario(q):e==='escolha'?caixaEscolha(q):e==='agendada'?caixaAgendada():'<div class="ag"><h3>Sem pedido identificado</h3><p class="sub">Quando a cliente citar um serviço, um dia ou um preço, esta área muda sozinha. Você também pode escolher a etapa acima.</p></div>';
+  if(q.servico)o+=caixaFaz(q.servico);
   o+='<div><h3>Preferências pelo histórico</h3>'+(!ok?estadoHist(d):p.visitas>=2?kv([['Profissional',p.prof?nomeP(p.prof[0])+' ('+p.prof[1]+' de '+p.total+')':''],['Costuma vir',(p.sem?p.sem[0]:'')+(p.per?' '+p.per[0]:'')],['Último serviço',tc(p.servico)]]):'<p class="sub">Aparecem a partir da 2ª visita.</p>')+'</div>';
   if(q.servico&&e!=='preco'&&e!=='horario')o+='<div><h3>Citado na conversa</h3><div class="chips"><span class="chip">'+esc(q.servico.nome)+(q.servico.preco?' · '+esc(valorPuro(q.servico.preco)):'')+'</span></div></div>';
   if(ok){var u=it.slice().filter(function(x){return deIso(x.dia);}).sort(function(a,b){return (b.dia+b.hora).localeCompare(a.dia+a.hora);}).slice(0,3),R={feito:'',agendado:'marcado',cancelado:'cancelou',faltou:'faltou'};
@@ -35160,7 +35524,7 @@ function css(){return ':host{all:initial}*{box-sizing:border-box}'+
  '.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{border:1px solid #dce4ed;background:#fff;border-radius:8px;padding:3px 8px;font-size:13px}button.chip:hover{border-color:#315d88}'+
  '.hs{display:flex;flex-direction:column;gap:8px}.hs>div{display:flex;flex-direction:column;gap:4px;font-size:13px}.hs small{display:block;font-size:12px;color:#8a6420}.ho{display:flex;gap:4px;flex-wrap:wrap}.hora{border:1px solid #315d88;color:#315d88;background:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}.hora:hover,.hora.certo{background:#315d88;color:#fff}'+
  '.lk{border:0;background:none;padding:0;color:#315d88;text-decoration:underline;text-underline-offset:3px}.acs{display:flex;gap:8px;flex-wrap:wrap}.acs .b{flex:1 1 auto}.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}.kv dt{color:#5d6c80}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}.fu{display:flex;flex-direction:column;gap:8px}.fu+.fu{border-top:1px solid #dce4ed;padding-top:10px}'+
- '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.ult em{font-style:normal;color:#5d6c80}'+
+ '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.ult.qf li{grid-template-columns:minmax(0,1fr) auto}.ult.qf li span:first-child{color:#263548}.ult.qf li span:last-child{color:#5d6c80}.ult em{font-style:normal;color:#5d6c80}'+
  '.aviso{position:sticky;bottom:0;background:#172b46;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}.sp{display:inline-block;width:12px;height:12px;border:2px solid #dce4ed;border-top-color:#315d88;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sp{animation:none}}';}
 function montar(){
   if(!host){host=doc.createElement('div');host.id='painelContexto';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);ui.addEventListener('click',clique);ui.addEventListener('change',mudou);ui.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')desenhar.sel=Date.now();});
@@ -35194,6 +35558,7 @@ function clique(e){
   if(a==='et'){conv.manual=k;conv.etapa=k;return desenhar();}
   if(a==='txt')return escrever(conv.txt&&conv.txt[k]);
   var q=pedido();
+  if(a==='quemfaz')return q.servico&&post({type:'quemfaz-abrir',serv:q.servico.nome});
   if(a==='semhora'){conv.horaOff=true;return desenhar();}
   if(a==='reagenda'){agenda(q,true);return desenhar();}
   if(a==='verdia')return root.__painelPrever&&root.__painelPrever.abrir({texto:q.servico?q.servico.nome:'',dia:q.dia,hora:q.hora,nomes:q.nomes});
@@ -35215,7 +35580,7 @@ function ouvir(){var h=hist();if(ouvindo||!h||!h.ouvir)return;ouvindo=true;h.ouv
   if(o.tipo==='acao'){var r=o.r;if(r.acao==='agendar'&&conv.pick)conv.pick.foi=r.ok?(r.texto||'Confira os dados na Zelo e salve.'):'Não deu: '+(r.erro||'falhou');
     else if(conv.acoes[r.id])conv.acoes[r.id]=r.ok?{t:r.texto||'Pronto.'}:{t:'Não deu: '+(r.erro||'falhou'),erro:true};}
   if(aberta){ler();desenhar();}});}
-function pedirPrecos(){if(Date.now()-precosEm<600000)return;precosEm=Date.now();post({type:'contexto-precos'});}
+function pedirPrecos(){if(Date.now()-precosEm<600000)return;precosEm=Date.now();post({type:'contexto-precos',qf:qfVer});}
 function passo(){
   if(doc.hidden||!doc.body)return;
   if(!visto){if(!doc.querySelector('#chatPanel,#chatPanelMessagesList,#painelFone'))return;visto=true;ouvir();montar();
@@ -35229,6 +35594,7 @@ root.__painelContexto={regras:regras,precos:function(l){try{precosLidos=true;ref
   atual:function(){if(!visto)return null;ler();if(!conv)return null;var cl=conv.msgs.filter(function(m){return m.role==='cliente';}),sv='',i;
     for(i=cl.length-1;i>=0&&i>=cl.length-8&&!sv;i--){var a=achar(cl[i].text);if(a.length)sv=a[0].nome;}
     return {id:conv.id,nome:conv.nome,tel:conv.tel,etapa:conv.etapa,serv:sv,ult:cl.length?cl[cl.length-1].id:'',futuro:conv.fut.length>0};},
+  quemFaz:function(ver,z,aj){try{var G=root.__painelQuemFazRegras;if(!G)return;var b=G.montar(JSON.parse(z),JSON.parse(aj||'{}'));b.memo={};qfB=b;qfVer=String(ver||'');if(visto&&aberta)passo();}catch(e){log('quem faz o quê: '+String(e&&e.message||e).slice(0,120));}},
   abrir:function(){if(visto&&!aberta){aberta=true;montar();passo();}}};
 root.addEventListener('resize',function(){if(!visto)return;clearTimeout(reservar.r);reservar.r=setTimeout(function(){var s=root.innerWidth;if(s!==reservar.w){reservar.w=s;reservar(false);}},300);});
 setInterval(function(){try{passo();}catch(e){if(!passo.__e){passo.__e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}},1500);
@@ -36256,6 +36622,82 @@ root.__painelBarra={css:css,pintar:pintar,caber:caber,espera:espera,resumo:resum
   pedidoEspera:function(tel){return fila.tel===tel&&fila.r&&fila.r.n?String(fila.r.id||''):'';}};
 if(doc.head||doc.documentElement)css();else doc.addEventListener('DOMContentLoaded',css);
 })(window);
+
+'@
+$script:painelPacote['quemfaz-regras.js'] = @'
+/* QUEM FAZ O QUÊ (23/12/2026) - regras sem tela e sem rede, usadas pela aba e pelo Atendimento Inteligente.
+   Z = leitura da Zelo (quemfaz-zelo.js): {em, serv:[[id,nome,grupo,min]], prof:[[id,nomeAgenda]],
+       vinc:{profId:[[servId,min,vezes]]}, fonte:{serv,vinc}}.
+   A = ajustes feitos no painel, guardados separados: {ts:{servico:min}, f:{pessoa:{servico:{x:0|1,d:min}}}}.
+   Os muitos nomes da Zelo viram serviços simples; os nomes originais continuam em cada serviço (z). */
+(function(root){
+'use strict';
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+var R=[
+['Olhar','Cílios, manutenção',/(manutencao|retoque|remocao).*(cilio|classico)/],['Olhar','Cílios, aplicação',/cilio|express vol|lash|classico natural/],
+['Olhar','Micropigmentação',/micropig/],['Olhar','Brow lamination',/brow/],['Olhar','Sobrancelha com henna',/henna/],['Olhar','Design de sobrancelha',/sobrancelha/],
+['Corpo e pele','Depilação a laser',/laser/],['Corpo e pele','Depilação',/virilha|axila|perna|coxa|\bbuco\b|queixo|nariz|depila|perianal/],
+['Mãos e pés','Podologia',/podolog|fungo/],
+['Unha em gel','Fibra',/fibra/],['Unha em gel','Banho de gel',/banho de gel/],['Unha em gel','Esmaltação em gel',/blindagem|esmaltacao em gel/],['Unha em gel','Conserto e remoção',/conserto|remocao de gel|reconstrucao de unha/],
+['Unha em gel','Manutenção de gel',/manutencao.*(gel|unha)|(gel|unha).*manutencao/],['Unha em gel','Aplicação de gel',/unhas? (de|em) gel|\btips?\b|postica|alongamento de unha/],
+['Mãos e pés','Plástica dos pés',/plastica/],['Mãos e pés','Spa dos pés',/^spa\b/],['Mãos e pés','Pé e mão',/pe e mao|mao e pe/],['Mãos e pés','Pedicure',/pedicure|cuticula pe/],['Mãos e pés','Manicure',/manicure|cuticula|pintura de unha/],
+['Outros','Maquiagem',/maquia/],['Outros','Piercing',/piercing/],['Corpo e pele','Bronzeamento',/bronze/],
+['Corpo e pele','Limpeza de pele',/limpeza de pele|microagul/],['Corpo e pele','Massagem',/massagem/],['Corpo e pele','Drenagem',/drenagem/],['Corpo e pele','Injetáveis',/botox nac|enzima|harmoniz|preench|bioest/],
+['Cabelo','Barba',/^\*?barba|\+ barba/],['Cabelo','Corte masculino',/^\*combo|^\*corte|corte.*masculino|masculino.*corte/],
+['Cabelo','Botox capilar',/botox/],['Cabelo','Selagem',/selagem/],['Cabelo','Mechas',/mechas?\b|luzes/],['Cabelo','Coloração',/coloracao|tonaliz|matiz|tintura/],['Cabelo','Mega hair',/mega hair/],['Cabelo','Corte',/\bcorte\b/],['Cabelo','Escova',/^escova( com| simples|$)|babyliss|chapinha/],
+['Cabelo','Tratamentos',/hidrata|nutri|reconstru|cauteriz|cronograma|detox capilar|umectacao|ampola/]];
+var AREA=[['Unha em gel',/gel/],['Olhar',/sobranc|cilio|olhar/],['Mãos e pés',/manic|pedic|unha|podolog|\bpes?\b/],['Cabelo',/cabel|capilar|barb|hair/],['Corpo e pele',/estet|depil|corp|facial|pele|massag|bronze|laser/]];
+var PADRAO={'Micropigmentação':0,'Injetáveis':0,'Fibra':90,'Mechas':240,'Selagem':90,'Botox capilar':90,'Coloração':90,'Mega hair':0,'Maquiagem':0,'Piercing':0,'Bronzeamento':0,'Design de sobrancelha':30,'Sobrancelha com henna':30,'Brow lamination':30,'Cílios, aplicação':120,'Cílios, manutenção':120};
+var SETOR=[['Unha em gel',/gel/],['Cílios',/^cil|cilio|lash/],['Bronzeamento',/bronze/],['Podologia',/podo/],['Maquiagem',/maq/],['Sobrancelha',/^des\b|sobr/],['Manicure',/^man|manic|pedic/],['Cabeleireiro',/^cab|hair|barb/],['Estética',/^est/]];
+var DE_AREA={'Cabelo':'Cabeleireiro','Mãos e pés':'Manicure','Unha em gel':'Unha em gel','Olhar':'Sobrancelha','Corpo e pele':'Estética','Outros':'Outros'};
+var FORA=/\b(adm|administrativo|recepcao|atend|midia|mida|social media|gerente|gerencia|estoque|limpeza|caixa)\b/;
+var BAIXA={de:1,da:1,do:1,dos:1,das:1,e:1};
+function nomeP(p){return String(p||'').replace(/\([^)]*\)/g,'').replace(/\s+/g,' ').trim().toLowerCase().split(' ').map(function(w){return BAIXA[w]?w:w.charAt(0).toUpperCase()+w.slice(1);}).join(' ');}
+function nomeS(s){s=String(s||'').replace(/\s*\(\*?(valor )?a partir( de)?\)|\s+a partir de$/i,'').replace(/^\*+\s*/,'').replace(/\s+/g,' ').trim();if(s!==s.toUpperCase())return s;s=s.toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);}
+function regra(n){for(var i=0;i<R.length;i++)if(R[i][2].test(n))return R[i];return null;}
+function areaDe(t){t=norm(t);for(var i=0;i<AREA.length;i++)if(AREA[i][1].test(t))return AREA[i][0];return '';}
+// Serviço simples de um nome da Zelo. Sem regra: fica no grupo da própria Zelo; sem grupo, com o próprio nome.
+function simples(nome,grupo,area){var r=regra(norm(nome));if(r)return [r[1],r[0]];
+  if(grupo)return areaDe(grupo)==='Cabelo'?['Tratamentos','Cabelo']:[nomeS(grupo),areaDe(grupo)||'Outros'];
+  return area==='Cabelo'?['Tratamentos','Cabelo']:[nomeS(nome),area||'Outros'];}
+function mediana(a){if(!a.length)return 0;a=a.slice().sort(function(x,y){return x-y;});return a[(a.length-1)>>1];}
+function setorP(nome,area){var m=String(nome||'').match(/\(([^)]*)\)/g),x=norm(m?m.join(' ').replace(/[()]/g,''):'');if(x)for(var i=0;i<SETOR.length;i++)if(SETOR[i][1].test(x))return SETOR[i][0];return DE_AREA[area]||'Outros';}
+function deFora(nome){var m=String(nome||'').match(/\(([^)]*)\)/g);return !!m&&FORA.test(norm(m.join(' ')));}
+function chaveP(id,nome){return id!=null&&id!==''?String(id):'n:'+norm(nomeP(nome));}
+function limpar(A){var o={v:1,ts:{},f:{}},ok=function(d){d=+d;return d>=5&&d<=720?Math.round(d):0;};A=A&&typeof A==='object'?A:{};
+  Object.keys(A.ts||{}).forEach(function(k){var d=ok(A.ts[k]);if(d)o.ts[k]=d;});
+  Object.keys(A.f||{}).forEach(function(p){Object.keys(A.f[p]||{}).forEach(function(s){var v=A.f[p][s]||{},n={};if(v.x===0||v.x===1)n.x=v.x;if(ok(v.d))n.d=ok(v.d);if(n.x!=null||n.d)(o.f[p]||(o.f[p]={}))[s]=n;});});return o;}
+function montar(Z,A){
+  A=limpar(A);Z=Z||{};var serv=Z.serv||[],vinc=Z.vinc||{},prof=Z.prof||[],S=[],ix={},de={},peso={},areaS={};
+  // Área mais comum de quem faz: só para o serviço que a Zelo não diz o grupo.
+  var nomeDe={};prof.forEach(function(p){nomeDe[p[0]]=p[1];});
+  Object.keys(vinc).forEach(function(p){var a=areaDe(setorP(nomeDe[p]||'','')==='Cabeleireiro'?'cabelo':String((String(nomeDe[p]||'').match(/\(([^)]*)\)/)||[])[1]||''));vinc[p].forEach(function(v){peso[v[0]]=(peso[v[0]]||0)+(v[2]||0);if(a){var o=areaS[v[0]]||(areaS[v[0]]={});o[a]=(o[a]||0)+1+(v[2]||0);}});});
+  serv.forEach(function(s){var o=areaS[s[0]]||{},a=Object.keys(o).sort(function(x,y){return o[y]-o[x];})[0]||'',q=simples(s[1],s[2],a),k=norm(q[0]);
+    if(ix[k]==null){ix[k]=S.length;S.push({k:k,n:q[0],g:q[1],z:[]});}de[s[0]]=ix[k];S[ix[k]].z.push([nomeS(s[1]),+s[3]||0,peso[s[0]]||0]);});
+  S.forEach(function(s){s.z.sort(function(a,b){return b[2]-a[2]||a[0].localeCompare(b[0],'pt-BR');});
+    // Tempo da Zelo: vale o do nome mais usado; sem uso conhecido, o do meio.
+    var u=s.z.filter(function(x){return x[1]&&x[2];})[0],t=u?u[1]:mediana(s.z.map(function(x){return x[1];}).filter(Boolean));s.zd=t;s.de=t?'zelo':'padrao';s.d=t||(PADRAO[s.n]!=null?PADRAO[s.n]:s.g==='Unha em gel'?90:s.g==='Outros'?0:60);if(A.ts[s.k]){s.base=s.d;s.d=A.ts[s.k];s.de='painel';}s.q=norm(s.n+' '+s.z.map(function(x){return x[0];}).join(' '));});
+  var P=prof.filter(function(p){return vinc[p[0]]&&vinc[p[0]].length||!deFora(p[1]);}).map(function(p){
+    var f={},l=[],ar={},kp=chaveP(p[0],p[1]),aj=A.f[kp]||{};
+    (vinc[p[0]]||[]).forEach(function(v){var i=de[v[0]];if(i==null)return;var o=f[i]||(f[i]={i:i,k:0,t:[]});o.k+=v[2]||0;if(v[1])o.t.push([v[1],v[2]||0]);ar[S[i].g]=(ar[S[i].g]||0)+1+(v[2]||0);});
+    Object.keys(f).forEach(function(i){var o=f[i],t=o.t.sort(function(a,b){return b[1]-a[1];}),d=t.length?(t[0][1]?t[0][0]:mediana(t.map(function(x){return x[0];}))):0;o.d=d&&d!==S[i].zd?d:null;o.zelo=1;delete o.t;});
+    Object.keys(aj).forEach(function(k){var i=ix[k],v=aj[k];if(i==null)return;if(v.x===0){delete f[i];return;}if(!f[i]){if(v.x!==1)return;f[i]={i:i,k:0,d:null};}if(v.d){f[i].dz=f[i].d;f[i].d=v.d;f[i].aj=1;}});
+    Object.keys(f).forEach(function(i){l.push(f[i]);});l.sort(function(a,b){return b.k-a.k||S[a.i].n.localeCompare(S[b.i].n,'pt-BR');});
+    var g=Object.keys(ar).sort(function(x,y){return ar[y]-ar[x];})[0];return {k:kp,id:p[0],c:nomeP(p[1]),s:setorP(p[1],g),f:l};});
+  // Nome curto quando não confunde duas pessoas.
+  function curto(c,n){var w=c.split(' '),k=n+(BAIXA[w[1]]&&w.length>2?1:0);return w.slice(0,k).join(' ');}
+  var cont={};P.forEach(function(p){var c=curto(p.c,2);cont[c]=(cont[c]||0)+1;});P.forEach(function(p){var c=curto(p.c,2);p.n=cont[c]===1?c:p.c;});
+  P.sort(function(a,b){return norm(a.n).localeCompare(norm(b.n));});
+  return {s:S,p:P,ix:ix,fonte:Z.fonte||{},em:Z.em||0};}
+// Serviço do Atendimento Inteligente ("Escova", "Unha em gel") para o serviço desta lista. Na dúvida, nada.
+function achar(B,nome){var n=norm(nome);if(!n||!B)return -1;if(B.ix[n]!=null)return B.ix[n];for(var i=0;i<B.s.length;i++)if(B.s[i].z.some(function(z){return norm(z[0])===n;}))return i;
+  if(/^(unha|unhas|alongamento)$|^gel$/.test(n))n='unha em gel';if(/^sobrancelhas?$/.test(n))n='design de sobrancelha';var r=regra(n);return r&&B.ix[norm(r[1])]!=null?B.ix[norm(r[1])]:-1;}
+function quem(B,i){var l=[];if(i<0||!B)return l;B.p.forEach(function(p){var f=p.f.filter(function(x){return x.i===i;})[0];if(f)l.push({id:String(p.id),n:p.n,c:norm(p.c),dur:f.d!=null?f.d:B.s[i].d,k:f.k});});return l.sort(function(a,b){return b.k-a.k||a.n.localeCompare(b.n,'pt-BR');});}
+// Lista que veio só de poucos agendamentos esconderia gente que faz o serviço: aí o Atendimento segue pelo setor.
+function fraca(B){return !!B&&B.fonte.vinc==='agenda'&&!((B.fonte.agendaN||0)>=2000);}
+var api={fraca:fraca,montar:montar,achar:achar,quem:quem,limpar:limpar,norm:norm,simples:simples,nomeP:nomeP};
+if(typeof module!=='undefined'&&module.exports)module.exports=api;else if(root)root.__painelQuemFazRegras=api;
+})(typeof window==='undefined'?null:window);
 
 '@
 function Get-PainelArquivo([string]$nome){
@@ -38358,6 +38800,32 @@ function Invoke-PainelMensagem($we, $ws) {
                     try { $er = (@{ pedido = [int]$o.pedido; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
                 }
             }
+            # 22/12: nomes da Zelo ligados aos agentes da Huggy, guardados na Zelo para a aba Quem agendou.
+            'placar-liga' {
+                try {
+                    if ($script:painelAtendimento -or -not (Test-PainelOrigemCliente $ws)) { return }
+                    $jl = [string]$o.json; if (-not $jl -or $jl.Length -gt 40000) { return }
+                    $wvLg = Get-PainelZeloAtiva
+                    if ($wvLg -and $wvLg.CoreWebView2) { [void]$wvLg.CoreWebView2.ExecuteScriptAsync('try{localStorage.setItem("painelAgentesHuggy",' + (ConvertTo-Json -InputObject $jl -Compress) + ')}catch(_){}') }
+                } catch { PLog ('Placar: nomes dos agentes ' + $_.Exception.Message) }
+            }
+            # 22/12: conferencia do Placar. O detalhe (numeros, sem nome nem telefone de cliente) fica em registros, neste PC.
+            'placar-conferir-zelo' {
+                try {
+                    if ($script:painelAtendimento -or -not (Test-PainelOrigemCliente $ws)) { return }
+                    $argC = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]','') } | ConvertTo-Json -Compress
+                    if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
+                    $wvCf = Get-PainelZeloAtiva; [void]$wvCf.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarConferir&&window.__painelPlacarConferir($argC);")
+                } catch { PLog ('Placar: conferencia da Zelo ' + $_.Exception.Message) }
+            }
+            'placar-conferencia' {
+                try {
+                    if ($script:painelAtendimento) { return }
+                    $parteCf = if ([string]$o.parte -eq 'zelo') { 'zelo' } else { 'huggy' }; $jCf = [string]$o.json
+                    if ($jCf -and $jCf.Length -lt 6000000) { [IO.File]::WriteAllText((Get-PainelRegistro ('conferencia-' + $parteCf + '.json')), $jCf, (New-Object Text.UTF8Encoding $false)) }
+                    if ($parteCf -eq 'zelo') { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.conferido&&window.__painelPlacar.conferido(' + (ConvertTo-Json -InputObject ([string]$o.resumo) -Compress) + ')') }
+                } catch { PLog ('Placar: conferencia ' + $_.Exception.Message) }
+            }
             'placar-agendamentos-resposta' {
                 try { $jp = [string]$o.json; if ($jp -match '"expirou":true') { $script:zeloVencida = $ws; $script:zeloVencidaEm = Get-Date }; if ($jp.Length -gt 300000) { $jp = '{"erro":"resposta grande demais"}' }; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.agendamentos(' + (ConvertTo-Json -InputObject $jp -Compress) + ')') } catch { PLog ('Placar: resposta ' + $_.Exception.Message) }
             }
@@ -38389,6 +38857,7 @@ function Invoke-PainelMensagem($we, $ws) {
                     if (Get-Command Get-DocPrecos -ErrorAction SilentlyContinue) { foreach ($pC in @(Get-DocPrecos)) { if ($pC -and $lpC.Count -lt 400) { [void]$lpC.Add(@{ nome = [string]$pC.nome; preco = [string]$pC.preco }) } } }
                     $jC = if ($lpC.Count) { ConvertTo-Json -InputObject $lpC.ToArray() -Compress -Depth 3 } else { '[]' }
                     [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelContexto&&window.__painelContexto.precos(' + $jC + ')')
+                    if (Get-Command Send-QfHuggy -ErrorAction SilentlyContinue) { Send-QfHuggy ([string]$o.qf) }
                 } catch { PLog ('Atendimento inteligente: valores ' + $_.Exception.Message) }
             }
             # 19/12: Historico da cliente (historico-huggy.js na Huggy pede; historico-zelo.js responde da Zelo).
@@ -38408,6 +38877,7 @@ function Invoke-PainelMensagem($we, $ws) {
             }
             { $_ -like 'saude-*' } { if (Get-Command Receive-SaudeMensagem -ErrorAction SilentlyContinue) { Receive-SaudeMensagem $o $ws } }
             { $_ -like 'gestor-*' } { if (Get-Command Receive-GestorMensagem -ErrorAction SilentlyContinue) { Receive-GestorMensagem $o $ws } }
+            { $_ -like 'quemfaz-*' } { if (Get-Command Receive-QuemFazMensagem -ErrorAction SilentlyContinue) { Receive-QuemFazMensagem $o $ws } }
             { $_ -like 'espera-*' } { if (Get-Command Receive-EsperaMensagem -ErrorAction SilentlyContinue) { Receive-EsperaMensagem $o $ws } }
             'historico-cliente-resposta' {
                 try {
@@ -38564,6 +39034,11 @@ if ($script:gesInt) {
 }
 if ($script:gesRadar -or $script:gesAud) {
     try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'gestor-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+}
+# 23/12: Quem faz o que (quemfaz-zelo.js so le, e so quando a aba pede). So na Gestao. QUEM_FAZ=nao desliga.
+$script:qfLigado = -not $script:painelAtendimento -and (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
+if ($script:qfLigado) {
+    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-zelo.js'), [Text.Encoding]::UTF8) } catch { }
 }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
@@ -38763,6 +39238,7 @@ if ($precosBalao -or $ctxOn) {
 # Atendimento Inteligente (22/12/2026): coluna recolhivel com cliente, etapa (preco, horario, escolha, agendada),
 # preferencias e ultimos agendamentos. Regras locais, nada e enviado sozinho. ATENDIMENTO_INTELIGENTE=nao desliga.
 if ($ctxOn) {
+    if ($script:qfLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-regras.js'),[Text.Encoding]::UTF8) } catch { } }
     try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'contexto-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 $script:silentNoticesJs = [IO.File]::ReadAllText((Get-PainelArquivo 'silenciar-notificacoes.js'),[Text.Encoding]::UTF8)
@@ -39475,6 +39951,9 @@ Add-MarcaAbertura 'espera'
 # 22/12: Radar e Auditoria (gestor-painel.ps1). So na Gestao.
 if ($script:gesRadar -or $script:gesAud -or $script:gesInt) { try { . (Get-PainelArquivo 'gestor-painel.ps1'); Initialize-PainelGestor } catch { PLog ('Radar e Auditoria nao carregaram: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'gestor'
+# 23/12: Quem faz o que (quemfaz-painel.ps1). So na Gestao.
+if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
+Add-MarcaAbertura 'quemfaz'
 # 22/12: Saude do Sistema (saude-tela.ps1). So na Gestao, e so com o medidor ligado. SAUDE_TELA=nao tira a aba.
 if ($script:medirDesempenho -and -not $script:painelAtendimento -and (Cfg 'SAUDE_TELA' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'saude-tela.ps1'); Initialize-SaudeTela } catch { PLog ('Saude do Sistema nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'saude'
