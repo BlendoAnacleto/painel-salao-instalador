@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2026'
+$script:painelVersao = '2026.12.23.2035'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -7635,7 +7635,9 @@ $script:painelPacote['captura-agendamento.js'] = @'
   }
   // ----- Captura direto da tela de "Novo Agendamento" (o formulario de cadastro) -----
   // Le o agendamento que esta sendo criado (pelo Angular) e abre a revisao da imagem.
+  var editorOnde=null; // {el,bean} do formulario achado
   function agendamentoDoEditor(){
+    editorOnde=null;
     if(!root.angular)return null;
     var els=document.querySelectorAll('form,[ng-controller],[data-ng-controller],md-card-content,md-dialog'),seen=new Set();
     for(var i=0;i<els.length;i++){
@@ -7646,7 +7648,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
         if(bean&&Array.isArray(bean.agendamentos)&&bean.agendamentos.length){
           // TODOS os agendamentos do formulario (antes so o primeiro entrava na imagem/mensagem).
           var ags=bean.agendamentos.filter(function(a){return a&&(a.cliente||a.servico||a.servicos);});
-          if(ags.length){ags.forEach(function(a){if(!a.cliente&&bean.cliente)a.__painelCliente=bean.cliente;});return ags;}
+          if(ags.length){ags.forEach(function(a){if(!a.cliente&&bean.cliente)a.__painelCliente=bean.cliente;});editorOnde={el:els[i].closest('md-dialog,form')||els[i],bean:bean};return ags;}
         }
       }
     }
@@ -7654,13 +7656,13 @@ $script:painelPacote['captura-agendamento.js'] = @'
   }
   function limparStatus(ag){
     var desc=tidy(ag.descricaoStatus||'');if(desc)return desc;
-    var raw=tidy(ag.status||'');return (!raw||/^[A-Z_]+$/.test(raw))?'Agendado':raw;
+    var raw=tidy(ag.status||'');if(raw&&/^[A-Z_]+$/.test(raw)&&!/^(AGENDADO|NOVO)$/.test(raw))return raw.charAt(0)+raw.slice(1).toLowerCase().replace(/_/g,' ');return (!raw||/^[A-Z_]+$/.test(raw))?'Agendado':raw;
   }
   // Coracao preenchido no formulario = profissional de PREFERENCIA (igual a captura normal).
   // "favorite" = coracao cheio; "favorite_border" = coracao vazio (nao e preferencia).
   function temCoracaoPreferencia(){
     try{
-      return Array.from(document.querySelectorAll('md-icon,i,span')).some(function(el){
+      return Array.from(((editorOnde&&editorOnde.el)||document).querySelectorAll('md-icon,i,span')).some(function(el){
         if(el.children.length)return false;
         return tidy(el.textContent).toLowerCase()==='favorite'&&el.getClientRects().length;
       });
@@ -7697,7 +7699,39 @@ $script:painelPacote['captura-agendamento.js'] = @'
       if(coracao)row.preferencia=true;
       if(!row.status)row.status='Agendado';if(!row.dia)row.dia=dateInfo(row.data);
     });
+    conferirComTela(rows);
     return rows;
+  }
+  function visivel(e){return !!(e&&e.getClientRects().length);}
+  // Dia e hora que estao na TELA valem mais que os guardados (trocou no formulario e ainda nao salvou).
+  function conferirComTela(rows){
+    try{
+      if(!editorOnde)return;
+      var d=quando(editorOnde.bean.data).data,ins=Array.from(editorOnde.el.querySelectorAll('input')).filter(visivel).map(function(i){return tidy(i.value);});
+      if(!d){var ds=ins.filter(function(v){return /^\d{2}\/\d{2}\/\d{4}$/.test(v);});if(ds.length===1)d=ds[0];}
+      if(d&&dateInfo(d))rows.forEach(function(r){r.data=d;r.dia=dateInfo(d);});
+      var hs=ins.filter(function(v){return /^([01]\d|2[0-3]):[0-5]\d$/.test(v);});
+      if(hs.length===rows.length*2)rows.forEach(function(r,i){if(r.hora!==hs[i*2]&&hs.indexOf(r.hora)<0)r.hora=hs[i*2];});
+    }catch(_){}
+  }
+  // Data e hora de um momento (moment da Zelo), Date ou texto.
+  function quando(v){
+    var o={data:'',hora:''};if(!v)return o;
+    try{if(typeof v.format==='function')v=v.format('YYYY-MM-DD[T]HH:mm');}catch(_){}
+    if(v instanceof Date)v=v.getFullYear()+'-'+('0'+(v.getMonth()+1)).slice(-2)+'-'+('0'+v.getDate()).slice(-2)+'T'+('0'+v.getHours()).slice(-2)+':'+('0'+v.getMinutes()).slice(-2);
+    v=String(v);var i=/(\d{4})-(\d{2})-(\d{2})/.exec(v),b=/\d{2}\/\d{2}\/\d{4}/.exec(v),h=/(?:^|[T\s])(([01]\d|2[0-3]):[0-5]\d)/.exec(v);
+    o.data=b?b[0]:i?i[3]+'/'+i[2]+'/'+i[1]:'';o.hora=h?h[1]:'';return o;
+  }
+  // Agendamento clicado na agenda (desenho) ou em outra lista da Zelo: os nomes dos campos mudam de uma tela para outra.
+  function rowFromItem(it){
+    var a=it.agendamento&&typeof it.agendamento==='object'?it.agendamento:{},cli=[it.cliente,a.cliente].find(function(c){return c&&typeof c==='object';})||{};
+    function nomeDe(x){return typeof x==='string'?x:x&&typeof x==='object'?x.nome||'':'';}
+    var servs=[it.servicos,a.servicos].find(function(x){return Array.isArray(x)&&x.length>1;});
+    var q=[it.start,it.dataHora,a.dataHora,it.dataHoraFormatado,a.dataHoraFormatado].map(quando).find(function(x){return x.data;})||{data:'',hora:''};
+    var hora=q.hora||quando(' '+(a.horaInicialFormatado||it.horaInicialFormatado||'')).hora,prof=it.profissional||a.profissional||{};
+    var r={nome:tidy(it.clienteNome||a.clienteNome||cli.nome||(typeof it.cliente==='string'?it.cliente:'')),procedimento:tidy(servs?servs.map(function(x){return nomeDe(x)||nomeDe(x&&x.servico);}).filter(Boolean).join(' + '):nomeDe(it.servico)||nomeDe(a.servico)),data:q.data,hora:hora,dia:dateInfo(q.data),
+      status:tidy(a.descricaoStatus||it.descricaoStatus)||limparStatus({status:it.status||a.status}),preferencia:!!(it.exibirProfissionalPreferencia||a.exibirProfissionalPreferencia||it.profissionalPreferencia===true||a.profissionalPreferencia===true),profissional:tidy(it.nomeProfissional||a.nomeProfissional||prof.nomeAgenda||prof.nome||'')};
+    return r;
   }
   function capturarDoFormulario(){showEditor(linhasDoFormulario(agendamentoDoEditor()||[]));}
   // Acha o titulo da tela de "Novo Agendamento" (texto pode estar quebrado em varios nos).
@@ -7724,7 +7758,70 @@ $script:painelPacote['captura-agendamento.js'] = @'
   // Clique copia; mouse em cima aumenta e mostra Copiar/Revisar; arrasta para qualquer lugar; "-" recolhe na camera.
   // Faltando dado vira so um aviso pequeno, que abre a revisao. So redesenha quando os dados do formulario mudam.
   var mini=null;
-  function miniLinhas(){var ags=agendamentoDoEditor();return ags?linhasDoFormulario(ags):[];}
+  // De onde vem a imagem, em ordem: formulario aberto (novo ou ja marcado) > agendamento clicado (agenda ou lista) >
+  // o que acabou de ser salvo > lista Horarios quando so tem uma cliente. Nada disso = miniatura some.
+  var clicado=null,salvo=null,formDesde=0,formRows=null,semGuardar=false,ultimoItem=null,ditos={};
+  function dizer(t){if(ditos[t])return;ditos[t]=1;try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Miniatura: '+t}));}catch(_){}} // so o tipo de tela e nomes de campos, nunca dado de cliente
+  function chaves(o){try{return Object.keys(o).filter(function(k){return k[0]!=='$';}).slice(0,40).join(',');}catch(_){return '?';}}
+  function escopo(el){try{return el&&root.angular&&root.angular.element(el).scope()||null;}catch(_){return null;}}
+  function linhasDaLista(){
+    var c=containerValido()?ultimoContainer:null;if(!c)return [];
+    var n=(c.textContent.match(/\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}/g)||[]).length;if(!n||n>18)return [];
+    var els=[],rows=[],w=document.createTreeWalker(c,4),t;
+    while((t=w.nextNode())){
+      if(!/^\s*\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}/.test(t.nodeValue)||!visivel(t.parentElement))continue;
+      var r=findRow(t.parentElement);if(r&&els.indexOf(r.element)<0){els.push(r.element);rows.push(r.data);}
+    }
+    if(!rows.length||rows.length>6||rows.some(function(r){return r.nome!==rows[0].nome||/cancel|falt|bloque|pago|conclu|finaliz/i.test(r.status);}))return [];
+    return rows;
+  }
+  function miniFonte(){
+    var ags=agendamentoDoEditor(),agora=Date.now();
+    if(ags){
+      if(!formDesde){formDesde=agora;semGuardar=false;}clicado=null;salvo=null;
+      formRows=linhasDoFormulario(ags);return {de:'formulario',rows:formRows};
+    }
+    if(formDesde){ // o formulario fechou: se a Zelo gravou, a imagem continua no canto para copiar
+      var gravou=0;try{gravou=+root.localStorage.getItem('painelZeloAgendaMudou')||0;}catch(_){}
+      if(gravou>=formDesde&&!semGuardar&&formRows&&!miniFalta(formRows))salvo={rows:formRows,ate:agora+120000};
+      formDesde=0;formRows=null;
+    }
+    if(clicado&&(clicado.ate<agora||clicado.el&&!clicado.el.isConnected))clicado=null;
+    if(clicado)return {de:clicado.de,rows:clicado.rows};
+    if(salvo&&salvo.ate>agora)return {de:'salvo',rows:salvo.rows};
+    var l=linhasDaLista();if(l.length)return {de:'lista',rows:l};
+    if(editorAberto){
+      var dlg=Array.from(document.querySelectorAll('md-dialog')).find(visivel),sc=dlg&&escopo(dlg);if(sc)dizer('formulario sem dados; campos: '+chaves(sc)+' | bean: '+chaves(sc.bean||{}));
+      return {de:'vazio',rows:[]};
+    }
+    return null;
+  }
+  function mostrarClicado(de,rows,el){clicado={de:de,rows:rows,el:el||null,ate:Date.now()+120000};salvo=null;ligarMini();}
+  function menuDoItem(){return Array.from(document.querySelectorAll('[ng-click*="abrirComanda"],[data-ng-click*="abrirComanda"],[ng-click*="itemToPass"]')).filter(visivel)[0]||null;}
+  // A agenda da Zelo e um desenho: o agendamento clicado fica em itemToPass, no controlador dela.
+  function lerAgenda(ultima){
+    var cv=Array.from(document.querySelectorAll('canvas')).find(function(c){return visivel(c)&&!c.closest('#painelCapturarFormBtn');}),menu=menuDoItem();
+    if(!cv&&!menu)return false;
+    var s1=escopo(menu),s2=escopo(cv),it=s1&&s1.itemToPass||s2&&s2.itemToPass||null;
+    if(!it||(it===ultimoItem&&!menu)){if(ultima&&menu&&!it)dizer('menu da agenda sem itemToPass; campos: '+chaves(s1||{}));return false;}
+    ultimoItem=it;if(it.bloqueio||/BLOQUEIO/.test(String(it.status||'')))return false;
+    var r=rowFromItem(it),f=miniFalta([r]);if(f)dizer('agenda: '+f+'; campos: '+chaves(it)+' | agendamento: '+chaves(it.agendamento||{}));
+    mostrarClicado('agenda',[r]);return true;
+  }
+  function aoClicar(e){
+    var t=e.target;if(!t||!t.closest||banner||editor||t.closest('#painelCapturarFormBtn,[id^="painel"]'))return;
+    if(formDesde){var bt=t.closest('button,a');if(bt&&/excluir|cancelar|remover|desmarcar/i.test((bt.textContent||'')+' '+(bt.getAttribute('aria-label')||'')))semGuardar=true;return;}
+    if(containerValido()&&ultimoContainer.contains(t)){var r=findRow(t);if(r){mostrarClicado('lista clicada',[r.data],r.element);return;}}
+    if(t.tagName!=='CANVAS')for(var n=t,d=0;n&&n!==document.body&&d<8;n=n.parentElement,d++){
+      var sc=escopo(n),o=sc&&[sc.s,sc.agendamento,sc.item,sc.bean].find(function(x){return x&&typeof x==='object'&&(x.cliente||x.clienteNome)&&x.servico&&(x.dataHora||x.dataHoraFormatado);});
+      if(o){var ro=rowFromItem(o);if(!miniFalta([ro])){mostrarClicado('outra lista',[ro],n);return;}}
+    }
+    var antes=clicado;
+    [150,500,1200].forEach(function(ms,i){setTimeout(function(){
+      if(clicado!==antes||formDesde)return;
+      if(!lerAgenda(i===2)&&i===2&&t.tagName==='CANVAS'&&clicado&&clicado.de==='agenda'&&!menuDoItem()){clicado=null;miniAgendar();}
+    },ms);});
+  }
   function miniFalta(rows){
     if(!rows.length)return 'Preencha para ver a imagem';
     if(rows.length>20)return 'Mais de 20 agendamentos';
@@ -7764,11 +7861,11 @@ $script:painelPacote['captura-agendamento.js'] = @'
     var m={b:b,cv:cv,txt:pe.querySelector('.txt'),assin:null,rows:[],pos:null,moveu:false,timer:null,volta:null,recolhida:false,envio:0};
     try{m.recolhida=root.localStorage.getItem('painel.miniatura.recolhida')==='1';m.pos=JSON.parse(root.localStorage.getItem('painel.miniatura.lugar')||'null');}catch(_){}
     botao('cp','Copiar','Copiar a imagem do agendamento',miniCopiar,ac);
-    botao('rv','Revisar','Conferir ou corrigir antes de copiar',capturarDoFormulario,ac);
+    botao('rv','Revisar','Conferir ou corrigir antes de copiar',miniRevisar,ac);
     botao('rec','\u2013','Recolher na câmera',function(){miniRecolher(true);},b);
     b.addEventListener('click',function(e){
       e.preventDefault();e.stopPropagation();if(m.moveu){m.moveu=false;return;}
-      if(b.dataset.e==='camera')miniRecolher(false);else if(b.dataset.e==='falta')capturarDoFormulario();else miniCopiar();
+      if(b.dataset.e==='camera')miniRecolher(false);else if(b.dataset.e==='falta')miniRevisar();else miniCopiar();
     });
     var drag=null;
     b.addEventListener('pointerdown',function(e){m.moveu=false;if(e.button!==0)return;var r=b.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top};});
@@ -7782,7 +7879,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
     });
     function solta(){if(drag&&m.moveu){try{root.localStorage.setItem('painel.miniatura.lugar',JSON.stringify(m.pos));}catch(_){}setTimeout(function(){m.moveu=false;},0);}drag=null;}
     b.addEventListener('pointerup',solta);b.addEventListener('pointercancel',solta);
-    ['input','change','click','keyup'].forEach(function(t){document.addEventListener(t,function(){if(mini&&b.style.display!=='none')miniAgendar();},true);});
+    
     root.addEventListener('resize',function(){if(b.style.display!=='none')miniLugar();});
     document.body.appendChild(b);return m;
   }
@@ -7801,6 +7898,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
     var x=Math.max(4,Math.min(root.innerWidth-46,p.x))+'px',y=Math.max(4,Math.min(root.innerHeight-46,p.y))+'px';
     b.style.left=p.dir?'auto':x;b.style.right=p.dir?x:'auto';b.style.top=p.bai?'auto':y;b.style.bottom=p.bai?y:'auto';
   }
+  function miniRevisar(){if(mini.rows.length)showEditor(mini.rows);else capturarDoFormulario();}
   function miniRecolher(v){mini.recolhida=v;try{root.localStorage.setItem('painel.miniatura.recolhida',v?'1':'0');}catch(_){}if(document.activeElement&&mini.b.contains(document.activeElement))document.activeElement.blur();mini.assin=null;miniAtualizar();}
   function miniAviso(tipo,texto,ms){
     clearTimeout(mini.volta);if(tipo)mini.b.dataset.m=tipo;else delete mini.b.dataset.m;mini.txt.textContent=texto;
@@ -7808,18 +7906,20 @@ $script:painelPacote['captura-agendamento.js'] = @'
   }
   function miniAgendar(){if(mini&&!mini.timer)mini.timer=setTimeout(function(){mini.timer=null;miniAtualizar();},350);}
   function miniAtualizar(){
-    var b=mini.b;if(b.style.display==='none'||document.hidden||editor)return;
-    var rows=miniLinhas(),falta=miniFalta(rows),est=mini.recolhida?'camera':falta?'falta':'pronta',assin=est+JSON.stringify(rows);
+    var b=mini.b;if(document.hidden||editor)return;
+    var fonte=miniFonte();if(!fonte){b.style.display='none';mini.assin=null;return;}
+    b.style.display='';
+    var rows=fonte.rows,falta=miniFalta(rows),est=mini.recolhida?'camera':falta?'falta':'pronta',assin=est+JSON.stringify(rows);
     if(assin===mini.assin)return;
     mini.rows=rows;
     if(est==='pronta'){try{renderCards(mini.cv,rows);}catch(e){est='falta';falta='Abrir a revisão';}}
-    mini.assin=assin;b.dataset.e=est;b.title=est==='camera'?'Mostrar a imagem do agendamento':est==='falta'?'Abrir a revisão da imagem':'';
+    mini.assin=assin;b.dataset.e=est;dizer(fonte.de+' '+(falta||'pronta'));b.title=est==='camera'?'Mostrar a imagem do agendamento':est==='falta'?'Abrir a revisão da imagem':'';
     miniAviso('',est==='falta'?falta:'Clique para copiar');miniLugar();
   }
   function miniCopiar(){
     // Le o formulario de novo na hora do clique: nunca copia uma miniatura velha.
     mini.assin=null;miniAtualizar();
-    if(mini.b.dataset.e!=='pronta'){capturarDoFormulario();return;}
+    if(mini.b.style.display==='none')return;if(mini.b.dataset.e!=='pronta'){miniRevisar();return;}
     if(!root.chrome||!root.chrome.webview){miniAviso('erro','Abra pelo Painel do Salão para copiar.',5000);return;}
     var dados=mini.cv.toDataURL('image/png');if(dados.length>4000000){miniAviso('erro','Imagem grande demais. Use Revisar.',5000);return;}
     var n=++mini.envio;miniAviso('indo','Copiando…');
@@ -7827,12 +7927,17 @@ $script:painelPacote['captura-agendamento.js'] = @'
     setTimeout(function(){if(n===mini.envio)miniAviso('erro','Não confirmou a cópia. Tente de novo.',5000);},6000);
     root.chrome.webview.postMessage(JSON.stringify({type:'agendamento-imagem',action:'copiar',data:dados,nome:mini.rows[0].nome}));
   }
-  function ensureFloatBtn(show){
-    if(!show){if(mini)mini.b.style.display='none';return;}
-    var abriu=!mini||mini.b.style.display==='none';
-    if(!mini)mini=criarMini();
-    if(!mini.b.isConnected)document.body.appendChild(mini.b);
-    if(abriu){mini.b.style.display='';mini.assin=null;miniAtualizar();}else miniAgendar();
+  var editorAberto=false;
+  function ligarMini(){if(!mini){mini=criarMini();mini.b.style.display='none';}if(!mini.b.isConnected)document.body.appendChild(mini.b);miniAtualizar();}
+  function ensureFloatBtn(show){editorAberto=!!show;if(!mini){if(!show&&!clicado&&!containerValido())return;ligarMini();}else{if(!mini.b.isConnected)document.body.appendChild(mini.b);miniAgendar();}}
+  if(!root.__painelMiniOuvindo){
+    root.__painelMiniOuvindo=true;
+    document.addEventListener('click',aoClicar,true);
+    ['input','change','click','keyup'].forEach(function(t){document.addEventListener(t,function(){miniAgendar();},true);});
+    root.addEventListener('hashchange',function(){clicado=null;miniAgendar();});
+    root.addEventListener('focus',function(){miniAgendar();});
+    document.addEventListener('visibilitychange',function(){miniAgendar();});
+    setInterval(function(){if(mini&&mini.b.style.display!=='none'&&!document.hidden)miniAgendar();},15000); // so para sumir sozinha no fim do prazo
   }
   // Rapido (09/12): a procura pelo titulo "Horarios" passava por TODOS os blocos da pagina a cada
   // mudanca da Zelo. Agora reaproveita o lugar achado e faz a procura completa no maximo a cada 1,2 s.
