@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1435'
+$script:painelVersao = '2026.12.23.1449'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -42177,32 +42177,33 @@ $huggyTpl = @'
     var li=function(arr,cor,ic){return arr.map(function(x){return '<div style="padding:2px 0;color:'+cor+'">'+ic+' '+esc(x)+'</div>';}).join('');};
     var bloco=function(tit,arr,cor,ic){return arr.length?'<div style="font-weight:600;margin-top:6px;color:'+cor+'">'+tit+' ('+arr.length+')</div>'+li(arr,cor,ic):'';};
     var completa='<div data-a="completa" style="display:'+(lote.verTudo?'block':'none')+';padding:2px 12px 4px;line-height:1.3;font-size:11px">'+bloco('Confirmados na Zelo',lote.confirmados,'#1f7a66','✓')+bloco('Já estavam confirmados',lote.jaConfirmados,'#315D88','✓')+bloco('Cancelados na Zelo',lote.cancelados,'#b4434b','✕')+bloco('Não poderão ir, mantidos na agenda',lote.mantidos,'#8a6412','•')+bloco('Pausados: falar com equipe',lote.pausados,'#8a6412','💬')+bloco('Não consegui',lote.falhas,'#b4434b','⚠')+'</div>';
-    var bt=function(a,t,tipo){var st=tipo==='r'?'background:#D95C64;border-color:#D95C64;color:#fff':tipo==='p'?'background:#315D88;border-color:#315D88;color:#fff':'background:#fff;color:#315D88;border-color:#DCE4ED';return '<button type="button" data-a="'+a+'" style="font:600 12.5px Segoe UI Variable Text,Segoe UI;border-radius:8px;padding:5px 11px;border:1px solid;cursor:pointer;font-size:11.5px;'+st+'">'+t+'</button>';};
+    var bt=function(a,t,tipo){var st=tipo==='r'?'background:#D95C64;border-color:#D95C64;color:#fff':tipo==='p'?'background:#315D88;border-color:#315D88;color:#fff':'background:#fff;color:#315D88;border-color:#DCE4ED';return '<button type="button" data-a="'+a+'" style="white-space:nowrap;font:600 12.5px Segoe UI Variable Text,Segoe UI;border-radius:8px;padding:5px 11px;border:1px solid;cursor:pointer;font-size:11.5px;'+st+'">'+t+'</button>';};
     var hd=function(fundo,tit,sub,barra){return '<div style="background:'+fundo+';color:#fff;padding:10px 12px '+(barra?'11px':'10px')+';border-radius:13px 13px 0 0"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:13px;letter-spacing:.01em">'+tit+'</b><span data-a="x" title="Fechar" style="opacity:.7;cursor:pointer;font-size:12px;padding:0 2px">✕</span></div><div style="font-size:10.5px;color:#c9d7e6;margin-top:1px">'+sub+'</div>'+(barra||'')+'</div>';};
     var hora=function(d){d=new Date(d);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
     var html;
     if(lote.ativo){
       var tot=Math.max(lote.total,1),pct=Math.min(100,Math.round(lote.feitos/tot*100)),falta='';
       if(lote.feitos>=2&&lote.total>lote.feitos){var seg=(Date.now()-lote.inicio)/lote.feitos*(lote.total-lote.feitos)/1000;falta=' · faltam ~'+(seg<60?'1 min':Math.round(seg/60)+' min');}
-      var pausado=!!lote.pausaNaoVai,cor=pausado?'#D6A348,#e8c27a':'#2B9B83,#55c7a9';
+      var pausado=!!lote.pausaNaoVai||!!lote.pausaUser,cor=pausado?'#D6A348,#e8c27a':'#2B9B83,#55c7a9';
       var barra='<div style="margin-top:8px;display:flex;align-items:center;gap:8px"><div style="flex:1;height:5px;border-radius:99px;background:rgba(255,255,255,.18);overflow:hidden"><i style="display:block;height:100%;width:'+pct+'%;border-radius:99px;background:linear-gradient(90deg,'+cor+');transition:width .18s"></i></div><span style="font:600 10.5px Segoe UI;white-space:nowrap">'+Math.min(lote.feitos+1,lote.total)+' de '+lote.total+(pausado?' · pausado':falta)+'</span></div>';
-      html=hd('linear-gradient(135deg,#172B46,#315D88)','⚡ Confirmações do lembrete',pausado?'Esperando você decidir':'Iniciado às '+hora(lote.inicio),barra);
-      if(pausado)html+='<div style="margin:8px 10px 2px;border-radius:10px;border:1px solid #f0c3c6;background:#fff6f6;padding:8px 10px"><div style="font-weight:700;color:#9a3540;font-size:12px">⏸ Pausado: '+esc(lote.pausaNaoVai)+' não poderá ir</div><div style="margin-top:4px;font-size:11px;color:#445668;line-height:1.35">Escolha na Zelo (quadro vermelho): <b>Cancelar na Zelo</b> ou <b>Deixar como está</b>. Depois eu sigo para a próxima.</div></div>';
+      html=hd('linear-gradient(135deg,#172B46,#315D88)','⚡ Confirmações do lembrete',lote.pausaUser&&!lote.pausaNaoVai?'Pausado por você':pausado?'Esperando você decidir':'Iniciado às '+hora(lote.inicio),barra);
+      if(lote.pausaUser&&!lote.pausaNaoVai)html+='<div style="margin:8px 10px 2px;border-radius:10px;border:1px solid #f0dfb4;background:#fffaf0;padding:8px 10px"><div style="font-weight:700;color:#8a6412;font-size:12px">⏸ Pausado</div><div style="margin-top:4px;font-size:11px;color:#445668;line-height:1.35">'+(lote.esperaPausa?'':'Termino a conversa atual e paro. ')+'Toque em <b>Retomar</b> para seguir da próxima conversa.</div></div>';
+      else if(pausado)html+='<div style="margin:8px 10px 2px;border-radius:10px;border:1px solid #f0c3c6;background:#fff6f6;padding:8px 10px"><div style="font-weight:700;color:#9a3540;font-size:12px">⏸ Pausado: '+esc(lote.pausaNaoVai)+' não poderá ir</div><div style="margin-top:4px;font-size:11px;color:#445668;line-height:1.35">Escolha na Zelo (quadro vermelho): <b>Cancelar na Zelo</b> ou <b>Deixar como está</b>. Depois eu sigo para a próxima.</div></div>';
       else if(lote.atual)html+='<div style="margin:8px 10px 2px;padding:6px 9px;border-radius:9px;background:#EAF0F6;display:flex;align-items:center;gap:8px"><div style="width:13px;height:13px;border-radius:50%;border:2px solid #c5d4e4;border-top-color:#315D88;flex:none;animation:painelGira .8s linear infinite"></div><div style="font-size:11.5px;color:#172B46;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(lote.atual)+'</div></div>';
       html+=pills;
       var ult=lote.hist.slice(-3).reverse();if(ult.length)html+=sec('Últimas',(lote.hist.length>3?'<span data-a="tudo" style="cursor:pointer">'+(lote.verTudo?'esconder':'ver todas ›')+'</span>':''))+ult.map(linha).join('');
-      html+=completa+'<div style="display:flex;justify-content:flex-end;gap:8px;padding:7px 10px;border-top:1px solid #eef2f6;margin-top:4px">'+bt('parar',lote.parar?'Parando…':'Parar','r')+'</div>';
+      html+=completa+'<div style="display:flex;justify-content:flex-end;gap:8px;padding:7px 10px;border-top:1px solid #eef2f6;margin-top:4px">'+(lote.parar?'':bt('pausa',lote.pausaUser?'▶ Retomar':'⏸ Pausar','p'))+bt('parar',lote.parar?'Parando…':'Parar','r')+'</div>';
     }else{
       var dur=Math.max(1,Math.round((Date.now()-lote.inicio)/1000)),durT=dur<60?dur+' s':Math.floor(dur/60)+' min '+(dur%60)+' s';
       html=hd('linear-gradient(135deg,#1d5c50,#2B9B83)',lote.parar?'⏹ Confirmações paradas':'✓ Confirmações concluídas',lote.total?lote.feitos+' conversas em '+durT+' · '+lote.semLembrete+' sem resposta':'Nenhuma conversa de hoje na lista.','');
       html+=pills;
       var prec=lote.hist.filter(function(h){return h.t==='eq'||h.t==='man'||h.t==='err';});
       if(prec.length)html+=sec('Precisa de você ('+prec.length+')')+prec.map(linha).join('');
-      html+=completa+'<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-top:1px solid #eef2f6;margin-top:4px">'+(lote.hist.length?bt('tudo',lote.verTudo?'Esconder lista':'Ver lista completa',''):'')+'<span style="flex:1"></span>'+bt('fechar','Fechar','p')+'</div>';
+      html+=completa+'<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-top:1px solid #eef2f6;margin-top:4px">'+(lote.hist.length?bt('tudo',lote.verTudo?'Esconder lista':lote.parar?'Ver lista':'Ver lista completa',''):'')+'<span style="flex:1"></span>'+(lote.parar?bt('continuar','▶ Continuar','p'):'')+bt('fechar','Fechar',lote.parar?'':'p')+'</div>';
     }
     el.innerHTML='<style>@keyframes painelGira{to{transform:rotate(360deg)}}#painelLote button:hover{filter:brightness(1.06)}</style>'+html;
     var fecha=function(){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else{el.remove();lote=null;}};
-    Array.prototype.forEach.call(el.querySelectorAll('[data-a]'),function(b){var a=b.getAttribute('data-a');if(a==='completa')return;b.addEventListener('click',function(){if(a==='tudo'){lote.verTudo=!lote.verTudo;loteDesenha();}else if(a==='x'){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else fecha();}else fecha();});});}
+    Array.prototype.forEach.call(el.querySelectorAll('[data-a]'),function(b){var a=b.getAttribute('data-a');if(a==='completa')return;b.addEventListener('click',function(){if(a==='tudo'){lote.verTudo=!lote.verTudo;loteDesenha();}else if(a==='pausa'){if(lote&&lote.ativo){lote.pausaUser=!lote.pausaUser;loteDesenha();}}else if(a==='continuar'){if(lote&&!lote.ativo)loteRodar(lote.soFila,true);}else if(a==='x'){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else fecha();}else fecha();});});}
   // 17/12: o lote agora espera a Zelo responder cada cliente (resultado vem do PowerShell) antes de abrir a proxima.
   window.__painelLoteConfirmado=function(){};
   var loteEsperas={},loteSeq=0;
@@ -42217,19 +42218,27 @@ $huggyTpl = @'
     try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: resultado atrasado de '+String(n).slice(0,30)+' -> '+(ok?'confirmado':'ja estava')}));}catch(_){}
     loteDesenha();}catch(_){}}
   function loteAguarda(id,ms){return new Promise(function(res){var f={resolve:res,pendente:false},t0=Date.now();loteEsperas[id]=f;
-    (function tick(){if(!loteEsperas[id])return;if(Date.now()-t0>(f.pendente?ms+60000:ms)||(lote&&lote.parar)){delete loteEsperas[id];res({ok:false,timeout:true,msg:lote&&lote.parar?'parado':'a Zelo não respondeu a tempo'});return;}setTimeout(tick,400);})();});}
+    (function tick(){if(!loteEsperas[id])return;if(Date.now()-t0>(f.pendente?ms+60000:ms)||(lote&&lote.parar&&ms>60000)){ /* 23/12: Parar deixa a cliente atual terminar (confirmar + mensagem); so o "Nao poderei ir" para na hora */delete loteEsperas[id];res({ok:false,timeout:true,msg:lote&&lote.parar?'parado':'a Zelo não respondeu a tempo'});return;}setTimeout(tick,400);})();});}
   function loteDataOk(d){var m=String(d||'').match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)return false;var ag=new Date(+m[3],+m[2]-1,+m[1]),h=new Date();h.setHours(0,0,0,0);return ag>=h;}
   function loteFilaAberta(){var inbox=document.querySelector('#inboxPanel');return !!inbox&&Array.from(inbox.querySelectorAll('span,h1,h2,h3')).some(function(el){return el.getBoundingClientRect().width>0&&norm(el.textContent)==='fila de espera'&&!el.closest('#fixedFilterWC,[data-test="chats-list"]');});}
   async function loteAbrirFila(){if(loteFilaAberta())return true;var rail=document.querySelector('#fixedFilterWC');if(!rail)return false;
     var alvo=rail.querySelector('button,a,[role=button]')||rail;alvo.click();for(var i=0;i<20;i++){await loteEspera(300);if(loteFilaAberta())break;}await loteEspera(800);return loteFilaAberta();}
+  async function loteAcha(x){
+    var ver=function(){var ls=loteLinhas();return ls.find(function(y){return y.row===x.row&&y.chave===x.chave;})||ls.find(function(y){return y.chave===x.chave;});};
+    var y=ver();if(y)return {row:y.row,voltar:null};
+    var host=loteHost();if(!host)return null;var t0=host.scrollTop;host.scrollTop=0;await loteEspera(300);
+    for(var k=0;k<15&&!(lote&&lote.parar);k++){y=ver();if(y)return {row:y.row,voltar:t0};var a=host.scrollTop;host.scrollTop+=Math.max(200,host.clientHeight*0.8);await loteEspera(300);if(host.scrollTop===a)break;}
+    y=ver();if(y)return {row:y.row,voltar:t0};host.scrollTop=t0;return null;}
   async function loteAbre(x){
     // Abre a conversa da linha e espera o topo (ou o quadro Contato) mostrar o nome dela e as mensagens trocarem.
     var hA=headerNameEl(),topoAntes=hA?(hA.innerText||hA.textContent||'').trim():'',foneAntes=digits(clientLocal());
     var lista0=document.querySelector('#chatPanelMessagesList'),sigAntes=lista0?String(lista0.textContent||'').slice(-300):'';
     var r={nomeOk:false,p:null,num:'',fonte:'',topo:''};
     for(var tentativa=0;tentativa<2&&!r.nomeOk;tentativa++){
-      if(!x.row.isConnected){var r2=loteLinhas().find(function(y){return y.chave===x.chave;});if(r2)x.row=r2.row;}
-      x.row.scrollIntoView({block:'nearest'});(x.row.querySelector('[data-test="contact-name"]')||x.row).click();
+      /* 23/12: a Huggy reaproveita as linhas quando uma conversa sai da fila; a linha guardada passava a ser de outra cliente ("nao abriu"). Agora acha a linha de novo, pela chave, antes de cada clique. */
+      var ach=await loteAcha(x);if(!ach){if(lote&&lote.parar)return r;r.sumiu=true;return r;}
+      x.row=ach.row;x.row.scrollIntoView({block:'nearest'});(x.row.querySelector('[data-test="contact-name"]')||x.row).click();
+      if(ach.voltar!=null){var hv=loteHost();if(hv)setTimeout(function(){hv.scrollTop=ach.voltar;},60);}
       var t0=Date.now(),aberta=0;
       while(Date.now()-t0<7000&&!(lote&&lote.parar)){await loteEspera(150);
         var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'',ts=nomeSimples(topo),q=lerQuadroContato();
@@ -42237,7 +42246,7 @@ $huggyTpl = @'
         r.nomeOk=pelaLinha(topo)||!!(q&&q.nome&&pelaLinha(q.nome));
         /* 22/12 tarde: o topo as vezes mostra so o tempo ("42m"). Depois de 2,5 s aceita o nome da linha se o telefone do topo ja trocou. */
         var porTempo=false;if(!r.nomeOk&&/^\d{1,3}\s*[smhd]/i.test(topo)&&!(q&&q.nome)&&Date.now()-t0>2500){var clT=digits(clientLocal());if(validNum(clT)&&clT!==foneAntes){r.nomeOk=true;porTempo=true;}}
-        if(!r.nomeOk)continue;
+        if(!r.nomeOk){r.topoVisto=topo;continue;}
         r.topo=porTempo?x.nome:pelaLinha(topo)?topo:q.nome;
         var lista=document.querySelector('#chatPanelMessagesList');if(!lista||!lista.childElementCount)continue;
         var sig=String(lista.textContent||'').slice(-300);
@@ -42248,23 +42257,25 @@ $huggyTpl = @'
         else if(!q||!q.nome){var cl=digits(clientLocal());if(validNum(cl)&&(cl!==foneAntes||mesmoNome(topoAntes,r.topo))){r.num=cl;r.fonte='topo';}}
         window.__painelUltAberta={nome:r.topo,fone:digits(clientLocal())};
         if(r.p&&r.p.found&&validNum(r.num))break;
-        if(Date.now()-aberta>2200&&!(r.p&&r.p.found))break; // carregou e nao tem resposta do lembrete
+        if(Date.now()-aberta>1600&&!(r.p&&r.p.found))break; // carregou e nao tem resposta do lembrete
         if(r.p&&r.p.found&&Date.now()-aberta>4500)break; // telefone nao trocou: nao arrisca o da conversa anterior
       }
     }
     return r;
   }
   /* 22/12 tarde: marca window.__painelLoteAtivo enquanto o lote roda (o Historico nao faz leitura antecipada nesse tempo). */
-  async function loteRodar(soFila){
+  async function loteRodar(soFila,cont){
     if(lote&&lote.ativo)return;
     window.__painelLoteAtivo=true;
-    try{await loteRodar0(soFila);}
+    try{await loteRodar0(soFila,cont);}
     catch(e){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: erro '+String(e&&e.message||e).slice(0,80)}));}catch(_){}}
     finally{window.__painelLoteAtivo=false;if(lote&&lote.ativo){lote.ativo=false;lote.atual='';loteDesenha();}}
   }
-  async function loteRodar0(soFila){
-    lote={ativo:true,parar:false,total:0,feitos:0,atual:'',confirmados:[],jaConfirmados:[],cancelados:[],mantidos:[],pausados:[],falhas:[],semLembrete:0,vistos:new Set(),fones:new Set(),pausaNaoVai:''};loteDesenha();
-    chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: iniciado'+(soFila?' (Fila de espera)':'')}));
+  async function loteRodar0(soFila,cont){
+    /* 23/12: Pausar/Retomar e "Continuar de onde parou" (pedido do Blendo). Continuar reaproveita o lote: nao reabre quem ja foi visto. */
+    if(cont&&lote&&lote.vistos){lote.ativo=true;lote.parar=false;lote.pausaUser=false;lote.atual='';lote.segunda=false;var reab=lote.reabrir||[];lote.reabrir=[];lote.naoAbriu=[];lote.feitos-=reab.length;lote.total-=reab.length;reab.forEach(function(z){lote.vistos.delete(z.chave);});chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: continuando de onde parou ('+lote.feitos+' ja olhadas, '+reab.length+' para tentar de novo)'}));loteDesenha();}
+    else lote={soFila:!!soFila,naoAbriu:[],ativo:true,parar:false,total:0,feitos:0,atual:'',confirmados:[],jaConfirmados:[],cancelados:[],mantidos:[],pausados:[],falhas:[],semLembrete:0,vistos:new Set(),fones:new Set(),pausaNaoVai:''};if(!cont)loteDesenha();
+    if(!cont)chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: iniciado'+(soFila?' (Fila de espera)':'')}));
     if(soFila){lote.atual='abrindo a Fila de espera…';loteDesenha();if(!(await loteAbrirFila())){lote.falhas.push('Fila de espera: não consegui abrir');lote.ativo=false;loteDesenha();return;}}
     var host=loteHost();if(host)host.scrollTop=0;await loteEspera(500);
     var semNovos=0,log=function(m){chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: '+m}));};
@@ -42273,10 +42284,12 @@ $huggyTpl = @'
       if(!linhas.length){semNovos++;}else semNovos=0;
       lote.total+=linhas.length;loteDesenha();
       for(var i=0;i<linhas.length&&!lote.parar;i++){
+        if(lote.pausaUser){log('pausado por voce');lote.esperaPausa=true;lote.atual='';loteDesenha();while(lote.pausaUser&&!lote.parar)await loteEspera(250);lote.esperaPausa=false;if(lote.parar)break;log('retomado');}
         var x=linhas[i];lote.vistos.add(x.chave);lote.atual='Abrindo '+x.nome+'…';loteDesenha();
         try{
           var a=await loteAbre(x);if(lote.parar)break;
-          if(!a.nomeOk){lote.falhas.push(x.nome+' (a conversa não abriu)');log('"'+String(x.nome).slice(0,30)+'" nao abriu');lote.feitos++;loteDesenha();continue;}
+          if(a.sumiu){log('"'+String(x.nome).slice(0,30)+'" saiu da lista');lote.feitos++;loteDesenha();continue;}
+          if(!a.nomeOk){lote.naoAbriu.push({chave:x.chave,nome:x.nome});log('"'+String(x.nome).slice(0,30)+'" nao abriu (tento de novo no fim) topo="'+String(a.topoVisto||'').slice(0,30)+'"');lote.feitos++;loteDesenha();continue;}
           var p=a.p,nomeC=a.topo||x.nome;
           var ap=p&&p.found?window.__painelConfirmarZelo.reference([{text:p.text}]):{};
           if(!p||!p.found||p.side!=='cliente'||!(p.today||loteDataOk(ap.date))){lote.semLembrete++;lote.feitos++;loteDesenha();continue;}
@@ -42310,11 +42323,15 @@ $huggyTpl = @'
         }catch(e){lote.falhas.push(x.nome+' ('+String(e&&e.message||e).slice(0,40)+')');}
         lote.feitos++;loteDesenha();
       }
-      if(semNovos>=2||!host)break;
-      var antesTop=host.scrollTop;host.scrollTop+=Math.max(200,host.clientHeight*0.8);await loteEspera(800);if(host.scrollTop===antesTop&&!linhas.length)break;
+      if(semNovos>=(lote.segunda?99:2)||!host){
+        /* 23/12: quem "nao abriu" ganha uma segunda chance no fim (a lista muda quando a conversa sai da fila). */
+        if(host&&!lote.parar&&lote.naoAbriu.length&&!lote.segunda){lote.segunda=true;var ra=lote.naoAbriu;lote.naoAbriu=[];ra.forEach(function(z){lote.vistos.delete(z.chave);});lote.feitos-=ra.length;lote.total-=ra.length;log('tentando de novo '+ra.length+' conversa(s) que nao abriram');host.scrollTop=0;await loteEspera(400);semNovos=0;continue;}
+        break;}
+      var antesTop=host.scrollTop;host.scrollTop+=Math.max(200,host.clientHeight*0.8);await loteEspera(500);if(host.scrollTop===antesTop&&!linhas.length)break;
     }
     if(host)host.scrollTop=0;
-    lote.ativo=false;lote.atual='';lote.pausaNaoVai='';loteDesenha();
+    (lote.naoAbriu||[]).forEach(function(z){lote.falhas.push(z.nome+' (a conversa não abriu)');});lote.reabrir=lote.naoAbriu||[];lote.naoAbriu=[];
+    lote.ativo=false;lote.atual='';lote.pausaNaoVai='';lote.pausaUser=false;loteDesenha();
     log('fim; '+lote.feitos+' conversa(s) olhadas, '+lote.confirmados.length+' confirmados, '+lote.jaConfirmados.length+' ja estavam, '+lote.cancelados.length+' cancelados, '+lote.mantidos.length+' mantidos, '+lote.pausados.length+' equipe, '+lote.semLembrete+' sem lembrete, '+lote.falhas.length+' falha(s)'+(lote.parar?' (parado)':''));
   }
   // 17/12 v2 (pedido "um unico botao com opcoes e que de para mover"): botao "⚡ Confirmações" arrastavel com menu.
