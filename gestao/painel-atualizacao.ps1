@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1538'
+$script:painelVersao = '2026.12.23.1540'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14033,7 +14033,8 @@ function qlSetorMais(name){
   if(/^esteti/.test(k))return 'Estética';if(/^cil(io|$)|design de cilio/.test(k))return 'Cílios';if(/^podolog/.test(k))return 'Podologia';if(/bronze/.test(k))return 'Bronzeamento';
   return s;
 }
-function qlServicosTodos(){return qlServicos().concat([
+// Nenhuma coluna da Zelo está como (Ped): quem faz pé são as manicures.
+function qlServicosTodos(){return qlServicos().map(function(s){return s.id==='pe'?Object.assign({},s,{setores:['Pedicure','Manicure']}):s;}).concat([
   {id:'cilios',nome:'Cílios',dur:120,setores:['Cílios'],re:/\b(cilios?|lash|lifting)\b/},
   {id:'podo',nome:'Podologia',dur:60,setores:['Podologia'],re:/\b(podolog[a-z]*)\b/},
   {id:'bronze',nome:'Bronzeamento',dur:60,setores:['Bronzeamento'],re:/\b(bronze[a-z]*)\b/}
@@ -14043,6 +14044,7 @@ function qlFrase(texto,hojeDdmmaaaa){
   var t=norm(texto).replace(/(\d{1,2})\s*(?:h|hs|hrs?|horas?)\s*([0-5]\d)(?![\d\/:h])/g,'$1h$2').replace(/(\d{1,2})\s*(?:hs|hrs?|horas?)\b/g,'$1h').replace(/\bh(\d{2})\b/g,'h$1');
   var out=qlParse(t,hojeDdmmaaaa),extra=qlServicosTodos().slice(qlServicos().length).find(function(s){return s.re.test(t);});
   if(extra){out.servico=extra;if(!/\d\s?min/.test(t))out.dur=extra.dur;}
+  if(out.servico)out.servico=qlServicosTodos().find(function(s){return s.id===out.servico.id;})||out.servico;
   // o que sobrou só vale como nome se não for outra palavra de serviço ("unha manicure" não é a Naira Manicure)
   var sobra=out.nome;qlServicosTodos().forEach(function(s){sobra=sobra.replace(new RegExp(s.re.source,'g'),' ');});sobra=sobra.replace(/\b(pe|mao|hs|hrs|depois|partir|antes|ate|apos)\b/g,' ').replace(/\s+/g,' ').trim();
   var solto=/^(\d{1,2})$/.exec(sobra);if(solto){sobra='';if(!out.desde&&!out.ate&&+solto[1]>=1&&+solto[1]<=22)out.desde=qlHHMM(+solto[1]*60);}
