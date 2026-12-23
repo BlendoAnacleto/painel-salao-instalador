@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1647'
+$script:painelVersao = '2026.12.23.1650'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -35647,7 +35647,7 @@ function opcoes(r,q,agora,faz){
     var ela=quemE(faz,x),du=ela&&ela.dur||x.dur||e.dur||0,hs=inicios(x,r,ela&&ela.dur||0,hm).filter(function(m){return Number.isFinite(m)&&(!hoje||m>agora)&&(!q.per||(q.per==='manha'?m<720:q.per==='tarde'?m>=720&&m<1080:m>=1080));});
     var exato=Number.isFinite(hm)&&hs.indexOf(hm)>=0;
     if(Number.isFinite(hm))hs=hs.slice().sort(function(a,b){return Math.abs(a-hm)-Math.abs(b-hm)||a-b;}).slice(0,3).sort(function(a,b){return a-b;});
-    return {id:x.id,key:x.key,name:x.name,dur:du,naoFaz:!!(faz&&!ela),hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
+    return {id:x.id,key:x.key,name:x.name,dur:du,obs:ela&&ela.o||'',naoFaz:!!(faz&&!ela),hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
   }).filter(function(x){return x.hs.length||x.pedida;});
   return l.sort(function(a,b){return (b.pedida-a.pedida)||(b.exato-a.exato)||(a.vazia-b.vazia)||(a.perto-b.perto)||(a.cl-b.cl)||a.name.localeCompare(b.name);});}
 var regras={etapaDe:etapaDe,pedidoDe:pedidoDe,montarServicos:montarServicos,acharServicos:acharServicos,preferencias:preferencias,futuros:futuros,opcoes:opcoes,periodoDe:periodoDe,fazDe:fazDe,inicios:inicios};
@@ -35676,7 +35676,7 @@ function achar(t){return acharServicos(servicos,t);}
 // Quem faz o quê (23/12, so na Gestao): a lista chega do painel, ja com os ajustes de quem usa.
 function listaFaz(s){var G=root.__painelQuemFazRegras;if(!qfB||!G||!s||G.fraca(qfB))return [];if(qfB.memo[s.nome]===undefined)qfB.memo[s.nome]=G.quem(qfB,G.achar(qfB,s.nome));return qfB.memo[s.nome];}
 function tempoTxt(m){return !m?'':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');}
-function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
+function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+(p.o?'<small>'+esc(p.o)+'</small>':'')+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
 function porNome(n){return servicos.find(function(s){return s.nome===n;})||null;}
 
 /* ---------- o que se sabe da conversa ---------- */
@@ -35741,7 +35741,7 @@ function caixaHorario(q){
   var com=l.filter(function(x){return x.hs.length;}),semv=l.find(function(x){return x.pedida&&!x.hs.length;});
   var nf=l.find(function(x){return x.naoFaz;});if(nf)h+='<p class="sub">'+esc(nomeP(nf.name))+' não está na lista de quem faz '+esc(q.servico.nome.toLowerCase())+'.</p>';
   if(semv)h+='<p class="sub">'+esc(nomeP(semv.name))+' está sem horário livre.</p>';
-  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(faz&&x.dur&&!x.naoFaz?' · '+tempoTxt(x.dur):'')+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
+  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(faz&&x.dur&&!x.naoFaz?' · '+tempoTxt(x.dur):'')+(x.obs?'<small class="ob">'+esc(x.obs)+'</small>':'')+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
   if(!com.length)h+='<p class="sub">Ninguém livre '+(q.per?'nesse período':'nesse dia')+'.</p>';
   else if(com.length>5)h+='<p class="sub">Mais '+(com.length-5)+' com horário na agenda.</p>';
   return h+(a.r.lidoEm?'<p class="sub">'+(Date.now()-a.r.lidoEm<120000?'Agenda lida agora':'Agenda lida há '+Math.round((Date.now()-a.r.lidoEm)/60000)+' min')+'. <button type="button" class="lk" data-a="reagenda">Ler de novo</button></p>':'')+'<div class="acs">'+(com.length?'<button type="button" class="b" data-a="opcoes">'+ic('copia')+'Escrever opções</button>':'')+'<button type="button" class="b" data-a="verdia">Ver na agenda</button></div></div>';}
@@ -35806,7 +35806,7 @@ function css(){return ':host{all:initial}*{box-sizing:border-box}'+
  '.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{border:1px solid #dce4ed;background:#fff;border-radius:8px;padding:3px 8px;font-size:13px}button.chip:hover{border-color:#315d88}'+
  '.hs{display:flex;flex-direction:column;gap:8px}.hs>div{display:flex;flex-direction:column;gap:4px;font-size:13px}.hs small{display:block;font-size:12px;color:#8a6420}.ho{display:flex;gap:4px;flex-wrap:wrap}.hora{border:1px solid #315d88;color:#315d88;background:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}.hora:hover,.hora.certo{background:#315d88;color:#fff}'+
  '.lk{border:0;background:none;padding:0;color:#315d88;text-decoration:underline;text-underline-offset:3px}.acs{display:flex;gap:8px;flex-wrap:wrap}.acs .b{flex:1 1 auto}.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}.kv dt{color:#5d6c80}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}.fu{display:flex;flex-direction:column;gap:8px}.fu+.fu{border-top:1px solid #dce4ed;padding-top:10px}'+
- '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.ult.qf li{grid-template-columns:minmax(0,1fr) auto}.ult.qf li span:first-child{color:#263548}.ult.qf li span:last-child{color:#5d6c80}.ult em{font-style:normal;color:#5d6c80}'+
+ '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.hs small.ob{color:#5d6c80}.qf small{display:block;font-size:12px;color:#5d6c80}.ult.qf li{grid-template-columns:minmax(0,1fr) auto}.ult.qf li span:first-child{color:#263548}.ult.qf li span:last-child{color:#5d6c80}.ult em{font-style:normal;color:#5d6c80}'+
  '.aviso{position:sticky;bottom:0;background:#172b46;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}.sp{display:inline-block;width:12px;height:12px;border:2px solid #dce4ed;border-top-color:#315d88;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sp{animation:none}}';}
 function montar(){
   if(!host){host=doc.createElement('div');host.id='painelContexto';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);ui.addEventListener('click',clique);ui.addEventListener('change',mudou);ui.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')desenhar.sel=Date.now();});
@@ -36981,7 +36981,8 @@ $script:painelPacote['quemfaz-regras.js'] = @'
 /* QUEM FAZ O QUÊ (23/12/2026) - regras sem tela e sem rede, usadas pela aba e pelo Atendimento Inteligente.
    Z = leitura da Zelo (quemfaz-zelo.js): {em, serv:[[id,nome,grupo,min]], prof:[[id,nomeAgenda]],
        vinc:{profId:[[servId,min,vezes]]}, fonte:{serv,vinc}}.
-   A = ajustes feitos no painel, guardados separados: {ts:{servico:min}, f:{pessoa:{servico:{x:0|1,d:min}}}}.
+   A = ajustes feitos no painel, guardados separados: {ts:{servico:min}, f:{pessoa:{servico:{x:0|1,d:min,o:texto}}}, op:{pessoa:texto}}.
+   o e op são as observações: de um serviço da pessoa e da pessoa inteira.
    Os muitos nomes da Zelo viram serviços simples; os nomes originais continuam em cada serviço (z). */
 (function(root){
 'use strict';
@@ -37017,9 +37018,10 @@ function mediana(a){if(!a.length)return 0;a=a.slice().sort(function(x,y){return 
 function setorP(nome,area){var m=String(nome||'').match(/\(([^)]*)\)/g),x=norm(m?m.join(' ').replace(/[()]/g,''):'');if(x)for(var i=0;i<SETOR.length;i++)if(SETOR[i][1].test(x))return SETOR[i][0];return DE_AREA[area]||'Outros';}
 function deFora(nome){var m=String(nome||'').match(/\(([^)]*)\)/g);return !!m&&FORA.test(norm(m.join(' ')));}
 function chaveP(id,nome){return id!=null&&id!==''?String(id):'n:'+norm(nomeP(nome));}
-function limpar(A){var o={v:1,ts:{},f:{}},ok=function(d){d=+d;return d>=5&&d<=720?Math.round(d):0;};A=A&&typeof A==='object'?A:{};
+function obs(t){return String(t||'').replace(/[\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200);}
+function limpar(A){var o={v:1,ts:{},f:{},op:{}},ok=function(d){d=+d;return d>=5&&d<=720?Math.round(d):0;};A=A&&typeof A==='object'?A:{};
   Object.keys(A.ts||{}).forEach(function(k){var d=ok(A.ts[k]);if(d)o.ts[k]=d;});
-  Object.keys(A.f||{}).forEach(function(p){Object.keys(A.f[p]||{}).forEach(function(s){var v=A.f[p][s]||{},n={};if(v.x===0||v.x===1)n.x=v.x;if(ok(v.d))n.d=ok(v.d);if(n.x!=null||n.d)(o.f[p]||(o.f[p]={}))[s]=n;});});return o;}
+  Object.keys(A.f||{}).forEach(function(p){Object.keys(A.f[p]||{}).forEach(function(s){var v=A.f[p][s]||{},n={};if(v.x===0||v.x===1)n.x=v.x;if(ok(v.d))n.d=ok(v.d);if(obs(v.o))n.o=obs(v.o);if(n.x!=null||n.d||n.o)(o.f[p]||(o.f[p]={}))[s]=n;});});Object.keys(A.op||{}).forEach(function(p){var t=obs(A.op[p]);if(t)o.op[p]=t;});return o;}
 function montar(Z,A){
   A=limpar(A);Z=Z||{};var serv=Z.serv||[],vinc=Z.vinc||{},prof=Z.prof||[],S=[],ix={},de={},peso={},areaS={};
   // Área mais comum de quem faz: só para o serviço que a Zelo não diz o grupo.
@@ -37034,9 +37036,9 @@ function montar(Z,A){
     var f={},l=[],ar={},kp=chaveP(p[0],p[1]),aj=A.f[kp]||{};
     (vinc[p[0]]||[]).forEach(function(v){var i=de[v[0]];if(i==null)return;var o=f[i]||(f[i]={i:i,k:0,t:[]});o.k+=v[2]||0;if(v[1])o.t.push([v[1],v[2]||0]);ar[S[i].g]=(ar[S[i].g]||0)+1+(v[2]||0);});
     Object.keys(f).forEach(function(i){var o=f[i],t=o.t.sort(function(a,b){return b[1]-a[1];}),d=t.length?(t[0][1]?t[0][0]:mediana(t.map(function(x){return x[0];}))):0;o.d=d&&d!==S[i].zd?d:null;o.zelo=1;delete o.t;});
-    Object.keys(aj).forEach(function(k){var i=ix[k],v=aj[k];if(i==null)return;if(v.x===0){delete f[i];return;}if(!f[i]){if(v.x!==1)return;f[i]={i:i,k:0,d:null};}if(v.d){f[i].dz=f[i].d;f[i].d=v.d;f[i].aj=1;}});
+    Object.keys(aj).forEach(function(k){var i=ix[k],v=aj[k];if(i==null)return;if(v.x===0){delete f[i];return;}if(!f[i]){if(v.x!==1)return;f[i]={i:i,k:0,d:null};}if(v.d){f[i].dz=f[i].d;f[i].d=v.d;f[i].aj=1;}if(v.o)f[i].o=v.o;});
     Object.keys(f).forEach(function(i){l.push(f[i]);});l.sort(function(a,b){return b.k-a.k||S[a.i].n.localeCompare(S[b.i].n,'pt-BR');});
-    var g=Object.keys(ar).sort(function(x,y){return ar[y]-ar[x];})[0];return {k:kp,id:p[0],c:nomeP(p[1]),s:setorP(p[1],g),f:l};});
+    var g=Object.keys(ar).sort(function(x,y){return ar[y]-ar[x];})[0];return {k:kp,id:p[0],c:nomeP(p[1]),s:setorP(p[1],g),f:l,o:A.op[kp]||''};});
   // Nome curto quando não confunde duas pessoas.
   function curto(c,n){var w=c.split(' '),k=n+(BAIXA[w[1]]&&w.length>2?1:0);return w.slice(0,k).join(' ');}
   var cont={};P.forEach(function(p){var c=curto(p.c,2);cont[c]=(cont[c]||0)+1;});P.forEach(function(p){var c=curto(p.c,2);p.n=cont[c]===1?c:p.c;});
@@ -37045,7 +37047,7 @@ function montar(Z,A){
 // Serviço do Atendimento Inteligente ("Escova", "Unha em gel") para o serviço desta lista. Na dúvida, nada.
 function achar(B,nome){var n=norm(nome);if(!n||!B)return -1;if(B.ix[n]!=null)return B.ix[n];for(var i=0;i<B.s.length;i++)if(B.s[i].z.some(function(z){return norm(z[0])===n;}))return i;
   if(/^(unha|unhas|alongamento)$|^gel$/.test(n))n='unha em gel';if(/^sobrancelhas?$/.test(n))n='design de sobrancelha';var r=regra(n);return r&&B.ix[norm(r[1])]!=null?B.ix[norm(r[1])]:-1;}
-function quem(B,i){var l=[];if(i<0||!B)return l;B.p.forEach(function(p){var f=p.f.filter(function(x){return x.i===i;})[0];if(f)l.push({id:String(p.id),n:p.n,c:norm(p.c),dur:f.d!=null?f.d:B.s[i].d,k:f.k});});return l.sort(function(a,b){return b.k-a.k||a.n.localeCompare(b.n,'pt-BR');});}
+function quem(B,i){var l=[];if(i<0||!B)return l;B.p.forEach(function(p){var f=p.f.filter(function(x){return x.i===i;})[0];if(f)l.push({id:String(p.id),n:p.n,c:norm(p.c),dur:f.d!=null?f.d:B.s[i].d,k:f.k,o:[f.o,p.o].filter(Boolean).join(' · ')});});return l.sort(function(a,b){return b.k-a.k||a.n.localeCompare(b.n,'pt-BR');});}
 // Lista que veio só de poucos agendamentos esconderia gente que faz o serviço: aí o Atendimento segue pelo setor.
 function fraca(B){return !!B&&B.fonte.vinc==='agenda'&&!((B.fonte.agendaN||0)>=2000);}
 var api={fraca:fraca,montar:montar,achar:achar,quem:quem,limpar:limpar,norm:norm,simples:simples,nomeP:nomeP};

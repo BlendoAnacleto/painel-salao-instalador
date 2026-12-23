@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1647'
+$script:painelVersao = '2026.12.23.1650'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38013,7 +38013,7 @@ function opcoes(r,q,agora,faz){
     var ela=quemE(faz,x),du=ela&&ela.dur||x.dur||e.dur||0,hs=inicios(x,r,ela&&ela.dur||0,hm).filter(function(m){return Number.isFinite(m)&&(!hoje||m>agora)&&(!q.per||(q.per==='manha'?m<720:q.per==='tarde'?m>=720&&m<1080:m>=1080));});
     var exato=Number.isFinite(hm)&&hs.indexOf(hm)>=0;
     if(Number.isFinite(hm))hs=hs.slice().sort(function(a,b){return Math.abs(a-hm)-Math.abs(b-hm)||a-b;}).slice(0,3).sort(function(a,b){return a-b;});
-    return {id:x.id,key:x.key,name:x.name,dur:du,naoFaz:!!(faz&&!ela),hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
+    return {id:x.id,key:x.key,name:x.name,dur:du,obs:ela&&ela.o||'',naoFaz:!!(faz&&!ela),hs:hs.slice(0,3).map(hhmm),exato:exato,vazia:!!x.vazia,pedida:x.key===e.pedida,cl:x.clientes||0,perto:Number.isFinite(hm)&&hs.length?Math.min.apply(null,hs.map(function(m){return Math.abs(m-hm);})):0};
   }).filter(function(x){return x.hs.length||x.pedida;});
   return l.sort(function(a,b){return (b.pedida-a.pedida)||(b.exato-a.exato)||(a.vazia-b.vazia)||(a.perto-b.perto)||(a.cl-b.cl)||a.name.localeCompare(b.name);});}
 var regras={etapaDe:etapaDe,pedidoDe:pedidoDe,montarServicos:montarServicos,acharServicos:acharServicos,preferencias:preferencias,futuros:futuros,opcoes:opcoes,periodoDe:periodoDe,fazDe:fazDe,inicios:inicios};
@@ -38042,7 +38042,7 @@ function achar(t){return acharServicos(servicos,t);}
 // Quem faz o quê (23/12, so na Gestao): a lista chega do painel, ja com os ajustes de quem usa.
 function listaFaz(s){var G=root.__painelQuemFazRegras;if(!qfB||!G||!s||G.fraca(qfB))return [];if(qfB.memo[s.nome]===undefined)qfB.memo[s.nome]=G.quem(qfB,G.achar(qfB,s.nome));return qfB.memo[s.nome];}
 function tempoTxt(m){return !m?'':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');}
-function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
+function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+(p.o?'<small>'+esc(p.o)+'</small>':'')+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
 function porNome(n){return servicos.find(function(s){return s.nome===n;})||null;}
 
 /* ---------- o que se sabe da conversa ---------- */
@@ -38107,7 +38107,7 @@ function caixaHorario(q){
   var com=l.filter(function(x){return x.hs.length;}),semv=l.find(function(x){return x.pedida&&!x.hs.length;});
   var nf=l.find(function(x){return x.naoFaz;});if(nf)h+='<p class="sub">'+esc(nomeP(nf.name))+' não está na lista de quem faz '+esc(q.servico.nome.toLowerCase())+'.</p>';
   if(semv)h+='<p class="sub">'+esc(nomeP(semv.name))+' está sem horário livre.</p>';
-  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(faz&&x.dur&&!x.naoFaz?' · '+tempoTxt(x.dur):'')+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
+  h+='<div class="hs">'+com.slice(0,5).map(function(x){return '<div><span title="'+esc(x.name)+'">'+esc(nomeP(x.name))+(faz&&x.dur&&!x.naoFaz?' · '+tempoTxt(x.dur):'')+(x.obs?'<small class="ob">'+esc(x.obs)+'</small>':'')+(x.vazia?'<small>sem cliente no dia: confira se trabalha</small>':'')+'</span><span class="ho">'+x.hs.map(function(t){return '<button type="button" class="hora'+(q.hora===t?' certo':'')+'" data-a="slot" data-k="'+esc(x.key)+'" data-h="'+t+'" title="Escolher '+t+' com '+esc(nomeP(x.name))+'">'+t+'</button>';}).join('')+'</span></div>';}).join('')+'</div>';
   if(!com.length)h+='<p class="sub">Ninguém livre '+(q.per?'nesse período':'nesse dia')+'.</p>';
   else if(com.length>5)h+='<p class="sub">Mais '+(com.length-5)+' com horário na agenda.</p>';
   return h+(a.r.lidoEm?'<p class="sub">'+(Date.now()-a.r.lidoEm<120000?'Agenda lida agora':'Agenda lida há '+Math.round((Date.now()-a.r.lidoEm)/60000)+' min')+'. <button type="button" class="lk" data-a="reagenda">Ler de novo</button></p>':'')+'<div class="acs">'+(com.length?'<button type="button" class="b" data-a="opcoes">'+ic('copia')+'Escrever opções</button>':'')+'<button type="button" class="b" data-a="verdia">Ver na agenda</button></div></div>';}
@@ -38172,7 +38172,7 @@ function css(){return ':host{all:initial}*{box-sizing:border-box}'+
  '.chips{display:flex;flex-wrap:wrap;gap:4px}.chip{border:1px solid #dce4ed;background:#fff;border-radius:8px;padding:3px 8px;font-size:13px}button.chip:hover{border-color:#315d88}'+
  '.hs{display:flex;flex-direction:column;gap:8px}.hs>div{display:flex;flex-direction:column;gap:4px;font-size:13px}.hs small{display:block;font-size:12px;color:#8a6420}.ho{display:flex;gap:4px;flex-wrap:wrap}.hora{border:1px solid #315d88;color:#315d88;background:#fff;border-radius:8px;padding:4px 10px;font-size:13px;font-weight:600}.hora:hover,.hora.certo{background:#315d88;color:#fff}'+
  '.lk{border:0;background:none;padding:0;color:#315d88;text-decoration:underline;text-underline-offset:3px}.acs{display:flex;gap:8px;flex-wrap:wrap}.acs .b{flex:1 1 auto}.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:0;font-size:13px}.kv dt{color:#5d6c80}.kv dd{margin:0;text-align:right;overflow-wrap:anywhere}.fu{display:flex;flex-direction:column;gap:8px}.fu+.fu{border-top:1px solid #dce4ed;padding-top:10px}'+
- '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.ult.qf li{grid-template-columns:minmax(0,1fr) auto}.ult.qf li span:first-child{color:#263548}.ult.qf li span:last-child{color:#5d6c80}.ult em{font-style:normal;color:#5d6c80}'+
+ '.tag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6a348;margin-right:6px}.tag.ok::before{background:#2b9b83}.ult{list-style:none;margin:4px 0 0;padding:0}.ult li{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid #dce4ed}.ult li:first-child{border:0}.ult span{color:#5d6c80;overflow-wrap:anywhere}.ult span:nth-child(2){color:#263548}.hs small.ob{color:#5d6c80}.qf small{display:block;font-size:12px;color:#5d6c80}.ult.qf li{grid-template-columns:minmax(0,1fr) auto}.ult.qf li span:first-child{color:#263548}.ult.qf li span:last-child{color:#5d6c80}.ult em{font-style:normal;color:#5d6c80}'+
  '.aviso{position:sticky;bottom:0;background:#172b46;color:#fff;border-radius:8px;padding:8px 12px;font-size:13px}.sp{display:inline-block;width:12px;height:12px;border:2px solid #dce4ed;border-top-color:#315d88;border-radius:50%;margin-right:6px;vertical-align:-2px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.sp{animation:none}}';}
 function montar(){
   if(!host){host=doc.createElement('div');host.id='painelContexto';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);ui.addEventListener('click',clique);ui.addEventListener('change',mudou);ui.addEventListener('mousedown',function(e){if(e.target.tagName==='SELECT')desenhar.sel=Date.now();});
@@ -40680,12 +40680,12 @@ section>.tt{display:flex;align-items:baseline;gap:14px;margin:38px 0 6px}.tt h2{
 .eq h3{margin-top:22px;break-after:avoid}.gt{display:block;width:100%;break-inside:avoid;padding:9px 0}.gt b{font-size:17px;display:block;line-height:1.3}.gt span{color:var(--mut);font-size:14px;line-height:1.4;display:block}
 .tem .sv:not(.on),.tem .gt:not(.on){opacity:.42}.on b{color:var(--ac);font-weight:600}
 footer{padding:36px 0 110px;font-size:14px;max-width:80ch}
-.le{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;justify-content:flex-end;font-size:14px}.er{color:#9B2C2C}.no{margin-top:18px;font-size:14px}.no summary{cursor:pointer;color:var(--ac);font-weight:500;min-height:36px;display:inline-flex;align-items:center}.no ul{list-style:none;margin:4px 0 0;padding:0;columns:2;column-gap:40px}.no li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;break-inside:avoid}.no li span{color:var(--mut);white-space:nowrap}.va{padding:70px 0;text-align:center;font-size:18px}
+.le{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;justify-content:flex-end;font-size:14px}.er{color:#9B2C2C}.no{margin-top:18px;font-size:14px}.no summary{cursor:pointer;color:var(--ac);font-weight:500;min-height:36px;display:inline-flex;align-items:center}.no ul{list-style:none;margin:4px 0 0;padding:0;columns:2;column-gap:40px}.no li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;break-inside:avoid}.no li span{color:var(--mut);white-space:nowrap}.ob{font-style:normal;color:#7A5A12}.gt em.ob{display:block;font-size:14px;line-height:1.4}.on em.ob{font-weight:400}.fo{margin-top:16px;max-width:760px}.fo label{display:block;font-weight:500;margin-bottom:8px}.fo .ca2{display:flex;gap:8px;flex-wrap:wrap}.fo input{flex:1 1 260px;min-height:46px;border:1px solid #BFD2E2;border-radius:99px;padding:0 20px;font-size:16px;background:#fff}.fo .ok{min-height:46px;padding:0 22px;border-radius:99px;background:var(--ac);color:#fff;font-weight:500}.fo .li{margin-top:8px}.fo .li button{min-height:36px;padding:0 14px;border-radius:99px;border:1px dashed #9FB2C4;font-size:14px}.nt{margin-top:16px;display:grid;gap:4px 14px;grid-template-columns:max-content minmax(0,1fr)}.nt dt{font-weight:500}.nt dd{margin:0;color:#7A5A12}.va{padding:70px 0;text-align:center;font-size:18px}
 #msg{position:fixed;z-index:9;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:4px 18px 4px 22px;display:flex;gap:14px;align-items:center;min-height:48px;width:max-content;max-width:calc(100vw - 32px);font-size:15px}#msg[hidden]{display:none}#msg button{color:#A9DBF7;font-weight:500;min-height:40px}#msg button[hidden]{display:none}
 @media(max-width:1000px){.co{columns:2}.co.eq{columns:3}}@media(max-width:720px){.co.eq{columns:2;column-gap:24px}.w{padding:0 16px}.fi{padding:22px 18px}h1{font-size:34px}header{padding-top:26px}}@media(max-width:520px){.co,.no ul{columns:1}#q{font-size:17px;padding:0 20px}}
 </style></head><body><div class="w">
 <header><h1>Quem faz o quê</h1><div><p class="mut" id="nu" style="text-align:right"></p><div class="le mut" id="le"></div></div></header>
-<div class="bu"><input id="q" type="search" placeholder="Pesquise um nome ou um serviço" aria-label="Pesquise um nome ou um serviço" autocomplete="off"><div class="su" id="su"></div></div>
+<div class="bu"><input id="q" type="search" placeholder="Pesquise um nome, um serviço ou uma observação" aria-label="Pesquise um nome ou um serviço" autocomplete="off"><div class="su" id="su"></div></div>
 <div id="fi"></div><div id="tu"></div>
 <footer class="mut" id="pe"></footer></div>
 <div id="msg" role="status" hidden><span></span><button data-a="desf">Desfazer</button></div>
@@ -40697,31 +40697,38 @@ let Z=null,AJ=RG.limpar({}),L={ativa:false,erro:''},nSalva=0;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),nm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const tx=m=>!m?'a definir':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):''),pl=(n,a,b)=>n+' '+(n===1?a:b);
 const AR=['Cabelo','Mãos e pés','Unha em gel','Olhar','Corpo e pele','Outros'],ST=[['Cabeleireiro','Cabelo'],['Manicure','Manicure'],['Unha em gel','Unha em gel'],['Sobrancelha','Sobrancelha'],['Cílios','Cílios'],['Estética','Estética'],['Podologia','Podologia'],['Maquiagem','Maquiagem'],['Bronzeamento','Bronzeamento'],['Outros','Outros']];
-let S={s:[],p:[]},ant=[],u={t:'',i:0,ab:null,mais:false,mq:''};
+let S={s:[],p:[]},ant=[],u={t:'',i:0,ab:null,mais:false,mq:'',ob:null};
 const refaz=()=>{const a=u.t&&(u.t==='p'?S.p:S.s)[u.i]?.k;S=Z?RG.montar(Z,AJ):{s:[],p:[]};if(u.t){const n=(u.t==='p'?S.p:S.s).findIndex(x=>x.k===a);if(n<0)u.t='';else if(n!==u.i){u.i=n;u.ab=null}}},aj=(a,i)=>{const p=AJ.f[S.p[a].k]||(AJ.f[S.p[a].k]={});return p[S.s[i].k]||(p[S.s[i].k]={})};
+const notas=p=>[p.o,...p.f.filter(f=>f.o).map(f=>`${S.s[f.i].n}: ${f.o}`)].filter(Boolean).join(' · ');
 const fic=(a,i)=>S.p[a].f.find(f=>f.i===i),dur=f=>f.d??S.s[f.i].d,quem=i=>S.p.map((p,a)=>({a,p,f:fic(a,i)})).filter(x=>x.f).sort((x,y)=>y.f.k-x.f.k),pn=n=>n.split(' ')[0];
 const bate=(t,q)=>nm(q).split(/\s+/).every(w=>nm(t).split(/[^a-z0-9]+/).some(x=>x.startsWith(w)));
 let rel;function aviso(t,d){$('#msg').hidden=false;$('#msg span').textContent=t;$('#msg button').hidden=!d;clearTimeout(rel);rel=setTimeout(()=>$('#msg').hidden=true,5000)}
 function salva(){post({acao:'salvar',n:++nSalva,json:JSON.stringify(AJ=RG.limpar(AJ))})}
 function muda(t,fn){ant.push(JSON.stringify(AJ));if(ant.length>50)ant.shift();fn();salva();refaz();tela();aviso(t,true)}
-const T=[15,30,45,60,90,120,150,180,240,300],tempo=(a,i,q)=>{const v=a==='x'?S.s[i].d:dur(fic(a,i));return `<div class="te"><p>${esc(q)}</p><div>${[...new Set([...T,v])].filter(Boolean).sort((x,y)=>x-y).map(m=>`<button data-a="tempo" data-i="${a}" data-p="${i}" data-m="${m}" aria-pressed="${m===v}">${tx(m)}</button>`).join('')}${a==='x'?(S.s[i].de==='painel'?`<button data-a="volta" data-i="x" data-p="${i}">Voltar ao tempo ${S.s[i].zd?'da Zelo':'anterior'}</button>`:''):`${fic(a,i).aj?`<button data-a="volta" data-i="${a}" data-p="${i}">Voltar ao tempo da Zelo</button>`:''}<button class="x" data-a="tira" data-i="${a}" data-p="${i}">${esc(pn(S.p[a].n))} não faz mais</button>`}</div></div>`};
+// Campo de observação. i = pessoa, p = serviço (ou 'p' para a pessoa inteira).
+const PRONTAS=['Faz gel no pé','Não faz gel no pé','Faz reconstrução','Só manutenção'],
+campo=(i,p,q,v)=>`<div class="fo"><label for="ob">${esc(q)}</label><div class="ca2"><input id="ob" maxlength="200" autocomplete="off" value="${esc(u.ob??v??'')}" data-i="${i}" data-p="${p}" placeholder="Ex.: faz gel no pé e reconstrução"><button class="ok" data-a="guarda">Guardar</button></div>${S.p[i].s==='Unha em gel'?`<div class="li">${PRONTAS.map(t=>`<button data-a="junta">${t}</button>`).join('')}</div>`:''}</div>`;
+const T=[15,30,45,60,90,120,150,180,240,300],tempo=(a,i,q)=>{const v=a==='x'?S.s[i].d:dur(fic(a,i));return `<div class="te"><p>${esc(q)}</p><div>${[...new Set([...T,v])].filter(Boolean).sort((x,y)=>x-y).map(m=>`<button data-a="tempo" data-i="${a}" data-p="${i}" data-m="${m}" aria-pressed="${m===v}">${tx(m)}</button>`).join('')}${a==='x'?(S.s[i].de==='painel'?`<button data-a="volta" data-i="x" data-p="${i}">Voltar ao tempo ${S.s[i].zd?'da Zelo':'anterior'}</button>`:''):`${fic(a,i).aj?`<button data-a="volta" data-i="${a}" data-p="${i}">Voltar ao tempo da Zelo</button>`:''}<button class="x" data-a="tira" data-i="${a}" data-p="${i}">${esc(pn(S.p[a].n))} não faz mais</button>`}</div>${a==='x'?'':campo(a,i,`Observação de ${S.p[a].n} em ${S.s[i].n}`,fic(a,i).o)}</div>`};
 function ficha(){if(!u.t)return '';const P=u.t==='p',it=P?S.p[u.i].f.map(f=>({k:f.i,n:S.s[f.i].n,f,s:u.i})):quem(u.i).map(x=>({k:x.a,n:x.p.n,f:x.f})),s=S.s[u.i];
  let m='';if(u.mais){const l=(P?S.s:S.p).map((x,k)=>({x,k})).filter(({x,k})=>!(P?fic(u.i,k):fic(k,u.i))&&(u.mq?bate(P?x.q:x.c,u.mq):P)).slice(0,40);m=`<div class="mm"><input id="mq" type="search" value="${esc(u.mq)}" placeholder="${P?'Qual serviço?':'Qual nome?'}" aria-label="${P?'Qual serviço?':'Qual nome?'}"><div class="li">${l.map(({x,k})=>`<button class="pi" data-a="poe" data-i="${k}">${esc(x.n)}</button>`).join('')||(u.mq?'<p class="mut">Nada encontrado, ou já está na lista.</p>':'')}</div></div>`}
  const ab=u.ab==='x'?tempo('x',u.i,`Tempo de ${s.n} para quem não tem um tempo próprio`):u.ab!=null&&it.some(x=>x.k===u.ab)?tempo(P?u.i:u.ab,P?u.ab:u.i,`Quanto tempo ${pn(S.p[P?u.i:u.ab].n)} leva em ${S.s[P?u.ab:u.i].n}?`):'';
- return `<section class="fi" aria-label="Detalhe"><div class="ca"><div><h2>${esc(P?S.p[u.i].n:s.n)}</h2><p class="mut" style="margin-top:4px">${P?'Faz '+pl(it.length,'serviço','serviços'):`${tx(s.d)} · ${pl(it.length,'pessoa faz','pessoas fazem')}`}</p></div><button class="t" data-a="sai">Fechar</button></div>
+ return `<section class="fi" aria-label="Detalhe"><div class="ca"><div><h2>${esc(P?S.p[u.i].n:s.n)}</h2><p class="mut" style="margin-top:4px">${P?'Faz '+pl(it.length,'serviço','serviços')+(S.p[u.i].o?` · <span class="ob">${esc(S.p[u.i].o)}</span>`:''):`${tx(s.d)} · ${pl(it.length,'pessoa faz','pessoas fazem')}`}</p></div><button class="t" data-a="sai">Fechar</button></div>
  <div class="li">${it.map(x=>`<button class="pi" data-a="abre" data-i="${x.k}" aria-expanded="${x.k===u.ab}">${esc(x.n)}${P||x.f.d!=null?`<span>${tx(dur(x.f))}</span>`:''}</button>`).join('')}</div>${ab}
- <div style="margin-top:10px;margin-left:-8px"><button class="t" data-a="mais" aria-expanded="${u.mais}">${u.mais?'Pronto':P?'Adicionar serviço':'Adicionar pessoa'}</button>${P?'':'<button class="t" data-a="abre" data-i="x">Mudar o tempo</button>'}</div>${m}${P?'':`<details class="no"><summary>${pl(s.z.length,'nome','nomes')} na Zelo</summary><ul>${s.z.map(z=>`<li>${esc(z[0])}<span>${z[1]?tx(z[1]):'sem tempo'}</span></li>`).join('')}</ul></details>`}</section>`}
+ ${u.ab==='o'&&P?campo(u.i,'p',`Observação de ${S.p[u.i].n}`,S.p[u.i].o):''}${(l=>l.length?`<dl class="nt">${l.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:'')(it.filter(x=>x.f.o||!P&&S.p[x.k].o).map(x=>[x.n,[x.f.o,P?'':S.p[x.k].o].filter(Boolean).join(' · ')]))}
+ <div style="margin-top:10px;margin-left:-8px"><button class="t" data-a="mais" aria-expanded="${u.mais}">${u.mais?'Pronto':P?'Adicionar serviço':'Adicionar pessoa'}</button>${P?`<button class="t" data-a="abre" data-i="o" aria-expanded="${u.ab==='o'}">${S.p[u.i].o?'Mudar a observação':'Observação'}</button>`:'<button class="t" data-a="abre" data-i="x">Mudar o tempo</button>'}</div>${m}${P?'':`<details class="no"><summary>${pl(s.z.length,'nome','nomes')} na Zelo</summary><ul>${s.z.map(z=>`<li>${esc(z[0])}<span>${z[1]?tx(z[1]):'sem tempo'}</span></li>`).join('')}</ul></details>`}</section>`}
 function tudo(){if(!S.s.length)return `<p class="va mut">${L.ativa?'Lendo a lista da Zelo. Ela aparece aqui sozinha.':L.erro?'A lista aparece aqui depois da primeira leitura da Zelo.':'Abrindo…'}</p>`;const on=(t,k)=>u.t&&(u.t===t?u.i===k:t==='s'?!!fic(u.i,k):!!fic(k,u.i));
  return `<div class="${u.t?'tem':''}"><section><div class="tt"><h2>Serviços</h2></div><div class="co">${AR.filter(g=>S.s.some(s=>s.g===g)).map(g=>`<div class="ar"><h3>${g}</h3>${S.s.map((s,i)=>({s,i})).filter(x=>x.s.g===g).map(({s,i})=>`<button class="sv${on('s',i)?' on':''}" data-a="s" data-i="${i}" title="${pl(quem(i).length,'pessoa faz','pessoas fazem')}"><b>${esc(s.n)}</b><i></i><span>${tx(u.t==='p'&&fic(u.i,i)?dur(fic(u.i,i)):s.d)}</span></button>`).join('')}</div>`).join('')}</div></section>
- <section><div class="tt"><h2>Equipe</h2></div><div class="co eq">${ST.map(([k,n])=>{const l=S.p.map((p,a)=>({p,a})).filter(x=>x.p.s===k);return l.length?`<h3>${n}</h3>${l.map(({p,a})=>`<button class="gt${on('p',a)?' on':''}" data-a="p" data-i="${a}"><b>${esc(p.n)}</b><span>${esc(p.f.map(f=>S.s[f.i].n).join(' · '))||'Sem serviços'}</span></button>`).join('')}`:''}).join('')}</div></section></div>`}
-function suger(){const q=$('#q').value.trim();if(!q){$('#su').innerHTML='';return[]}const l=[...S.p.map((p,i)=>({t:'p',i,n:p.n,c:p.c})).filter(x=>bate(x.c,q)),...S.s.map((s,i)=>({t:'s',i,n:s.n,z:s.q})).filter(x=>bate(x.z,q))];
- $('#su').innerHTML=l.length?l.slice(0,10).map(x=>`<button class="pi" data-a="${x.t}" data-i="${x.i}">${esc(x.n)}<span>${x.t==='p'?S.p[x.i].s:'serviço'}</span></button>`).join(''):'<p class="mut" style="padding:8px 20px">Nada encontrado com esse nome.</p>';return l}
+ <section><div class="tt"><h2>Equipe</h2></div><div class="co eq">${ST.map(([k,n])=>{const l=S.p.map((p,a)=>({p,a})).filter(x=>x.p.s===k);return l.length?`<h3>${n}</h3>${l.map(({p,a})=>`<button class="gt${on('p',a)?' on':''}" data-a="p" data-i="${a}"><b>${esc(p.n)}</b><span>${esc(p.f.map(f=>S.s[f.i].n).join(' · '))||'Sem serviços'}</span>${notas(p)?`<em class="ob">${esc(notas(p))}</em>`:''}</button>`).join('')}`:''}).join('')}</div></section></div>`}
+function suger(){const q=$('#q').value.trim();if(!q){$('#su').innerHTML='';return[]}const l=[...S.p.map((p,i)=>({t:'p',i,n:p.n,c:p.c})).map(x=>({...x,o:notas(S.p[x.i])})).filter(x=>bate(x.c,q)||x.o&&bate(x.o+' '+x.c,q)),...S.s.map((s,i)=>({t:'s',i,n:s.n,z:s.q})).filter(x=>bate(x.z,q))];
+ $('#su').innerHTML=l.length?l.slice(0,14).map(x=>`<button class="pi" data-a="${x.t}" data-i="${x.i}">${esc(x.n)}<span>${x.t==='p'?esc(x.o&&!bate(x.c,$('#q').value)?x.o:S.p[x.i].s):'serviço'}</span></button>`).join(''):'<p class="mut" style="padding:8px 20px">Nada encontrado com esse nome.</p>';return l}
 const quando=t=>{const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
 function barra(){$('#le').innerHTML=L.ativa?`<span role="status">${esc(L.texto||'Lendo da Zelo')}${L.total?`, ${L.feitos} de ${L.total}`:''}</span><button class="t" data-a="para">Parar</button>`:`${L.erro?`<span class="er" role="status">${esc(L.erro)}</span>`:Z?`<span>Lido em ${quando(Z.em)}</span>`:''}<button class="t" data-a="ler">Ler da Zelo de novo</button>`;
  const f=Z&&Z.fonte||{},n=S.s.reduce((a,s)=>a+s.z.length,0);$('#pe').textContent=!Z?'':[f.serv==='cadastro'?`Os ${n} procedimentos da Zelo estão juntos nos serviços acima. Abra um serviço para ver os nomes de lá.`:'A lista de serviços ainda veio dos agendamentos, então faltam os que ninguém marcou.',f.falta?'A Zelo não entregou a lista inteira de serviços.':'',f.vinc==='cadastro'?'Quem faz cada serviço veio do cadastro da Zelo.':f.vinc==='misto'?`Quem faz cada serviço veio do cadastro da Zelo para ${f.cadN} de ${f.profN} pessoas. Para as outras, veio dos agendamentos.`:'Quem faz cada serviço veio dos agendamentos dos últimos meses, não do cadastro.'+(RG.fraca(S)?' Como ainda são poucos, o Atendimento Inteligente continua mostrando o setor inteiro.':''),'O que você muda fica guardado neste painel. Nada aqui muda a Zelo.'].filter(Boolean).join(' ')}
-function tela(){const a=document.activeElement,id=a?.id,c=a?.selectionStart;$('#nu').textContent=S.s.length?`${pl(S.p.length,'pessoa','pessoas')} e ${pl(S.s.length,'serviço','serviços')}`:'';barra();$('#fi').innerHTML=ficha();$('#tu').innerHTML=tudo();if(id==='mq'&&$('#mq')){$('#mq').focus({preventScroll:true});$('#mq').setSelectionRange(c,c)}}
-function vai(t,i){u={t,i:+i,ab:null,mais:false,mq:''};$('#q').value='';$('#su').innerHTML='';tela();const y=$('.bu').offsetTop,r=$('#fi').getBoundingClientRect().top;if(r<60||r>innerHeight*.5)scrollTo({top:$('#fi').offsetTop-$('.bu').offsetHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-const A={s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const k=i==='x'?i:+i;u.ab=u.ab===k?null:k;u.mais=false;tela()},mais:()=>{u.mais=!u.mais;u.mq='';u.ab=null;tela();$('#mq')?.focus({preventScroll:true})},
+function tela(){const a=document.activeElement,id=a?.id,c=a?.selectionStart;$('#nu').textContent=S.s.length?`${pl(S.p.length,'pessoa','pessoas')} e ${pl(S.s.length,'serviço','serviços')}`:'';barra();$('#fi').innerHTML=ficha();$('#tu').innerHTML=tudo();if((id==='mq'||id==='ob')&&$('#'+id)){$('#'+id).focus({preventScroll:true});$('#'+id).setSelectionRange(c,c)}}
+function vai(t,i){u={t,i:+i,ab:null,mais:false,mq:'',ob:null};$('#q').value='';$('#su').innerHTML='';tela();const y=$('.bu').offsetTop,r=$('#fi').getBoundingClientRect().top;if(r<60||r>innerHeight*.5)scrollTo({top:$('#fi').offsetTop-$('.bu').offsetHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+const A={s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const k=i==='x'||i==='o'?i:+i;u.ab=u.ab===k?null:k;u.mais=false;u.ob=null;tela();if(u.ab==='o')$('#ob')?.focus({preventScroll:true})},
+ junta:(i,p,b)=>{const e=$('#ob'),t=b.textContent,v=e.value.trim();if(!nm(v).includes(nm(t)))e.value=(v?v+', '+t.charAt(0).toLowerCase()+t.slice(1):t).slice(0,200);u.ob=e.value;e.focus({preventScroll:true})},
+ guarda:()=>{const e=$('#ob'),i=+e.dataset.i,p=e.dataset.p,t=e.value.trim();u.ab=null;u.ob=null;muda(t?`Observação de ${S.p[i].n} guardada`:`Observação de ${S.p[i].n} apagada`,()=>{if(p==='p')AJ.op[S.p[i].k]=t;else aj(i,+p).o=t})},mais:()=>{u.mais=!u.mais;u.mq='';u.ab=null;tela();$('#mq')?.focus({preventScroll:true})},
  poe:i=>{const[a,s]=u.t==='p'?[u.i,+i]:[+i,u.i];u.mq='';muda(`${S.p[a].n} agora faz ${S.s[s].n}`,()=>{aj(a,s).x=1})},
  tira:(i,p)=>{u.ab=null;muda(`${S.p[i].n} não faz mais ${S.s[p].n}`,()=>{AJ.f[S.p[i].k]={...AJ.f[S.p[i].k],[S.s[p].k]:{x:0}}})},
  tempo:(i,p,b)=>{const m=+b.dataset.m;u.ab=null;muda(`${i==='x'?S.s[p].n:S.p[i].n+', '+S.s[p].n}: ${tx(m)}`,()=>{if(i==='x')AJ.ts[S.s[p].k]=m;else aj(+i,+p).d=m})},
@@ -40729,11 +40736,11 @@ const A={s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const 
  ler:()=>{L={ativa:true,texto:'Pedindo para a Zelo'};barra();post({acao:'ler'})},para:()=>{L.texto='Parando';barra();post({acao:'parar'})},
  desf:()=>{if(ant.length){AJ=JSON.parse(ant.pop());salva();refaz();tela();aviso('Desfeito')}}};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.i,b.dataset.p,b)});
-document.addEventListener('input',e=>{if(e.target.id==='mq'){u.mq=e.target.value;tela()}else if(e.target.id==='q')suger()});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='q'){const l=suger();if(l[0])vai(l[0].t,l[0].i)}else if(e.key==='Escape'){if($('#q').value){$('#q').value='';suger()}else if(u.t)A.sai()}});
+document.addEventListener('input',e=>{if(e.target.id==='mq'){u.mq=e.target.value;tela()}else if(e.target.id==='ob')u.ob=e.target.value;else if(e.target.id==='q')suger()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ob')A.guarda();else if(e.key==='Enter'&&e.target.id==='q'){const l=suger();if(l[0])vai(l[0].t,l[0].i)}else if(e.key==='Escape'){if($('#q').value){$('#q').value='';suger()}else if(u.t)A.sai()}});
 const chegou={dados:o=>{if(o.ajustes&&!ant.length)AJ=RG.limpar(JSON.parse(o.ajustes));if(o.json)Z=JSON.parse(o.json);refaz();tela()},leitura:o=>{const v=S.s.length;L=JSON.parse(o.json);v?barra():tela()},
  abrir:o=>{const i=RG.achar(S,o.serv);if(i>=0)vai('s',i);else{$('#q').value=o.serv;suger()}},
- naosalvo:o=>{if(o.n!==nSalva)return;AJ=RG.limpar(JSON.parse(o.ajustes||'{}'));ant=[];refaz();tela();aviso('Não consegui guardar. A última mudança foi desfeita.')}};
+ naosalvo:o=>{if(o.n!==nSalva)return;AJ=RG.limpar(JSON.parse(o.ajustes||'{}'));ant=[];u.ob=null;refaz();tela();aviso('Não consegui guardar. A última mudança foi desfeita.')}};
 try{chrome.webview.addEventListener('message',e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}chegou[o.tipo]?.(o)})}catch(_){}
 tela();post({acao:'iniciar'});
 }
@@ -40861,7 +40868,8 @@ $script:painelPacote['quemfaz-regras.js'] = @'
 /* QUEM FAZ O QUÊ (23/12/2026) - regras sem tela e sem rede, usadas pela aba e pelo Atendimento Inteligente.
    Z = leitura da Zelo (quemfaz-zelo.js): {em, serv:[[id,nome,grupo,min]], prof:[[id,nomeAgenda]],
        vinc:{profId:[[servId,min,vezes]]}, fonte:{serv,vinc}}.
-   A = ajustes feitos no painel, guardados separados: {ts:{servico:min}, f:{pessoa:{servico:{x:0|1,d:min}}}}.
+   A = ajustes feitos no painel, guardados separados: {ts:{servico:min}, f:{pessoa:{servico:{x:0|1,d:min,o:texto}}}, op:{pessoa:texto}}.
+   o e op são as observações: de um serviço da pessoa e da pessoa inteira.
    Os muitos nomes da Zelo viram serviços simples; os nomes originais continuam em cada serviço (z). */
 (function(root){
 'use strict';
@@ -40897,9 +40905,10 @@ function mediana(a){if(!a.length)return 0;a=a.slice().sort(function(x,y){return 
 function setorP(nome,area){var m=String(nome||'').match(/\(([^)]*)\)/g),x=norm(m?m.join(' ').replace(/[()]/g,''):'');if(x)for(var i=0;i<SETOR.length;i++)if(SETOR[i][1].test(x))return SETOR[i][0];return DE_AREA[area]||'Outros';}
 function deFora(nome){var m=String(nome||'').match(/\(([^)]*)\)/g);return !!m&&FORA.test(norm(m.join(' ')));}
 function chaveP(id,nome){return id!=null&&id!==''?String(id):'n:'+norm(nomeP(nome));}
-function limpar(A){var o={v:1,ts:{},f:{}},ok=function(d){d=+d;return d>=5&&d<=720?Math.round(d):0;};A=A&&typeof A==='object'?A:{};
+function obs(t){return String(t||'').replace(/[\x00-\x1f]+/g,' ').replace(/\s+/g,' ').trim().slice(0,200);}
+function limpar(A){var o={v:1,ts:{},f:{},op:{}},ok=function(d){d=+d;return d>=5&&d<=720?Math.round(d):0;};A=A&&typeof A==='object'?A:{};
   Object.keys(A.ts||{}).forEach(function(k){var d=ok(A.ts[k]);if(d)o.ts[k]=d;});
-  Object.keys(A.f||{}).forEach(function(p){Object.keys(A.f[p]||{}).forEach(function(s){var v=A.f[p][s]||{},n={};if(v.x===0||v.x===1)n.x=v.x;if(ok(v.d))n.d=ok(v.d);if(n.x!=null||n.d)(o.f[p]||(o.f[p]={}))[s]=n;});});return o;}
+  Object.keys(A.f||{}).forEach(function(p){Object.keys(A.f[p]||{}).forEach(function(s){var v=A.f[p][s]||{},n={};if(v.x===0||v.x===1)n.x=v.x;if(ok(v.d))n.d=ok(v.d);if(obs(v.o))n.o=obs(v.o);if(n.x!=null||n.d||n.o)(o.f[p]||(o.f[p]={}))[s]=n;});});Object.keys(A.op||{}).forEach(function(p){var t=obs(A.op[p]);if(t)o.op[p]=t;});return o;}
 function montar(Z,A){
   A=limpar(A);Z=Z||{};var serv=Z.serv||[],vinc=Z.vinc||{},prof=Z.prof||[],S=[],ix={},de={},peso={},areaS={};
   // Área mais comum de quem faz: só para o serviço que a Zelo não diz o grupo.
@@ -40914,9 +40923,9 @@ function montar(Z,A){
     var f={},l=[],ar={},kp=chaveP(p[0],p[1]),aj=A.f[kp]||{};
     (vinc[p[0]]||[]).forEach(function(v){var i=de[v[0]];if(i==null)return;var o=f[i]||(f[i]={i:i,k:0,t:[]});o.k+=v[2]||0;if(v[1])o.t.push([v[1],v[2]||0]);ar[S[i].g]=(ar[S[i].g]||0)+1+(v[2]||0);});
     Object.keys(f).forEach(function(i){var o=f[i],t=o.t.sort(function(a,b){return b[1]-a[1];}),d=t.length?(t[0][1]?t[0][0]:mediana(t.map(function(x){return x[0];}))):0;o.d=d&&d!==S[i].zd?d:null;o.zelo=1;delete o.t;});
-    Object.keys(aj).forEach(function(k){var i=ix[k],v=aj[k];if(i==null)return;if(v.x===0){delete f[i];return;}if(!f[i]){if(v.x!==1)return;f[i]={i:i,k:0,d:null};}if(v.d){f[i].dz=f[i].d;f[i].d=v.d;f[i].aj=1;}});
+    Object.keys(aj).forEach(function(k){var i=ix[k],v=aj[k];if(i==null)return;if(v.x===0){delete f[i];return;}if(!f[i]){if(v.x!==1)return;f[i]={i:i,k:0,d:null};}if(v.d){f[i].dz=f[i].d;f[i].d=v.d;f[i].aj=1;}if(v.o)f[i].o=v.o;});
     Object.keys(f).forEach(function(i){l.push(f[i]);});l.sort(function(a,b){return b.k-a.k||S[a.i].n.localeCompare(S[b.i].n,'pt-BR');});
-    var g=Object.keys(ar).sort(function(x,y){return ar[y]-ar[x];})[0];return {k:kp,id:p[0],c:nomeP(p[1]),s:setorP(p[1],g),f:l};});
+    var g=Object.keys(ar).sort(function(x,y){return ar[y]-ar[x];})[0];return {k:kp,id:p[0],c:nomeP(p[1]),s:setorP(p[1],g),f:l,o:A.op[kp]||''};});
   // Nome curto quando não confunde duas pessoas.
   function curto(c,n){var w=c.split(' '),k=n+(BAIXA[w[1]]&&w.length>2?1:0);return w.slice(0,k).join(' ');}
   var cont={};P.forEach(function(p){var c=curto(p.c,2);cont[c]=(cont[c]||0)+1;});P.forEach(function(p){var c=curto(p.c,2);p.n=cont[c]===1?c:p.c;});
@@ -40925,7 +40934,7 @@ function montar(Z,A){
 // Serviço do Atendimento Inteligente ("Escova", "Unha em gel") para o serviço desta lista. Na dúvida, nada.
 function achar(B,nome){var n=norm(nome);if(!n||!B)return -1;if(B.ix[n]!=null)return B.ix[n];for(var i=0;i<B.s.length;i++)if(B.s[i].z.some(function(z){return norm(z[0])===n;}))return i;
   if(/^(unha|unhas|alongamento)$|^gel$/.test(n))n='unha em gel';if(/^sobrancelhas?$/.test(n))n='design de sobrancelha';var r=regra(n);return r&&B.ix[norm(r[1])]!=null?B.ix[norm(r[1])]:-1;}
-function quem(B,i){var l=[];if(i<0||!B)return l;B.p.forEach(function(p){var f=p.f.filter(function(x){return x.i===i;})[0];if(f)l.push({id:String(p.id),n:p.n,c:norm(p.c),dur:f.d!=null?f.d:B.s[i].d,k:f.k});});return l.sort(function(a,b){return b.k-a.k||a.n.localeCompare(b.n,'pt-BR');});}
+function quem(B,i){var l=[];if(i<0||!B)return l;B.p.forEach(function(p){var f=p.f.filter(function(x){return x.i===i;})[0];if(f)l.push({id:String(p.id),n:p.n,c:norm(p.c),dur:f.d!=null?f.d:B.s[i].d,k:f.k,o:[f.o,p.o].filter(Boolean).join(' · ')});});return l.sort(function(a,b){return b.k-a.k||a.n.localeCompare(b.n,'pt-BR');});}
 // Lista que veio só de poucos agendamentos esconderia gente que faz o serviço: aí o Atendimento segue pelo setor.
 function fraca(B){return !!B&&B.fonte.vinc==='agenda'&&!((B.fonte.agendaN||0)>=2000);}
 var api={fraca:fraca,montar:montar,achar:achar,quem:quem,limpar:limpar,norm:norm,simples:simples,nomeP:nomeP};
@@ -40938,7 +40947,7 @@ $script:painelPacote['quemfaz-zelo.js'] = @'
    Só roda quando a aba pede. Passos:
    1. agenda que a Previsão já guardou (nenhuma consulta): quem fez o quê e quantas vezes;
    2. cadastro de serviços e de profissionais (poucas consultas, guardado por 7 dias);
-   3. serviços de cada profissional: descobre com até 6 consultas qual endereço desta Zelo responde e lê uma pessoa por
+   3. serviços de cada profissional: descobre com até 7 consultas qual endereço desta Zelo responde e lê uma pessoa por
       vez, na prioridade mais baixa da central. Continua de onde parou. Fica guardado até alguém pedir para ler de novo.
    O que a Zelo não entrega fica dito em fonte: a tela nunca apresenta a agenda como se fosse o cadastro. */
 (function(root){
@@ -40999,13 +41008,15 @@ function guarda(){try{return JSON.parse(root.localStorage.getItem(K)||'null')||{
 function grava(o){try{root.localStorage.setItem(K,JSON.stringify(o));}catch(_){log('sem espaço para guardar o andamento');}}
 function injector(){try{return root.angular&&(root.angular.element(root.document.body).injector()||root.angular.element(root.document.documentElement).injector());}catch(_){return null;}}
 function campos(o){return Object.keys(o||{}).slice(0,50).map(function(k){var v=o[k];return v&&typeof v==='object'&&!Array.isArray(v)?k+'{'+Object.keys(v).slice(0,14).join(' ')+'}':k;}).join(',').slice(0,900);}
-/* teste=true: recusa do endereço (4xx/500) volta como {recusa:status} e não conta como erro da Zelo na central,
+/* 23/12, na Zelo real: /usuarios/:id/servicosprofissional responde 401 com a sessão valendo (é falta de permissão naquele
+   endereço). Por isso 401 no teste também é recusa; fora do teste continua sendo sessão vencida.
+   teste=true: recusa do endereço (4xx/500) volta como {recusa:status} e não conta como erro da Zelo na central,
    senão a procura pelo endereço certo faria a pausa que segura os cliques de quem está atendendo. */
 function pedir(url,params,p,teste){
   var inj=injector();if(!inj)return Promise.reject({status:'sem Zelo'});var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function f(){var t=null,z=null;function cut(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}var h=http.get(url,{params:params});cut();z=setInterval(cut,300);
     return Promise.race([h,new Promise(function(_,no){t=setTimeout(function(){no({status:'demorou'});},30000);})]).then(function(r){clearTimeout(t);clearInterval(z);return {data:r&&r.data};},
-      function(e){clearTimeout(t);clearInterval(z);var s=e&&e.status;if(s===400||s===404||s===405||s===403||teste&&s===500)return {recusa:s};throw e;});}
+      function(e){clearTimeout(t);clearInterval(z);var s=e&&e.status;if(s===400||s===404||s===405||s===403||teste&&(s===500||s===401))return {recusa:s};throw e;});}
   return root.__painelPorteiro?root.__painelPorteiro.pedir('quemfaz',f,{p:p,g:teste?0:1}):f();}
 async function paginas(url,extra,p){var out=[],pg=1,r,q,rpp=200,total=0;
   for(;pg<=12;pg++){r=await pedir(url,Object.assign({page:pg,rpp:rpp},extra),p);if(r.recusa)return pg===1?{recusa:r.recusa}:{l:out,falta:true};q=lista(r.data);if(!q.l.length)break;
@@ -41017,6 +41028,7 @@ async function cadastro(g){
   etapa('Lendo os serviços da Zelo');var r=await paginas('/api/servicos',{},1);if(r.recusa||!r.l.length){log('serviços: a Zelo '+(r.recusa?'recusou ('+r.recusa+')':'devolveu a lista vazia'));return null;}
   log('serviços: '+r.l.length+(r.falta?' (lista incompleta, total '+r.total+')':'')+' | campos: '+campos(r.l[0]));
   var s=r.l.map(function(o){return servicoDe(o);}).filter(Boolean);
+  log('serviços: com tempo '+s.filter(function(x){return x[3];}).length+', com grupo '+s.filter(function(x){return x[2];}).length+', ativos '+s.length+', marcados como não utilizados '+r.l.filter(function(o){return o.servicoNaoUtilizado===true;}).length+' | tempo do 1º: '+JSON.stringify(r.l[0].tempo)+' | grupo: '+Object.keys(r.l[0]).filter(function(k){return /grupo|categ/i.test(k);}).join(','));
   if(s.length&&s.filter(function(x){return x[2];}).length<s.length*.3){var gr=await paginas('/api/grupos/servicos',{},1),m={};if(!gr.recusa&&gr.l.length){gr.l.forEach(function(o){if(o&&o.id!=null)m[o.id]=txt(o.nome||o.descricao);});log('grupos: '+gr.l.length+' | campos: '+campos(gr.l[0]));s=r.l.map(function(o){return servicoDe(o,m);}).filter(Boolean);}}
   etapa('Lendo a equipe da Zelo');var u=await paginas('/api/usuariosprofissionais',{},1),pr=u.recusa?[]:u.l.map(profDe).filter(Boolean),A=root.__painelAtivas,at=A&&A.ehInativa?pr.filter(function(p){return !A.ehInativa({id:p.id,name:p.n});}):pr;
   log('equipe: '+(u.recusa?'recusou ('+u.recusa+')':u.l.length+' no cadastro, '+at.length+' ativas'));
@@ -41032,7 +41044,15 @@ async function descobrir(cad,ag,M,ordem){
   for(var i=0;i<FORMAS.length;i++){var c=FORMAS[i][1](p);if(!c)continue;if(parar)return null;r=await pedir(c[0],c[1],2,true);if(r.recusa){log('vínculos ('+FORMAS[i][0]+'): recusou ('+r.recusa+')');if(r.recusa===500&&++k5>1)return null;continue;}
     var l=ler1(r.data,M),bate=l.filter(function(x){return fez[M.id[x[0]].slice(0,60)];}).length,q1=lista(r.data).l[0];log('vínculos ('+FORMAS[i][0]+'): '+l.length+' serviço(s), '+bate+' também na agenda'+(q1&&typeof q1==='object'?' | campos: '+campos(q1):''));
     if(l.length&&(bate||Object.keys(fez).length<3)){v={};v[p.id]=l;return {forma:FORMAS[i][0],v:v};}}
-  return null;}
+  // Pelo serviço: quem pode fazer. Só os serviços que aparecem na agenda, do mais marcado para o menos.
+  if(parar)return null;var us=usados(cad,ag);if(!us.length)return null;r=await pedir('/api/usuarios/servico',{servicoId:us[0][0]},2,true);
+  var g1=r.recusa?[]:gente(r.data,cad),b1=g1.filter(function(x){return fezNa(ag,x[2])[norm(us[0][1].slice(0,60))];}).length,q2=r.recusa?null:lista(r.data).l[0];
+  log('vínculos (por serviço): '+(r.recusa?'recusou ('+r.recusa+')':g1.length+' pessoa(s), '+b1+' também na agenda'+(q2&&typeof q2==='object'?' | campos: '+campos(q2):'')));
+  return b1&&g1.length<cad.prof.length*.7?{forma:'servico',v:{},sv:{}}:null;}
+function usados(cad,ag){return cad.serv.filter(function(s){return ag.S[norm(s[1].slice(0,60))];}).sort(function(a,b){return ag.S[norm(b[1].slice(0,60))].k-ag.S[norm(a[1].slice(0,60))].k;}).slice(0,300);}
+// Pessoas na resposta de um serviço: [id, minutos, pessoa].
+function gente(d,cad){var ids={},nm={},v={};cad.prof.forEach(function(p){ids[p.uid]=ids[p.uid]||p;nm[limpoP(p.n)]=p;});cad.prof.forEach(function(p){ids[p.id]=p;});
+  lista(d).l.forEach(function(o){if(!o||typeof o!=='object'||inativo(o)||o.selecionado===false||o.vinculado===false)return;var a=o.profissional&&typeof o.profissional==='object'?o.profissional:o.usuario&&typeof o.usuario==='object'?o.usuario:o,p=nm[limpoP(txt(a.nomeAgenda||a.nome))]||ids[pessoaDe(o)]||null;if(p&&!v[p.id])v[p.id]=[p.id,minutos(o),p];});return Object.keys(v).map(function(k){return v[k];});}
 async function ler(o){
   o=o||{};if(rodando)return;rodando=true;parar=false;var g=guarda(),ag=null,erro='';
   function manda(fim){var z=juntar(ag,g.cad,g.vinc&&!g.vinc.ruim?g.vinc.v:null,g.cad&&g.cad.em);z.fim=!!fim;z.fonte.incompleto=!!(g.vinc&&g.vinc.incompleto);z.fonte.falta=!!(g.cad&&g.cad.falta);z.fonte.vincEm=g.vinc&&!g.vinc.ruim&&g.vinc.em||0;if(z.serv.length)post({type:'quemfaz-dados',json:JSON.stringify(z)});return z;}
@@ -41045,6 +41065,15 @@ async function ler(o){
       manda(false);var M=mapas(g.cad),peso=function(p){var v=fezNa(ag,p),n=0;Object.keys(v).forEach(function(k){n+=v[k];});return n;},ord=g.cad.prof.slice().sort(function(a,b){return peso(b)-peso(a);}),N=g.nova||null;
       if(!N){etapa('Procurando onde a Zelo guarda quem faz cada serviço');N=await descobrir(g.cad,ag,M,ord);}
       if(!N&&!parar){log('a Zelo não entregou os serviços por pessoa; vale a agenda');if(!g.vinc)g.vinc={ruim:true,em:Date.now()};grava(g);}
+      else if(N&&N.forma==='servico'){
+        var us=usados(g.cad,ag),sg=0;g.nova=N;
+        for(var j=0;j<us.length&&!parar;j++){if(N.sv[us[j][0]])continue;etapa('Lendo quem faz cada serviço',j,us.length);
+          try{var rs=await pedir('/api/usuarios/servico',{servicoId:us[j][0]},2);if(rs.recusa)throw {status:rs.recusa};N.sv[us[j][0]]=gente(rs.data,g.cad).map(function(x){return [x[0],x[1]];});sg=0;}
+          catch(e){if(e&&(e.status===401||e.status==='sem Zelo'||e.status==='desligado'))throw e;log('um serviço falhou ('+(e&&e.status||e)+')');if(++sg>=4){erro='A Zelo parou de responder no meio da leitura. O que já foi lido ficou guardado.';break;}}
+          if(j%10===9)grava(g);}
+        // Só vale depois de ler todos: pela metade, faltariam serviços para todo mundo.
+        N.v={};Object.keys(N.sv).forEach(function(s){N.sv[s].forEach(function(x){(N.v[x[0]]||(N.v[x[0]]=[])).push([s,x[1]]);});});N.meio=us.some(function(s){return !N.sv[s[0]];});
+      }
       else if(N&&N.forma!=='todos'){
         var F=FORMAS.filter(function(f){return f[0]===N.forma;})[0][1],seg=0;g.nova=N;
         for(var i=0;i<ord.length&&!parar;i++){var p=ord[i];if(N.v[p.id])continue;etapa('Lendo quem faz cada serviço',i,ord.length,{lenta:true});
@@ -41052,10 +41081,10 @@ async function ler(o){
           catch(e){if(e&&(e.status===401||e.status==='sem Zelo'||e.status==='desligado'))throw e;log('uma pessoa falhou ('+(e&&e.status||e)+')');if(++seg>=4){erro='A Zelo parou de responder no meio da leitura. O que já foi lido ficou guardado.';break;}}
           if(i%5===4){grava(g);if(i===9&&semServentia(N.v,g.cad.serv.length))break;}}
       }
-      if(N){var feitos=Object.keys(N.v).length,ruim=semServentia(N.v,g.cad.serv.length),falta=N.forma!=='todos'&&!ruim&&feitos<ord.length;
+      if(N){var feitos=Object.keys(N.v).length,ruim=semServentia(N.v,g.cad.serv.length),falta=N.forma==='servico'?N.meio:N.forma!=='todos'&&!ruim&&feitos<ord.length;
         if(ruim)log('a Zelo devolveu quase todos os serviços para todos; vale a agenda');log('vínculos: '+feitos+' de '+ord.length+' pessoa(s)'+(falta?', incompleto':''));
         // Uma releitura pela metade não troca uma lista inteira que já existia.
-        if(ruim){if(!g.vinc||g.vinc.incompleto)g.vinc={ruim:true,em:Date.now()};g.nova=null;}else if(!falta){g.vinc={forma:N.forma,em:Date.now(),v:N.v};g.nova=null;}else if(!g.vinc||g.vinc.incompleto||g.vinc.ruim)g.vinc={forma:N.forma,em:Date.now(),v:N.v,incompleto:true};grava(g);}
+        if(ruim){if(!g.vinc||g.vinc.incompleto)g.vinc={ruim:true,em:Date.now()};g.nova=null;}else if(!falta){g.vinc={forma:N.forma,em:Date.now(),v:N.v};g.nova=null;}else if(N.forma==='servico'){if(!g.vinc||g.vinc.ruim||g.vinc.incompleto)g.vinc={incompleto:true,em:Date.now(),v:{}};}else if(!g.vinc||g.vinc.incompleto||g.vinc.ruim)g.vinc={forma:N.forma,em:Date.now(),v:N.v,incompleto:true};grava(g);}
     }
   }catch(e){var st=e&&e.status;erro=st==='sem Zelo'||st===401?'Entre na sua conta da Zelo para ler a lista.':st==='desligado'?'As consultas do painel à Zelo estão desligadas.':'A Zelo não respondeu agora.';log('parou ('+(st||e&&e.message||e)+')');}
   try{if(!ag)ag=await agenda();if(!manda(true).serv.length&&!erro)erro='Ainda não há nada para mostrar.';}catch(e){log('erro ao juntar: '+String(e&&e.message||e).slice(0,160));}
