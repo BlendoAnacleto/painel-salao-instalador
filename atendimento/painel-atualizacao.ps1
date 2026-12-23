@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1622'
+$script:painelVersao = '2026.12.23.1623'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14028,6 +14028,7 @@ function qlSetorLocal(name){
 }
 // 23/12: só para esta tela. Setores que o cadastro escreve de outro jeito e serviços que faltavam.
 function qlSetorMais(name){
+  if(/\(([^)]*\b)?cil[^)]*\)\s*$/.test(norm(name)))return 'Cílios'; // "(Design de Cilios)" caía em sobrancelhas
   var s=qlSetorLocal(name);if(s!=='Setor não identificado')return s;
   var m=/\(([^)]+)\)\s*$/.exec(String(name||'')),k=m?norm(m[1]):'';
   if(/^esteti/.test(k))return 'Estética';if(/^cil(io|$)|design de cilio/.test(k))return 'Cílios';if(/^podolog/.test(k))return 'Podologia';if(/bronze/.test(k))return 'Bronzeamento';
