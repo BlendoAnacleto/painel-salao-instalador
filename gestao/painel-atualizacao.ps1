@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1537'
+$script:painelVersao = '2026.12.23.1538'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20065,6 +20065,60 @@ async function clientes(req,ped){var alvo=phone(req.telefone),achados=new Map();
 
 var FIELDS_VALOR='id,dataHora,dataHoraFormatado,status,descricaoStatus,valor,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)';
 var FIELDS_BASE='id,dataHora,dataHoraFormatado,status,descricaoStatus,cliente(id,nome),servico(id,nome),profissional(id,nomeAgenda)';
+/* 23/12: SERVICOS FEITOS pela aba "Servicos" da ficha da cliente na Zelo (comandas), que tem TODOS os servicos
+   cobrados, com valor, inclusive os feitos sem agendamento. A agenda sozinha mostrava so o que foi agendado.
+   Endereco descoberto no registro do PC: GET /api/comandas/servicos/listServicosByCliente. Os parametros sao
+   lidos do proprio codigo da Zelo (1x, guardado em localStorage painelHistServApi); se nao achar, tenta os
+   formatos comuns. Se nada responder, o Historico continua so com a agenda (como antes). */
+var SERV_URL='/api/comandas/servicos/listServicosByCliente';
+function servApiMem(){try{return JSON.parse(root.localStorage.getItem('painelHistServApi')||'null');}catch(_){return null;}}
+async function servApiDescobrir(){
+  var m=servApiMem();if(m&&m.v===2&&Date.now()-m.em<7*86400000)return m;
+  var fontes=[],vistos={};Array.prototype.forEach.call(doc.scripts,function(sc){if(sc.src){try{var u=new URL(sc.src,root.location.href);if(u.origin===root.location.origin&&!vistos[u.href]){vistos[u.href]=1;fontes.push(u.href);}}catch(_){}}});
+  var ctx='';
+  for(var i=0;i<fontes.length&&i<40&&!ctx;i++){var txt='';try{txt=await (await root.fetch(fontes[i],{credentials:'same-origin'})).text();}catch(_){continue;}
+    var k=txt.indexOf('listServicosByCliente');if(k>=0)ctx=txt.slice(Math.max(0,k-160),Math.min(txt.length,k+520)).replace(/\s+/g,' ');}
+  var r={v:2,em:Date.now(),ctx:ctx.slice(0,700),path:false,keys:[]};
+  if(ctx){var dep=ctx.slice(ctx.indexOf('listServicosByCliente'));
+    if(/^listServicosByCliente\/["'`]?\s*\+/.test(dep)||/^listServicosByCliente\/:\w+/.test(dep))r.path=true;
+    var pm=/params\s*:\s*\{([^{}]{0,300})\}/.exec(dep);if(pm){pm[1].replace(/(?:^|,)\s*["']?([A-Za-z_$][\w$]*)["']?\s*:/g,function(_,kk){r.keys.push(kk);return _;});}}
+  log('Servicos da ficha: codigo da Zelo '+(ctx?'achado':'NAO achado')+(r.path?' (id no caminho)':'')+' parametros='+(r.keys.join(',')||'-')+(ctx?' | trecho: '+ctx.slice(140,560):''));
+  try{root.localStorage.setItem('painelHistServApi',JSON.stringify(r));}catch(_){}
+  return r;}
+function servParams(keys,cid){var p={};keys.forEach(function(k){if(/client/i.test(k))p[k]=cid;else if(/^(page|pagina|pg)$/i.test(k))p[k]=1;else if(/rpp|size|limit|qtd|tamanho|max|registros/i.test(k))p[k]=500;});
+  if(!Object.keys(p).some(function(k){return /client/i.test(k);}))p.clienteId=cid;return p;}
+function servLista(d){var c=d&&d.content!==undefined?d.content:d;if(Array.isArray(c))return c;if(c&&Array.isArray(c.resultList))return c.resultList;if(c&&Array.isArray(c.list))return c.list;if(c&&Array.isArray(c.servicos))return c.servicos;if(d&&Array.isArray(d.resultList))return d.resultList;return null;}
+async function servicosDe(cli,ped){
+  var api=await servApiDescobrir(),tent=[];if(api.falhou&&!api.ok&&Date.now()-api.falhou<6*3600000)return null;
+  if(api.ctx){if(api.path)tent.push({u:SERV_URL+'/'+encodeURIComponent(cli.id),p:api.keys.length?servParams(api.keys.filter(function(k){return !/client/i.test(k);}),cli.id):{}});else tent.push({u:SERV_URL,p:servParams(api.keys,cli.id)});}
+  if(api.ok)tent.unshift(api.ok.path?{u:SERV_URL+'/'+encodeURIComponent(cli.id),p:{}}:{u:SERV_URL,p:servParams(api.ok.keys,cli.id)});
+  tent.push({u:SERV_URL,p:{clienteId:cli.id,page:1,rpp:500}},{u:SERV_URL+'/'+encodeURIComponent(cli.id),p:{}},{u:SERV_URL,p:{idCliente:cli.id}});
+  var vistos={};
+  for(var i=0;i<tent.length;i++){var t=tent[i],chave=t.u+'?'+JSON.stringify(t.p);if(vistos[chave])continue;vistos[chave]=1;
+    try{var d=await ped(t.u,t.p,30000),l=servLista(d);
+      if(l){if(!api.ok||api.ok.u!==chave){api.ok={path:t.u!==SERV_URL,keys:Object.keys(t.p),u:chave};try{root.localStorage.setItem('painelHistServApi',JSON.stringify(api));}catch(_){}}
+        if(!root.__painelHistServLogou&&l[0]){root.__painelHistServLogou=1;var f=l[0];log('Servicos da ficha: '+l.length+' item(ns) por '+(t.u===SERV_URL?'?'+Object.keys(t.p).join('&'):'/id')+' · campos: '+Object.keys(f).join(',').slice(0,300)+' · '+Object.keys(f).filter(function(k){return f[k]&&typeof f[k]==='object';}).map(function(k){return k+'{'+Object.keys(f[k]).slice(0,12).join(',')+'}';}).join(' ').slice(0,300));}
+        // Mais paginas: so quando o pedido tem "page" e a pagina veio cheia (a Zelo pode limitar o tamanho).
+        var pk=Object.keys(t.p).filter(function(k){return /^(page|pagina|pg)$/i.test(k);})[0],ids={};l.forEach(function(x){if(x&&x.id!=null)ids[x.id]=1;});
+        for(var pg=2;pk&&pg<=15&&l.length&&l.length%10===0;pg++){var p2=Object.assign({},t.p);p2[pk]=pg;var l2=servLista(await ped(t.u,p2,30000))||[];
+          var novos=l2.filter(function(x){return x&&(x.id==null||!ids[x.id]);});if(!novos.length)break;novos.forEach(function(x){if(x.id!=null)ids[x.id]=1;});l=l.concat(novos);if(l2.length<10)break;}
+        return l;}
+    }catch(e){if(e&&e.status==='descartado')throw e;if(i===tent.length-1){log('Servicos da ficha: nenhum formato respondeu (ultimo '+(e&&e.status)+'); tento de novo em 6 h');api.falhou=Date.now();try{root.localStorage.setItem('painelHistServApi',JSON.stringify(api));}catch(_){}}}}
+  return null;}
+var CAMPOS_SV_DATA=['dataHora','data','dataAtendimento','dataServico','dataComanda','dataAbertura','dataHoraInicio','comanda.dataAbertura','comanda.dataHora','comanda.data','dataCreate'];
+function servItem(r,cli,hoje){
+  var dv=null;for(var i=0;i<CAMPOS_SV_DATA.length&&!dv;i++){var v=get(r,CAMPOS_SV_DATA[i]);if(v!=null&&v!=='')dv=v;}
+  var d=dataDe({dataHora:dv}),vl=null;if(!/^\d{2}:\d{2}$/.test(d.hora)||d.hora==='00:00')d.hora='';
+  var CV=['valorTotal','valorFinal','valorCobrado','valor','valorLiquido','valorServico','precoVenda','preco','valorUnitario','total'];
+  for(var j=0;j<CV.length&&vl==null;j++){var x=get(r,CV[j]);if(x!=null&&typeof x!=='object')vl=num(x);}
+  var st=String(r.descricaoStatus||r.status||r.situacao||'');
+  var canc=/CANCEL|EXCLU|ESTORN/i.test(st+' '+String(r.cancelado===true?'CANCEL':''));
+  return {id:'c'+(r.id!=null?r.id:Math.random().toString(36).slice(2)),clienteId:cli.id,dia:d.dia,hora:d.hora,
+    servico:String(pick(r,['servico.nome','nomeServico','servico.descricao','descricaoServico','descricao','nome'])||'Serviço'),
+    profissional:String(pick(r,['profissional.nomeAgenda','profissional.nome','nomeProfissional','funcionario.nomeAgenda','funcionario.nome','colaborador.nome'])||''),
+    situacao:canc?'cancelado':(d.dia&&d.dia>hoje?'agendado':'feito'),status:st||(canc?'Cancelado':'Comanda'),valor:vl,
+    comanda:String(pick(r,['comanda.id','comandaId','idComanda'])||''),fonte:'comanda'};}
+
 async function horariosDe(cli,ped,estado){
   var hoje=new Date(),fimD=new Date();fimD.setFullYear(fimD.getFullYear()+1);
   var out=[],faixas=[['2010-01-01',iso(fimD)]];
@@ -20150,6 +20204,14 @@ async function buscar(o,inj,ctx){
           situacao:situacao(r,d.dia,hoje),status:String(r.descricaoStatus||r.status||''),
           valor:vl?vl.v:null,comanda:comandaDe(r),confirmado:r.agendamentoConfirmado===true,profissionalId:r.profissional&&r.profissional.id!=null?String(r.profissional.id):''});});
     }
+    // 23/12: servicos cobrados (aba Servicos da ficha). Se vierem, eles sao os "feitos" (com valor) e a agenda fica
+    // so com proximos, cancelados e faltas. Feito na agenda sem comanda no mesmo dia continua aparecendo.
+    try{var sv=[];for(var si=0;si<cls.length;si++){var ls=await servicosDe(cls[si],ped);if(ls)sv=sv.concat(ls.map(function(r){return servItem(r,cls[si],hoje);}));}
+      sv=sv.filter(function(x){return x.dia;});
+      if(sv.length){var diasC={};sv.forEach(function(x){diasC[x.dia]=1;});
+        var antes=res.itens.length;res.itens=res.itens.filter(function(x){return x.situacao!=='feito'||!diasC[x.dia];}).concat(sv);res.fonteServicos='ficha';
+        log('Servicos da ficha: '+sv.length+' servico(s) cobrados; agenda '+antes+' -> '+(res.itens.length-sv.length)+' (feitos dos mesmos dias trocados)');}
+    }catch(e){if(e&&e.status==='descartado')throw e;log('Servicos da ficha: '+String(e&&(e.message||e.status)||e).slice(0,160));}
     res.itens.sort(function(a,b){return (b.dia+b.hora).localeCompare(a.dia+a.hora);});
     res.temValor=res.itens.some(function(x){return x.valor!=null;});
     if(estado.falhas)res.aviso='Parte do histórico não carregou (a Zelo demorou). Tente de novo.';
