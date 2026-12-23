@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2035'
+$script:painelVersao = '2026.12.23.2055'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -17277,8 +17277,9 @@ function Start-EleganceAnim {
 # ---------- F1: abas do cabecalho (sublinhado ameixa que cresce do centro) ----------
 # Modo simples (11/12): as abas "Huggy" e "Zelo" nao sao paginas (Page=$null, Modo='huggy'/'zelo').
 # A chave delas e o proprio nome do modo; escolhida = pagina Atendimento na tela + esse lado na tela.
-function Get-ElAbaChave($it){ if($it.Modo){ return [string]$it.Modo }; return $it.Page }
+function Get-ElAbaChave($it){ if($it.Seg){ return [string]$it.Chave }; if($it.Modo){ return [string]$it.Modo }; return $it.Page }
 function Test-ElAbaSel($it,$sel){
+    if($it.Seg){ return [bool](Test-TsSel $it $sel) }
     if($it.Modo){ return [bool]($sel -and [string]$sel.Text -eq 'Atendimento' -and $script:telaModo -eq $it.Modo) }
     return ($null -ne $it.Page -and $it.Page -eq $sel)
 }
@@ -17359,6 +17360,7 @@ function Initialize-EleganceAbas {
                     $bb=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb([int](255*$h),$suaveBg))
                     try{$g.FillPath($bb,$pp)}finally{$bb.Dispose();$pp.Dispose()}
                 }
+                if($it.Seg){ Draw-TsItem $g $it $h $selected; continue }   # topo-segmentado.ps1
                 $x=$r.X+14; $cy=$r.Y+[int]($r.Height/2)
                 if($it.Accent){
                     $txtAba=if($it.Page){[string]$it.Page.Text}else{''}
@@ -17428,6 +17430,7 @@ function Initialize-EleganceAbas {
         if($e.Button -ne [Windows.Forms.MouseButtons]::Left -and $e.Button -ne [Windows.Forms.MouseButtons]::Middle){ return }
         foreach($it in @($script:headerTabItems)){
             if(!$it.Rect.Contains($e.Location)){ continue }
+            if($it.Seg){ try{ Invoke-TsClique $it $e }catch{ Write-EleganceErro 'topo segmentado' $_ }; return }
             if($it.Close -and ($e.Button -eq [Windows.Forms.MouseButtons]::Middle -or $it.CloseRect.Contains($e.Location))){
                 try{ Close-PainelTab $it.Page }catch{}
                 return
@@ -22385,6 +22388,20 @@ function Connect-ModoSimplesWv($wv){
 }
 
 function Initialize-PainelModoSimples {
+    if($script:tsLigado){
+        # 23/12: saiu a pedido. Quem estava nele abre no painel completo, na divisao de tela de antes.
+        try{
+            if(Test-Path -LiteralPath $script:simplesArq){
+                $l=@([IO.File]::ReadAllLines($script:simplesArq))
+                if($l.Count -ge 1 -and ([string]$l[0]).Trim() -eq 'sim'){
+                    $antes=if($l.Count -ge 2 -and ([string]$l[1]).Trim()){([string]$l[1]).Trim()}else{'dividida'}
+                    if($script:layout){ $script:layout['tela']=$antes }
+                    [IO.File]::WriteAllLines($script:simplesArq,@('nao',$antes),(New-Object Text.UTF8Encoding $false))
+                }
+            }
+        }catch{ Write-ModoSimplesErro 'voltar ao completo' $_ }
+        return
+    }
     if(([string](Cfg 'MODO_SIMPLES' 'sim')).Trim() -match '^(?i)(nao|não|n|0|false)$'){ return }
     # Precisa do cabecalho 2.0 e do seletor de telas (Set-PainelTela).
     if(-not (Get-Command Set-PainelTela -ErrorAction SilentlyContinue) -or -not $script:headerTabs){ return }
@@ -29046,7 +29063,7 @@ function Show-TelaFaixa($pane, [string]$lado){
             try{ $sz = $g.MeasureString($seta,$fSeta); $b = New-Object Drawing.SolidBrush($acc); $g.DrawString($seta,$fSeta,$b,($cx-$sz.Width/2),10); $b.Dispose() }finally{ $fSeta.Dispose() }
             $y = 56
             # numero de clientes esperando (so na faixa da Huggy)
-            if($lado -eq 'huggy'){
+            if($lado -eq 'huggy' -and !$script:tsLigado){
                 $n = 0; try{ $n = [int]$script:alertWaitCount }catch{}
                 if($n -gt 0){
                     $fN = New-Object Drawing.Font('Segoe UI Semibold', 10)
@@ -35284,7 +35301,7 @@ function Measure-Painel2Tabs {
         $script:tpSeps=@($seps)
         $script:dqAbasEscondidas=@($vao | ForEach-Object { $_.Page })
         $script:headerTabItems=@($ficam)
-        if($script:dqMais.Text -ne $t){ $script:dqMais.Text=$t }
+        if($script:dqMais.Tag.Texto -ne $t){ $script:dqMais.Tag.Texto=$t; $script:dqMais.Invalidate() }
         $script:dqMais.SetBounds($x,5,$mw,$h)
         if(!$script:dqMais.Visible){ $script:dqMais.Visible=$true }
         $x+=$mw+2
@@ -35377,8 +35394,8 @@ function Initialize-DestaqueCabecalho {
     # "Mais (N)" dentro da faixa das abas.
     $mais=New-Object Windows.Forms.Label
     $mais.AutoSize=$false; $mais.Visible=$false; $mais.Cursor='Hand'; $mais.UseMnemonic=$false
-    $mais.BackColor=[Drawing.Color]::Transparent; $mais.Font=Get-DqFonte 10; $mais.Text='Mais'
-    $mais.Tag=@{Hover=$false}
+    $mais.BackColor=[Drawing.Color]::Transparent; $mais.Font=Get-DqFonte 10; $mais.Text=''
+    $mais.Tag=@{Hover=$false;Texto='Mais'}
     $mais.add_Paint({param($s,$e)
         try{
             $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
@@ -35389,7 +35406,7 @@ function Initialize-DestaqueCabecalho {
                 $b=New-Object Drawing.SolidBrush($(if($script:tpCabEscuro){[Drawing.Color]::FromArgb(36,255,255,255)}else{[Drawing.Color]::FromArgb(236,241,248)})); try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
             }
             $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'
-            [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Text,$s.Font,[Drawing.Rectangle]::new(10,0,($s.Width-30),$s.Height),$ink,$fl)
+            [Windows.Forms.TextRenderer]::DrawText($g,[string]$s.Tag.Texto,$s.Font,[Drawing.Rectangle]::new(10,0,($s.Width-30),$s.Height),$ink,$fl)
             [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE70D,(Get-DqFonte 8 -Icone),[Drawing.Rectangle]::new(($s.Width-22),0,16,$s.Height),$ink,($fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter))
         }catch{}
     })
@@ -35457,6 +35474,374 @@ function Initialize-PainelDestaque {
     try{ Update-Painel2Header }catch{ Write-DestaqueErro 'cabecalho layout' $_ }
 }
 
+'@
+$script:painelPacote['topo-segmentado.ps1'] = @'
+# =====================================================================================
+# Topo em controle segmentado (23/12/2026, previa 2 das "10 estilo Apple", escolhida por ele).
+#  - uma linha so: logo | Atendimento, Lista de Espera, WhatsApp, Instagram (+ a tela aberta) e "Todas as telas" |
+#    Atualizar (so com versao nova), Dividir, Equipe e "..."
+#  - a pedido dele sairam da tela: faixa Esperando, Modo simples, clima, idioma, quadro e esconder acoes rapidas
+#  - relogio, modo escuro, Arquivos e seletor de tela sairam da barra; os tres ultimos estao nos menus
+# Carregado por ultimo (depois do tema-premium.ps1). O codigo antigo continua no painel.
+# Desligar: TOPO_SEGMENTADO=nao no config.txt (volta tudo como antes). Erros: registros\topo-erro.txt.
+# =====================================================================================
+$script:tsCabecalhoAnterior=${function:Update-Painel2Header}
+$script:tsMedirAnterior=${function:Measure-Painel2Tabs}
+$script:tsCoresAnterior=${function:Set-TpCabecalho}
+$script:tsMenuAnterior=${function:Show-DqMenu}
+$script:tsTrilhoAnterior=${function:Draw-MinimalAbasTrilho}
+$script:tsPilulaAnterior=${function:Draw-MinimalAbaPilula}
+$script:tsSeletorAnterior=${function:Update-TelaSeletor}
+$script:tsCor=@{
+    tinta=[Drawing.Color]::FromArgb(29,29,31);     suave=[Drawing.Color]::FromArgb(84,88,96)
+    trilho=[Drawing.Color]::FromArgb(219,226,234); passar=[Drawing.Color]::FromArgb(222,229,237)
+    aviso=[Drawing.Color]::FromArgb(201,32,47);    nova=[Drawing.Color]::FromArgb(22,150,84)
+}
+$script:tsFixas=@('atendimento','espera','whatsapp','instagram')
+
+function Write-TsErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'topo-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+
+# ---------- telas ----------
+function Get-TsFixa($pagina){
+    if(!$pagina){ return '' }
+    $k=ConvertTo-DqChave ([string]$pagina.Text)
+    if($k -eq 'atendimento'){ return 'atendimento' }
+    if($k -eq 'lista de espera'){ return 'espera' }
+    if($k -like 'whatsapp*'){ return 'whatsapp' }
+    if($k -eq 'instagram'){ return 'instagram' }
+    return ''
+}
+function Test-TsGestao([string]$nome){ return ($nome -eq 'Radar' -or $nome -eq 'Auditoria' -or $nome -like 'Intelig*ncia') }
+function Get-TsNome([string]$t){
+    if($t -eq 'Tarefas'){ $t='Minhas tarefas' }
+    try{ if(Get-Command Get-PainelLocalizedText -ErrorAction SilentlyContinue){ $t=Get-PainelLocalizedText $t } }catch{}
+    if($t.Length -gt 26){ $t=$t.Substring(0,25)+[char]0x2026 }
+    return $t
+}
+function New-TsItem([string]$grupo,$pagina,[string]$nome){
+    # Seg/Chave: o desenho, o clique e a animacao do elegance-painel.ps1 reconhecem o item por estes campos.
+    return @{Seg=$true;Grupo=$grupo;Chave=('ts:'+$grupo);Page=$pagina;Text=$nome;Conta=0;Accent=$null;Close=$false;Rect=[Drawing.Rectangle]::Empty;CloseRect=[Drawing.Rectangle]::Empty;TextWidth=0}
+}
+function Get-TsItens {
+    $paginas=New-Object Collections.ArrayList
+    foreach($p in @($script:painelTabs.TabPages)){ [void]$paginas.Add($p) }
+    if($script:tabRefs){ foreach($p in @($script:tabRefs.Values)){ if($p -and !$paginas.Contains($p)){ [void]$paginas.Add($p) } } }
+    foreach($g in $script:tsFixas){
+        foreach($p in $paginas){
+            if((Get-TsFixa $p) -ne $g){ continue }
+            $it=New-TsItem $g $p (Get-TsNome ([string]$p.Text))
+            if($g -eq 'espera'){ $it.Conta=[int]$script:espVagasN }
+            $it; break
+        }
+    }
+    $sel=$script:painelTabs.SelectedTab
+    if($sel -and !(Get-TsFixa $sel)){
+        $it=New-TsItem 'outra' $sel (Get-TsNome ([string]$sel.Text))
+        try{ $it.Close=-not (Test-PainelAbaFixa ([string]$sel.Text)) }catch{ $it.Close=$true }
+        $it
+    }
+    New-TsItem 'grade' $null ''
+}
+function Test-TsSel($it,$sel){ return [bool]($sel -and $it.Page -and [object]::ReferenceEquals($it.Page,$sel)) }
+function Measure-Painel2Tabs {
+    if(!$script:tsLigado){ return (& $script:tsMedirAnterior) }
+    $itens=@(Get-TsItens); $x=4; $h=30
+    foreach($it in $itens){
+        if($it.Grupo -eq 'grade'){
+            $script:tsTrilhoFim=$x+2
+            $x+=8; $it.Rect=[Drawing.Rectangle]::new($x,3,36,$h); $x+=36
+            continue
+        }
+        # Medido sempre em negrito: a aba nao muda de largura ao ser escolhida.
+        $it.TextWidth=[Windows.Forms.TextRenderer]::MeasureText($it.Text,$script:headerTabsFontBold,[Drawing.Size]::new(4000,100),[Windows.Forms.TextFormatFlags]::NoPrefix).Width
+        $w=14+$it.TextWidth+14
+        $it.ContaW=0
+        if($it.Conta -gt 0){
+            $it.ContaTxt=if($it.Conta -gt 99){'99+'}else{[string]$it.Conta}
+            $it.ContaW=[Math]::Max(18,[Windows.Forms.TextRenderer]::MeasureText($it.ContaTxt,(Get-DqFonte 8.5 -Forte)).Width+4); $w+=$it.ContaW+3
+        }
+        if($it.Grupo -eq 'whatsapp' -or $it.Grupo -eq 'instagram'){ $w+=10 }   # lugar da bolinha "mensagem nova"
+        if($it.Close){ $w+=16 }
+        $it.Rect=[Drawing.Rectangle]::new($x,3,$w,$h)
+        if($it.Close){ $it.CloseRect=[Drawing.Rectangle]::new(($it.Rect.Right-27),($it.Rect.Y+3),24,($h-6)) }
+        $x+=$w+2
+    }
+    $script:headerTabItems=$itens; $script:tpSeps=@(); $script:dqAbasEscondidas=@()
+    $script:headerTabsPlusX=$x
+    return ($x+2)
+}
+
+# ---------- desenho das abas ----------
+function Draw-MinimalAbasTrilho($g){
+    if(!$script:tsLigado){ & $script:tsTrilhoAnterior $g; return }
+    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,([int]$script:tsTrilhoFim-1),35)) 11
+    $b=New-Object Drawing.SolidBrush($script:tsCor.trilho)
+    try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+}
+function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
+    if(!$script:tsLigado -or !$it.Seg){ & $script:tsPilulaAnterior $g $it $h $sk $selected; return }
+    $r=[Drawing.Rectangle]::new($it.Rect.X,$it.Rect.Y,($it.Rect.Width-1),($it.Rect.Height-1))
+    if($selected){
+        foreach($s in @(@(2,10),@(1,20))){
+            $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($r.X,($r.Y+$s[0]),$r.Width,$r.Height)) 9
+            $b=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb($s[1],20,30,45))
+            try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+        }
+        $cor=[Drawing.Color]::White
+    } else {
+        if($h -le 0.01){ return }
+        $cor=if($it.Grupo -eq 'grade'){[Drawing.Color]::FromArgb([int](255*$h),$script:tsCor.passar)}else{[Drawing.Color]::FromArgb([int](110*$h),255,255,255)}
+    }
+    $p=New-Painel2RoundPath $r 9; $b=New-Object Drawing.SolidBrush($cor)
+    try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+}
+function Draw-TsItem($g,$it,[double]$h,[bool]$selected){
+    $r=$it.Rect; $cy=$r.Y+[int]($r.Height/2)
+    $tinta=if($selected){$script:tsCor.tinta}else{Get-ElMistura $script:tsCor.suave $script:tsCor.tinta $h}
+    if($it.Grupo -eq 'grade'){
+        $cx=$r.X+[int]($r.Width/2); $pen=New-Object Drawing.Pen($tinta,[single]1.5)
+        try{ foreach($dx in -7,1){ foreach($dy in -7,1){ $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(($cx+$dx),($cy+$dy),5,5)) 1; try{ $g.DrawPath($pen,$p) }finally{ $p.Dispose() } } } }finally{ $pen.Dispose() }
+        return
+    }
+    $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'
+    $f=if($selected){$script:headerTabsFontBold}else{$script:headerTabsFont}
+    [Windows.Forms.TextRenderer]::DrawText($g,$it.Text,$f,[Drawing.Rectangle]::new(($r.X+14),$r.Y,($it.TextWidth+2),$r.Height),$tinta,($fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter))
+    $x=$r.X+14+$it.TextWidth+3
+    if($it.ContaW){
+        $br=[Drawing.Rectangle]::new($x,($cy-9),$it.ContaW,18); $p=New-Painel2RoundPath $br 9; $b=New-Object Drawing.SolidBrush($script:tsCor.aviso)
+        try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+        [Windows.Forms.TextRenderer]::DrawText($g,$it.ContaTxt,(Get-DqFonte 8.5 -Forte),$br,[Drawing.Color]::White,($fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter -bor [Windows.Forms.TextFormatFlags]::NoPadding))
+    }
+    # WhatsApp e Instagram so avisam "tem mensagem nova" (a pagina nao da o numero): bolinha.
+    if(($it.Grupo -eq 'whatsapp' -or $it.Grupo -eq 'instagram') -and $script:socialUnread -and $script:socialUnread[$it.Grupo]){
+        $b=New-Object Drawing.SolidBrush($script:tsCor.nova); try{ $g.FillEllipse($b,[single]($x+2),[single]($cy-4),[single]8,[single]8) }finally{ $b.Dispose() }
+    }
+    if($it.Close){
+        $cx=$it.CloseRect.X+12; $pen=New-Object Drawing.Pen($script:tsCor.suave,[single]1.4); $pen.StartCap='Round'; $pen.EndCap='Round'
+        try{ $g.DrawLine($pen,[single]($cx-3.5),[single]($cy-3.5),[single]($cx+3.5),[single]($cy+3.5)); $g.DrawLine($pen,[single]($cx+3.5),[single]($cy-3.5),[single]($cx-3.5),[single]($cy+3.5)) }finally{ $pen.Dispose() }
+    }
+}
+
+# ---------- clique e menus ----------
+function Open-TsPagina($pagina){
+    if(!$pagina){ return }
+    if(!$script:painelTabs.TabPages.Contains($pagina)){ Insert-PainelTab $pagina }
+    $script:painelTabs.SelectedTab=$pagina
+    if($script:homeOverlay -and $script:homeOverlay.Visible){ $script:homeOverlay.Visible=$false }
+    Update-Painel2Header
+}
+function Invoke-TsClique($it,$e){
+    $meio=($e.Button -eq [Windows.Forms.MouseButtons]::Middle)
+    if($it.Close -and ($meio -or $it.CloseRect.Contains($e.Location))){ Close-PainelTab $it.Page; Update-Painel2Header; return }
+    if($meio){ return }
+    if($it.Grupo -eq 'grade'){ Show-TsTelas $it } else { Open-TsPagina $it.Page }
+    Start-EleganceAnim
+}
+function New-TsMenu {
+    if($script:tsMenu){ try{ $script:tsMenu.Dispose() }catch{} }
+    $m=New-Object Windows.Forms.ContextMenuStrip; $script:tsMenu=$m
+    $m.Font=Get-DqFonte 10.5; $m.ShowImageMargin=$false; $m.ShowCheckMargin=$true
+    return ,$m
+}
+function Add-TsOpcao($m,[string]$texto,[scriptblock]$acao,$tag=$null,[bool]$marcado=$false){
+    $i=$m.Items.Add($texto); $i.Tag=$tag; $i.Checked=$marcado; $i.Padding=New-Object Windows.Forms.Padding(2,5,10,5)
+    $i.add_Click($acao)
+}
+function Add-TsRisco($m){ if($m.Items.Count -gt 0){ [void]$m.Items.Add((New-Object Windows.Forms.ToolStripSeparator)) } }
+# Telas do menu, em grupos: gestao | ferramentas | sites abertos.
+function Get-TsTelas {
+    $gestao=New-Object Collections.ArrayList; $outras=New-Object Collections.ArrayList; $sites=New-Object Collections.ArrayList
+    $vistas=New-Object Collections.ArrayList
+    if($script:tabRefs){
+        $nomes=@('Radar','Auditoria','Inteligência','Central')+@(Get-NavBarAbasConhecidas)+@($script:tabRefs.Keys | Sort-Object)
+        foreach($n in $nomes){
+            if(!$script:tabRefs.ContainsKey($n)){ continue }
+            $p=$script:tabRefs[$n]; if(!$p -or $vistas.Contains($p)){ continue }
+            [void]$vistas.Add($p); if(Get-TsFixa $p){ continue }
+            if(Test-TsGestao $n){ [void]$gestao.Add($p) } else { [void]$outras.Add($p) }
+        }
+    }
+    foreach($p in @($script:painelTabs.TabPages)){ if(!$vistas.Contains($p) -and !(Get-TsFixa $p)){ [void]$sites.Add($p) } }
+    return @{Gestao=$gestao;Outras=$outras;Sites=$sites}
+}
+function Get-TsTextoTela($pagina){
+    $n=[string]$pagina.Text; $c=0
+    if($n -eq 'Saúde do Sistema'){ $c=[int]$script:saudeConta } elseif($script:gesConta){ $c=[int]$script:gesConta[$n] }
+    if($c -gt 0){ return ((Get-TsNome $n)+'  ('+$c+')') }
+    return (Get-TsNome $n)
+}
+function Show-TsTelas($it){
+    $m=New-TsMenu; $t=Get-TsTelas; $sel=$script:painelTabs.SelectedTab
+    foreach($g in 'Gestao','Outras','Sites'){
+        if($t[$g].Count){ Add-TsRisco $m }
+        foreach($p in $t[$g]){ Add-TsOpcao $m (Get-TsTextoTela $p) {param($s,$e) try{ Open-TsPagina $s.Tag }catch{ Write-TsErro 'abrir tela' $_ } } $p ([object]::ReferenceEquals($p,$sel)) }
+    }
+    Add-TsRisco $m
+    if($script:arqGaveta){ Add-TsOpcao $m 'Gaveta de arquivos' { try{ Show-ArqGaveta (-not $script:arqGaveta.Visible) }catch{ Write-TsErro 'gaveta' $_ } } $null ([bool]$script:arqGaveta.Visible) }
+    Add-TsOpcao $m 'Nova pesquisa (Ctrl+T)' { try{ [void](Open-FavoritoTab 'Nova aba' 'https://www.google.com/' $false) }catch{ Write-TsErro 'nova pesquisa' $_ } }
+    $m.Show($script:headerTabs,$it.Rect.X,($it.Rect.Bottom+6))
+}
+function Show-TsDividir {
+    $m=New-TsMenu
+    foreach($o in @(@('dividida','Dividir: Huggy e Zelo (Alt+1)'),@('huggy','Só Huggy (Alt+2)'),@('zelo','Só Zelo (Alt+3)'))){
+        Add-TsOpcao $m $o[1] {param($s,$e) try{ if($script:painelTabs.SelectedIndex -ne 0){ $script:painelTabs.SelectedIndex=0 }; Set-PainelTela ([string]$s.Tag) }catch{ Write-TsErro 'dividir' $_ } } $o[0] ($script:telaModo -eq $o[0])
+    }
+    $m.Show($script:tsDividir,0,($script:tsDividir.Height+4))
+}
+function Show-DqMenu {
+    if(!$script:tsLigado){ & $script:tsMenuAnterior; return }
+    $m=New-TsMenu
+    if($btnTheme){ Add-TsOpcao $m 'Huggy e Zelo em modo escuro' { try{ Set-PainelTheme (!$script:painelDark) -remember }catch{ Write-TsErro 'modo escuro' $_ } } $null ([bool]$script:auroraWebEscuro) }
+    if($script:painel2SoundRefresh){
+        Add-TsOpcao $m 'Som quando alguém espera mais de 30 min' {
+            try{
+                $script:alertSom=-not [bool]$script:alertSom
+                [IO.File]::WriteAllText((Join-Path $dataDir 'som-alerta.txt'),$(if($script:alertSom){'sim'}else{'nao'}))
+                & $script:painel2SoundRefresh
+            }catch{ Write-TsErro 'som' $_ }
+        } $null ([bool]$script:alertSom)
+    }
+    Add-TsRisco $m
+    if(Test-DqPlacar){ Add-TsOpcao $m 'Placar das agentes (Ctrl+Shift+P)' { Open-DqPlacar } }
+    if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ Add-TsOpcao $m 'Ligar os computadores do salão' { try{ Show-RedeJanela $form }catch{ Write-TsErro 'computadores' $_ } } }
+    if($script:btnAtualizar){ Add-TsOpcao $m 'Atualizar o painel' { try{ Show-AtuJanela $form }catch{ Write-TsErro 'atualizar' $_ } } }
+    # O item de idioma saiu; quem estiver em ingles precisa de um jeito de voltar.
+    if($script:panelLanguage -eq 'en'){ Add-TsOpcao $m 'Idioma: Português' { try{ Set-PainelLanguage 'pt' }catch{ Write-TsErro 'idioma' $_ } } }
+    $m.Show($script:dqMenuBtn,0,($script:dqMenuBtn.Height+4))
+}
+
+# ---------- botao Dividir (icone de duas colunas; a coluna cheia e a que esta na tela) ----------
+function New-TsDividir {
+    $b=New-Object Windows.Forms.Panel
+    Set-Painel2DoubleBuffer $b
+    $b.BackColor=[Drawing.Color]::Transparent; $b.Cursor='Hand'; $b.AccessibleName='Dividir a tela, só Huggy ou só Zelo'; $b.Tag=@{Hover=$false}
+    $b.add_Paint({param($s,$e)
+        try{
+            $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
+            if($s.Tag.Hover){ $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 9; $bf=New-Object Drawing.SolidBrush($script:tsCor.passar); try{ $g.FillPath($bf,$p) }finally{ $bf.Dispose(); $p.Dispose() } }
+            $x=[int]($s.Width/2)-9; $y=[int]($s.Height/2)-7
+            $pen=New-Object Drawing.Pen($script:tsCor.suave,[single]1.6); $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($x,$y,18,14)) 3; $bf=New-Object Drawing.SolidBrush($script:tsCor.suave)
+            try{
+                $g.DrawPath($pen,$p); $g.DrawLine($pen,[single]($x+9),[single]$y,[single]($x+9),[single]($y+14))
+                if($script:telaModo -eq 'huggy' -or $script:telaModo -eq 'zelo'){
+                    $esq=(($script:telaModo -eq 'huggy') -ne [bool]$huggyRight)
+                    $g.FillRectangle($bf,[single]($(if($esq){$x+2}else{$x+11})),[single]($y+2),[single]5,[single]10)
+                }
+            }finally{ $pen.Dispose(); $p.Dispose(); $bf.Dispose() }
+        }catch{}
+    })
+    $b.add_MouseEnter({param($s,$e) $s.Tag.Hover=$true; $s.Invalidate() })
+    $b.add_MouseLeave({param($s,$e) $s.Tag.Hover=$false; $s.Invalidate() })
+    $b.add_Click({ try{ Show-TsDividir }catch{ Write-TsErro 'menu dividir' $_ } })
+    if($tipBar){ $tipBar.SetToolTip($b,'Dividir a tela, só Huggy ou só Zelo (Alt+1, 2, 3)') }
+    return $b
+}
+function Update-TelaSeletor {
+    & $script:tsSeletorAnterior
+    if($script:tsDividir){ $script:tsDividir.Invalidate() }
+}
+
+# ---------- cores do topo claro (a troca de tema devolve as cores de nascenca: reaplica) ----------
+function Set-TpCabecalho {
+    & $script:tsCoresAnterior
+    if(!$script:tsLigado){ return }
+    foreach($b in @($script:dqMenuBtn,$script:btnEquipe,$script:btnQuadro,$script:btnAtualizar)){
+        if(!$b){ continue }
+        if($b -is [PainelGlassButton]){ $b.SobreEscuro=$false; $b.RestBorder=$false; $b.GlyphColor=[Drawing.Color]::Empty }
+        $b.ForeColor=if($b -eq $script:btnAtualizar -and $script:atuDisponivel){[Drawing.Color]::FromArgb(200,40,110)}
+            elseif($b -eq $script:btnEquipe -and [string]$b.Text){[Drawing.Color]::FromArgb(176,58,67)}   # mensagem nova no chat
+            else{$script:tsCor.suave}
+        $b.Invalidate()
+    }
+    if($script:tsDividir){ $script:tsDividir.Invalidate() }
+}
+
+# ---------- arrumacao: uma linha so ----------
+function Hide-TsSairam {
+    foreach($c in @($script:telaSeletor,$btnTheme,$btnForecast,$script:btnLanguage,$script:alertShowBtn,$script:alertRow,$script:g2Clock,$script:arqBotaoTopo,$script:btnNovaAba,$script:dqMais,$script:btnModoSimples,$greetingArea,$productTitle)){
+        if($c){ $c.Visible=$false }   # sem perguntar antes: com a janela ainda fechada .Visible responde sempre falso
+    }
+}
+function Update-Painel2Header {
+    if(!$script:tsLigado){ & $script:tsCabecalhoAnterior; return }
+    if($script:painel2Layout -or !$script:headerTabs -or !$bar){ return }
+    $script:painel2Layout=$true; $falha=$null
+    try{
+        Hide-TsSairam
+        $W=$bar.ClientSize.Width; $right=$W-14; $alto=36; $topo=9
+        # O chat da equipe nasce depois deste arquivo: acerta as cores dele na primeira vez.
+        if($script:btnEquipe -and !$script:tsEquipeOk){ $script:tsEquipeOk=$true; Set-TpCabecalho; Update-EqBotao }
+        # Atualizar so aparece com versao nova; sem versao nova fica no menu "...".
+        $temAtu=[bool]($script:btnAtualizar -and $script:atuDisponivel); if($script:btnAtualizar){ $script:btnAtualizar.Visible=$temAtu }
+        $temQuadro=[bool]($script:btnQuadro -and $script:quadroAberto); if($script:btnQuadro){ $script:btnQuadro.Visible=$temQuadro }
+        $script:dqMenuBtn.Visible=$true
+        foreach($c in @($script:dqMenuBtn,$script:btnEquipe,$script:tsDividir,$(if($temQuadro){$script:btnQuadro}),$(if($temAtu){$script:btnAtualizar}))){
+            if(!$c){ continue }
+            $cw=40
+            if($c -eq $script:btnEquipe){ $cw=Measure-EqBotao }
+            elseif($c -eq $script:btnAtualizar){ $cw=[Windows.Forms.TextRenderer]::MeasureText([string]$c.Text,$c.Font).Width+28 }
+            elseif($c -eq $script:btnQuadro -and [string]$c.Text){ $cw=[Windows.Forms.TextRenderer]::MeasureText([string]$c.Text,$c.Font).Width+48 }
+            $c.SetBounds(($right-$cw),$topo,$cw,$alto); $c.BringToFront(); $right=$c.Left-4
+        }
+        $marca=156; if($script:brandAssinatura -and $script:brandAssinaturaLigada){ $marca=[Math]::Max(156,$script:brandAssinatura.Right+2) }
+        $brandArea.SetBounds(16,7,$marca,42)
+        $abas=Measure-Painel2Tabs
+        $esq=$brandArea.Right+14; $dir=$right-10
+        if($abas -le ($dir-$esq)){
+            # No meio da janela; se um lado aperta, encosta sem cobrir a logo nem os botoes.
+            $x=[Math]::Max($esq,[Math]::Min(($dir-$abas),[int](($W-$abas)/2)))
+            $script:headerTabs.SetBounds($x,$topo,$abas,37); $alt=54
+        } else {
+            $script:headerTabs.SetBounds([Math]::Max(14,[int](($W-$abas)/2)),50,[Math]::Min($abas,$W-28),37); $alt=94
+        }
+        if($bar.Height -ne $alt){ $bar.Height=$alt }
+        $script:painel2TabSig=Get-Painel2TabSignature
+        $script:headerTabs.Invalidate(); $brandArea.Invalidate()
+    }catch{ $falha=$_ }
+    finally{ $script:painel2Layout=$false }
+    if($falha){ Write-TsErro 'cabecalho' $falha; Undo-Topo }
+}
+# Qualquer falha na arrumacao volta o topo anterior inteiro, sem deixar botao sumido.
+function Undo-Topo {
+    $script:tsLigado=$false; $script:alertRowHidden=$false
+    if($script:tsCorAntes){ $script:tpCor.profundo=$script:tsCorAntes }
+    $script:tpCabEscuro=[bool]$script:tpLigado
+    if($script:tsDividir){ $script:tsDividir.Visible=$false }
+    foreach($c in @($script:telaSeletor,$btnTheme,$script:arqBotaoTopo,$script:btnNovaAba,$script:btnAtualizar,$script:btnQuadro)){ if($c){ $c.Visible=$true } }
+    if($script:dqMenuBtn){ $script:dqMenuBtn.Glyph=[string][char]0xE700 }
+    try{ Set-TpCabecalho }catch{}
+    Update-Painel2Header
+}
+function Get-TsDica($it){
+    if($it.Grupo -eq 'grade'){ return 'Todas as telas' }
+    if($it.Grupo -eq 'espera' -and $it.Conta -gt 0){ return ([string]$it.Conta+' com horário agora') }
+    if(($it.Grupo -eq 'whatsapp' -or $it.Grupo -eq 'instagram') -and $script:socialUnread -and $script:socialUnread[$it.Grupo]){ return 'Mensagem nova' }
+    return ''
+}
+function Initialize-TopoSegmentado {
+    if(!$script:headerTabs -or !$script:dqMenuBtn){ $script:tsLigado=$false; return }
+    $script:tsCorAntes=$script:tpCor.profundo
+    $script:tpCor.profundo=[PainelTheme]::Surface   # topo da mesma cor do fundo do painel
+    $script:tpCabEscuro=$false
+    $script:alertRowHidden=$true
+    $script:dqClima=$false
+    $script:dqMenuBtn.Glyph=[string][char]0xE712
+    if($tipBar){ $tipBar.SetToolTip($script:dqMenuBtn,'Mais opções') }
+    if($script:telaSeletor){ $script:tsDividir=New-TsDividir; $bar.Controls.Add($script:tsDividir) }
+    $script:tsTip=New-Object Windows.Forms.ToolTip; $script:tsTipTexto=''
+    $script:headerTabs.add_MouseMove({param($s,$e)
+        try{
+            if(!$script:tsLigado){ return }
+            $t=''; foreach($it in @($script:headerTabItems)){ if($it.Seg -and $it.Rect.Contains($e.Location)){ $t=Get-TsDica $it; break } }
+            if($t -ne $script:tsTipTexto){ $script:tsTipTexto=$t; $script:tsTip.SetToolTip($s,$t) }
+        }catch{}
+    })
+    Set-TpCabecalho
+    Update-Painel2Header
+    $form.add_Shown({ try{ Update-Painel2Header }catch{} })
+}
 '@
 $script:painelPacote['tema-premium.ps1'] = @'
 # =====================================================================================
@@ -37058,7 +37443,7 @@ function New-EqTela {
 function Measure-EqBotao { if(!$script:btnEquipe.Text){ return 40 }; return ([Windows.Forms.TextRenderer]::MeasureText([string]$script:btnEquipe.Text,$script:btnEquipe.Font).Width+48) }
 function Update-EqBotao {
     $b=$script:btnEquipe; if(!$b){ return }
-    $n=Get-EqTotal; $t=if($n){ 'Equipe ('+$(if($n -gt 99){'99+'}else{$n})+')' }elseif($bar.ClientSize.Width -lt 1500){ '' }else{ 'Equipe' }
+    $n=Get-EqTotal; $t=if($n){ 'Equipe ('+$(if($n -gt 99){'99+'}else{$n})+')' }elseif($script:tsLigado -or $bar.ClientSize.Width -lt 1500){ '' }else{ 'Equipe' }
     $b.ForeColor=if($n){ if($script:tpCabEscuro){ [Drawing.Color]::FromArgb(240,200,119) }else{ [Drawing.Color]::FromArgb(176,58,67) } }elseif($script:tpCabEscuro){ [Drawing.Color]::White }else{ $pinkDark }
     if($b.Text -ne $t){ $b.Text=$t; $b.Width=Measure-EqBotao; try{ Update-Painel2Header }catch{} }
     $b.Invalidate()
@@ -39123,6 +39508,8 @@ try { $script:elAurora = $script:elMinimal -and (([string](Cfg 'VISUAL_AURORA' '
 # Versao premium (22/12): azul profundo, letra e menu novos (tema-premium.ps1). VISUAL_PREMIUM=nao volta ao visual Aurora.
 try { $script:tpLigado = [bool]$script:elAurora -and (([string](Cfg 'VISUAL_DESTAQUE' 'sim')).Trim() -match '^(?i)s') -and (([string](Cfg 'VISUAL_PREMIUM' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$') } catch { $script:tpLigado=$false }
 $script:tpCabEscuro = $script:tpLigado
+# Topo em controle segmentado (23/12). TOPO_SEGMENTADO=nao volta o topo anterior, com Esperando e Modo simples.
+$script:tsLigado = [bool]$script:tpLigado -and (([string](Cfg 'TOPO_SEGMENTADO' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$') -and ((Cfg 'CABECALHO_LIMPO' 'sim') -match '^(?i)s')
 [PainelTheme]::Premium = [bool]$script:tpLigado
 # ---------- cores ----------
 $pink     = [Drawing.Color]::FromArgb(93, 130, 168)
@@ -41991,6 +42378,7 @@ if((Cfg 'VISUAL_DESTAQUE' 'sim') -match '^(?i)s'){ try { . (Get-PainelArquivo 'd
 Add-MarcaAbertura 'destaque'
 # Versao premium, fase 1 (22/12): por cima do Destaque. Se falhar, o painel segue no visual anterior.
 if($script:tpLigado){ try { . (Get-PainelArquivo 'tema-premium.ps1'); Initialize-PainelPremium } catch { $script:tpLigado=$false; $script:tpCabEscuro=$false; [PainelTheme]::Premium=$false; try { Set-PainelTheme ([bool]$script:auroraWebEscuro) } catch { }; try { Add-Content -LiteralPath (Get-PainelRegistro 'premium-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
+if($script:tsLigado -and $script:tpLigado){ try { . (Get-PainelArquivo 'topo-segmentado.ps1'); Initialize-TopoSegmentado } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'topo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { }; try { Undo-Topo } catch { $script:tsLigado=$false } } }
 Add-MarcaAbertura 'premium'
 # 22/12: quando cada site terminou de carregar pela primeira vez (contado desde o inicio da abertura).
 if ($script:medirDesempenho) {
