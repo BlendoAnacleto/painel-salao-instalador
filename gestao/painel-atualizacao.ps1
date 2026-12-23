@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1625'
+$script:painelVersao = '2026.12.23.1637'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3923,6 +3923,7 @@ function Invoke-AtuAplicar($p){
         }
         try{ Get-ChildItem -LiteralPath $arqDir -Directory -Filter 'antes-da-atualizacao-*' -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -Skip 5 | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }catch{}
         Write-SegLog ('painel atualizado de '+$antiga+' para '+$p.Versao+' (copia anterior em '+$bk+')')
+        try{ [IO.File]::WriteAllText((Join-Path $dataDir 'atualizado-para.txt'),([string]$p.Versao+'|'+[string]$antiga)) }catch{}
     }finally{ try{ if(Test-Path -LiteralPath $tmp){ Remove-Item -LiteralPath $tmp -Force } }catch{} }
 }
 function Restart-AtuPainel {
@@ -4042,6 +4043,18 @@ function Update-AtuBotao {
 }
 function Initialize-PainelAtualizacao {
     if(!(Get-AtuVersaoLocal)){ return }   # rodando direto das fontes: sem atualizacao
+    try{
+        $avf=Join-Path $dataDir 'atualizado-para.txt'
+        if(Test-Path -LiteralPath $avf){
+            $av=([IO.File]::ReadAllText($avf)).Trim().Split('|'); Remove-Item -LiteralPath $avf -Force -ErrorAction SilentlyContinue
+            if($av[0] -eq (Get-AtuVersaoLocal)){
+                $script:atuAvisoTxt='Painel atualizado para a versão '+$av[0]+$(if($av.Count -gt 1 -and $av[1]){' (antes: '+$av[1]+')'}else{''})+'. Pronto para usar.'
+                $script:atuAvisoT=New-Object Windows.Forms.Timer; $script:atuAvisoT.Interval=4000
+                $script:atuAvisoT.add_Tick({ $script:atuAvisoT.Stop(); try{ [void][Windows.Forms.MessageBox]::Show($form,$script:atuAvisoTxt,$script:atuNomeApp,[Windows.Forms.MessageBoxButtons]::OK,[Windows.Forms.MessageBoxIcon]::Information) }catch{} })
+                $script:atuAvisoT.Start()
+            }
+        }
+    }catch{}
     $b=New-BarBtn ([string][char]0xE896) ($bar.Width-160) 40 'Top,Left'
     $b.RestBorder=$true; $b.BackColor=[Drawing.Color]::White
     $script:btnAtualizar=$b
