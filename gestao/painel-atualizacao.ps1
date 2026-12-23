@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2008'
+$script:painelVersao = '2026.12.23.2018'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -7687,8 +7687,7 @@ $script:painelPacote['captura-agendamento.js'] = @'
     }catch(_){}
     return row;
   }
-  function capturarDoFormulario(){
-    var ags=agendamentoDoEditor();ags=Array.isArray(ags)?ags:ags?[ags]:[];
+  function linhasDoFormulario(ags){
     var rows=ags.length?ags.map(rowFromAgendamento):[{nome:'',procedimento:'',data:'',hora:'',dia:'',status:'Agendado',preferencia:false,profissional:''}];
     var coracao=temCoracaoPreferencia();
     rows.forEach(function(row,i){
@@ -7698,8 +7697,9 @@ $script:painelPacote['captura-agendamento.js'] = @'
       if(coracao)row.preferencia=true;
       if(!row.status)row.status='Agendado';if(!row.dia)row.dia=dateInfo(row.data);
     });
-    showEditor(rows);
+    return rows;
   }
+  function capturarDoFormulario(){showEditor(linhasDoFormulario(agendamentoDoEditor()||[]));}
   // Acha o titulo da tela de "Novo Agendamento" (texto pode estar quebrado em varios nos).
   function editorHeading(){
     var nodes=document.querySelectorAll('h1,h2,h3,h4,strong,b,span,div,p');
@@ -7720,29 +7720,119 @@ $script:painelPacote['captura-agendamento.js'] = @'
     }catch(_){}
     return !!editorHeading();
   }
-  // Botao FLUTUANTE para a tela de Novo Agendamento. Fica no document.body (o Angular nao
-  // o remove) e e arrastavel; so aparece quando o formulario de novo agendamento esta aberto.
-  function ensureFloatBtn(show){
-    var btn=document.getElementById('painelCapturarFormBtn');
-    if(!show){if(btn)btn.style.display='none';return;}
-    if(!btn){
-      btn=document.createElement('button');btn.id='painelCapturarFormBtn';btn.type='button';
-      btn.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>';btn.title='Capturar este agendamento';btn.setAttribute('aria-label','Capturar este agendamento');
-      btn.style.cssText='position:fixed;z-index:2147483200;'+'width:36px;height:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(49,93,136,.25);border-radius:50%;background:rgba(255,255,255,.92);color:#315d88;cursor:pointer;box-shadow:0 4px 12px rgba(45,77,108,.18);transition:transform .2s ease,box-shadow .2s ease,background .2s ease;';
-      btn.onmouseenter=function(){if(!moved)btn.style.transform='scale(1.06)';btn.style.boxShadow='0 6px 16px rgba(45,77,108,.26)';};
-      btn.onmouseleave=function(){btn.style.transform='';btn.style.boxShadow='0 4px 12px rgba(45,77,108,.18)';};
-      var pos=null;try{pos=JSON.parse(root.localStorage.getItem('painel.captura.botao')||'null');}catch(_){}
-      btn.style.left=((pos&&pos.left!=null)?pos.left:Math.max(10,root.innerWidth/2-120))+'px';
-      btn.style.top=((pos&&pos.top!=null)?pos.top:96)+'px';
-      var drag=null,moved=false;
-      btn.addEventListener('pointerdown',function(e){if(e.button!==0)return;var r=btn.getBoundingClientRect();drag={x:e.clientX-r.left,y:e.clientY-r.top};moved=false;try{btn.setPointerCapture(e.pointerId);}catch(_){}});
-      btn.addEventListener('pointermove',function(e){if(!drag)return;moved=true;btn.style.left=Math.max(0,Math.min(root.innerWidth-btn.offsetWidth,e.clientX-drag.x))+'px';btn.style.top=Math.max(0,Math.min(root.innerHeight-btn.offsetHeight,e.clientY-drag.y))+'px';});
-      btn.addEventListener('pointerup',function(){if(drag){try{root.localStorage.setItem('painel.captura.botao',JSON.stringify({left:parseFloat(btn.style.left),top:parseFloat(btn.style.top)}));}catch(_){}}drag=null;});
-      btn.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(moved){moved=false;return;}capturarDoFormulario();});
-      document.body.appendChild(btn);
+  // MINIATURA (23/12, pedido do Blendo) no lugar da camera do Novo Agendamento: a imagem ja aparece pronta no canto.
+  // Clique copia; mouse em cima aumenta e mostra Copiar/Revisar; arrasta para qualquer lugar; "-" recolhe na camera.
+  // Faltando dado vira so um aviso pequeno, que abre a revisao. So redesenha quando os dados do formulario mudam.
+  var mini=null;
+  function miniLinhas(){var ags=agendamentoDoEditor();return ags?linhasDoFormulario(ags):[];}
+  function miniFalta(rows){
+    if(!rows.length)return 'Preencha para ver a imagem';
+    if(rows.length>20)return 'Mais de 20 agendamentos';
+    var f=[];
+    rows.forEach(function(v){
+      [[!v.nome,'nome'],[!v.procedimento,'serviço'],[!dateInfo(v.data),'data'],[!/^([01]\d|2[0-3]):[0-5]\d$/.test(v.hora||''),'horário'],[v.preferencia&&!v.profissional,'profissional']].forEach(function(x){if(x[0]&&f.indexOf(x[1])<0)f.push(x[1]);});
+    });
+    return f.length?'Falta '+(f.length>1?f.slice(0,-1).join(', ')+' e ':'')+f[f.length-1]:validationError(rows);
+  }
+  function criarMini(){
+    var css=document.createElement('style');css.id='painelMiniaturaCss';
+    css.textContent='#painelCapturarFormBtn{position:fixed;z-index:2147483200;box-sizing:border-box;width:210px;padding:7px;border-radius:12px;background:#fff;color:#1d4f86;border:1px solid #d5dfeb;box-shadow:0 6px 20px rgba(10,31,58,.27);font:600 13px "Segoe UI Variable Text","Segoe UI",Arial;cursor:pointer;user-select:none;touch-action:none}#painelCapturarFormBtn[data-e="pronta"]{transition:width .16s ease}'+
+      '#painelCapturarFormBtn *{box-sizing:border-box}'+
+      '#painelCapturarFormBtn canvas{display:block;width:100%;height:auto;max-height:44vh;object-fit:contain;border-radius:6px}'+
+      '#painelCapturarFormBtn svg{flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}'+
+      '#painelCapturarFormBtn .pe{display:flex;align-items:center;gap:6px;min-height:20px;margin:6px 3px 0;line-height:1.25}'+
+      '#painelCapturarFormBtn .acoes{display:none;gap:8px;margin-top:8px}'+
+      '#painelCapturarFormBtn button{margin:0;border:0;border-radius:18px;height:36px;padding:0 15px;font:600 14px "Segoe UI Variable Text","Segoe UI",Arial;cursor:pointer;background:#e3eefa;color:#1d4f86;display:inline-flex;align-items:center;gap:7px}'+
+      '#painelCapturarFormBtn button.cp{background:#1d4f86;color:#fff}'+
+      '#painelCapturarFormBtn button.rec{position:absolute;top:-10px;right:-8px;width:24px;height:24px;padding:0;justify-content:center;display:none;border:1px solid #c5d3e2;background:#fff;font-size:16px;line-height:1}'+
+      '#painelCapturarFormBtn button:focus-visible{outline:2px solid #14213a;outline-offset:2px}'+
+      '#painelCapturarFormBtn[data-e="pronta"]:is(:hover,:focus-within){width:min(392px,calc(100vw - 24px))}'+
+      '#painelCapturarFormBtn[data-e="pronta"]:is(:hover,:focus-within) :is(.acoes,.rec){display:flex}'+
+      '#painelCapturarFormBtn[data-e="pronta"]:is(:hover,:focus-within):not([data-m]) .pe{display:none}'+
+      '#painelCapturarFormBtn[data-m="ok"]{border-color:#13804f}#painelCapturarFormBtn[data-m="ok"] .pe{color:#13804f}#painelCapturarFormBtn[data-m="erro"] .pe{color:#9a342e}'+
+      '#painelCapturarFormBtn[data-e="falta"]{width:auto;max-width:270px;padding:0 13px;border-radius:19px;min-height:38px;display:flex;align-items:center}'+
+      '#painelCapturarFormBtn[data-e="falta"] canvas,#painelCapturarFormBtn[data-e="camera"] :is(canvas,.txt){display:none}#painelCapturarFormBtn[data-e="falta"] .pe{margin:0}'+
+      '#painelCapturarFormBtn[data-e="camera"]{width:38px;height:38px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center}#painelCapturarFormBtn[data-e="camera"] .pe{margin:0}'+
+      '@media(prefers-reduced-motion:reduce){#painelCapturarFormBtn[data-e="pronta"]{transition:none}}';
+    document.head.appendChild(css);
+    var b=document.createElement('div');b.id='painelCapturarFormBtn';b.setAttribute('role','group');b.setAttribute('aria-label','Imagem do agendamento');
+    var cv=document.createElement('canvas');b.appendChild(cv);
+    var pe=document.createElement('div');pe.className='pe';pe.setAttribute('role','status');
+    pe.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg><span class="txt"></span>';b.appendChild(pe);
+    var ac=document.createElement('div');ac.className='acoes';b.appendChild(ac);
+    function botao(cls,t,titulo,fn,pai){var x=document.createElement('button');x.type='button';x.className=cls;x.textContent=t;x.title=titulo;x.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(m.moveu){m.moveu=false;return;}fn();});pai.appendChild(x);return x;}
+    var m={b:b,cv:cv,txt:pe.querySelector('.txt'),assin:null,rows:[],pos:null,moveu:false,timer:null,volta:null,recolhida:false,envio:0};
+    try{m.recolhida=root.localStorage.getItem('painel.miniatura.recolhida')==='1';m.pos=JSON.parse(root.localStorage.getItem('painel.miniatura.lugar')||'null');}catch(_){}
+    botao('cp','Copiar','Copiar a imagem do agendamento',miniCopiar,ac);
+    botao('rv','Revisar','Conferir ou corrigir antes de copiar',capturarDoFormulario,ac);
+    botao('rec','\u2013','Recolher na câmera',function(){miniRecolher(true);},b);
+    b.addEventListener('click',function(e){
+      e.preventDefault();e.stopPropagation();if(m.moveu){m.moveu=false;return;}
+      if(b.dataset.e==='camera')miniRecolher(false);else if(b.dataset.e==='falta')capturarDoFormulario();else miniCopiar();
+    });
+    var drag=null;
+    b.addEventListener('pointerdown',function(e){m.moveu=false;if(e.button!==0)return;var r=b.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,l:r.left,t:r.top};});
+    b.addEventListener('pointermove',function(e){
+      if(!drag)return;if(!(e.buttons&1)){drag=null;return;}var dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+      if(!m.moveu){if(Math.abs(dx)+Math.abs(dy)<6)return;m.moveu=true;try{b.setPointerCapture(e.pointerId);}catch(_){}}
+      // Guarda a distancia da borda mais perto: ao crescer com o mouse, cresce para dentro da tela.
+      var w=b.offsetWidth,h=b.offsetHeight,l=Math.max(4,Math.min(root.innerWidth-w-4,drag.l+dx)),t=Math.max(4,Math.min(root.innerHeight-h-4,drag.t+dy));
+      var dir=l+w/2>root.innerWidth/2,bai=t+h/2>root.innerHeight/2;
+      m.pos={dir:dir,bai:bai,x:Math.round(dir?root.innerWidth-l-w:l),y:Math.round(bai?root.innerHeight-t-h:t)};miniLugar();
+    });
+    function solta(){if(drag&&m.moveu){try{root.localStorage.setItem('painel.miniatura.lugar',JSON.stringify(m.pos));}catch(_){}setTimeout(function(){m.moveu=false;},0);}drag=null;}
+    b.addEventListener('pointerup',solta);b.addEventListener('pointercancel',solta);
+    ['input','change','click','keyup'].forEach(function(t){document.addEventListener(t,function(){if(mini&&b.style.display!=='none')miniAgendar();},true);});
+    root.addEventListener('resize',function(){if(b.style.display!=='none')miniLugar();});
+    document.body.appendChild(b);return m;
+  }
+  function miniLugar(){
+    var b=mini.b,p=mini.pos;
+    if(!p){
+      // Lugar padrao: canto de baixo, subindo se la estiver o Salvar/Cancelar da Zelo.
+      p={dir:true,bai:true,x:16,y:16};var topo=root.innerHeight;
+      try{Array.from(document.querySelectorAll('button,a.md-button,input[type=submit]')).forEach(function(x){
+        if(b.contains(x)||!/salvar|agendar|cancelar|confirmar|gravar|concluir/i.test((x.textContent||'')+' '+(x.value||'')+' '+(x.getAttribute('aria-label')||'')))return;
+        var r=x.getBoundingClientRect();if(!r.width||r.bottom<=0||r.top>=root.innerHeight)return;
+        if(r.right>root.innerWidth-420&&r.top>root.innerHeight-200)topo=Math.min(topo,r.top);
+      });}catch(_){}
+      if(topo<root.innerHeight)p.y=Math.round(root.innerHeight-topo+12);
     }
-    btn.style.display='';
-    try{var bl=parseFloat(btn.style.left)||0,bt=parseFloat(btn.style.top)||0,mx=Math.max(0,root.innerWidth-46),my=Math.max(0,root.innerHeight-46);if(bl>mx)btn.style.left=mx+'px';if(bt>my)btn.style.top=my+'px';if(bl<0)btn.style.left='0px';if(bt<0)btn.style.top='0px';}catch(_){}
+    var x=Math.max(4,Math.min(root.innerWidth-46,p.x))+'px',y=Math.max(4,Math.min(root.innerHeight-46,p.y))+'px';
+    b.style.left=p.dir?'auto':x;b.style.right=p.dir?x:'auto';b.style.top=p.bai?'auto':y;b.style.bottom=p.bai?y:'auto';
+  }
+  function miniRecolher(v){mini.recolhida=v;try{root.localStorage.setItem('painel.miniatura.recolhida',v?'1':'0');}catch(_){}if(document.activeElement&&mini.b.contains(document.activeElement))document.activeElement.blur();mini.assin=null;miniAtualizar();}
+  function miniAviso(tipo,texto,ms){
+    clearTimeout(mini.volta);if(tipo)mini.b.dataset.m=tipo;else delete mini.b.dataset.m;mini.txt.textContent=texto;
+    if(ms)mini.volta=setTimeout(function(){miniAviso('',mini.b.dataset.e==='falta'?miniFalta(mini.rows):'Clique para copiar');},ms);
+  }
+  function miniAgendar(){if(mini&&!mini.timer)mini.timer=setTimeout(function(){mini.timer=null;miniAtualizar();},350);}
+  function miniAtualizar(){
+    var b=mini.b;if(b.style.display==='none'||document.hidden||editor)return;
+    var rows=miniLinhas(),falta=miniFalta(rows),est=mini.recolhida?'camera':falta?'falta':'pronta',assin=est+JSON.stringify(rows);
+    if(assin===mini.assin)return;
+    mini.rows=rows;
+    if(est==='pronta'){try{renderCards(mini.cv,rows);}catch(e){est='falta';falta='Abrir a revisão';}}
+    mini.assin=assin;b.dataset.e=est;b.title=est==='camera'?'Mostrar a imagem do agendamento':est==='falta'?'Abrir a revisão da imagem':'';
+    miniAviso('',est==='falta'?falta:'Clique para copiar');miniLugar();
+  }
+  function miniCopiar(){
+    // Le o formulario de novo na hora do clique: nunca copia uma miniatura velha.
+    mini.assin=null;miniAtualizar();
+    if(mini.b.dataset.e!=='pronta'){capturarDoFormulario();return;}
+    if(!root.chrome||!root.chrome.webview){miniAviso('erro','Abra pelo Painel do Salão para copiar.',5000);return;}
+    var dados=mini.cv.toDataURL('image/png');if(dados.length>4000000){miniAviso('erro','Imagem grande demais. Use Revisar.',5000);return;}
+    var n=++mini.envio;miniAviso('indo','Copiando…');
+    root.__painelCaptureResult=function(msg){if(n!==mini.envio)return;n=-1;var ok=/copiada/i.test(msg);miniAviso(ok?'ok':'erro',ok?'✓ Copiada. Cole na Huggy com Ctrl+V':msg,5000);};
+    setTimeout(function(){if(n===mini.envio)miniAviso('erro','Não confirmou a cópia. Tente de novo.',5000);},6000);
+    root.chrome.webview.postMessage(JSON.stringify({type:'agendamento-imagem',action:'copiar',data:dados,nome:mini.rows[0].nome}));
+  }
+  function ensureFloatBtn(show){
+    if(!show){if(mini)mini.b.style.display='none';return;}
+    var abriu=!mini||mini.b.style.display==='none';
+    if(!mini)mini=criarMini();
+    if(!mini.b.isConnected)document.body.appendChild(mini.b);
+    if(abriu){mini.b.style.display='';mini.assin=null;miniAtualizar();}else miniAgendar();
   }
   // Rapido (09/12): a procura pelo titulo "Horarios" passava por TODOS os blocos da pagina a cada
   // mudanca da Zelo. Agora reaproveita o lugar achado e faz a procura completa no maximo a cada 1,2 s.
