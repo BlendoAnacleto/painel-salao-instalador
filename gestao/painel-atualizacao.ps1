@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1650'
+$script:painelVersao = '2026.12.23.1712'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38042,7 +38042,7 @@ function achar(t){return acharServicos(servicos,t);}
 // Quem faz o quê (23/12, so na Gestao): a lista chega do painel, ja com os ajustes de quem usa.
 function listaFaz(s){var G=root.__painelQuemFazRegras;if(!qfB||!G||!s||G.fraca(qfB))return [];if(qfB.memo[s.nome]===undefined)qfB.memo[s.nome]=G.quem(qfB,G.achar(qfB,s.nome));return qfB.memo[s.nome];}
 function tempoTxt(m){return !m?'':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'');}
-function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+(p.o?'<small>'+esc(p.o)+'</small>':'')+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. Se faltar alguém, adicione na lista.</p>')+'</div>';}
+function caixaFaz(s){var l=listaFaz(s);if(!l.length)return '';return '<div><h3>Quem faz '+esc(s.nome.toLowerCase())+'</h3><ul class="ult qf">'+l.slice(0,6).map(function(p){return '<li><span>'+esc(p.n)+(p.o?'<small>'+esc(p.o)+'</small>':'')+'</span><span>'+tempoTxt(p.dur)+'</span></li>';}).join('')+'</ul><button type="button" class="lk sub" data-a="quemfaz">'+(l.length>6?'Ver as '+l.length+' pessoas':root.__painelQuemFazSo?'Ver a lista':'Ver ou mudar')+'</button>'+(qfB.fonte.vinc==='cadastro'?'':'<p class="sub">Visto nos agendamentos. '+(root.__painelQuemFazSo?'Pode faltar alguém.':'Se faltar alguém, adicione na lista.')+'</p>')+'</div>';}
 function porNome(n){return servicos.find(function(s){return s.nome===n;})||null;}
 
 /* ---------- o que se sabe da conversa ---------- */
@@ -38884,7 +38884,7 @@ function Initialize-PainelEspera {
 '@
 $script:painelPacote['rede-painel.ps1'] = @'
 # Troca direta entre os computadores do salao (22/12/2026, etapa 4 da otimizacao).
-#  - cada computador guarda os dados divididos (hoje, a lista de espera) primeiro nele mesmo, e troca so o que mudou
+#  - cada computador guarda os dados divididos (a lista de espera e quem faz o que) primeiro nele mesmo, e troca so o que mudou
 #    com os outros que estiverem ligados na mesma rede. Nada passa pela internet.
 #  - tudo vai e fica cifrado com o codigo do salao. Sem o codigo ninguem entra na troca nem le o que passa na rede.
 #  - se dois mudam o mesmo item, vale a mudanca mais nova e a outra fica no historico do item.
@@ -38921,7 +38921,7 @@ public class PainelRedeMudanca {
     // Vence a mais recente; empate se resolve igual em todos os computadores.
     public bool Vence(PainelRedeMudanca o) { if (Ts != o.Ts) return Ts > o.Ts; int c = string.CompareOrdinal(Pc, o.Pc); return c != 0 ? c > 0 : Seq > o.Seq; }
 }
-public class PainelRedePar { public string Pc = "", Nome = "", Papel = "", Host = ""; public int Porta; public DateTime Visto = DateTime.MinValue, Trocou = DateTime.MinValue; public string Resumo = ""; public string Erro = ""; public DateTime Tentou = DateTime.MinValue; }
+public class PainelRedePar { public string Pc = "", Nome = "", Papel = "", Host = ""; public int Porta; public DateTime Visto = DateTime.MinValue, Trocou = DateTime.MinValue; public string Resumo = ""; public string Erro = ""; public DateTime Tentou = DateTime.MinValue, Avisei = DateTime.MinValue; }
 
 // Cifra (AES-256) + autenticacao (HMAC-SHA256) com a chave tirada do codigo do salao.
 public class PainelRedeCifra {
@@ -39064,7 +39064,7 @@ public class PainelRedeNo : IDisposable {
     void Atende(TcpClient c) {
         try { using (c) { Arruma(c); string ip = ((IPEndPoint)c.Client.RemoteEndPoint).Address.ToString(); using (var s = c.GetStream()) {
             var bn = PainelRedeCifra.Sorteia(16); s.Write(bn, 0, 16); string ns = X(bn); var p = A("oi|" + ns, LeMsg(s, MAX_PRIMEIRA)).Split('\n'); if (p.Length != 3) return; string nc = p[0]; if (p[1].StartsWith(Pc + "\t", StringComparison.Ordinal)) return;
-            Manda(s, F("resposta|" + ns + "|" + nc, Eu() + "\n" + Pacote(p[2]))); Recebe(A("devolve|" + ns + "|" + nc, LeMsg(s, MAX_MSG))); Manda(s, F("fim|" + ns + "|" + nc, "ok")); Anota(p[1], ip, true, "");
+            Manda(s, F("resposta|" + ns + "|" + nc, Eu() + "\n" + Pacote(p[2]))); Recebe(A("devolve|" + ns + "|" + nc, LeMsg(s, MAX_MSG))); Manda(s, F("fim|" + ns + "|" + nc, "ok")); string r; lock (trava) r = Hash(VetorTexto()); Anota(p[1], ip, true, r);
         } } } catch (Exception ex) { if (!parado) UltimoErro = "recebendo: " + ex.Message; } finally { Interlocked.Decrement(ref atendendo); }
     }
     PainelRedePar Anota(string eu, string host, bool trocou, string resumo) {
@@ -39084,15 +39084,19 @@ public class PainelRedeNo : IDisposable {
         } catch (Exception ex) { UltimoErro = "aviso na rede: " + ex.Message; udp = null; }
         relogio = new Timer(delegate(object o) { Gira(); }, null, 500, 1000);
     }
+    // Um computador em que o Windows bloqueia a entrada so recebe resposta de quem ele mesmo chamou. Por isso cada um tambem
+    // avisa os conhecidos direto e responde ao aviso deles: o bloqueado descobre os outros e e ele quem abre a conversa.
+    byte[] AvisoPronto() { string v; lock (trava) v = Hash(VetorTexto()); return F("aviso", Eu() + "\n" + v); }
+    void AvisaPar(PainelRedePar p, byte[] b) { var u = udp; if (u == null || p == null) return; p.Avisei = DateTime.UtcNow; try { u.Send(b, b.Length, new IPEndPoint(IPAddress.Parse(p.Host), portaUdp)); } catch { } }
     void OuveUdp() {
-        while (!parado) { try { var de = new IPEndPoint(IPAddress.Any, 0); var b = udp.Receive(ref de); if (b.Length > 2000) continue; string[] p; try { p = A("aviso", b).Split('\n'); } catch { continue; } if (p.Length == 2) Anota(p[0], de.Address.ToString(), false, p[1]); } catch { if (!parado) Thread.Sleep(200); } }
+        while (!parado) { try { var de = new IPEndPoint(IPAddress.Any, 0); var b = udp.Receive(ref de); if (b.Length > 2000) continue; string[] p; try { p = A("aviso", b).Split('\n'); } catch { continue; } if (p.Length == 2) { var q = Anota(p[0], de.Address.ToString(), false, p[1]); if (q != null && (DateTime.UtcNow - q.Avisei).TotalSeconds > 2) AvisaPar(q, AvisoPronto()); } } catch { if (!parado) Thread.Sleep(200); } }
     }
     static List<IPAddress> Difusoes() {
         var r = new List<IPAddress>(); r.Add(IPAddress.Broadcast);
         try { foreach (var n in NetworkInterface.GetAllNetworkInterfaces()) { if (n.OperationalStatus != OperationalStatus.Up) continue; foreach (var a in n.GetIPProperties().UnicastAddresses) { if (a.Address.AddressFamily != AddressFamily.InterNetwork || a.IPv4Mask == null) continue; var i = a.Address.GetAddressBytes(); var m = a.IPv4Mask.GetAddressBytes(); for (int k = 0; k < 4; k++) i[k] = (byte)(i[k] | (byte)~m[k]); var d = new IPAddress(i); if (!r.Contains(d)) r.Add(d); } } } catch { }
         return r;
     }
-    void Avisa() { if (udp == null) return; string v; lock (trava) v = Hash(VetorTexto()); var b = F("aviso", Eu() + "\n" + v); foreach (var d in Difusoes()) try { udp.Send(b, b.Length, new IPEndPoint(d, portaUdp)); } catch { } }
+    void Avisa() { if (udp == null) return; var b = AvisoPronto(); foreach (var p in Pares()) if ((DateTime.UtcNow - p.Visto).TotalSeconds < 600) AvisaPar(p, b); foreach (var d in Difusoes()) try { udp.Send(b, b.Length, new IPEndPoint(d, portaUdp)); } catch { } }
     void Gira() {
         if (parado || Interlocked.CompareExchange(ref girando, 1, 0) != 0) return;
         try {
@@ -39229,7 +39233,7 @@ function Show-RedeJanela($owner){
         $U.C.Visible=$U.Gestao; $U.C.Text=if($s){'Copiar código'}else{'Criar código'}
         if($s){
             $U.Tit.Text=if($script:redeLigada){'Este computador está na troca'}else{'A troca está parada neste computador'}
-            $U.Sub.Text=if($U.Gestao){'Nos outros computadores, abra esta mesma janela e digite o código abaixo. Quem tem o código vê a lista de espera do salão.'}else{'O que mudar aqui aparece nos outros computadores ligados, e o que mudar neles aparece aqui.'}
+            $U.Sub.Text=if($U.Gestao){'Nos outros computadores, abra esta mesma janela e digite o código abaixo. Quem tem o código vê a lista de espera e quem faz o quê.'}else{'O que mudar aqui aparece nos outros computadores ligados, e o que mudar neles aparece aqui.'}
             $U.Cx.Text=if($U.Gestao){[string]$s.codigo}else{'••••-••••-••••-••••'}
         } else {
             $U.Tit.Text='Este computador ainda não está na troca'
@@ -40680,7 +40684,7 @@ section>.tt{display:flex;align-items:baseline;gap:14px;margin:38px 0 6px}.tt h2{
 .eq h3{margin-top:22px;break-after:avoid}.gt{display:block;width:100%;break-inside:avoid;padding:9px 0}.gt b{font-size:17px;display:block;line-height:1.3}.gt span{color:var(--mut);font-size:14px;line-height:1.4;display:block}
 .tem .sv:not(.on),.tem .gt:not(.on){opacity:.42}.on b{color:var(--ac);font-weight:600}
 footer{padding:36px 0 110px;font-size:14px;max-width:80ch}
-.le{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;justify-content:flex-end;font-size:14px}.er{color:#9B2C2C}.no{margin-top:18px;font-size:14px}.no summary{cursor:pointer;color:var(--ac);font-weight:500;min-height:36px;display:inline-flex;align-items:center}.no ul{list-style:none;margin:4px 0 0;padding:0;columns:2;column-gap:40px}.no li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;break-inside:avoid}.no li span{color:var(--mut);white-space:nowrap}.ob{font-style:normal;color:#7A5A12}.gt em.ob{display:block;font-size:14px;line-height:1.4}.on em.ob{font-weight:400}.fo{margin-top:16px;max-width:760px}.fo label{display:block;font-weight:500;margin-bottom:8px}.fo .ca2{display:flex;gap:8px;flex-wrap:wrap}.fo input{flex:1 1 260px;min-height:46px;border:1px solid #BFD2E2;border-radius:99px;padding:0 20px;font-size:16px;background:#fff}.fo .ok{min-height:46px;padding:0 22px;border-radius:99px;background:var(--ac);color:#fff;font-weight:500}.fo .li{margin-top:8px}.fo .li button{min-height:36px;padding:0 14px;border-radius:99px;border:1px dashed #9FB2C4;font-size:14px}.nt{margin-top:16px;display:grid;gap:4px 14px;grid-template-columns:max-content minmax(0,1fr)}.nt dt{font-weight:500}.nt dd{margin:0;color:#7A5A12}.va{padding:70px 0;text-align:center;font-size:18px}
+.le{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;justify-content:flex-end;font-size:14px}.er{color:#9B2C2C}.no{margin-top:18px;font-size:14px}.no summary{cursor:pointer;color:var(--ac);font-weight:500;min-height:36px;display:inline-flex;align-items:center}.no ul{list-style:none;margin:4px 0 0;padding:0;columns:2;column-gap:40px}.no li{display:flex;justify-content:space-between;gap:12px;padding:4px 0;break-inside:avoid}.no li span{color:var(--mut);white-space:nowrap}.ob{font-style:normal;color:#7A5A12}.gt em.ob{display:block;font-size:14px;line-height:1.4}.on em.ob{font-weight:400}.fo{margin-top:16px;max-width:760px}.fo label{display:block;font-weight:500;margin-bottom:8px}.fo .ca2{display:flex;gap:8px;flex-wrap:wrap}.fo input{flex:1 1 260px;min-height:46px;border:1px solid #BFD2E2;border-radius:99px;padding:0 20px;font-size:16px;background:#fff}.fo .ok{min-height:46px;padding:0 22px;border-radius:99px;background:var(--ac);color:#fff;font-weight:500}.fo .li{margin-top:8px}.fo .li button{min-height:36px;padding:0 14px;border-radius:99px;border:1px dashed #9FB2C4;font-size:14px}.nt{margin-top:16px;display:grid;gap:4px 14px;grid-template-columns:max-content minmax(0,1fr)}.nt dt{font-weight:500}.nt dd{margin:0;color:#7A5A12}.vi{display:inline-block;width:8px;height:8px;border-radius:50%;background:#2E7D5B;margin-right:7px;vertical-align:1px}.va{padding:70px 0;text-align:center;font-size:18px}
 #msg{position:fixed;z-index:9;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:99px;padding:4px 18px 4px 22px;display:flex;gap:14px;align-items:center;min-height:48px;width:max-content;max-width:calc(100vw - 32px);font-size:15px}#msg[hidden]{display:none}#msg button{color:#A9DBF7;font-weight:500;min-height:40px}#msg button[hidden]{display:none}
 @media(max-width:1000px){.co{columns:2}.co.eq{columns:3}}@media(max-width:720px){.co.eq{columns:2;column-gap:24px}.w{padding:0 16px}.fi{padding:22px 18px}h1{font-size:34px}header{padding-top:26px}}@media(max-width:520px){.co,.no ul{columns:1}#q{font-size:17px;padding:0 20px}}
 </style></head><body><div class="w">
@@ -40693,7 +40697,7 @@ footer{padding:36px 0 110px;font-size:14px;max-width:80ch}
 <script>
 {
 const RG=window.__painelQuemFazRegras,post=o=>{try{chrome.webview.postMessage(JSON.stringify({type:'quemfaz',...o}))}catch(_){}};
-let Z=null,AJ=RG.limpar({}),L={ativa:false,erro:''},nSalva=0;
+let Z=null,AJ=RG.limpar({}),L={ativa:false,erro:''},nSalva=0,SO=false,RD=null;
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),nm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const tx=m=>!m?'a definir':m<60?m+' min':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):''),pl=(n,a,b)=>n+' '+(n===1?a:b);
 const AR=['Cabelo','Mãos e pés','Unha em gel','Olhar','Corpo e pele','Outros'],ST=[['Cabeleireiro','Cabelo'],['Manicure','Manicure'],['Unha em gel','Unha em gel'],['Sobrancelha','Sobrancelha'],['Cílios','Cílios'],['Estética','Estética'],['Podologia','Podologia'],['Maquiagem','Maquiagem'],['Bronzeamento','Bronzeamento'],['Outros','Outros']];
@@ -40713,20 +40717,22 @@ function ficha(){if(!u.t)return '';const P=u.t==='p',it=P?S.p[u.i].f.map(f=>({k:
  let m='';if(u.mais){const l=(P?S.s:S.p).map((x,k)=>({x,k})).filter(({x,k})=>!(P?fic(u.i,k):fic(k,u.i))&&(u.mq?bate(P?x.q:x.c,u.mq):P)).slice(0,40);m=`<div class="mm"><input id="mq" type="search" value="${esc(u.mq)}" placeholder="${P?'Qual serviço?':'Qual nome?'}" aria-label="${P?'Qual serviço?':'Qual nome?'}"><div class="li">${l.map(({x,k})=>`<button class="pi" data-a="poe" data-i="${k}">${esc(x.n)}</button>`).join('')||(u.mq?'<p class="mut">Nada encontrado, ou já está na lista.</p>':'')}</div></div>`}
  const ab=u.ab==='x'?tempo('x',u.i,`Tempo de ${s.n} para quem não tem um tempo próprio`):u.ab!=null&&it.some(x=>x.k===u.ab)?tempo(P?u.i:u.ab,P?u.ab:u.i,`Quanto tempo ${pn(S.p[P?u.i:u.ab].n)} leva em ${S.s[P?u.ab:u.i].n}?`):'';
  return `<section class="fi" aria-label="Detalhe"><div class="ca"><div><h2>${esc(P?S.p[u.i].n:s.n)}</h2><p class="mut" style="margin-top:4px">${P?'Faz '+pl(it.length,'serviço','serviços')+(S.p[u.i].o?` · <span class="ob">${esc(S.p[u.i].o)}</span>`:''):`${tx(s.d)} · ${pl(it.length,'pessoa faz','pessoas fazem')}`}</p></div><button class="t" data-a="sai">Fechar</button></div>
- <div class="li">${it.map(x=>`<button class="pi" data-a="abre" data-i="${x.k}" aria-expanded="${x.k===u.ab}">${esc(x.n)}${P||x.f.d!=null?`<span>${tx(dur(x.f))}</span>`:''}</button>`).join('')}</div>${ab}
+ <div class="li">${it.map(x=>`<button class="pi" ${SO?`data-a="${P?'s':'p'}" data-i="${x.k}"`:`data-a="abre" data-i="${x.k}" aria-expanded="${x.k===u.ab}"`}>${esc(x.n)}${P||x.f.d!=null?`<span>${tx(dur(x.f))}</span>`:''}</button>`).join('')}</div>${ab}
  ${u.ab==='o'&&P?campo(u.i,'p',`Observação de ${S.p[u.i].n}`,S.p[u.i].o):''}${(l=>l.length?`<dl class="nt">${l.map(([a,b])=>`<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`:'')(it.filter(x=>x.f.o||!P&&S.p[x.k].o).map(x=>[x.n,[x.f.o,P?'':S.p[x.k].o].filter(Boolean).join(' · ')]))}
- <div style="margin-top:10px;margin-left:-8px"><button class="t" data-a="mais" aria-expanded="${u.mais}">${u.mais?'Pronto':P?'Adicionar serviço':'Adicionar pessoa'}</button>${P?`<button class="t" data-a="abre" data-i="o" aria-expanded="${u.ab==='o'}">${S.p[u.i].o?'Mudar a observação':'Observação'}</button>`:'<button class="t" data-a="abre" data-i="x">Mudar o tempo</button>'}</div>${m}${P?'':`<details class="no"><summary>${pl(s.z.length,'nome','nomes')} na Zelo</summary><ul>${s.z.map(z=>`<li>${esc(z[0])}<span>${z[1]?tx(z[1]):'sem tempo'}</span></li>`).join('')}</ul></details>`}</section>`}
-function tudo(){if(!S.s.length)return `<p class="va mut">${L.ativa?'Lendo a lista da Zelo. Ela aparece aqui sozinha.':L.erro?'A lista aparece aqui depois da primeira leitura da Zelo.':'Abrindo…'}</p>`;const on=(t,k)=>u.t&&(u.t===t?u.i===k:t==='s'?!!fic(u.i,k):!!fic(k,u.i));
+ ${SO?'':`<div style="margin-top:10px;margin-left:-8px"><button class="t" data-a="mais" aria-expanded="${u.mais}">${u.mais?'Pronto':P?'Adicionar serviço':'Adicionar pessoa'}</button>${P?`<button class="t" data-a="abre" data-i="o" aria-expanded="${u.ab==='o'}">${S.p[u.i].o?'Mudar a observação':'Observação'}</button>`:'<button class="t" data-a="abre" data-i="x">Mudar o tempo</button>'}</div>`}${m}${P?'':`<details class="no"><summary>${pl(s.z.length,'nome','nomes')} na Zelo</summary><ul>${s.z.map(z=>`<li>${esc(z[0])}<span>${z[1]?tx(z[1]):'sem tempo'}</span></li>`).join('')}</ul></details>`}</section>`}
+function tudo(){if(!S.s.length)return `<p class="va mut">${SO?!RD?'Abrindo…':RD.ligada?'A lista aparece aqui sozinha quando o Painel Gestão estiver aberto.':'Ligue este computador aos outros do salão para a lista aparecer aqui.':L.ativa?'Lendo a lista da Zelo. Ela aparece aqui sozinha.':L.erro?'A lista aparece aqui depois da primeira leitura da Zelo.':'Abrindo…'}</p>`;const on=(t,k)=>u.t&&(u.t===t?u.i===k:t==='s'?!!fic(u.i,k):!!fic(k,u.i));
  return `<div class="${u.t?'tem':''}"><section><div class="tt"><h2>Serviços</h2></div><div class="co">${AR.filter(g=>S.s.some(s=>s.g===g)).map(g=>`<div class="ar"><h3>${g}</h3>${S.s.map((s,i)=>({s,i})).filter(x=>x.s.g===g).map(({s,i})=>`<button class="sv${on('s',i)?' on':''}" data-a="s" data-i="${i}" title="${pl(quem(i).length,'pessoa faz','pessoas fazem')}"><b>${esc(s.n)}</b><i></i><span>${tx(u.t==='p'&&fic(u.i,i)?dur(fic(u.i,i)):s.d)}</span></button>`).join('')}</div>`).join('')}</div></section>
  <section><div class="tt"><h2>Equipe</h2></div><div class="co eq">${ST.map(([k,n])=>{const l=S.p.map((p,a)=>({p,a})).filter(x=>x.p.s===k);return l.length?`<h3>${n}</h3>${l.map(({p,a})=>`<button class="gt${on('p',a)?' on':''}" data-a="p" data-i="${a}"><b>${esc(p.n)}</b><span>${esc(p.f.map(f=>S.s[f.i].n).join(' · '))||'Sem serviços'}</span>${notas(p)?`<em class="ob">${esc(notas(p))}</em>`:''}</button>`).join('')}`:''}).join('')}</div></section></div>`}
 function suger(){const q=$('#q').value.trim();if(!q){$('#su').innerHTML='';return[]}const l=[...S.p.map((p,i)=>({t:'p',i,n:p.n,c:p.c})).map(x=>({...x,o:notas(S.p[x.i])})).filter(x=>bate(x.c,q)||x.o&&bate(x.o+' '+x.c,q)),...S.s.map((s,i)=>({t:'s',i,n:s.n,z:s.q})).filter(x=>bate(x.z,q))];
  $('#su').innerHTML=l.length?l.slice(0,14).map(x=>`<button class="pi" data-a="${x.t}" data-i="${x.i}">${esc(x.n)}<span>${x.t==='p'?esc(x.o&&!bate(x.c,$('#q').value)?x.o:S.p[x.i].s):'serviço'}</span></button>`).join(''):'<p class="mut" style="padding:8px 20px">Nada encontrado com esse nome.</p>';return l}
 const quando=t=>{const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
-function barra(){$('#le').innerHTML=L.ativa?`<span role="status">${esc(L.texto||'Lendo da Zelo')}${L.total?`, ${L.feitos} de ${L.total}`:''}</span><button class="t" data-a="para">Parar</button>`:`${L.erro?`<span class="er" role="status">${esc(L.erro)}</span>`:Z?`<span>Lido em ${quando(Z.em)}</span>`:''}<button class="t" data-a="ler">Ler da Zelo de novo</button>`;
- const f=Z&&Z.fonte||{},n=S.s.reduce((a,s)=>a+s.z.length,0);$('#pe').textContent=!Z?'':[f.serv==='cadastro'?`Os ${n} procedimentos da Zelo estão juntos nos serviços acima. Abra um serviço para ver os nomes de lá.`:'A lista de serviços ainda veio dos agendamentos, então faltam os que ninguém marcou.',f.falta?'A Zelo não entregou a lista inteira de serviços.':'',f.vinc==='cadastro'?'Quem faz cada serviço veio do cadastro da Zelo.':f.vinc==='misto'?`Quem faz cada serviço veio do cadastro da Zelo para ${f.cadN} de ${f.profN} pessoas. Para as outras, veio dos agendamentos.`:'Quem faz cada serviço veio dos agendamentos dos últimos meses, não do cadastro.'+(RG.fraca(S)?' Como ainda são poucos, o Atendimento Inteligente continua mostrando o setor inteiro.':''),'O que você muda fica guardado neste painel. Nada aqui muda a Zelo.'].filter(Boolean).join(' ')}
+const LIG='<button class="t" data-a="ligar">Ligar aos outros computadores</button>',
+rede=()=>!RD?'':!RD.ligada?`<span>${SO&&Z?'Parou de atualizar neste computador':SO?'':'Os outros computadores ainda não recebem'}</span>${LIG}`:SO?`<span role="status">${RD.pcs?'<i class="vi"></i>Atualiza na hora':Z?'Última cópia recebida. Nenhum outro painel ligado agora':'Procurando os outros computadores'}</span>`:`<span role="status">${RD.pcs?`<i class="vi"></i>${pl(RD.pcs,'computador recebe','computadores recebem')} na hora`:'Nenhum outro computador ligado agora'}</span>`;
+function barra(){$('#le').innerHTML=(SO?'':rede())+(SO?rede():L.ativa?`<span role="status">${esc(L.texto||'Lendo da Zelo')}${L.total?`, ${L.feitos} de ${L.total}`:''}</span><button class="t" data-a="para">Parar</button>`:`${L.erro?`<span class="er" role="status">${esc(L.erro)}</span>`:Z?`<span>Lido em ${quando(Z.em)}</span>`:''}<button class="t" data-a="ler">Ler da Zelo de novo</button>`);
+ const f=Z&&Z.fonte||{},n=S.s.reduce((a,s)=>a+s.z.length,0);$('#pe').textContent=!Z?'':[f.serv==='cadastro'?`Os ${n} procedimentos da Zelo estão juntos nos serviços acima. Abra um serviço para ver os nomes de lá.`:'A lista de serviços ainda veio dos agendamentos, então faltam os que ninguém marcou.',f.falta?'A Zelo não entregou a lista inteira de serviços.':'',f.vinc==='cadastro'?'Quem faz cada serviço veio do cadastro da Zelo.':f.vinc==='misto'?`Quem faz cada serviço veio do cadastro da Zelo para ${f.cadN} de ${f.profN} pessoas. Para as outras, veio dos agendamentos.`:'Quem faz cada serviço veio dos agendamentos dos últimos meses, não do cadastro.'+(RG.fraca(S)?' Como ainda são poucos, o Atendimento Inteligente continua mostrando o setor inteiro.':''),SO?'Quem muda esta lista é o Painel Gestão.':'O que você muda aqui aparece nos outros computadores ligados. Nada aqui muda a Zelo.'].filter(Boolean).join(' ')}
 function tela(){const a=document.activeElement,id=a?.id,c=a?.selectionStart;$('#nu').textContent=S.s.length?`${pl(S.p.length,'pessoa','pessoas')} e ${pl(S.s.length,'serviço','serviços')}`:'';barra();$('#fi').innerHTML=ficha();$('#tu').innerHTML=tudo();if((id==='mq'||id==='ob')&&$('#'+id)){$('#'+id).focus({preventScroll:true});$('#'+id).setSelectionRange(c,c)}}
 function vai(t,i){u={t,i:+i,ab:null,mais:false,mq:'',ob:null};$('#q').value='';$('#su').innerHTML='';tela();const y=$('.bu').offsetTop,r=$('#fi').getBoundingClientRect().top;if(r<60||r>innerHeight*.5)scrollTo({top:$('#fi').offsetTop-$('.bu').offsetHeight,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-const A={s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const k=i==='x'||i==='o'?i:+i;u.ab=u.ab===k?null:k;u.mais=false;u.ob=null;tela();if(u.ab==='o')$('#ob')?.focus({preventScroll:true})},
+const A={ligar:()=>post({acao:'ligar'}),s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const k=i==='x'||i==='o'?i:+i;u.ab=u.ab===k?null:k;u.mais=false;u.ob=null;tela();if(u.ab==='o')$('#ob')?.focus({preventScroll:true})},
  junta:(i,p,b)=>{const e=$('#ob'),t=b.textContent,v=e.value.trim();if(!nm(v).includes(nm(t)))e.value=(v?v+', '+t.charAt(0).toLowerCase()+t.slice(1):t).slice(0,200);u.ob=e.value;e.focus({preventScroll:true})},
  guarda:()=>{const e=$('#ob'),i=+e.dataset.i,p=e.dataset.p,t=e.value.trim();u.ab=null;u.ob=null;muda(t?`Observação de ${S.p[i].n} guardada`:`Observação de ${S.p[i].n} apagada`,()=>{if(p==='p')AJ.op[S.p[i].k]=t;else aj(i,+p).o=t})},mais:()=>{u.mais=!u.mais;u.mq='';u.ab=null;tela();$('#mq')?.focus({preventScroll:true})},
  poe:i=>{const[a,s]=u.t==='p'?[u.i,+i]:[+i,u.i];u.mq='';muda(`${S.p[a].n} agora faz ${S.s[s].n}`,()=>{aj(a,s).x=1})},
@@ -40738,7 +40744,10 @@ const A={s:i=>vai('s',i),p:i=>vai('p',i),sai:()=>{u.t='';tela()},abre:i=>{const 
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.i,b.dataset.p,b)});
 document.addEventListener('input',e=>{if(e.target.id==='mq'){u.mq=e.target.value;tela()}else if(e.target.id==='ob')u.ob=e.target.value;else if(e.target.id==='q')suger()});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='ob')A.guarda();else if(e.key==='Enter'&&e.target.id==='q'){const l=suger();if(l[0])vai(l[0].t,l[0].i)}else if(e.key==='Escape'){if($('#q').value){$('#q').value='';suger()}else if(u.t)A.sai()}});
-const chegou={dados:o=>{if(o.ajustes&&!ant.length)AJ=RG.limpar(JSON.parse(o.ajustes));if(o.json)Z=JSON.parse(o.json);refaz();tela()},leitura:o=>{const v=S.s.length;L=JSON.parse(o.json);v?barra():tela()},
+const chegou={rede:o=>{RD=o;S.s.length?barra():tela()},
+ // Mudança feita em outro computador: não mexe no que está aberto nem no que a pessoa está digitando.
+ mudou:o=>{AJ=RG.limpar(JSON.parse(o.ajustes||'{}'));ant=[];$('#msg button').hidden=true;if(o.json)Z=JSON.parse(o.json);refaz();tela();if($('#q').value)suger()},
+ dados:o=>{if(o.so)SO=true;if(o.ajustes&&!ant.length)AJ=RG.limpar(JSON.parse(o.ajustes));if(o.json)Z=JSON.parse(o.json);refaz();tela()},leitura:o=>{const v=S.s.length;L=JSON.parse(o.json);v?barra():tela()},
  abrir:o=>{const i=RG.achar(S,o.serv);if(i>=0)vai('s',i);else{$('#q').value=o.serv;suger()}},
  naosalvo:o=>{if(o.n!==nSalva)return;AJ=RG.limpar(JSON.parse(o.ajustes||'{}'));ant=[];u.ob=null;refaz();tela();aviso('Não consegui guardar. A última mudança foi desfeita.')}};
 try{chrome.webview.addEventListener('message',e=>{let o;try{o=JSON.parse(e.data)}catch(_){return}chegou[o.tipo]?.(o)})}catch(_){}
@@ -40748,7 +40757,9 @@ tela();post({acao:'iniciar'});
 
 '@
 $script:painelPacote['quemfaz-painel.ps1'] = @'
-# Quem faz o que (23/12/2026). So na Gestao (o corpo nao carrega no Atendimento).
+# Quem faz o que (23/12/2026). A Gestao le a Zelo e muda a lista; o Painel de Atendimento so consulta.
+#  - tudo passa para os outros computadores pela troca direta (rede-painel.ps1): 'quemfaz' = lista da Zelo em pedacos,
+#    'quemfaz-aj' = cada mudanca separada. Cada computador guarda a ultima copia, entao abre mesmo com os outros desligados;
 #  - a lista vem da Zelo (quemfaz-zelo.js le na pagina da Zelo, pela central) e fica em quem-faz-zelo.json;
 #  - o que a pessoa adiciona, tira ou muda de tempo fica separado, em quem-faz-ajustes.json: ler a Zelo de novo nao apaga;
 #  - nada e gravado na Zelo;
@@ -40756,6 +40767,7 @@ $script:painelPacote['quemfaz-painel.ps1'] = @'
 # config.txt: QUEM_FAZ=nao tira a aba e volta o Atendimento Inteligente ao filtro por setor.
 
 $script:qfNome='Quem faz o quê'; $script:qfPage=$null; $script:qfWeb=$null; $script:qfPronta=$false; $script:qfDados=''; $script:qfAj='{}'; $script:qfAbrir=''; $script:qfVer=''
+$script:qfSo=[bool]$script:painelAtendimento; $script:qfEm=0L; $script:qfCad=$false; $script:qfVz=''; $script:qfSinal=''; $script:qfRedeTx=''; $script:qfConferi=$false
 function Write-QfLog([string]$t){ try{ PLog ('Quem faz o que: '+$t) }catch{} }
 function Get-QfArq([string]$q){ return (Join-Path $dataDir ('quem-faz-'+$q+'.json')) }
 # Le o arquivo; se ele estiver estragado, usa a copia anterior.
@@ -40779,6 +40791,7 @@ function Send-QfHuggy([string]$tem){
     }catch{ Write-QfLog ('enviar para a Huggy: '+$_.Exception.Message) }
 }
 function Request-QfLeitura([bool]$forcar){
+    if($script:qfSo){ return }
     $w=$null; try{ $w=Get-PainelZeloAtiva }catch{}
     if(!($w -and $w.CoreWebView2)){ Send-Qf @{ tipo='leitura'; json='{"ativa":false,"erro":"A Zelo ainda não abriu."}' }; return }
     [void]$w.CoreWebView2.ExecuteScriptAsync('window.__painelQuemFaz?void window.__painelQuemFaz.ler({forcar:'+$(if($forcar){'true'}else{'false'})+'}):window.chrome.webview.postMessage(JSON.stringify({type:"quemfaz-leitura",json:JSON.stringify({ativa:false,erro:"A Zelo ainda está abrindo. Tente de novo em instantes."})}))')
@@ -40789,15 +40802,17 @@ function Invoke-QfMensagem([string]$raw){
     try{
         switch([string]$o.acao){
             'iniciar' {
-                $script:qfPronta=$true; Send-Qf @{ tipo='dados'; json=$script:qfDados; ajustes=$script:qfAj }
+                $script:qfPronta=$true; Send-Qf @{ tipo='dados'; so=$script:qfSo; json=$script:qfDados; ajustes=$script:qfAj }; $script:qfRedeTx=''; Send-QfRede
                 if($script:qfAbrir){ Send-Qf @{ tipo='abrir'; serv=$script:qfAbrir }; $script:qfAbrir='' }
                 Request-QfLeitura $false
             }
             'ler' { Request-QfLeitura $true }
             'parar' { $w=$null; try{ $w=Get-PainelZeloAtiva }catch{}; if($w -and $w.CoreWebView2){ [void]$w.CoreWebView2.ExecuteScriptAsync('window.__painelQuemFaz&&window.__painelQuemFaz.parar()') } }
+            'ligar' { if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ [void]$form.BeginInvoke([Action]{ try{ Show-RedeJanela $form; Send-QfRede }catch{ Write-QfLog ('janela da troca: '+$_.Exception.Message) } }) } }
             'salvar' {
+                if($script:qfSo){ throw 'este painel so consulta' }
                 $j=[string]$o.json; if(!$j.StartsWith('{') -or $j.Length -gt 900000){ throw 'ajuste em formato inesperado' }
-                [void]($j|ConvertFrom-Json); Save-QfArq 'ajustes' $j; $script:qfAj=$j; Step-QfVersao; Send-QfHuggy ''
+                [void]($j|ConvertFrom-Json); $antes=$script:qfAj; Save-QfArq 'ajustes' $j; $script:qfAj=$j; Send-QfAjustes $antes $j; Step-QfVersao; Send-QfHuggy ''
                 Send-Qf @{ tipo='salvo'; n=[int]$o.n }
             }
         }
@@ -40808,7 +40823,7 @@ function Receive-QuemFazMensagem($o,$ws){
     try{
         $daHuggy=$script:wvHuggy -and [object]::ReferenceEquals($ws,$script:wvHuggy.CoreWebView2)
         if([string]$o.type -eq 'quemfaz-abrir'){ if($daHuggy){ $t=([string]$o.serv -replace '[\x00-\x1f]+',' ').Trim(); if($t.Length -gt 90){ $t=$t.Substring(0,90) }; Show-QuemFaz $t }; return }
-        if($daHuggy -or (Test-PainelOrigemCliente $ws)){ return }
+        if($script:qfSo -or $daHuggy -or (Test-PainelOrigemCliente $ws)){ return }
         $j=[string]$o.json
         switch([string]$o.type){
             'quemfaz-leitura' { if($j.Length -lt 4000){ Send-Qf @{ tipo='leitura'; json=$j } } }
@@ -40819,11 +40834,96 @@ function Receive-QuemFazMensagem($o,$ws){
                 # que so tem a agenda nao troca uma lista que ja veio do cadastro da Zelo.
                 if($script:qfDados -and !$d.fim){ return }
                 if($script:qfDados -and [string]$d.fonte.serv -ne 'cadastro' -and $script:qfDados.Contains('"serv":"cadastro"')){ return }
-                if($d.fim){ if($j -ne $script:qfDados){ Save-QfArq 'zelo' $j; $script:qfDados=$j; Step-QfVersao; Send-QfHuggy '' } }
+                if($d.fim){ if($j -ne $script:qfDados){ Save-QfArq 'zelo' $j; Set-QfDados $j; Step-QfVersao; Send-QfHuggy ''; try{ Send-QfZelo }catch{ Write-QfLog ('mandar a lista: '+$_.Exception.Message) } } }
                 Send-Qf @{ tipo='dados'; json=$j; ajustes=$script:qfAj }
             }
         }
     }catch{ Write-QfLog ([string]$o.type+': '+$_.Exception.Message) }
+}
+# ---------- Troca com os outros computadores ----------
+function Set-QfDados([string]$j){ $script:qfDados=$j; $script:qfEm=0L; $script:qfCad=$false; if($j){ try{ $d=$j|ConvertFrom-Json; $script:qfEm=[long]$d.em; $script:qfCad=([string]$d.fonte.serv -eq 'cadastro') }catch{} } }
+function Get-QfHash([string]$t){ $h=[Security.Cryptography.SHA1]::Create(); try{ return ([BitConverter]::ToString($h.ComputeHash([Text.Encoding]::UTF8.GetBytes($t))) -replace '-','').ToLowerInvariant() }finally{ $h.Dispose() } }
+function ConvertTo-QfPacote([string]$t){
+    $m=New-Object IO.MemoryStream; $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Compress); $b=[Text.Encoding]::UTF8.GetBytes($t); $g.Write($b,0,$b.Length); $g.Dispose()
+    return [Convert]::ToBase64String($m.ToArray())
+}
+function ConvertFrom-QfPacote([string]$p){
+    $m=New-Object IO.MemoryStream(,[Convert]::FromBase64String($p)); $g=New-Object IO.Compression.GZipStream($m,[IO.Compression.CompressionMode]::Decompress); $r=New-Object IO.StreamReader($g,[Text.Encoding]::UTF8)
+    try{ return $r.ReadToEnd() }finally{ $r.Dispose() }
+}
+# Cada item da troca leva no maximo 64 KB: a lista vai comprimida e em pedacos, e o indice por ultimo.
+function Send-QfZelo {
+    if($script:qfSo -or !$script:qfDados){ return }
+    $v=(Get-QfHash $script:qfDados).Substring(0,16); $p=ConvertTo-QfPacote $script:qfDados; $n=0
+    for($i=0;$i -lt $p.Length;$i+=45000){ [void](Set-RedeItem 'quemfaz' ('zelo-{0:00}' -f $n) ([ordered]@{ v=$v; t=$p.Substring($i,[Math]::Min(45000,$p.Length-$i)) })); $n++ }
+    [void](Set-RedeItem 'quemfaz' 'zelo' ([ordered]@{ v=$v; n=$n; em=$script:qfEm; cad=$script:qfCad })); $script:qfVz=$v
+}
+# Uma entrada por mudanca (tempo do servico, servico da pessoa, observacao da pessoa): duas pessoas mudando coisas diferentes nao se atrapalham.
+function ConvertTo-QfItens([string]$j){
+    $r=@{}; $o=$j|ConvertFrom-Json; if(!$o){ return $r }
+    $por={ param($t,$p,$s,$v) $r[$t+'|'+(Get-QfHash ($p+"`n"+$s))]=[ordered]@{ t=$t; p=$p; s=$s; v=$v } }
+    if($o.ts){ foreach($x in $o.ts.PSObject.Properties){ & $por 'ts' '' $x.Name $x.Value } }
+    if($o.op){ foreach($x in $o.op.PSObject.Properties){ & $por 'op' $x.Name '' $x.Value } }
+    if($o.f){ foreach($p in $o.f.PSObject.Properties){ foreach($x in $p.Value.PSObject.Properties){ & $por 'f' $p.Name $x.Name $x.Value } } }
+    return $r
+}
+function ConvertFrom-QfItens($l){
+    $ts=[ordered]@{}; $f=[ordered]@{}; $op=[ordered]@{}
+    foreach($m in $l){ try{ $x=$m.Dados|ConvertFrom-Json }catch{ continue }
+        switch([string]$x.t){ 'ts' { $ts[[string]$x.s]=$x.v } 'op' { $op[[string]$x.p]=[string]$x.v } 'f' { if(!$f.Contains([string]$x.p)){ $f[[string]$x.p]=[ordered]@{} }; $f[[string]$x.p][[string]$x.s]=$x.v } } }
+    return (ConvertTo-Json -InputObject ([ordered]@{ v=1; ts=$ts; f=$f; op=$op }) -Depth 6 -Compress)
+}
+function Get-QfSinal { $n=0; $m=0L; $h=''; foreach($x in (Get-RedeItens 'quemfaz-aj')){ $n++; if($x.Ts -gt $m){ $m=$x.Ts; $h=$x.Id } }; return "$n|$m|$h" }
+# Manda so o que mudou. Se a troca falhar, a marca faz a proxima abertura mandar de novo.
+function Send-QfAjustes([string]$antes,[string]$agora){
+    $marca=Get-QfArq 'pendente'
+    try{
+        [IO.File]::WriteAllText($marca,'{}'); $a=ConvertTo-QfItens $antes; $b=ConvertTo-QfItens $agora
+        foreach($k in $b.Keys){ $nv=ConvertTo-Json -InputObject $b[$k] -Depth 6 -Compress; if(!$a.ContainsKey($k) -or (ConvertTo-Json -InputObject $a[$k] -Depth 6 -Compress) -cne $nv){ [void](Set-RedeItem 'quemfaz-aj' $k $b[$k]) } }
+        foreach($k in $a.Keys){ if(!$b.ContainsKey($k)){ Remove-RedeItem 'quemfaz-aj' $k } }
+        $script:qfSinal=Get-QfSinal; Remove-Item -LiteralPath $marca -Force -ErrorAction SilentlyContinue
+    }catch{ Write-QfLog ('mandar para os outros: '+$_.Exception.Message) }
+}
+# Roda na abertura e sempre que algo muda na troca, aqui ou em outro computador.
+function Sync-Qf {
+    $mudou=$false; $mz=$false
+    $cab=$null; $ped=@{}; foreach($m in (Get-RedeItens 'quemfaz')){ if($m.Id -eq 'zelo'){ $cab=$m.Dados|ConvertFrom-Json }else{ $ped[$m.Id]=$m } }
+    # Lista da Zelo: a do cadastro vale mais que a da agenda; entre iguais, a mais nova.
+    $meu=$script:qfDados -and (!$cab -or ($script:qfCad -and !$cab.cad) -or ($script:qfCad -eq [bool]$cab.cad -and $script:qfEm -gt [long]$cab.em))
+    if($meu -and !$script:qfSo){ Send-QfZelo }
+    elseif($cab -and [string]$cab.v -ne $script:qfVz){
+        $t=New-Object Text.StringBuilder; $ok=$true
+        for($i=0;$i -lt [int]$cab.n;$i++){ $m=$ped[('zelo-{0:00}' -f $i)]; if(!$m){ $ok=$false; break }; $o=$m.Dados|ConvertFrom-Json; if([string]$o.v -ne [string]$cab.v){ $ok=$false; break }; [void]$t.Append([string]$o.t) }
+        if($ok){
+            $j=ConvertFrom-QfPacote $t.ToString(); if((Get-QfHash $j).Substring(0,16) -ne [string]$cab.v){ throw 'a lista chegou diferente do que saiu' }
+            $script:qfVz=[string]$cab.v; if($j -cne $script:qfDados){ Save-QfArq 'zelo' $j; Set-QfDados $j; $mudou=$true; $mz=$true; Write-QfLog 'lista da Zelo recebida de outro computador' }
+        }
+    }
+    $pend=Test-Path -LiteralPath (Get-QfArq 'pendente')
+    if(!$script:qfSo -and ($pend -or !$script:qfConferi)){
+        # Mudancas feitas antes de existir a troca, ou que nao chegaram a sair.
+        $meus=ConvertTo-QfItens $script:qfAj
+        foreach($k in $meus.Keys){
+            $h=(Open-Rede).Historico('quemfaz-aj',$k); $falta=$h.Count -eq 0
+            if(!$falta -and $pend){ $falta=$h[0].Apagado -or $h[0].Dados -cne (ConvertTo-Json -InputObject $meus[$k] -Depth 6 -Compress) }
+            if($falta){ [void](Set-RedeItem 'quemfaz-aj' $k $meus[$k]) }
+        }
+        if($pend){ foreach($m in (Get-RedeItens 'quemfaz-aj')){ if(!$meus.ContainsKey($m.Id)){ Remove-RedeItem 'quemfaz-aj' $m.Id } }; Remove-Item -LiteralPath (Get-QfArq 'pendente') -Force -ErrorAction SilentlyContinue }
+        $script:qfConferi=$true
+    }
+    $s=Get-QfSinal
+    if($s -ne $script:qfSinal){
+        $script:qfSinal=$s; $j=ConvertFrom-QfItens (Get-RedeItens 'quemfaz-aj')
+        if($j -cne $script:qfAj){ Save-QfArq 'ajustes' $j; $script:qfAj=$j; $mudou=$true }
+    }
+    if($mudou){ Step-QfVersao; Send-QfHuggy ''; $o=@{ tipo='mudou'; ajustes=$script:qfAj }; if($mz){ $o.json=$script:qfDados }; Send-Qf $o }
+    Send-QfRede
+}
+# Situacao da troca, para a tela. So manda quando muda.
+function Send-QfRede {
+    if(!$script:qfPronta){ return }
+    $n=0; $lig=[bool]$script:redeLigada; if($lig -and $script:redeNo){ foreach($p in $script:redeNo.Pares()){ if(([DateTime]::UtcNow-$p.Visto).TotalSeconds -le 90 -and $p.Trocou -ne [DateTime]::MinValue -and ([DateTime]::UtcNow-$p.Trocou).TotalSeconds -le 700){ $n++ } } }
+    $x="$lig|$n"; if($x -eq $script:qfRedeTx){ return }; $script:qfRedeTx=$x; Send-Qf @{ tipo='rede'; ligada=$lig; pcs=$n }
 }
 function Show-QuemFaz([string]$serv){
     if(!$script:qfPage){ return }
@@ -40854,8 +40954,13 @@ function Add-QfAba {
     try{ if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ Update-Painel2Header } }catch{}
 }
 function Initialize-PainelQuemFaz {
-    if(!$script:painelTabs -or $script:painelAtendimento){ return }
-    $script:qfDados=Read-QfArq 'zelo'; $a=Read-QfArq 'ajustes'; if($a){ $script:qfAj=$a }; Step-QfVersao
+    if(!$script:painelTabs){ return }
+    Set-QfDados (Read-QfArq 'zelo'); $a=Read-QfArq 'ajustes'; if($a){ $script:qfAj=$a }; Step-QfVersao
+    if(Get-Command Register-RedeAoMudar -ErrorAction SilentlyContinue){
+        Register-RedeAoMudar { Sync-Qf }
+        $script:qfTimer=New-Object Windows.Forms.Timer; $script:qfTimer.Interval=5000; $script:qfTimer.add_Tick({ try{ Send-QfRede }catch{} }); $script:qfTimer.Start()
+        $form.add_FormClosed({ try{ $script:qfTimer.Stop() }catch{} })
+    }
     $page=New-Object Windows.Forms.TabPage; $page.Text=$script:qfNome; try{ $page.BackColor=$bg }catch{}
     $script:qfPage=$page; if($script:tabRefs){ $script:tabRefs[$script:qfNome]=$page }
     if($script:tabCanon -and ($script:tabCanon -notcontains $script:qfNome)){ $script:tabCanon=@($script:tabCanon)+$script:qfNome }
@@ -43445,9 +43550,9 @@ if ($script:gesInt) {
 if ($script:gesRadar -or $script:gesAud) {
     try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'gestor-zelo.js'), [Text.Encoding]::UTF8) } catch { }
 }
-# 23/12: Quem faz o que (quemfaz-zelo.js so le, e so quando a aba pede). So na Gestao. QUEM_FAZ=nao desliga.
-$script:qfLigado = -not $script:painelAtendimento -and (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
-if ($script:qfLigado) {
+# 23/12: Quem faz o que. A leitura da Zelo (quemfaz-zelo.js, so quando a aba pede) e so da Gestao; a equipe recebe a lista pela troca. QUEM_FAZ=nao desliga.
+$script:qfLigado = (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
+if ($script:qfLigado -and -not $script:painelAtendimento) {
     try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-zelo.js'), [Text.Encoding]::UTF8) } catch { }
 }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
@@ -43648,7 +43753,7 @@ if ($precosBalao -or $ctxOn) {
 # Atendimento Inteligente (22/12/2026): coluna recolhivel com cliente, etapa (preco, horario, escolha, agendada),
 # preferencias e ultimos agendamentos. Regras locais, nada e enviado sozinho. ATENDIMENTO_INTELIGENTE=nao desliga.
 if ($ctxOn) {
-    if ($script:qfLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-regras.js'),[Text.Encoding]::UTF8) } catch { } }
+    if ($script:qfLigado) { try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelQuemFazSo=true;`n" }) + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-regras.js'),[Text.Encoding]::UTF8) } catch { } }
     try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'contexto-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 $script:silentNoticesJs = [IO.File]::ReadAllText((Get-PainelArquivo 'silenciar-notificacoes.js'),[Text.Encoding]::UTF8)
@@ -44361,7 +44466,7 @@ Add-MarcaAbertura 'espera'
 # 22/12: Radar e Auditoria (gestor-painel.ps1). So na Gestao.
 if ($script:gesRadar -or $script:gesAud -or $script:gesInt) { try { . (Get-PainelArquivo 'gestor-painel.ps1'); Initialize-PainelGestor } catch { PLog ('Radar e Auditoria nao carregaram: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'gestor'
-# 23/12: Quem faz o que (quemfaz-painel.ps1). So na Gestao.
+# 23/12: Quem faz o que (quemfaz-painel.ps1), nas duas versoes; a equipe so consulta.
 if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'quemfaz'
 # 22/12: Saude do Sistema (saude-tela.ps1). So na Gestao, e so com o medidor ligado. SAUDE_TELA=nao tira a aba.
