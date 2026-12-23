@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1646'
+$script:painelVersao = '2026.12.23.1647'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14516,6 +14516,11 @@ async function preverAgenda(req){
     entendi:{dia:dia,hora:hora,servico:servico?servico.nome:'',servicoId:servico?servico.id:'',dur:dur||(servico?servico.dur:0),pedida:pedida?pedida.key:'',pedidaNome:pedida?pedida.name:'',naoAchou:naoAchou,setor:setorAlvo},
     profs:out};
 }
+// 23/12: dia inteiro lido direto na Zelo, sem a copia escondida, para o aviso de livres da Huggy (prioridade normal, usa a memoria da previa).
+api.lerDiaDireto=async function(dia,durPadrao){
+  await ativasPronto();var r=await preverLerDia(dia,false,1);if(r.velho)r=await preverLerDia(dia,true,1);
+  return r.profs.filter(function(p){return !ehInativa(p);}).map(function(p){var l=qlLimpa(p.items,dia,durPadrao||60);return {id:p.id,key:p.key,name:p.name,setor:qlSetorMais(p.name),items:l.invalidos?[]:l.items};});
+};
 api.preverAgenda=function(req){if(!(req&&req.auto))return preverAgenda(req);var r=preverFila.then(function(){return preverAgenda(req);});preverFila=r.catch(function(){});return r;};
 /* Ponte com a Huggy: o PowerShell chama window.__painelPreverAgenda(req) na Zelo e a resposta volta
    pela mensagem 'prever-agenda-resposta'. */
@@ -21684,21 +21689,21 @@ function pertence(cat,nome,texto){
 function minutos(h){var m=/^(\d{2}):(\d{2})$/.exec(h||'');return m?+m[1]*60+(+m[2]):NaN;}
 function consultar(req){
   var api=root.__painelDisponibilidade,base={type:'livres-resultado',id:req.id,dia:req.dia,diaCurto:req.diaCurto,hora:req.hora,proc:req.proc};
-  if(!api||!api.readReportDays||!api.evaluate){enviar(Object.assign(base,{ok:false,erro:'A agenda da Zelo ainda não está pronta.'}));return;}
+  if(!api||!api.lerDiaDireto||!api.evaluate){enviar(Object.assign(base,{ok:false,erro:'A agenda da Zelo ainda não está pronta.'}));return;}
   var c=cfg(),cat=(c.categorias||[]).find(function(x){return x.id===req.cat;})||null,dur=cat&&+cat.duracao>=5?Math.round(+cat.duracao):60;
   var aviso='';
   var hs=/^(\d{2}:\d{2})-(\d{2}:\d{2})$/.exec(String(c.horario||'').replace(/\s/g,''));
   if(hs&&(minutos(req.hora)<minutos(hs[1])||minutos(req.hora)+dur>minutos(hs[2])))aviso='Atenção: fora do horário do salão ('+hs[1]+' às '+hs[2]+').';
-  var ctl=new AbortController(),feito=false;
-  var limite=setTimeout(function(){if(!feito){feito=true;try{ctl.abort();}catch(_){}enviar(Object.assign(base,{ok:false,erro:'A Zelo demorou para responder. Tente consultar a agenda.'}));}},30000);
-  api.readReportDays([req.dia],function(day,rows){
+  var feito=false;
+  var limite=setTimeout(function(){if(!feito){feito=true;enviar(Object.assign(base,{ok:false,erro:'A Zelo demorou para responder. Tente consultar a agenda.'}));}},30000);
+  api.lerDiaDireto(req.dia,dur).then(function(rows){
     if(feito)return;feito=true;clearTimeout(limite);
     try{
       var cad=cadastros(),livres=[],daCat=0,todosLivres=[],diag=[];
       var coringas=(c.coringas||[]);
       rows.forEach(function(r){
         if(!r||!r.items||!r.items.length)return;            // sem nada no dia: provavelmente nao trabalha
-        var p=cad[String(r.id)]||{},texto=textoCadastro(p)+' | '+norm(r.name);
+        var p=cad[String(r.id)]||{},texto=textoCadastro(p)+' | '+norm(r.name)+' | '+(/gel/.test(norm(r.setor))?'gel':norm(r.setor||''));   // "(Man)", "(Des)" viram o setor por extenso
         if(!diagFeito&&diag.length<40)diag.push(r.name+' => '+texto.slice(0,240));
         var ev;try{ev=api.evaluate(r.items,req.dia,req.hora,dur);}catch(_){return;}
         var livre=ev&&ev.state==='candidate',coringa=coringas.some(function(x){return mesmoNome(r.name,x);});
@@ -21709,7 +21714,7 @@ function consultar(req){
       if(cat&&!daCat){livres=todosLivres;aviso=(aviso?aviso+' ':'')+'Não sei quem faz '+cat.nome+': mostrando todas as livres. Ajuste em profissionais-servicos.txt.';}
       enviar(Object.assign(base,{ok:true,livres:livres.slice(0,12),aviso:aviso,duracao:dur}));
     }catch(e){enviar(Object.assign(base,{ok:false,erro:'Erro ao ler a agenda: '+(e&&e.message||e)}));}
-  },ctl.signal).then(function(){
+  }).then(function(){
     if(!feito){feito=true;clearTimeout(limite);enviar(Object.assign(base,{ok:false,erro:'Não consegui ler esse dia na Zelo.'}));}
   },function(e){
     if(!feito){feito=true;clearTimeout(limite);enviar(Object.assign(base,{ok:false,erro:(e&&e.message)||'Não consegui ler esse dia na Zelo.'}));}
