@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1623'
+$script:painelVersao = '2026.12.23.1625'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14507,21 +14507,66 @@ root.__painelPreverAgenda=async function(req){
 /* LISTA DE ESPERA (22/12/2026): entrega ao painel as vagas de cada DIA que ja foi lido, sem nome de cliente. Um dia e lido
    uma vez so, seja qual for o numero de clientes esperando. req={dias:['aaaa-mm-dd'],forcar,id,todos}. */
 var esperaLigada=false;
+// 23/12: servicos so da Lista de Espera. A cliente pode pedir com as palavras dela; "re" reconhece o texto digitado (o
+// primeiro que casar vale) e "setores" diz em que colunas procurar vaga. dur 0 = o tempo varia e a atendente informa.
+function esperaServicos(){
+  var MAN=['Manicure'],PE=['Manicure','Pedicure'],GEL=['Design de unhas em gel'],SOB=['Design de sobrancelhas'],CIL=['Cílios'],CAB=['Cabeleireiro'],EST=['Estética'];
+  return [
+  ['cilman','Cílios, manutenção','Olhar',120,CIL,/(manut|retoque).*(\b[cs]ili|cilho|classico natural)/,'retoque volume'],
+  ['cilrem','Cílios, remoção','Olhar',0,CIL,/(remo|tirar).*(\b[cs]ili|cilho)/,'tirar'],
+  ['lash','Lash lifting','Olhar',0,CIL.concat(SOB),/\blash|lifting/,'cilios lifting'],
+  ['cilios','Cílios','Olhar',120,CIL,/\b[cs]ili|\bcilho|express vol|volume (egip|bras|russ)|classico natural|efeito fox/,'aplicacao extensao alongamento volume egipcio brasileiro russo classico natural fox express'],
+  ['micro','Micropigmentação','Olhar',0,SOB,/micropig/,'sobrancelha fio a fio shadow'],
+  ['brow','Brow lamination','Olhar',30,SOB,/\bbrow/,'sobrancelha laminacao tintura'],
+  ['sobr','Sobrancelha','Olhar',30,SOB,/so[mn]?brancel|\bhenna/,'design henna buco tintura'],
+  ['podo','Podologia','Mãos e pés',60,['Podologia'],/podolog|fungo|encravad/,'podologa pe unha encravada calo'],
+  ['gel','Unha em gel','Mãos e pés',90,GEL,/\bgel\b|fibra|alongamento|blindagem|\btips?\b|\bmolde|postica|reconstrucao de unha/,'alongamento fibra blindagem esmaltacao manutencao banho tip molde'],
+  ['plast','Plástica dos pés','Mãos e pés',60,PE,/plastica/,'pe spa'],
+  ['spa','Spa dos pés','Mãos e pés',60,PE,/\bspa\b/,'pe revitalizante'],
+  ['pemao','Pé e mão','Mãos e pés',60,PE,/\bpes? e maos?\b|\bmaos? e pes?\b|\bpe mao\b|manicure.*pedicure|pedicure.*manicure/,'manicure pedicure unha'],
+  ['pe','Pedicure','Mãos e pés',60,PE,/pedicur|\bpes?\b/,'pe unha cuticula'],
+  ['mao','Manicure','Mãos e pés',60,MAN,/manicur|\bmaos?\b|\bunhas?\b|esmalta|cuticula/,'mao unha esmaltacao cuticula pintura'],
+  ['limpeza','Limpeza de pele','Corpo e pele',60,EST,/limpeza de pele/,'facial'],
+  ['massagem','Massagem','Corpo e pele',60,EST,/massag/,'relaxante modeladora ventosa'],
+  ['drenagem','Drenagem','Corpo e pele',60,EST,/drenag/,'linfatica'],
+  ['depil','Depilação','Corpo e pele',60,EST.concat(SOB),/^(?!.*piercing).*(depil|virilha|axila|\bperna|\bcoxa|\bbuco\b|\bnariz\b|perianal)/,'virilha axila perna buco laser cera linha'],
+  ['bronze','Bronzeamento','Corpo e pele',60,['Bronzeamento','Estética'],/bronze/,'cabine'],
+  ['estetica','Estética','Corpo e pele',60,EST,/estetic|botox\s+nac|enzima|preenchimento|harmoniz|bioest|microagulh/,'botox nacional enzima preenchimento harmonizacao microagulhamento'],
+  ['maqui','Maquiagem','Cabelo e maquiagem',0,['Maquiagem'].concat(SOB,CAB),/maqui|\bmake\b/,'make express completa'],
+  ['mega','Mega hair','Cabelo e maquiagem',0,CAB,/mega ?hair|ponto americano/,'aplique fita ponto americano'],
+  ['mechas','Mechas','Cabelo e maquiagem',240,CAB,/\bmechas?\b|luzes|balaiagem|morena iluminada/,'luzes balaiagem morena iluminada loiro'],
+  ['selagem','Selagem','Cabelo e maquiagem',90,CAB,/selagem|progressiva|botox|alisa|relaxamento/,'progressiva botox alisamento'],
+  ['cor','Coloração','Cabelo e maquiagem',90,CAB,/colora|tintura|tonaliz|matiz|pintar|\braiz\b|after color/,'tintura pintar raiz retoque tonalizacao'],
+  ['combo','Corte + hidratação + escova','Cabelo e maquiagem',90,CAB,/corte.*hidrat.*escova|corte hidratacao escova/,'combo promocao'],
+  ['barba','Barba','Cabelo e maquiagem',0,CAB,/\bbarba/,'corte combo masculino'],
+  ['corte','Corte','Cabelo e maquiagem',60,CAB,/\bcort(e|ar)\b|franja/,'cortar franja feminino masculino infantil'],
+  ['hidra','Hidratação','Cabelo e maquiagem',60,CAB,/hidrat|nutri|reconstru|cronograma|tratamento|terapia capilar|cauteriz/,'nutricao reconstrucao cronograma tratamento capilar'],
+  ['escova','Escova','Cabelo e maquiagem',60,CAB,/escova|chapinha|babylis|penteado|cachos/,'chapinha babyliss penteado finalizacao']
+  ].map(function(x){return {id:x[0],nome:x[1],g:x[2],dur:x[3],setores:x[4],re:x[5].source,ex:x[6]};});}
+// O setor da coluna. A Zelo escreve cilios de tres jeitos: (CIL), (Cilios) e (Design de Cilios), e este ultimo era lido como sobrancelha.
+function esperaSetor(nome){
+  var m=/\(([^)]+)\)\s*$/.exec(String(nome||'')),k=m?norm(m[1]).replace(/[^a-z0-9]+/g,' ').trim():'';
+  if(/\bcil/.test(k))return 'Cílios';if(/podolog/.test(k))return 'Podologia';if(/bronze/.test(k))return 'Bronzeamento';if(/^maqui/.test(k))return 'Maquiagem';if(/^esteti/.test(k))return 'Estética';
+  return preverSetor(nome);}
+function esperaNome(n){return String(n).replace(/\s*\([^)]*\)\s*$/,'').trim();}
 function esperaPost(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
-function esperaDia(k){
+// deSetor: a Lista de Espera separa os cilios; o Radar chama sem ele e continua como era.
+function esperaDia(k,deSetor){
   var c=cacheLivres[k];if(!c||!c.profs)return null;
   var dia=k.split('-').reverse().join('/'),regras=regrasLivres(),abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),out=[];
-  c.profs.forEach(function(x){var setor=preverSetor(x.name);if(/Administrativo|Mídia/.test(setor)||ehInativa(x))return;
+  c.profs.forEach(function(x){var setor=(typeof deSetor==='function'?deSetor:preverSetor)(x.name);if(/Administrativo|Mídia/.test(setor)||ehInativa(x))return;
     var o=ocupacoesDia(x.items||[],dia);if(o.invalid||!o.busy.length)return;   // sem ninguem marcado pode ser folga: nao conta como vaga
     var l=[],cur=abre;o.busy.forEach(function(b){if(b[1]<=abre||b[0]>=fecha)return;if(b[0]>cur)l.push(cur,b[0]);cur=Math.max(cur,b[1]);});if(cur<fecha)l.push(cur,fecha);
     out.push({n:String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim(),s:setor,l:l.map(Math.round)});});
   return {type:'espera-vagas',dia:k,em:c.em,profs:out};
 }
 // Radar (22/12): vagas dos dias ja lidos e a lista de servicos, sem consulta nova.
-root.__painelVagas={dias:function(){return Object.keys(cacheLivres);},dia:esperaDia,servicos:qlServicos};
-function esperaEnvia(k,id){if(!esperaLigada)return;try{var v=esperaDia(k);if(v){v.id=id||'';esperaPost(v);}}catch(e){esperaPost({type:'log',msg:'Lista de espera: vagas do dia '+String(e&&e.message||e).slice(0,120)});}}
-function esperaBase(){var n={};Object.keys(cacheLivres).forEach(function(k){(cacheLivres[k].profs||[]).forEach(function(x){if(!/Administrativo|Mídia/.test(preverSetor(x.name))&&!ehInativa(x))n[String(x.name).replace(/\s*\([^)]*\)\s*$/,'').trim()]=1;});});
-  esperaPost({type:'espera-base',servicos:qlServicos().map(function(s){return {id:s.id,nome:s.nome,dur:s.dur,setores:s.setores};}),profs:Object.keys(n).sort(function(a,b){return a.localeCompare(b,'pt-BR');})});}
+root.__painelVagas={dias:function(){return Object.keys(cacheLivres);},dia:function(k){return esperaDia(k);},servicos:qlServicos};
+function esperaEnvia(k,id){if(!esperaLigada)return;try{var v=esperaDia(k,esperaSetor);if(v){v.id=id||'';esperaPost(v);}}catch(e){esperaPost({type:'log',msg:'Lista de espera: vagas do dia '+String(e&&e.message||e).slice(0,120)});}}
+function esperaBase(){var n={};Object.keys(cacheLivres).forEach(function(k){(cacheLivres[k].profs||[]).forEach(function(x){var s=esperaSetor(x.name);if(!/Administrativo|Mídia/.test(s)&&!ehInativa(x))n[esperaNome(x.name)]=/não identificado/i.test(s)?'':s;});});
+  var nomes=Object.keys(n).sort(function(a,b){return a.localeCompare(b,'pt-BR');});
+  esperaPost({type:'espera-base',servicos:esperaServicos(),equipe:nomes.map(function(x){return {n:x,s:n[x]};})});}
+root.__painelEsperaTeste={servicos:esperaServicos,setor:esperaSetor};
 root.__painelEsperaVagas=async function(req){
   req=req||{};esperaLigada=true;
   if(req.todos){Object.keys(cacheLivres).sort().forEach(function(k){esperaEnvia(k);});}
@@ -38255,7 +38300,15 @@ main{padding:20px;max-width:1360px;margin:0 auto;display:flex;flex-direction:col
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:13px}.kv dt{color:var(--ink2)}.kv dd{text-align:right;overflow-wrap:anywhere}
 .hs{list-style:none;padding:0;font-size:13px;display:grid;gap:4px}
 #veu{position:fixed;inset:0;background:rgba(23,43,70,.3);z-index:20}#gaveta{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:var(--sup);z-index:21;overflow:auto;padding:20px;box-shadow:0 12px 36px rgba(23,43,70,.2)}
-form{display:grid;gap:12px;margin-top:16px}form label{display:grid;gap:4px;font-size:13px;color:var(--ink2)}form label *{color:var(--ink);font-size:15px}.d2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ck{display:flex!important;align-items:center;gap:8px}.ck input{width:18px;min-height:18px;flex:none}
+#gaveta{display:flex;flex-direction:column;padding:0}#gaveta>h2{padding:16px 20px 12px;border-bottom:1px solid var(--line)}
+form{flex:1;display:flex;flex-direction:column;min-height:0}.cp{flex:1;overflow:auto;padding:14px 20px;display:flex;flex-direction:column;gap:14px}.rp{padding:12px 20px;border-top:1px solid var(--line);display:grid;gap:8px}
+form section{display:grid;gap:8px}form section+section{border-top:1px solid var(--line);padding-top:12px}form h3{font-size:14px}form label{display:grid;gap:3px;font-size:12.5px;color:var(--ink2)}form input,form select{min-height:36px;padding:5px 10px;color:var(--ink);font-size:14px}
+.gr{display:grid;gap:8px}.g2{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}.g3{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr)}.gs{grid-template-columns:minmax(0,1fr) 92px}
+form label.ck{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--ink)}form .ck input{accent-color:var(--mid);width:17px;min-height:17px;height:17px;flex:none}
+.pr{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:8px;overflow:hidden}.pr button{min-height:34px;text-align:center;font-size:13px;border-left:1px solid var(--line)}.pr button:first-child{border:0}.pr button:hover{background:var(--sup2)}.pr button.on{background:var(--sel);color:var(--deep);font-weight:600}.pr button:focus-visible{outline-offset:-2px}
+.cb{position:relative}.cb input{padding-right:32px}.cb::after{content:"";position:absolute;right:13px;top:13px;width:7px;height:7px;border:solid var(--ink2);border-width:0 1.6px 1.6px 0;transform:rotate(45deg);pointer-events:none}
+.op{position:absolute;z-index:5;left:0;right:0;top:calc(100% + 4px);max-height:264px;overflow:auto;background:var(--sup);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(23,43,70,.18);padding:4px}.op p{padding:8px 10px 3px;font-size:12px;color:var(--ink2)}.op div{padding:6px 10px;border-radius:6px;cursor:pointer;color:var(--ink);font-size:14px;display:flex;justify-content:space-between;gap:12px}.op div small{color:var(--ink2);font-size:12px;white-space:nowrap}.op div:hover,.op div.on{background:var(--sel)}
+.dc{font-size:12.5px;color:var(--ink2)}.dc.al{color:var(--warnt)}
 #erro{color:var(--badt);font-size:13px}
 #aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:40;background:var(--deep);color:#fff;padding:10px 16px;border-radius:8px;max-width:min(520px,92vw);opacity:0;transition:opacity .15s;pointer-events:none}#aviso.on{opacity:1}
 @media(max-width:1000px){.duo{grid-template-columns:minmax(0,1fr)}.det{position:static}}
@@ -38314,24 +38367,77 @@ function det(c){const v=escolha(c),k=vale(c),o=k?k.v:v,out=(vs(c)||[]).filter(x=
  ${D.gestao&&c.h&&c.h.length?`<details><summary class="sub">Histórico do pedido</summary><ul class="hs" style="margin-top:6px">${c.h.slice().reverse().map(x=>`<li>${quando(x.t)}: ${esc(x.f)} <span class="sub">(${esc(x.p)})</span></li>`).join('')}</ul></details>`:''}
  <div class="acs">${FIM.includes(c.st)?`${c.st==='expirou'?'':'<button class="b" data-st="aberta">Reabrir</button>'}`:`${c.st==='aberta'?'<button class="b" data-st="avisada">Avisada</button>':'<button class="b" data-st="aberta">Voltar para a espera</button>'}<button class="b" data-st="agendada">Agendada</button><button class="b" data-st="recusou">Recusou</button><button class="b" data-st="expirou">Expirou</button>`}<button class="b" data-a="alterar">Alterar pedido</button><button class="b r" data-a="excluir">${S.apaga===c.id?'Excluir mesmo?':'Excluir'}</button></div></section>`}
 let tm;const av=t=>{const a=$('#aviso');a.textContent=t;a.classList.add('on');clearTimeout(tm);tm=setTimeout(()=>a.classList.remove('on'),4200)};
-const fecha=()=>{$('#gaveta').hidden=$('#veu').hidden=true;S.ed=null};
-function form(c,pre){const b=D.base;if(!b||!b.servicos||!b.servicos.length)return av('Os serviços ainda não chegaram da Zelo. Abra a Zelo e tente em alguns segundos.');
- S.ed=c||null;pre=c||pre||{};const h=iso(new Date()),pr=(b.profs||[]).slice();if(pre.p&&!pr.includes(pre.p))pr.unshift(pre.p);
- $('#gaveta').innerHTML=`<h2>${c?'Alterar pedido':'Cadastrar na lista de espera'}</h2><form id="fm"><label>Cliente<input id="fn" required maxlength="80" value="${esc(pre.n)}"></label><label>Telefone com DDD<input id="ft" required inputmode="tel" value="${esc(fone(pre.t))}"></label><div class="d2"><label>Serviço<select id="fs" required><option value="">Escolha</option>${b.servicos.map(s=>`<option value="${esc(s.id)}" ${s.id===pre.s?'selected':''}>${esc(s.nome)}</option>`).join('')}</select></label><label>Duração (min)<input id="fu" type="number" min="10" max="720" step="5" required value="${pre.dur||''}"></label></div><label>Dia desejado<input id="fd" type="date" required min="${h}" value="${pre.d&&pre.d>=h?pre.d:c?'':h}"></label><div class="d2"><label>Começar a partir de<input id="fa" type="time" required value="${c?hm(c.de):'09:00'}"></label><label>Começar até<input id="fb" type="time" required value="${c?hm(c.ate):'18:00'}"></label></div><label>Profissional preferida<select id="fp"><option value="">Qualquer uma</option>${pr.map(p=>`<option ${p===pre.p?'selected':''}>${esc(p)}</option>`).join('')}</select></label><label class="ck"><input type="checkbox" id="x1" ${c&&c.fd?'checked':''}><span>Aceita outro dia (até 7 dias depois)</span></label><label class="ck"><input type="checkbox" id="x2" ${!c||c.fp?'checked':''}><span>Aceita outra profissional</span></label><label>Observação<input id="fo" maxlength="300" value="${esc(pre.obs)}"></label><p id="erro" role="alert"></p><div class="acs"><button class="b p">Salvar</button><button class="b" type="button" data-a="fechar">Cancelar</button></div></form>`;
- $('#gaveta').hidden=$('#veu').hidden=false;$(pre.n?'#fs':'#fn').focus()}
+const fecha=()=>{F.aberta='';$('#gaveta').hidden=$('#veu').hidden=true;S.ed=null};
+// Cadastro (23/12): o servico e a profissional sao digitados, com a lista filtrando embaixo.
+const F={aberta:'',i:-1,l:[],p:'',man:0,sv:null},PER=[['Qualquer hora','08:00','21:00'],['Manhã','08:00','12:00'],['Tarde','12:00','18:00'],['Noite','18:00','21:00']];
+const cru=s=>semAc(s).replace(/\s+/g,' ').trim(),MIN={de:1,da:1,do:1,dos:1,das:1,e:1};
+const nomeP=n=>String(n||'').replace(/\s*\([^)]*\)/g,'').replace(/\s+/g,' ').trim().toLowerCase().split(' ').map(w=>MIN[w]?w:w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+const servs=()=>D.base&&D.base.servicos||[],doId=id=>servs().find(s=>s.id===id);
+const SET={'Design de unhas em gel':'Unha em gel','Design de sobrancelhas':'Sobrancelha','Cabeleireiro':'Cabelo'},setN=l=>[...new Set(l.map(x=>SET[x]||x))].join(', ').replace(/, ([^,]*)$/,' e $1');
+// Texto digitado -> servico. Nome igual, texto que ja estava no pedido e, por fim, as palavras de cada servico.
+function acha(t){const q=cru(t);if(!q)return null;const n=servs().find(s=>cru(s.nome)===q);if(n)return n;if(S.ed&&cru(S.ed.sn)===q&&doId(S.ed.s))return doId(S.ed.s);
+ return servs().find(s=>{try{return s.re&&new RegExp(s.re).test(q)}catch(_){return false}})||null}
+const bate=(q,t)=>{const w=cru(t).split(/[^a-z0-9]+/);return cru(q).split(/[^a-z0-9]+/).filter(Boolean).every(x=>w.some(y=>y.startsWith(x)))};
+const equipe=()=>{const b=D.base||{},e=b.equipe&&b.equipe.length?b.equipe:(b.profs||[]).map(n=>({n,s:''})),p=S.ed&&S.ed.p;return p&&!e.some(x=>x.n===p)?[{n:p,s:''}].concat(e):e};
+const faz=x=>{const l=F.sv?F.sv.setores:$('#fq')&&$('#fq').value?[$('#fq').value]:[];return l.includes(x.s)};
+function opcoes(q){
+ if(F.aberta==='fs'){const a=acha(q),l=servs().filter(s=>!q||bate(q,s.nome+' '+(s.ex||'')+' '+(s.g||''))||s===a);
+  if(q&&a){l.splice(l.indexOf(a),1);l.unshift(a)}else l.sort((x,y)=>String(x.g||'').localeCompare(String(y.g||''),'pt-BR')||x.nome.localeCompare(y.nome,'pt-BR'));
+  return l.map(s=>({v:s.id,t:s.nome,k:s.dur?s.dur+' min':'',g:q?'':s.g||''}))}
+ const l=equipe().filter(x=>!q||bate(q,x.n)).map(x=>({v:x.n,t:nomeP(x.n),k:SET[x.s]||x.s||'',g:F.sv?faz(x)?'Fazem esse serviço':'Outras profissionais':'',o:faz(x)?0:1})).sort((a,b)=>a.o-b.o||a.t.localeCompare(b.t,'pt-BR'));
+ return q?l:[{v:'',t:'Qualquer uma',k:'',g:''}].concat(l)}
+// tudo: ao clicar no campo ja preenchido, mostra a lista inteira.
+function abre(id,tudo){F.aberta=id;F.i=-1;const q=tudo?'':$('#'+id).value.trim();F.l=opcoes(q);let g='';
+ ['fs','fp'].forEach(x=>{const e=$('#'+x+'o');e.hidden=x!==id||!F.l.length;$('#'+x).setAttribute('aria-expanded',String(!e.hidden))});
+ $('#'+id+'o').innerHTML=F.l.map((x,i)=>{const h=x.g&&x.g!==g?`<p>${esc(x.g)}</p>`:'';g=x.g;return h+`<div role="option" id="${id}${i}" data-i="${i}"><span>${esc(x.t)}</span><small>${esc(x.k)}</small></div>`}).join('');$('#'+id+'o').scrollTop=0}
+function some(){const id=F.aberta;if(!id)return;F.aberta='';$('#'+id+'o').hidden=true;$('#'+id).setAttribute('aria-expanded','false');$('#'+id).removeAttribute('aria-activedescendant')}
+function pega(i){const x=F.l[i],id=F.aberta;if(!x)return;some();if(id==='fs'){$('#fs').value=x.t;F.man=0;servico();$('#fu').value?$('#fd').focus():$('#fu').focus()}else{F.p=x.v;$('#fp').value=x.v?x.t:'';prefer()}}
+function tecla(e){const id=F.aberta;if(!id){if(e.key==='ArrowDown'&&(e.target.id==='fs'||e.target.id==='fp')){e.preventDefault();abre(e.target.id,true);return true}return false}
+ if(e.key==='Escape'){some();return true}if(e.key==='Tab'){if(F.i>=0){const a=document.activeElement;pega(F.i);a.focus()}else some();return false}
+ if(e.key==='Enter'){e.preventDefault();if(F.i>=0)pega(F.i);else if(id==='fp'&&$('#fp').value.trim()&&F.l.length===1)pega(0);else{some();if(id==='fs')servico()}return true}
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return false;e.preventDefault();if(!F.l.length)return true;F.i=(F.i+(e.key==='ArrowDown'?1:F.i<0?0:-1)+F.l.length)%F.l.length;
+ $('#'+id+'o').querySelectorAll('div').forEach((d,i)=>{d.classList.toggle('on',i===F.i);if(i===F.i){d.scrollIntoView({block:'nearest'});$('#'+id).setAttribute('aria-activedescendant',d.id)}});return true}
+// Mostra onde a busca de vagas vai olhar; se o painel nao conhece o servico, pergunta quem faz.
+function servico(){const t=$('#fs').value.trim(),s=acha(t),mudou=(s&&s.id)!==(F.sv&&F.sv.id);F.sv=s;if(mudou&&!F.man)$('#fu').value=s&&s.dur||'';
+ if(!s&&F.aberta==='fs'&&F.l.length){$('#fqb').hidden=true;$('#fsd').textContent='';return} // ainda escolhendo na lista
+ const partes=t.split(/\s*(?:\+|,|\/|\s+e\s+|\s+com\s+)\s*/i).map(acha).filter(Boolean),out=s&&partes.find(p=>p.id!==s.id&&!p.setores.some(x=>s.setores.includes(x)));
+ $('#fqb').hidden=!t||!!s;const d=$('#fsd');d.className='dc'+(out||t&&!s?' al':'');
+ d.textContent=!t?'':out?`Esses serviços são de setores diferentes. Este pedido procura só ${s.nome}; faça outro para ${out.nome}.`:s?`Procura vaga em: ${setN(s.setores)}.${s.dur?'':' O tempo varia, informe os minutos.'}`:'O painel não conhece esse serviço. Diga abaixo quem faz.'}
+function prefer(){$('#x2l').hidden=!$('#fp').value.trim()}
+function periodo(){const a=$('#fa').value,b=$('#fb').value;document.querySelectorAll('.pr button').forEach((x,i)=>{const o=PER[i][1]===a&&PER[i][2]===b;x.classList.toggle('on',o);x.setAttribute('aria-pressed',String(o))})}
+function form(c,pre){if(!servs().length)return av('Os serviços ainda não chegaram da Zelo. Abra a Zelo e tente em alguns segundos.');
+ S.ed=c||null;pre=c||pre||{};const h=iso(new Date()),sets=[...new Set(servs().flatMap(s=>s.setores))].sort((a,b)=>(SET[a]||a).localeCompare(SET[b]||b,'pt-BR')),st=c&&!doId(c.s)&&c.set&&c.set[0]||'';F.aberta='';F.p=pre.p||'';F.man=c?1:0;F.sv=null;
+ const cb=(id,v,ph,rot)=>`<div class="cb"><input id="${id}" role="combobox" aria-label="${rot}" aria-autocomplete="list" aria-expanded="false" aria-controls="${id}o" autocomplete="off" maxlength="80" placeholder="${ph}" value="${esc(v)}"><div class="op" id="${id}o" role="listbox" aria-label="${rot}" hidden></div></div>`;
+ $('#gaveta').innerHTML=`<h2>${c?'Alterar pedido':'Cadastrar na lista de espera'}</h2><form id="fm" novalidate><div class="cp">
+ <section><h3>Cliente</h3><div class="gr g2"><label>Nome<input id="fn" maxlength="80" autocomplete="off" value="${esc(pre.n)}"></label><label>Telefone com DDD<input id="ft" inputmode="tel" autocomplete="off" value="${esc(fone(pre.t))}"></label></div></section>
+ <section><h3>Serviço</h3><div class="gr gs"><label>O que ela quer fazer${cb('fs',pre.sn||'','Digite ou escolha','Serviço')}</label><label>Minutos<input id="fu" type="number" min="10" max="720" step="5" value="${pre.dur||''}"></label></div><p class="dc" id="fsd" aria-live="polite"></p><label id="fqb" hidden>Quem faz esse serviço<select id="fq"><option value="">Escolha</option>${sets.map(x=>`<option value="${esc(x)}" ${x===st?'selected':''}>${esc(SET[x]||x)}</option>`).join('')}</select></label></section>
+ <section><h3>Profissional de preferência</h3>${cb('fp',nomeP(F.p),'Qualquer uma','Profissional de preferência')}<label class="ck" id="x2l"><input type="checkbox" id="x2" ${!c||c.fp?'checked':''}><span>Se ela não tiver vaga, pode ser outra</span></label></section>
+ <section><h3>Quando</h3><div class="pr" role="group" aria-label="Período">${PER.map((x,i)=>`<button type="button" data-per="${i}">${x[0]}</button>`).join('')}</div><div class="gr g3"><label>Dia<input id="fd" type="date" min="${h}" value="${pre.d&&pre.d>=h?pre.d:c?'':h}"></label><label>Começar das<input id="fa" type="time" value="${c?hm(c.de):PER[0][1]}"></label><label>Até<input id="fb" type="time" value="${c?hm(c.ate):PER[0][2]}"></label></div><label class="ck"><input type="checkbox" id="x1" ${c&&c.fd?'checked':''}><span>Aceita outro dia, até 7 dias depois</span></label></section>
+ <section><label>Observação<input id="fo" maxlength="300" autocomplete="off" value="${esc(pre.obs)}"></label></section></div>
+ <div class="rp"><p id="erro" role="alert"></p><div class="acs"><button class="b p">Salvar</button><button class="b" type="button" data-a="fechar">Cancelar</button></div></div></form>`;
+ $('#gaveta').hidden=$('#veu').hidden=false;servico();prefer();periodo();$(pre.n?'#fs':'#fn').focus()}
+// mousedown: escolhe antes de o campo perder o foco.
+document.addEventListener('mousedown',e=>{const o=e.target.closest('.op');if(o){e.preventDefault();const d=e.target.closest('[data-i]');if(d)pega(+d.dataset.i);return}
+ const id=e.target.id;if(id==='fs'||id==='fp')abre(id,true);else some()});
+document.addEventListener('focusout',e=>{if(e.target.id===F.aberta)some();if(e.target.id==='fs')servico();if(e.target.id==='fp'&&!F.p){const q=e.target.value.trim(),l=q?equipe().filter(x=>cru(nomeP(x.n))===cru(q)||bate(q,x.n)):[],u=l.find(x=>cru(nomeP(x.n))===cru(q))||l.length===1&&l[0];if(u){F.p=u.n;e.target.value=nomeP(u.n)}}});
 const atual=()=>D.lista.find(c=>c.id===S.sel);
 const A={novo:()=>form(),fechar:fecha,alterar:()=>form(atual()),
  conferir(){const c=atual(),v=escolha(c);if(!v||S.esp)return;S.esp=c.id;delete S.aviso[c.id];manda({acao:'conferir',id:c.id,v:{d:v.d,h:v.h,p:v.p}});ver()},
  lerdia(){const c=atual();S.lendo[c.d]=1;manda({acao:'lerdia',d:c.d});setTimeout(()=>{delete S.lendo[c.d];ver()},60000);ver()},
  huggy(){const c=atual();manda({acao:'huggy',id:c.id,texto:$('#msg').value})},copiar(){const c=atual();manda({acao:'copiar',id:c.id,texto:$('#msg').value})},
  excluir(){const c=atual();if(S.apaga!==c.id){S.apaga=c.id;setTimeout(()=>{if(S.apaga===c.id){S.apaga='';ver()}},5000);return ver()}S.apaga='';manda({acao:'excluir',id:c.id})}};
-document.addEventListener('click',e=>{if(e.target.id==='veu')return fecha();const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+document.addEventListener('click',e=>{if(e.target.id==='veu')return fecha();const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.per){const x=PER[+d.per];$('#fa').value=x[1];$('#fb').value=x[2];return periodo()}
  if(d.f){S.f=d.f;ver()}else if(d.sel){S.sel=d.sel;S.apaga='';ver()}else if(d.op){S.esc[S.sel]=d.op;ver()}else if(d.st)manda({acao:'estado',id:S.sel,st:d.st});else if(d.a&&A[d.a])A[d.a]()});
-document.addEventListener('input',e=>{const i=e.target.id;if(i==='msg')S.msg[S.sel]=e.target.value;else if(i==='q'){S.q=e.target.value;ver()}});
-document.addEventListener('change',e=>{if(e.target.id==='per'){S.per=+e.target.value;ver()}else if(e.target.id==='fs'){const s=D.base.servicos.find(x=>x.id===e.target.value);if(s)$('#fu').value=s.dur}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')fecha()});
-document.addEventListener('submit',e=>{e.preventDefault();$('#erro').textContent='';const f={n:$('#fn').value,t:$('#ft').value,s:$('#fs').value,dur:+$('#fu').value,d:$('#fd').value,de:mn($('#fa').value),ate:mn($('#fb').value),p:$('#fp').value,fd:$('#x1').checked,fp:$('#x2').checked,obs:$('#fo').value};
- if(f.ate<f.de)return void($('#erro').textContent='O fim da faixa precisa ser igual ou depois do início.');manda(S.ed?{acao:'alterar',id:S.ed.id,f}:{acao:'novo',f})});
+document.addEventListener('input',e=>{const i=e.target.id;if(i==='fs'){abre('fs');servico()}else if(i==='fp'){F.p='';abre('fp');prefer()}else if(i==='fu')F.man=1;else if(i==='msg')S.msg[S.sel]=e.target.value;else if(i==='q'){S.q=e.target.value;ver()}});
+document.addEventListener('change',e=>{if(e.target.id==='per'){S.per=+e.target.value;ver()}else if(e.target.id==='fa'||e.target.id==='fb')periodo()});
+document.addEventListener('keydown',e=>{if(tecla(e))return;if(e.key==='Escape')fecha()});
+document.addEventListener('submit',e=>{e.preventDefault();some();const v=i=>$('#'+i).value.trim(),falta=(id,t)=>{$('#erro').textContent=t;$('#'+id).focus()};$('#erro').textContent='';
+ if(!v('fn'))return falta('fn','Escreva o nome da cliente.');if(v('ft').replace(/\D/g,'').length<10)return falta('ft','Confira o telefone, com DDD.');
+ if(!v('fs'))return falta('fs','Digite ou escolha o serviço.');if(v('fp')&&!F.p)return falta('fp','Escolha a profissional na lista ou deixe em branco.');
+ const fp=!F.p||$('#x2').checked;if(!F.sv&&!v('fq')&&fp)return falta('fq','Escolha quem faz esse serviço.');if(!(+v('fu')>=10&&+v('fu')<=720))return falta('fu','Informe quantos minutos leva, entre 10 e 720.');
+ if(!v('fd'))return falta('fd','Escolha o dia.');if(!v('fa')||!v('fb'))return falta('fa','Informe o horário.');
+ const f={n:v('fn'),t:v('ft'),s:F.sv?F.sv.id:'',sn:v('fs'),set:F.sv?F.sv.setores:v('fq')?[v('fq')]:[],dur:+v('fu'),d:v('fd'),de:mn(v('fa')),ate:mn(v('fb')),p:F.p,fd:$('#x1').checked,fp,obs:v('fo')};
+ if(f.ate<f.de)return falta('fb','O fim da faixa precisa ser igual ou depois do início.');manda(S.ed?{acao:'alterar',id:S.ed.id,f}:{acao:'novo',f})});
 function vai(id){const c=D.lista.find(x=>x.id===id);if(!c)return;S.sel=id;S.q='';S.f=FS.find(f=>f[2](c))?.[0]||'fim';if(S.f==='fim'&&!noPer(c))S.per=0}
 const R={
  lista(o){const antes=atual();D=o;D.lista=D.lista||[];D.lidos=D.lidos||{};Object.keys(D.lidos).forEach(d=>delete S.lendo[d]);
@@ -38438,14 +38544,24 @@ function Save-EspItem([string]$id,$o,[string]$fez){
     $g=[ordered]@{ n=[string]$o.n; t=[string]$o.t; s=[string]$o.s; sn=[string]$o.sn; dur=[int]$o.dur; set=@($o.set|ForEach-Object{ [string]$_ }); d=[string]$o.d; de=[int]$o.de; ate=[int]$o.ate; p=[string]$o.p; fd=[bool]$o.fd; fp=[bool]$o.fp; obs=[string]$o.obs; st=[string]$o.st; cri=[long]$o.cri; mud=(Get-EspAgora); of=[string]$o.of; h=$h.ToArray() }
     [void](Set-RedeItem 'espera' $id $g)
 }
+# Codigo de um servico digitado que o painel nao conhece: "Piercing no nariz" vira xpiercingnonariz.
+function Get-EspCodigo([string]$t){ $c=((($t.Normalize([Text.NormalizationForm]::FormD)) -replace '\p{Mn}','').ToLowerInvariant()) -replace '[^a-z0-9]',''; if($c.Length -gt 24){ $c=$c.Substring(0,24) }; return ('x'+$c) }
 # Confere e completa o que veio da tela. Devolve o objeto pronto ou para com um aviso claro.
 function ConvertTo-EspPedido($f){
     $o=@{ n=(Get-EspTexto $f.n 80); t=(Get-EspDigitos ([string]$f.t)); s=(Get-EspTexto $f.s 30); d=[string]$f.d; de=[int]$f.de; ate=[int]$f.ate; dur=[int]$f.dur; p=(Get-EspTexto $f.p 80); fd=[bool]$f.fd; fp=[bool]$f.fp; obs=(Get-EspTexto $f.obs 300) }
     if(!$o.n){ throw 'Escreva o nome da cliente.' }
     if($o.t.Length -lt 10 -or $o.t.Length -gt 13){ throw 'Confira o telefone, com DDD.' }
-    $sv=$null; foreach($x in @($script:espBase.servicos)){ if($x -and [string]$x.id -eq $o.s){ $sv=$x } }; if(!$sv){ throw 'Escolha o serviço.' }
-    $o.sn=[string]$sv.nome; $o.set=@($sv.setores|ForEach-Object{ [string]$_ })
-    if($o.dur -lt 10 -or $o.dur -gt 720){ $o.dur=[int]$sv.dur }
+    # 23/12: o servico pode ser digitado. Conhecido: guarda o texto dela e procura pelo setor do servico. Desconhecido: precisa
+    # de quem faz (setor), a nao ser que ela so aceite a profissional escolhida.
+    $sn=Get-EspTexto $f.sn 80; $sv=$null; foreach($x in @($script:espBase.servicos)){ if($x -and [string]$x.id -eq $o.s){ $sv=$x } }
+    if($sv){ $o.sn=$(if($sn){$sn}else{[string]$sv.nome}); $o.set=@($sv.setores|ForEach-Object{ [string]$_ }) }
+    else {
+        if(!$sn){ throw 'Escolha o serviço.' }
+        $o.sn=$sn; $o.s=Get-EspCodigo $sn; $o.set=@(@($f.set)|ForEach-Object{ Get-EspTexto $_ 40 }|Where-Object{ $_ }|Select-Object -First 4)
+        if(!$o.set.Count -and !($o.p -and !$o.fp)){ throw 'Escolha quem faz esse serviço.' }
+    }
+    if(($o.dur -lt 10 -or $o.dur -gt 720) -and $sv){ $o.dur=[int]$sv.dur }
+    if($o.dur -lt 10 -or $o.dur -gt 720){ throw 'Informe quanto tempo leva o serviço.' }
     if($o.d -notmatch '^\d{4}-\d{2}-\d{2}$' -or [string]::CompareOrdinal($o.d,(Get-EspHoje)) -lt 0){ throw 'Escolha um dia de hoje em diante.' }
     if($o.de -lt 0 -or $o.de -gt 1439){ throw 'Confira o horário.' }
     if($o.ate -lt $o.de){ throw 'O fim da faixa precisa ser igual ou depois do início.' }
@@ -38487,10 +38603,10 @@ function Set-EspVagas($o){
 }
 function Get-EspVagas { $r=New-Object Collections.ArrayList; foreach($k in @($script:espDias.Keys)){ foreach($v in $script:espDias[$k].Vagas){ [void]$r.Add($v) } }; return ,([PainelEsperaVaga[]]$r.ToArray()) }
 function Update-EspCombina {
-    $ps=New-Object Collections.ArrayList
+    $ps=New-Object Collections.ArrayList; $sets=@{}; foreach($s in @($script:espBase.servicos)){ if($s){ $sets[[string]$s.id]=[string[]]@($s.setores) } }
     foreach($x in (Get-EspLista)){
         if((Get-EspEstado $x.O) -ne 'aberta'){ continue }; $o=$x.O
-        $p=New-Object PainelEsperaPedido; $p.Id=$x.Id; $p.Dia=[string]$o.d; $p.Ate=Get-EspAte $o; $p.Prof=[string]$o.p; $p.Setores=[string[]]@($o.set); $p.De=[int]$o.de; $p.Fim=[int]$o.ate; $p.Dur=[int]$o.dur; $p.OutroDia=[bool]$o.fd; $p.OutraProf=[bool]$o.fp
+        $p=New-Object PainelEsperaPedido; $p.Id=$x.Id; $p.Dia=[string]$o.d; $p.Ate=Get-EspAte $o; $p.Prof=[string]$o.p; $p.Setores=$(if($sets.ContainsKey([string]$o.s)){ [string[]]$sets[[string]$o.s] }else{ [string[]]@($o.set) }); $p.De=[int]$o.de; $p.Fim=[int]$o.ate; $p.Dur=[int]$o.dur; $p.OutroDia=[bool]$o.fd; $p.OutraProf=[bool]$o.fp
         [void]$ps.Add($p)
     }
     $m=@{}; $ag=Get-Date
@@ -38558,7 +38674,7 @@ function Send-EspAviso([string]$t){ Send-Esp @{ tipo='aviso'; texto=$t } }
 function Get-EspEstadoTela {
     $g=$script:painelEdicao -ne 'atendimento'; $l=New-Object Collections.ArrayList
     foreach($x in (Get-EspLista)){
-        $o=$x.O; $i=[ordered]@{ id=$x.Id; n=$o.n; t=$o.t; s=$o.s; sn=$o.sn; dur=$o.dur; d=$o.d; de=$o.de; ate=$o.ate; p=$o.p; fd=$o.fd; fp=$o.fp; obs=$o.obs; st=(Get-EspEstado $o); cri=$o.cri; mud=$o.mud; of=$o.of; exp=(Get-EspAte $o) }
+        $o=$x.O; $i=[ordered]@{ id=$x.Id; n=$o.n; t=$o.t; s=$o.s; sn=$o.sn; set=@($o.set); dur=$o.dur; d=$o.d; de=$o.de; ate=$o.ate; p=$o.p; fd=$o.fd; fp=$o.fp; obs=$o.obs; st=(Get-EspEstado $o); cri=$o.cri; mud=$o.mud; of=$o.of; exp=(Get-EspAte $o) }
         if($script:espComb.ContainsKey($x.Id)){ $i.v=$script:espComb[$x.Id].ToArray() }
         # So a Gestao recebe quem fez cada coisa.
         if($g){ $i.h=@($o.h) }
@@ -38622,7 +38738,7 @@ function Receive-EsperaMensagem($o,$ws){
                 else { [Windows.Forms.Clipboard]::SetText($e.Texto); $t=if([string]$o.motivo -eq 'outra'){'A conversa aberta não é de '+$e.Nome+'. O texto foi copiado: abra a conversa dela e cole com Ctrl+V.'}else{'Não consegui preencher o campo. O texto foi copiado: cole na conversa com Ctrl+V.'} }
                 [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelEspera&&window.__painelEspera.aviso('+(ConvertTo-Json -InputObject $t -Compress)+')')
             }
-            'espera-base' { if($daZelo -and @($o.servicos).Count){ $script:espPediuTudo=$true; $script:espBase=[pscustomobject]@{ servicos=@($o.servicos); profs=@($o.profs) }; try{ [IO.File]::WriteAllText((Join-Path $dataDir 'espera-base.json'),(ConvertTo-Json -InputObject $script:espBase -Depth 5 -Compress),(New-Object Text.UTF8Encoding $false)) }catch{}; if($script:espWeb){ Send-Esp (Get-EspEstadoTela) } } }
+            'espera-base' { if($daZelo -and @($o.servicos).Count){ $script:espPediuTudo=$true; $script:espBase=[pscustomobject]@{ servicos=@($o.servicos); profs=@($o.profs); equipe=@($o.equipe) }; try{ [IO.File]::WriteAllText((Join-Path $dataDir 'espera-base.json'),(ConvertTo-Json -InputObject $script:espBase -Depth 5 -Compress),(New-Object Text.UTF8Encoding $false)) }catch{}; if($script:espWeb){ Send-Esp (Get-EspEstadoTela) } } }
             'espera-vagas' {
                 if(!$daZelo){ return }
                 $q=$script:espPedido; $minha=$q -and [string]$o.id -eq $q.Id
