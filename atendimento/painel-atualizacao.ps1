@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1536'
+$script:painelVersao = '2026.12.23.1537'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -13309,7 +13309,7 @@ function rpProfissionais(roots){
   return Array.from(map.values());
 }
 var api={intervaloItem:intervaloItem,pendingAgenda:pendingAgenda,freeRanges:freeRanges,nameMatches:nameMatches,parseQuery:parseQuery,dates:dates,evaluate:evaluate,professionals:professionals};
-api.quemLivre={parse:qlParse,rank:qlRank,servicos:qlServicos,setor:qlSetorLocal,horariosLivres:horariosLivres};
+api.quemLivre={frase:qlFrase,juntar:qlJuntar,limpa:qlLimpa,setorMais:qlSetorMais,parse:qlParse,rank:qlRank,servicos:qlServicos,setor:qlSetorLocal,horariosLivres:horariosLivres};
 api.rp={formatos:rpFormatos,modelo:rpModelo,chave:rpChave,assinatura:rpAssinatura,profissionais:rpProfissionais,forma:rpForma,folhas:rpFolhas};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 if(!root||!root.document||root.__painelDisponibilidade||root.top!==root)return;
@@ -14026,12 +14026,68 @@ function qlSetorLocal(name){
   if(/^(man|mani|manicure)$/.test(k))return 'Manicure';if(/^(ped|pedicure)$/.test(k))return 'Pedicure';if(/^(est|estetica|estetico)$/.test(k))return 'Estética';
   if(/^(adm|administrativo|recepcao|atendimento)$/.test(k)||/^atend ao cliente/.test(k))return 'Administrativo e recepção';if(/^(mida|midia|social media)$/.test(k))return 'Mídia';return 'Setor não identificado';
 }
+// 23/12: só para esta tela. Setores que o cadastro escreve de outro jeito e serviços que faltavam.
+function qlSetorMais(name){
+  var s=qlSetorLocal(name);if(s!=='Setor não identificado')return s;
+  var m=/\(([^)]+)\)\s*$/.exec(String(name||'')),k=m?norm(m[1]):'';
+  if(/^esteti/.test(k))return 'Estética';if(/^cil(io|$)|design de cilio/.test(k))return 'Cílios';if(/^podolog/.test(k))return 'Podologia';if(/bronze/.test(k))return 'Bronzeamento';
+  return s;
+}
+function qlServicosTodos(){return qlServicos().concat([
+  {id:'cilios',nome:'Cílios',dur:120,setores:['Cílios'],re:/\b(cilios?|lash|lifting)\b/},
+  {id:'podo',nome:'Podologia',dur:60,setores:['Podologia'],re:/\b(podolog[a-z]*)\b/},
+  {id:'bronze',nome:'Bronzeamento',dur:60,setores:['Bronzeamento'],re:/\b(bronze[a-z]*)\b/}
+]);}
+// Frase desta tela: "manicure às 14h00" = quem está livre ÀS 14:00 (exato); "depois das 14h" = a partir das 14:00.
+function qlFrase(texto,hojeDdmmaaaa){
+  var t=norm(texto).replace(/(\d{1,2})\s*(?:h|hs|hrs?|horas?)\s*([0-5]\d)(?![\d\/:h])/g,'$1h$2').replace(/(\d{1,2})\s*(?:hs|hrs?|horas?)\b/g,'$1h').replace(/\bh(\d{2})\b/g,'h$1');
+  var out=qlParse(t,hojeDdmmaaaa),extra=qlServicosTodos().slice(qlServicos().length).find(function(s){return s.re.test(t);});
+  if(extra){out.servico=extra;if(!/\d\s?min/.test(t))out.dur=extra.dur;}
+  // o que sobrou só vale como nome se não for outra palavra de serviço ("unha manicure" não é a Naira Manicure)
+  var sobra=out.nome;qlServicosTodos().forEach(function(s){sobra=sobra.replace(new RegExp(s.re.source,'g'),' ');});sobra=sobra.replace(/\b(pe|mao|hs|hrs|depois|partir|antes|ate|apos)\b/g,' ').replace(/\s+/g,' ').trim();
+  var solto=/^(\d{1,2})$/.exec(sobra);if(solto){sobra='';if(!out.desde&&!out.ate&&+solto[1]>=1&&+solto[1]<=22)out.desde=qlHHMM(+solto[1]*60);}
+  out.nome=sobra;out.exato='';
+  var semDia=t.replace(/\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,' ').replace(/\bdia \d{1,2}\b/g,' '),temHora=!!solto||/\b(as|das|a)\s*\d{1,2}\b|\b\d{1,2}(h|:)/.test(semDia),faixa=/\b(depois|partir|apos|entre|ate|antes)\b/.test(t);
+  var h=qlMin(out.desde);
+  if(temHora&&Number.isFinite(h)&&h<720&&(h<420||/\b(tarde|noite)\b/.test(t))){h+=720;out.desde=qlHHMM(h);}
+  if(temHora&&!faixa&&Number.isFinite(h)){out.exato=out.desde;out.ate='';}
+  return out;
+}
+// Deixa só o que ocupa ESTE dia: ignora cancelado, fila de espera e item de outra data; corta bloqueio de vários dias
+// no dia pedido; sem horário final usa a duração padrão. Antes, 1 item desses escondia a agenda inteira da profissional.
+function qlLimpa(items,day,durPadrao){
+  var base=dateNumber(day),dia=86400000,out={items:[],estimados:0,invalidos:0};
+  function ts(n){return new Date(n).toISOString().slice(0,16);}
+  (items||[]).forEach(function(x){
+    if(!x||/cancelad|excluid|fila.?(de.?)?espera/i.test(String(x.status||'')+' '+String(x.descricaoStatus||'')))return;
+    var iv=intervaloItem(x,base);if(!iv||!Number.isFinite(iv.a)){out.invalidos++;return;}
+    var a=iv.a,b=iv.b;if(a>=base+dia)return;
+    if(!Number.isFinite(b)||b<=a){if(a<base)return;b=a+durPadrao*60000;out.estimados++;}
+    if(b<=base)return;
+    out.items.push({id:x.id,cliente:x.cliente,status:x.status,dataHora:ts(Math.max(a,base)),dataHoraFinal:ts(Math.min(b,base+dia))});
+  });
+  return out;
+}
+// Junta a leitura da Zelo com as colunas da tela: ordem das colunas, quem não tem nada no dia e bloqueios.
+function qlJuntar(lidos,tela,mesmoDia){
+  var out=lidos.map(function(p){return Object.assign({},p,{items:(p.items||[]).slice()});}),por=new Map();out.forEach(function(p){por.set(String(p.id),p);});
+  (tela||[]).forEach(function(t,i){
+    var p=por.get(String(t.id));
+    if(!p){p={key:t.key,id:t.id,name:t.name,items:mesmoDia?(t.items||[]).slice():[]};por.set(String(t.id),p);out.push(p);}
+    else if(mesmoDia){var ids=new Set(p.items.map(function(x){return String(x&&x.id);}));(t.items||[]).forEach(function(x){if(x&&!x.cliente&&!(x.id!=null&&ids.has(String(x.id))))p.items.push(x);});}
+    p.ordem=i;
+  });
+  return out;
+}
 // Calcula e ordena. profs = [{key,id,name,items}] na ordem das colunas da Zelo.
 // opt = {dia,dur,setores:[...]|null,desde,ate,agora(min, só se for hoje),ordem:'cedo'|'agenda'|'tempo',regras,setorDe(name),nome}
 function qlRank(profs,opt){
   var regras=opt.regras,abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),passo=regras.passo||30,expediente=Math.max(1,fecha-abre);
   var desde=Math.max(abre,Number.isFinite(qlMin(opt.desde))?qlMin(opt.desde):abre,Number.isFinite(opt.agora)?Math.ceil(opt.agora/passo)*passo:0);
   var ate=Number.isFinite(qlMin(opt.ate))?qlMin(opt.ate):fecha;
+  // horário exato: a busca olha o dia todo e separa quem está livre NA hora de quem tem vaga perto
+  var hora=qlMin(opt.exato),exato=Number.isFinite(hora),passou=exato&&Number.isFinite(opt.agora)&&hora<opt.agora;
+  if(exato){desde=Math.max(abre,Number.isFinite(opt.agora)?Math.ceil(opt.agora/passo)*passo:0);ate=fecha;}
   var temOrdem=profs.filter(function(p){return Number.isFinite(p.ordem);}).length>=profs.length/2,colunaDe=new Map();
   profs.map(function(p,i){return {p:p,i:i};}).sort(function(a,b){if(temOrdem){var x=Number.isFinite(a.p.ordem)?a.p.ordem:1e9,y=Number.isFinite(b.p.ordem)?b.p.ordem:1e9;if(x!==y)return x-y;}return a.i-b.i;}).forEach(function(o,k){colunaDe.set(o.p,k+1);});
   var setorDe=opt.setorDe||qlSetorLocal,lista=[],nomeFiltro=opt.nome&&profs.some(function(p){return nameMatches(String(p.name).replace(/\s*\([^)]*\)\s*$/,''),opt.nome);})?opt.nome:'';
@@ -14041,8 +14097,9 @@ function qlRank(profs,opt){
     if(opt.setores&&opt.setores.length&&opt.setores.indexOf(setor)<0)return;
     if(nomeFiltro&&!nameMatches(String(p.name).replace(/\s*\([^)]*\)\s*$/,''),nomeFiltro))return;
     var regra=regras.setores[setor]||regras.setores['Outros'],dur=opt.dur||regra.dur||60,folga=regra.folga||0;
-    var j=horariosLivres(p.items||[],opt.dia,regra,regras,dur),o=ocupacoesDia(p.items||[],opt.dia);
-    var cli=new Set();(p.items||[]).forEach(function(x){if(!x||!x.cliente||/cancelad|excluid|bloque/i.test(String(x.status||x.descricaoStatus||'')))return;var c=x.cliente;cli.add(c.id!=null?'id:'+c.id:c.celular?'tel:'+String(c.celular).replace(/\D/g,''):'nome:'+norm(c.nome||c.apelido||'')+'|'+(x.dataHora||''));});
+    var limpo=qlLimpa(p.items,opt.dia,regra.dur||60),j=horariosLivres(limpo.items,opt.dia,regra,regras,dur),o=ocupacoesDia(limpo.items,opt.dia);
+    if(limpo.invalidos)j={erro:'Não consegui ler um horário dela. Confira na agenda.',faixas:[]};
+    var cli=new Set();limpo.items.forEach(function(x){if(!x||!x.cliente||/cancelad|excluid|bloque/i.test(String(x.status||x.descricaoStatus||'')))return;var c=x.cliente;cli.add(c.id!=null?'id:'+c.id:c.celular?'tel:'+String(c.celular).replace(/\D/g,''):'nome:'+norm(c.nome||c.apelido||'')+'|'+(x.dataHora||''));});
     var r={key:p.key,id:p.id,name:p.name,setor:setor,coluna:colunaDe.get(p)||idx+1,clientes:cli.size,dur:dur,busy:o.busy,vazia:!!j.vazia,erro:j.erro||'',inicio:NaN,fim:NaN,seguidas:0,livreDia:0,ocupacao:0,faixas:[],maiorBuraco:null,tags:[]};
     var ocupado=0;o.busy.forEach(function(b){var a=Math.max(b[0],abre),z=Math.min(b[1],fecha);if(z>a)ocupado+=z-a;});r.ocupacao=Math.round(ocupado/expediente*100);
     // faixas de início dentro da janela pedida (início entre desde e ate-dur... "até" = terminar até)
@@ -14052,19 +14109,29 @@ function qlRank(profs,opt){
     var cursor=abre,buracos=[];o.busy.forEach(function(b){if(b[1]<=abre||b[0]>=fecha)return;if(b[0]>cursor)buracos.push([cursor,b[0]]);cursor=Math.max(cursor,b[1]+folga);});if(cursor<fecha)buracos.push([cursor,fecha]);
     buracos.forEach(function(b){var a=Math.max(b[0],desde),z=Math.min(b[1],ate);if(z>a)r.livreDia+=z-a;});
     if(r.faixas.length){
-      r.inicio=qlMin(r.faixas[0].from);var bur=buracos.find(function(b){return r.inicio>=b[0]&&r.inicio<b[1];})||[r.inicio,r.inicio+dur];r.fim=bur[1];r.seguidas=r.fim-r.inicio;
+      r.inicio=qlMin(r.faixas[0].from);
+      if(exato){var melhor=NaN;r.faixas.forEach(function(f){var a=qlMin(f.from),z=qlMin(f.to),v=Math.min(z,Math.max(a,Math.round(hora/passo)*passo));if(!Number.isFinite(melhor)||Math.abs(v-hora)<Math.abs(melhor-hora))melhor=v;});r.inicio=melhor;r.distancia=Math.abs(melhor-hora);}
+      var bur=buracos.find(function(b){return r.inicio>=b[0]&&r.inicio<b[1];})||[r.inicio,r.inicio+dur];r.fim=bur[1];r.seguidas=r.fim-r.inicio;
       var anterior=o.busy.filter(function(b){return b[1]<=r.inicio;}).pop();
       if(r.seguidas-dur<passo)r.tags.push(['ok','Cabe certinho']);
       else if(anterior&&r.inicio===Math.ceil((anterior[1]+folga)/passo)*passo)r.tags.push(['ok','Encaixe sem buraco']);
     }else{
       var maior=null;buracos.forEach(function(b){var a=Math.max(b[0],desde),z=Math.min(b[1],ate);a=Math.ceil(a/passo)*passo;if(z-a>=passo&&(!maior||z-a>maior.min))maior={min:z-a,de:qlHHMM(a)};});r.maiorBuraco=maior;
     }
+    // livre na hora pedida: cabe o serviço inteiro (sem exigir os 30 min de intervalo, mas avisando)
+    if(exato&&!r.erro&&!passou&&hora>=abre&&hora+dur<=fecha&&!o.busy.some(function(b){return b[0]<hora+dur&&b[1]>hora;})){
+      r.naHora=true;r.distancia=0;r.inicio=hora;var prox=o.busy.find(function(b){return b[0]>=hora+dur;});r.fim=Math.min(fecha,prox?prox[0]:fecha);r.seguidas=r.fim-hora;r.tags=[];
+      if(o.busy.some(function(b){return b[1]<=hora&&hora-b[1]<folga;}))r.tags.push(['aviso','Emenda com a cliente anterior, sem intervalo']);
+      if(!r.faixas.some(function(f){return qlMin(f.from)<=hora&&qlMin(f.to)>=hora;}))r.faixas.push({from:qlHHMM(hora),to:qlHHMM(hora)});
+      r.faixas.sort(function(a,b){return a.from.localeCompare(b.from);});r.maiorBuraco=null;
+    }
+    if(limpo.estimados)r.tags.push(['aviso','Horário sem fim na Zelo: confira']);
     if(r.vazia)r.tags.push(['aviso','Sem cliente no dia: confira se trabalha']);
     else if(r.ocupacao>=70)r.tags.push(['cheia','Agenda cheia ('+r.ocupacao+'%)']);
     else if(r.ocupacao<=40)r.tags.push(['ok','Agenda leve ('+r.ocupacao+'%)']);
     lista.push(r);
   });
-  var com=lista.filter(function(r){return r.faixas.length&&!r.vazia;}),vazias=lista.filter(function(r){return r.faixas.length&&r.vazia;}),sem=lista.filter(function(r){return !r.faixas.length;});
+  var com=lista.filter(function(r){return r.faixas.length&&!r.vazia;}),vazias=lista.filter(function(r){return r.faixas.length&&r.vazia;}),sem=lista.filter(function(r){return !r.faixas.length&&!r.erro;}),conferir=lista.filter(function(r){return !!r.erro;}),perto=[];
   var ordem=opt.ordem||'cedo';
   com.sort(function(a,b){if(ordem==='agenda')return a.coluna-b.coluna;if(ordem==='tempo')return b.livreDia-a.livreDia||a.inicio-b.inicio||a.coluna-b.coluna;if(ordem==='poucas')return a.clientes-b.clientes||b.livreDia-a.livreDia||a.inicio-b.inicio||a.coluna-b.coluna;return a.inicio-b.inicio||a.coluna-b.coluna;});
   // média de clientes por setor (para o "equilibrar")
@@ -14072,15 +14139,17 @@ function qlRank(profs,opt){
   lista.forEach(function(r){var m=med[r.setor];r.mediaSetor=m&&m.n?m.s/m.n:0;if(!r.vazia&&m&&m.n>1&&r.clientes<r.mediaSetor*0.6)r.tags.push(['ok','Poucas clientes: prioridade p/ equilibrar']);});
   vazias.sort(function(a,b){return a.coluna-b.coluna;});
   sem.sort(function(a,b){return a.coluna-b.coluna;});
-  if(com.length&&ordem==='cedo')com[0].tags.unshift(['ok','Mais cedo']);
+  if(exato){perto=com.filter(function(r){return !r.naHora;}).sort(function(a,b){return a.distancia-b.distancia||a.coluna-b.coluna;});com=com.filter(function(r){return r.naHora;});
+    if(ordem==='cedo')com.sort(function(a,b){return a.tags.filter(function(t){return t[0]==='aviso';}).length-b.tags.filter(function(t){return t[0]==='aviso';}).length||a.coluna-b.coluna;});}
+  if(com.length&&ordem==='cedo'&&!exato)com[0].tags.unshift(['ok','Mais cedo']);
   if(com.length&&ordem==='tempo')com[0].tags.unshift(['ok','Mais tempo livre']);
   if(com.length&&ordem==='poucas')com[0].tags.unshift(['ok','Menos clientes']);
-  return {livres:com,semCliente:vazias,semVaga:sem,desde:qlHHMM(desde),ate:qlHHMM(ate),nome:nomeFiltro};
+  return {livres:com,perto:perto,conferir:conferir,exato:exato?opt.exato:'',passou:passou,semCliente:vazias,semVaga:sem,desde:qlHHMM(desde),ate:qlHHMM(ate),nome:nomeFiltro};
 }
 var quemLivreAberto=null;
 function openQuemLivre(textoInicial){
   if(quemLivreAberto){try{quemLivreAberto.foco();}catch(_){}return;}
-  var regras=regrasLivres(),hoje=today(),estado={dia:activeDate(root)||hoje,servico:null,dur:0,desde:'',ate:'',nome:'',ordem:'cedo',setoresTodos:false},profs=null,carregando=false,lidoEm=0,tempoLeitura=0;
+  var regras=regrasLivres(),hoje=today(),estado={dia:activeDate(root)||hoje,servico:null,dur:0,desde:'',ate:'',exato:'',nome:'',ordem:'cedo',setoresTodos:false},erroLeitura='',avisoLeitura='',ultimoLog='',profs=null,carregando=false,lidoEm=0,tempoLeitura=0;
   try{var o0=root.localStorage.getItem('painelQuemLivreOrdem');if(/^(cedo|agenda|tempo|poucas)$/.test(o0||''))estado.ordem=o0;}catch(_){}
   var host=doc.createElement('div');host.id='painelQuemLivre';
   var shadow=host.attachShadow({mode:'open'}),style=doc.createElement('style');
@@ -14119,17 +14188,17 @@ function openQuemLivre(textoInicial){
   var lista=el('div');sec.appendChild(lista);
   var foot=el('footer');foot.append(el('span','','Regra: começa '+((regras.setores.Outros||{}).folga||30)+' min após a cliente anterior · último início = próxima cliente − duração · expediente '+regras.abre+'–'+regras.fecha),el('span','lido',''));sec.appendChild(foot);
   var esconde=el('div','hide');sec.appendChild(esconde);
-  var ultimoResultado=null;
+  var ultimoResultado=null,tLog=0;
   function fechar(){quemLivreAberto=null;clearTimeout(tDig);clearInterval(tVivo);stop();host.remove();}
   x.onclick=fechar;// clique no fundo escuro fecha. Atenção: no host, e.target de QUALQUER clique de dentro vira o host (shadow DOM); usar composedPath.
   host.addEventListener('mousedown',function(e){var p=e.composedPath&&e.composedPath();if(p&&p[0]===host)fechar();});
-  function servicoDe(id){return qlServicos().find(function(s){return s.id===id;})||null;}
+  function servicoDe(id){return qlServicosTodos().find(function(s){return s.id===id;})||null;}
   function setoresAtivos(){if(estado.setoresTodos||!estado.servico)return null;return estado.servico.setores;}
   function montarChips(){
     chips.replaceChildren();
     var principais=['gel','pemao','mao','pe','sobr','corte','escova','cor','mechas'];
     principais.map(servicoDe).forEach(function(s){var b=el('button','chip'+(estado.servico&&estado.servico.id===s.id?' on':''),s.nome+' · '+qlDurTxt(s.dur));b.type='button';b.onclick=function(){if(estado.servico&&estado.servico.id===s.id){estado.servico=null;estado.dur=0;}else{estado.servico=s;estado.dur=s.dur;}render();};chips.appendChild(b);});
-    var outros=el('label','chip'+(estado.servico&&principais.indexOf(estado.servico.id)<0?' on':'')),so=el('select');so.style.cssText='border:0;background:transparent;font:12.5px Segoe UI Variable Text,Segoe UI;color:inherit;outline:0';var op0=el('option','','＋ outros');op0.value='';so.appendChild(op0);qlServicos().filter(function(s){return principais.indexOf(s.id)<0;}).forEach(function(s){var op=el('option','',s.nome+' · '+qlDurTxt(s.dur));op.value=s.id;if(estado.servico&&estado.servico.id===s.id)op.selected=true;so.appendChild(op);});so.onchange=function(){var s=servicoDe(so.value);estado.servico=s;estado.dur=s?s.dur:0;render();};outros.appendChild(so);chips.appendChild(outros);
+    var outros=el('label','chip'+(estado.servico&&principais.indexOf(estado.servico.id)<0?' on':'')),so=el('select');so.style.cssText='border:0;background:transparent;font:12.5px Segoe UI Variable Text,Segoe UI;color:inherit;outline:0';var op0=el('option','','＋ outros');op0.value='';so.appendChild(op0);qlServicosTodos().filter(function(s){return principais.indexOf(s.id)<0;}).forEach(function(s){var op=el('option','',s.nome+' · '+qlDurTxt(s.dur));op.value=s.id;if(estado.servico&&estado.servico.id===s.id)op.selected=true;so.appendChild(op);});so.onchange=function(){var s=servicoDe(so.value);estado.servico=s;estado.dur=s?s.dur:0;render();};outros.appendChild(so);chips.appendChild(outros);
     var dl=el('label','chip dur');dl.title='Duração do procedimento (minutos)';dl.appendChild(doc.createTextNode('⏲'));var di=el('input');di.type='number';di.min=10;di.max=720;di.step=10;di.value=estado.dur||'';di.placeholder='min';di.onchange=function(){var v=+di.value;estado.dur=v>=10&&v<=720?v:0;render();};dl.append(di,doc.createTextNode('min'));chips.appendChild(dl);
     chips.appendChild(el('span','sp'));
     var amanha=formatDate(dateNumber(hoje)+86400000);
@@ -14139,11 +14208,11 @@ function openQuemLivre(textoInicial){
   }
   function textoEntendi(){
     var p=[];if(estado.servico||estado.dur)p.push((estado.servico?estado.servico.nome:'Procedimento')+' · '+qlDurTxt(estado.dur||60));p.push(diaPorExtenso(estado.dia).replace(/-feira/,''));
-    if(estado.desde)p.push('a partir de '+estado.desde);if(estado.ate)p.push('até '+estado.ate);if(estado.nome&&(!ultimoResultado||ultimoResultado.nome))p.push('“'+estado.nome+'”');
+    if(estado.exato)p.push('às '+estado.exato);else if(estado.desde)p.push('a partir de '+estado.desde);if(estado.ate)p.push('até '+estado.ate);if(estado.nome&&(!ultimoResultado||ultimoResultado.nome))p.push('“'+estado.nome+'”');
     entendi.replaceChildren();if(!q.value.trim())return;entendi.appendChild(doc.createTextNode('entendi: '));p.forEach(function(s,i){if(i)entendi.appendChild(doc.createTextNode(' · '));entendi.appendChild(el('b','',s));});
   }
   function lerFrase(){
-    var r=qlParse(q.value,hoje);estado.desde=r.desde;estado.ate=r.ate;estado.nome=r.nome.length>=3?r.nome:'';
+    var r=qlFrase(q.value,hoje);estado.exato=r.exato;estado.desde=r.desde;estado.ate=r.ate;estado.nome=r.nome.length>=3?r.nome:'';
     if(r.servico){estado.servico=r.servico;estado.dur=r.dur;}else if(r.dur)estado.dur=r.dur;
     if(r.dia&&r.dia!==estado.dia){trocarDia(r.dia);return;}
     render();
@@ -14172,7 +14241,7 @@ function openQuemLivre(textoInicial){
       var ch=el('div','chave');[[r.clientes+(r.clientes===1?' cliente':' clientes')+' no dia'+(r.mediaSetor?' (média do setor '+String(Math.round(r.mediaSetor*10)/10).replace('.',',')+')':''),'poucas'],[qlDurTxt(r.livreDia)+' livres no dia','tempo'],[r.coluna+'ª coluna','agenda']].forEach(function(k,i){if(i)ch.appendChild(doc.createTextNode(' · '));var sp=el('span',estado.ordem===k[1]?'k on':'k',k[0]);ch.appendChild(sp);});meio.appendChild(ch);
       meio.appendChild(timeline(r));
     }else{
-      meio.appendChild(el('div','slot',r.erro||('Sem vaga de '+qlDurTxt(r.dur)+(estado.desde?' depois das '+estado.desde:'')+(estado.ate?' até '+estado.ate:''))));
+      meio.appendChild(el('div','slot',r.erro||('Sem vaga de '+qlDurTxt(r.dur)+(estado.exato?' nesse dia':estado.desde?' depois das '+estado.desde:'')+(estado.ate?' até '+estado.ate:''))));
       if(r.busy.length)meio.appendChild(timeline(r));
       if(r.maiorBuraco)r.tags.push(['cheia','maior buraco: '+qlDurTxt(r.maiorBuraco.min)+' ('+r.maiorBuraco.de+')']);
     }
@@ -14187,50 +14256,67 @@ function openQuemLivre(textoInicial){
   }
   function render(){
     montarChips();lista.replaceChildren();ultimoResultado=null;textoEntendi();
-    if(!profs){if(!carregando)status.textContent='Escolha o dia.';return;}
+    if(!profs){info.replaceChildren();if(erroLeitura){var fx=el('div','vazio',erroLeitura+' ');var tb=el('button','chip','Tentar de novo');tb.type='button';tb.onclick=function(){trocarDia(estado.dia);};fx.appendChild(tb);lista.appendChild(fx);}
+      else lista.appendChild(el('div','vazio','Lendo a agenda de '+diaPorExtenso(estado.dia)+'…'));return;}
     var agora=estado.dia===hoje?new Date().getHours()*60+new Date().getMinutes():NaN;
-    var res=qlRank(profs,{dia:estado.dia,dur:estado.dur,setores:setoresAtivos(),desde:estado.desde,ate:estado.ate,agora:agora,ordem:estado.ordem,regras:regras,setorDe:function(n){try{if(typeof root.__painelSectorOfProfessional==='function'){var s=root.__painelSectorOfProfessional(n);if(s&&s!=='Setor não identificado')return s;}}catch(_){}return qlSetorLocal(n);},nome:estado.nome});
+    var res=qlRank(profs,{dia:estado.dia,dur:estado.dur,setores:setoresAtivos(),desde:estado.desde,ate:estado.ate,exato:estado.exato,agora:agora,ordem:estado.ordem,regras:regras,setorDe:function(n){try{if(typeof root.__painelSectorOfProfessional==='function'){var s=root.__painelSectorOfProfessional(n);if(s&&s!=='Setor não identificado')return s;}}catch(_){}return qlSetorMais(n);},nome:estado.nome});registrar(res);
     ultimoResultado=res;textoEntendi();
-    var total=res.livres.length+res.semCliente.length+res.semVaga.length;
+    var total=res.livres.length+res.perto.length+res.semCliente.length+res.semVaga.length+res.conferir.length;
     info.replaceChildren();
     if(estado.servico&&!estado.setoresTodos){info.appendChild(doc.createTextNode('Só quem faz '));info.appendChild(el('b','',estado.servico.nome));info.appendChild(doc.createTextNode(' · '));}
-    info.appendChild(doc.createTextNode(res.livres.length+' de '+total+' com vaga'));
+    info.appendChild(doc.createTextNode(res.exato?(res.livres.length+' de '+total+(res.livres.length===1?' livre às ':' livres às ')+res.exato):(res.livres.length+' de '+total+' com vaga')));
     if(estado.servico){var tg=el('button','chip',estado.setoresTodos?'Só do setor':'Ver todos os setores');tg.type='button';tg.style.marginLeft='8px';tg.onclick=function(){estado.setoresTodos=!estado.setoresTodos;render();};info.appendChild(tg);}
     if(res.livres.length){var cp=el('button','chip','Copiar lista');cp.type='button';cp.style.marginLeft='6px';cp.title='Copia os horários de todas com vaga, já com o dia';cp.onclick=function(){copiarTexto(textoCopia(res.livres),function(m){status.textContent=m==='Copiado!'?'Lista copiada: '+res.livres.length+' profissionais · '+diaPorExtenso(estado.dia)+'.':m;});};info.appendChild(cp);}
     if(!total){lista.appendChild(el('div','vazio',res.nome?'Nenhuma profissional com o nome “'+res.nome+'” nesse setor.':'Nenhuma profissional desse setor na agenda de '+estado.dia+'.'));return;}
-    if(!res.livres.length&&!res.semCliente.length)lista.appendChild(el('div','vazio','Ninguém com vaga de '+qlDurTxt(estado.dur||60)+' nesse horário. Veja o maior buraco de cada uma abaixo ou tente o próximo dia.'));
+    if(res.exato){
+      if(res.livres.length)lista.appendChild(el('div','grupo','Livres às '+res.exato+' · '+diaPorExtenso(estado.dia)));
+      else lista.appendChild(el('div','vazio',res.passou?'Hoje às '+res.exato+' já passou. Veja abaixo quem ainda tem vaga hoje, ou escolha outro dia.':'Ninguém livre às '+res.exato+' em '+diaPorExtenso(estado.dia)+(res.perto.length?'. Veja abaixo os horários mais perto.':'.')));
+    }else if(!res.livres.length&&!res.semCliente.length)lista.appendChild(el('div','vazio','Ninguém com vaga de '+qlDurTxt(estado.dur||60)+' nesse horário. Veja o maior buraco de cada uma abaixo ou tente o próximo dia.'));
     res.livres.forEach(function(r,i){lista.appendChild(cartao(r,i+1,i===0));});
+    if(res.perto.length){lista.appendChild(el('div','grupo',res.passou?'Com vaga ainda hoje':'Ocupadas às '+res.exato+', com vaga perto'));res.perto.forEach(function(r){lista.appendChild(cartao(r,0,false));});}
+    if(res.conferir.length){lista.appendChild(el('div','grupo','Não consegui confirmar · confira na agenda'));res.conferir.forEach(function(r){lista.appendChild(cartao(r,0,false));});}
     if(res.semCliente.length){lista.appendChild(el('div','grupo','Sem nenhuma cliente no dia · confira se trabalham'));res.semCliente.forEach(function(r){lista.appendChild(cartao(r,0,false));});}
     if(res.semVaga.length){lista.appendChild(el('div','grupo','Sem vaga'));res.semVaga.forEach(function(r){lista.appendChild(cartao(r,0,false));});}
     var lido=foot.querySelector('.lido');if(lido)lido.textContent=lidoEm?'lido em '+(tempoLeitura/1000).toFixed(1).replace('.',',')+' s · atualizado '+new Date(lidoEm).toTimeString().slice(0,5):'';
   }
   function iso(dia){return dia.split('/').reverse().join('-');}
-  async function lerDia(dia,token){
-    var t0=Date.now();
-    if(dia===activeDate(root)){var st=model(root);if(st){var tela=professionals(st.roots,'','');if(tela.length)return {profs:tela,ms:Date.now()-t0,origem:'tela'};}}
-    var c=cacheLivres[iso(dia)];if(c&&Date.now()-c.em<120000)return {profs:c.profs,ms:0,origem:'cache',em:c.em};
-    var f=makeFrame(esconde);await waitCalendar(f.contentWindow,token);var lidos=await readDay(f.contentWindow,dia,'','','',token,true);
-    cacheLivres[iso(dia)]={em:Date.now(),profs:lidos};return {profs:lidos,ms:Date.now()-t0,origem:'consulta'};
+  // 23/12: a cópia escondida da agenda parou de abrir quando a Zelo trocou a agenda para desenho (canvas).
+  // Agora lê o dia direto na Zelo (a mesma leitura da Agenda rápida). A tela aberta só completa ou serve de reserva.
+  function telaZelo(dia){try{var st=model(root);if(!st)return null;var l=professionals(st.roots,'','');return l.length?{profs:l,mesmoDia:activeDate(root)===dia}:null;}catch(_){return null;}}
+  function juntar(lidos,dia){var tl=telaZelo(dia);return tl?qlJuntar(lidos,tl.profs,tl.mesmoDia):lidos;}
+  function mudouEm(){try{return +root.localStorage.getItem('painelZeloAgendaMudou')||0;}catch(_){return 0;}}
+  function registrar(res){
+    try{var m='Quem esta livre: dia '+estado.dia+', '+(estado.servico?estado.servico.nome:'sem servico')+' '+(estado.dur||0)+' min, '+(estado.exato?'as '+estado.exato:'de '+(estado.desde||'-')+' ate '+(estado.ate||'-'))+(res.nome?', por nome':'')+' | livres '+res.livres.length+', perto '+res.perto.length+', sem cliente '+res.semCliente.length+', sem vaga '+res.semVaga.length+', conferir '+res.conferir.length+' de '+profs.length+' colunas'+(avisoLeitura?' (reserva: tela)':'');
+      if(m===ultimoLog)return;ultimoLog=m;clearTimeout(tLog);tLog=setTimeout(function(){try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:m}));}catch(_){}},1200);}catch(_){}
   }
-  async function trocarDia(dia){
+  async function trocarDia(dia,quieto){
     if(!Number.isFinite(dateNumber(dia)))return;
-    estado.dia=dia;profs=null;carregando=true;stop();var token=job;render();status.textContent='Lendo a agenda de '+diaPorExtenso(dia)+'…';
-    try{var r=await lerDia(dia,token);if(token!==job||estado.dia!==dia)return;profs=r.profs;lidoEm=r.em||Date.now();tempoLeitura=r.ms;carregando=false;
-      status.textContent=r.origem==='tela'?'Agenda aberta na Zelo ('+dia+').':r.origem==='cache'?'Agenda de '+dia+' lida há '+Math.max(1,Math.round((Date.now()-r.em)/60000))+' min.':'Agenda de '+dia+' consultada.';
-      render();if(token===job)preaquecer();}
-    catch(e){if(token===job){carregando=false;status.textContent='Não consegui ler '+dia+'. '+(e&&e.message||'');render();}}
-  }
-  // Deixa o dia seguinte pronto em segundo plano (para "amanhã" abrir na hora).
-  function preaquecer(){
-    var alvo=formatDate(dateNumber(estado.dia)+86400000),c=cacheLivres[iso(alvo)];if(c&&Date.now()-c.em<120000)return;
-    if(alvo===activeDate(root))return;var token=job;
-    setTimeout(async function(){if(token!==job||!quemLivreAberto||carregando)return;try{var f=makeFrame(esconde);await waitCalendar(f.contentWindow,token);var l=await readDay(f.contentWindow,alvo,'','','',token,true);if(token===job)cacheLivres[iso(alvo)]={em:Date.now(),profs:l};}catch(_){}finally{if(token===job&&frame){frame.remove();frame=null;}}},600);
+    stop();var token=job,t0=Date.now(),c=cacheLivres[iso(dia)],novo=c&&c.em>mudouEm();
+    estado.dia=dia;erroLeitura='';
+    if(!quieto){avisoLeitura='';profs=null;}
+    if(novo&&Date.now()-c.em<10800000&&(!profs||c.em>lidoEm)){profs=juntar(c.profs,dia);lidoEm=c.em;tempoLeitura=0;}
+    if(novo&&Date.now()-c.em<180000&&profs){carregando=false;render();status.textContent='Agenda de '+diaPorExtenso(dia)+' lida às '+new Date(c.em).toTimeString().slice(0,5)+'.';return;}
+    carregando=true;if(!quieto)render();status.textContent=profs?'Atualizando a agenda de '+diaPorExtenso(dia)+'…':'';
+    // Zelo lenta: depois de 4 s mostra a agenda que ja esta aberta na tela, enquanto a leitura continua
+    setTimeout(function(){if(token!==job||profs||!carregando)return;var t4=telaZelo(dia);if(t4&&t4.mesmoDia){profs=t4.profs;lidoEm=Date.now();tempoLeitura=0;render();status.textContent='A Zelo está lenta. Mostrando a agenda aberta na tela enquanto termino de ler…';}},4000);
+    try{
+      await ativasPronto();if(token!==job)return;
+      var r=await preverLerDia(dia,true,0);if(token!==job)return;
+      if(!r.profs.length&&telaZelo(dia)&&telaZelo(dia).mesmoDia)throw Error('A Zelo respondeu sem nenhum horário.');
+      profs=juntar(r.profs,dia);lidoEm=Date.now();tempoLeitura=lidoEm-t0;carregando=false;avisoLeitura='';render();status.textContent='Agenda de '+diaPorExtenso(dia)+' lida agora na Zelo.';
+    }catch(e){
+      if(token!==job)return;carregando=false;var msg=String(e&&e.message||'A Zelo não respondeu.'),tl=telaZelo(dia);
+      try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Quem esta livre: falha ao ler '+dia+': '+msg.slice(0,160)}));}catch(_){}
+      if(!profs&&tl&&tl.mesmoDia){profs=tl.profs;lidoEm=Date.now();tempoLeitura=0;}
+      if(profs){avisoLeitura=msg;render();status.textContent='Não consegui atualizar agora. Mostrando a última leitura; confira na agenda antes de marcar.';}
+      else{erroLeitura='Não consegui ler '+diaPorExtenso(dia)+'. '+msg;render();status.textContent='';}
+    }
   }
   shadow.addEventListener('keydown',function(e){if(e.key==='Escape'){e.preventDefault();fechar();}});
-  var tVivo=setInterval(function(){try{if(!host.isConnected||carregando)return;if(estado.dia===activeDate(root)){var st=model(root);if(st){var tela=professionals(st.roots,'','');if(tela.length){profs=tela;lidoEm=Date.now();tempoLeitura=0;render();}}}}catch(_){}},45000);
+  var tVivo=setInterval(function(){try{if(!host.isConnected||carregando||doc.hidden||!profs)return;if(mudouEm()>lidoEm||Date.now()-lidoEm>180000)trocarDia(estado.dia,true);}catch(_){}},15000);
   quemLivreAberto={foco:function(){q.focus();q.select();}};
   doc.body.appendChild(host);
-  if(q.value){var r0=qlParse(q.value,hoje);estado.desde=r0.desde;estado.ate=r0.ate;estado.nome=r0.nome.length>=3?r0.nome:'';if(r0.servico){estado.servico=r0.servico;estado.dur=r0.dur;}if(r0.dia)estado.dia=r0.dia;}
+  if(q.value){var r0=qlFrase(q.value,hoje);estado.exato=r0.exato;estado.desde=r0.desde;estado.ate=r0.ate;estado.nome=r0.nome.length>=3?r0.nome:'';if(r0.servico){estado.servico=r0.servico;estado.dur=r0.dur;}if(r0.dia)estado.dia=r0.dia;}
   trocarDia(estado.dia);
   try{q.focus();}catch(_){}
 }
