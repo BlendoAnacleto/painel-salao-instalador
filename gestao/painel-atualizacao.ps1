@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1755'
+$script:painelVersao = '2026.12.23.1905'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38987,7 +38987,7 @@ function Get-EqNovas { $r=[ordered]@{}; foreach($g in $script:eqNovas.Keys){ $r[
 function Get-EqTotal { $n=0; foreach($g in $script:eqNovas.Keys){ $n+=$script:eqNovas[$g].Count }; return $n }
 # A janela da frente e deste painel? (o foco costuma estar dentro de um site, por isso pergunta ao Windows)
 function Test-EqAtiva { try{ Add-PainelTipoRapido -Tipo 'PainelPisca' -Codigo $script:eqPisca; return ($form.WindowState -ne 'Minimized' -and [PainelPisca]::NaFrente()) }catch{ return $true } }
-function Test-EqAba { try{ return ([object]::ReferenceEquals($script:painelTabs.SelectedTab,$pageAtendimento) -and !($script:homeOverlay -and $script:homeOverlay.Visible)) }catch{ return $true } }
+function Test-EqAba { try{ return ([object]::ReferenceEquals($script:painelTabs.SelectedTab,$script:eqPagina) -and !($script:homeOverlay -and $script:homeOverlay.Visible)) }catch{ return $true } }
 function Test-EqVendo { return ($script:eqAberta -and $script:eqPronta -and (Test-EqAba) -and (Test-EqAtiva)) }
 
 # ---------- o que mudou, aqui ou em outro computador ----------
@@ -39112,7 +39112,7 @@ function Invoke-EqMensagem([string]$raw){
     $id=Get-EqTexto $o.id 60
     try{
         switch([string]$o.acao){
-            'iniciar' { $script:eqPronta=$true; Send-EqEstado; foreach($x in $script:eqFila.ToArray()){ Send-Eq $x }; $script:eqFila.Clear() }
+            'iniciar' { if(!$script:eqPronta){ Write-EqLog 'tela pronta' }; $script:eqPronta=$true; Send-EqEstado; foreach($x in $script:eqFila.ToArray()){ Send-Eq $x }; $script:eqFila.Clear() }
             'nome' { $n=Get-EqTexto $o.n 30; if($n){ [IO.File]::WriteAllText((Join-Path $dataDir 'equipe-nome.txt'),$n,(New-Object Text.UTF8Encoding $false)); $script:eqNome=$n; Send-EqPresenca; Send-EqEstado } }
             'grupo' { $g=[string]$o.g; if($script:eqNovas.Contains($g) -or $g -eq 'clientes'){ $script:eqG=$g } }
             'lido' { if(Test-EqVendo){ Set-EqLido ([string]$o.g) } }
@@ -39174,13 +39174,13 @@ function Send-EqAgendamento([string]$png,[string]$nome){
 
 # ---------- gaveta ----------
 function Get-EqEscala { $k=1.0; try{ $k=[Math]::Max(1.0,$form.DeviceDpi/96.0) }catch{}; return $k }
-function Get-EqLargura { $w=$pageAtendimento.ClientSize.Width; $k=Get-EqEscala; return [int][Math]::Min([Math]::Max(330*$k,[Math]::Min(430*$k,$w*0.27)),[Math]::Max(300,$w-520)) }
+function Get-EqLargura { $w=$script:eqPagina.ClientSize.Width; $k=Get-EqEscala; return [int][Math]::Min([Math]::Max(330*$k,[Math]::Min(430*$k,$w*0.27)),[Math]::Max(300,$w-520)) }
 function Open-Equipe([string]$g){
     if(!$script:eqGaveta){ return }
     if($g){ $script:eqG=$g }
     if(!(Test-EqAba)){ [void](Open-PainelDestino 'Atendimento') }
     Hide-EqAviso
-    if(!$script:eqAberta){ $script:eqAberta=$true; $script:eqGaveta.Width=Get-EqLargura; $script:eqGaveta.Visible=$true; Write-EqLog 'aberta' }
+    if(!$script:eqAberta){ $script:eqAberta=$true; $script:eqGaveta.Width=Get-EqLargura; $script:eqGaveta.Visible=$true; Write-EqLog $(if($script:eqGaveta.Visible){'aberta'}else{'pedida, mas a gaveta nao apareceu'}) }
     if(!$script:eqWeb){ New-EqTela }elseif($script:eqPronta){ Send-Eq '{"tipo":"vendo"}'; if($g){ Send-EqO @{ tipo='ir'; g=$g } }else{ Send-Eq '{"tipo":"foco"}' }; Send-EqRede $true }
     try{ [void]$script:eqWeb.Focus() }catch{}
     Update-EqBotao
@@ -39226,7 +39226,7 @@ function Get-EqResumo($o){
     return ''
 }
 function Hide-EqAviso { if($script:eqAviso){ $script:eqAviso.Visible=$false; $script:eqAviso.Tag.G='' } }
-function Set-EqAvisoLugar { $p=$script:eqAviso; if(!$p){ return }; $y=12; try{ $y=$form.PointToClient($pageAtendimento.PointToScreen([Drawing.Point]::Empty)).Y+18 }catch{}; if($y -lt 60){ $y=$bar.Bottom+18 }; $p.Location=[Drawing.Point]::new([Math]::Max(8,$form.ClientSize.Width-$p.Width-26),$y) }
+function Set-EqAvisoLugar { $p=$script:eqAviso; if(!$p){ return }; $y=12; try{ $y=$form.PointToClient($script:eqPagina.PointToScreen([Drawing.Point]::Empty)).Y+18 }catch{}; if($y -lt 60){ $y=$bar.Bottom+18 }; $p.Location=[Drawing.Point]::new([Math]::Max(8,$form.ClientSize.Width-$p.Width-26),$y) }
 function New-EqAviso {
     $k=Get-EqEscala; $script:eqK=$k; $z={ param($n) [int]($n*$script:eqK) }
     $p=New-Object Windows.Forms.Panel; $p.Size=[Drawing.Size]::new((& $z 356),(& $z 150)); $p.Visible=$false; $p.BackColor=[Drawing.Color]::White; $p.Tag=@{ G=''; Nome=''; Sub=''; Txt=''; Extra='' }
@@ -39288,11 +39288,14 @@ function Step-Eq {
     if($script:eqAviso -and $script:eqAviso.Visible -and $script:eqAviso.Tag.G -ne 'avisos' -and (Test-EqAtiva) -and ++$script:eqAvisoSeg -ge 14){ Hide-EqAviso }
 }
 function Initialize-PainelEquipe {
-    if(!(Get-Command Get-RedeItens -ErrorAction SilentlyContinue) -or !$pageAtendimento){ return }
+    if(!(Get-Command Get-RedeItens -ErrorAction SilentlyContinue) -or !$split -or !$split.Parent){ return }
+    # A aba que aparece e a que tem a divisoria: Initialize-PainelTabs troca as abas e a $pageAtendimento do inicio fica fora da tela.
+    $script:eqPagina=$split.Parent
     Read-EqLidos
     $p=New-Object Windows.Forms.Panel; $p.Dock='Right'; $p.Width=380; $p.Visible=$false; try{ $p.BackColor=[PainelTheme]::Surface }catch{}
-    $script:eqGaveta=$p; $pageAtendimento.Controls.Add($p); $split.BringToFront()
-    $pageAtendimento.add_SizeChanged({ if($script:eqAberta){ $w=Get-EqLargura; if($script:eqGaveta.Width -ne $w){ $script:eqGaveta.Width=$w } } })
+    # Logo atras da divisoria: encaixa na direita antes dela, sem mexer na ordem do resto da aba.
+    $script:eqGaveta=$p; $script:eqPagina.Controls.Add($p); $script:eqPagina.Controls.SetChildIndex($p,($script:eqPagina.Controls.GetChildIndex($split)+1))
+    $script:eqPagina.add_SizeChanged({ if($script:eqAberta){ $w=Get-EqLargura; if($script:eqGaveta.Width -ne $w){ $script:eqGaveta.Width=$w } } })
     $b=New-BarBtn 'Equipe' ($bar.Width-260) 100 'Top,Left'; $b.Glyph=[string][char]0xE8BD; $b.Font=New-Object Drawing.Font('Segoe UI Semibold',10); $b.AccessibleName='Chat da equipe'
     if($tipBar){ $tipBar.SetToolTip($b,'Chat da equipe (Ctrl+Shift+E)') }; $b.add_Click({ try{ Switch-Equipe }catch{ Write-EqLog ('abrir: '+$_.Exception.Message) } }); $script:btnEquipe=$b
     $bar.add_SizeChanged({ try{ Update-EqBotao }catch{} })
