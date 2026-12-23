@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.1641'
+$script:painelVersao = '2026.12.23.1646'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -4039,7 +4039,31 @@ function Update-AtuBotao {
     if($script:tpCabEscuro){ $b.ForeColor=if($script:atuDisponivel){[Drawing.Color]::FromArgb(240,200,119)}else{[Drawing.Color]::FromArgb(213,223,234)} }
     $b.AccessibleName=$t
     try{ if($tipBar){ $tipBar.SetToolTip($b,$t) } }catch{}
+    try{ Set-AtuPiscar ([bool]$script:atuDisponivel) }catch{}
     if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ try{ Update-Painel2Header }catch{} }
+}
+function Set-AtuPiscar([bool]$liga){
+    $b=$script:btnAtualizar; if(!$b){ return }
+    if(!$script:atuPiscaT){
+        $script:atuPiscaT=New-Object Windows.Forms.Timer; $script:atuPiscaT.Interval=650
+        $script:atuPiscaT.add_Tick({
+            try{
+                $b=$script:btnAtualizar; if(!$b){ return }
+                $script:atuPiscaOn=-not $script:atuPiscaOn
+                if($script:atuPiscaOn){ $b.BackColor=[Drawing.Color]::FromArgb(236,72,153); $b.ForeColor=[Drawing.Color]::White }
+                else{ $b.BackColor=$script:atuPiscaFundo; $b.ForeColor=$script:atuPiscaTinta }
+                $b.Invalidate()
+            }catch{}
+        })
+        try{ $form.add_FormClosed({ try{ $script:atuPiscaT.Stop() }catch{} }) }catch{}
+    }
+    if($liga){
+        $script:atuPiscaTinta=$b.ForeColor
+        if(!$script:atuPiscaT.Enabled){ $script:atuPiscaFundo=$b.BackColor; $script:atuPiscaOn=$false; $script:atuPiscaT.Start() }
+    } elseif($script:atuPiscaT.Enabled){
+        $script:atuPiscaT.Stop(); $script:atuPiscaOn=$false
+        if($script:atuPiscaFundo){ $b.BackColor=$script:atuPiscaFundo }; $b.Invalidate()
+    }
 }
 function Initialize-PainelAtualizacao {
     if(!(Get-AtuVersaoLocal)){ return }   # rodando direto das fontes: sem atualizacao
@@ -19778,7 +19802,7 @@ function nomeAtual(){try{var c=root.__painelHuggyContext&&root.__painelHuggyCont
 /* ---------- estilo ---------- */
 function css(){if(doc.getElementById('painelHistCss'))return;var s=doc.createElement('style');s.id='painelHistCss';s.textContent=
 '#painelHist,#painelHist *{box-sizing:border-box}#painelHist{position:fixed;right:14px;top:66px;width:min(430px,calc(100vw - 28px));max-height:calc(100vh - 80px);display:flex;flex-direction:column;z-index:2147483646;background:#fff;border-radius:16px;border:1px solid #DCE4ED;box-shadow:0 24px 60px rgba(23,43,70,.22),0 2px 8px rgba(23,43,70,.08);font:13px/1.35 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#172B46;overflow:hidden;animation:phIn .18s ease-out}@keyframes phIn{from{opacity:0;transform:translateY(-6px) scale(.985)}to{opacity:1;transform:none}}#painelHist .ph{background:linear-gradient(135deg,#172B46,#315D88);color:#fff;padding:13px 44px 13px 14px;flex:none;display:flex;align-items:center;gap:11px}#painelHist .ph .av0{width:38px;height:38px;border-radius:50%;flex:none;display:grid;place-items:center;font:700 13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#fff;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28)}#painelHist .ph .tx{min-width:0;flex:1}#painelHist .ph .ey{font:600 9.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;letter-spacing:.09em;text-transform:uppercase;color:#a9c0d8}#painelHist .ph b{display:block;font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}#painelHist .ph small{display:block;font-size:11px;color:#c9d7e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .x{position:absolute;right:10px;top:12px;width:28px;height:28px;border:0;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:13px;line-height:28px;text-align:center;padding:0;cursor:pointer}#painelHist .x:hover{background:rgba(255,255,255,.24)}#painelHist .bu{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid #eef2f6;background:#fff;flex:none;margin:0}#painelHist .bu input{flex:1;min-width:0;height:34px!important;margin:0!important;border:1px solid #DCE4ED!important;border-radius:10px!important;padding:0 11px!important;background:#f5f8fb!important;font:13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif!important;color:#172B46!important;outline:none!important;box-shadow:none!important}#painelHist .bu input:focus{border-color:#315D88!important;background:#fff!important;box-shadow:0 0 0 3px rgba(49,93,136,.12)!important}#painelHist .bu button{height:34px;border:0;border-radius:10px;padding:0 14px;background:#315D88;color:#fff;font:600 12.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer;flex:none}#painelHist .bu button:hover{background:#274d72}#painelHist .kp{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;padding:10px 12px;flex:none}#painelHist .k{min-width:0;text-align:center;background:#f5f8fb;border:1px solid #eef2f6;border-radius:11px;padding:7px 4px 6px}#painelHist .k b{display:block;color:#172B46;font-size:15px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .k b.nm{font-size:13px;line-height:18px;text-transform:capitalize}#painelHist .k span{display:block;font-size:10px;color:#78879A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .k.red b{color:#D95C64}#painelHist .k.grn b{color:#2B9B83}#painelHist .f{display:flex;flex-wrap:nowrap;gap:5px;padding:8px 12px 4px;flex:none;overflow-x:auto;scrollbar-width:none}#painelHist .f::-webkit-scrollbar{display:none}#painelHist .ch{flex:none;height:28px;font:600 11.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;border:1px solid #DCE4ED;border-radius:99px;padding:0 11px;color:#4d5f74;background:#fff;cursor:pointer;margin:0}#painelHist .ch:hover{background:#f5f8fb}#painelHist .ch.on{background:#172B46;color:#fff;border-color:#172B46}#painelHist select.ch{padding:0 4px 0 9px;max-width:130px;flex:1 1 auto;min-width:84px}#painelHist .ls{padding:2px 12px 10px;overflow:auto;flex:1;scrollbar-width:thin}#painelHist .mo{font:600 9.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#78879A;letter-spacing:.09em;text-transform:uppercase;margin:12px 2px 6px}#painelHist .it{display:flex;gap:10px;align-items:center;padding:9px 10px;border-radius:12px;border:1px solid #eef2f6;background:#fff;margin-bottom:6px;transition:border-color .12s,box-shadow .12s}#painelHist .it:hover{border-color:#DCE4ED;box-shadow:0 2px 8px rgba(23,43,70,.06)}#painelHist .dt{width:46px;flex:none;text-align:center;font-size:13px;color:#172B46;font-weight:700;line-height:1.1;background:#f5f8fb;border-radius:9px;padding:5px 0}#painelHist .dt i{display:block;font-style:normal;font-weight:500;color:#78879A;font-size:9.5px;margin-top:2px}#painelHist .sv{flex:1;min-width:0}#painelHist .sv b{display:block;font-weight:600;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#painelHist .sv div{font-size:11px;color:#78879A;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:capitalize}#painelHist .rt{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex:none}#painelHist .tg{font-size:10px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}#painelHist .vl{font-size:12.5px;font-weight:700}#painelHist .vl:empty{display:none}#painelHist .cm{font:600 10.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#315D88;border:1px solid #DCE4ED;border-radius:8px;padding:3px 8px;background:#fff;cursor:pointer;white-space:nowrap}#painelHist .cm:hover{background:#EAF0F6}#painelHist .ft{display:flex;gap:8px;padding:10px 12px;border-top:1px solid #eef2f6;background:#fff;flex:none}#painelHist .bt{flex:1;height:34px;border:1px solid #DCE4ED;background:#fff;border-radius:10px;padding:0 8px;font:600 12px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#315D88;cursor:pointer}#painelHist .bt:hover{background:#f5f8fb}#painelHist .ft .bt:last-child{background:#315D88;border-color:#315D88;color:#fff}#painelHist .ft .bt:last-child:hover{background:#274d72}#painelHist .msg{padding:28px 18px;text-align:center;color:#4d5f74}#painelHist .msg .bt{flex:none;padding:0 16px}#painelHist .av{margin:4px 12px 0;padding:7px 10px;border-radius:10px;background:#fbf3e2;color:#8a6412;font-size:11.5px}#painelHist .spin{display:inline-block;width:16px;height:16px;border:2px solid #DCE4ED;border-top-color:#315D88;border-radius:50%;animation:phs .8s linear infinite;vertical-align:-3px;margin-right:6px}@keyframes phs{to{transform:rotate(360deg)}}#painelHist .ac{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:6px}#painelHist .ab{font:600 10.5px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;border:1px solid #DCE4ED;border-radius:8px;padding:5px 4px;background:#fff;color:#315D88;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}#painelHist .ab:hover{background:#EAF0F6}#painelHist .ab.ok{color:#1f7a66;border-color:#bfe3d6;background:#f2fbf8}#painelHist .ab.cx{color:#b4434b;border-color:#f0c6cb;background:#fff7f7}#painelHist .ab[disabled]{opacity:.55;cursor:default}#painelHist .sb .ac{display:flex;flex-wrap:wrap}#painelHist .sb .ab{flex:1 1 auto}#painelHist .aj{font-size:10px;font-weight:700;color:#4d5f74;background:#EAF0F6;border-radius:8px;padding:1px 6px;margin-left:4px}#painelHist .cf{font-size:10px;font-weight:700;color:#1f7a66}#painelHist .sb{margin-top:7px;padding:9px 10px;border-radius:11px;background:#f5f8fb;border:1px solid #DCE4ED;font-size:12px}#painelHist .sb.red{background:#fff6f6;border-color:#f0c3c6}#painelHist .sb b{color:#172B46}#painelHist .sb .lv{display:flex;align-items:center;gap:6px;padding:4px 0;border-top:1px solid #e6edf4}#painelHist .sb .lv:first-of-type{border-top:0}#painelHist .sb .lv span{flex:1}#painelHist .sb small{color:#78879A}#painelHist .rc{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid #eef2f6;border-radius:12px;padding:9px 10px;margin-bottom:6px;background:#fff;cursor:pointer;font:13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#172B46}#painelHist .rc:hover{border-color:#DCE4ED;background:#f5f8fb}#painelHist .rc i{font-style:normal;color:#78879A;font-size:11.5px;margin-left:auto}';
-if(root.__painelLinhaTempo)s.textContent+=root.__painelLinhaTempo.css;s.textContent+='#painelHist .lt-v{margin:2px 12px 4px;padding:3px;background:#f0f4f8;border-radius:10px}#painelHist .lt-v button{min-height:28px;font-size:12px;border-radius:8px}#painelHist .lt-v .on{color:#172B46;box-shadow:0 1px 3px rgba(23,43,70,.14)}';(doc.head||doc.documentElement).appendChild(s);}
+if(root.__painelLinhaTempo)s.textContent+=root.__painelLinhaTempo.css;s.textContent+='#painelHist .lt-v{margin:2px 12px 4px;padding:3px;background:#f0f4f8;border-radius:10px}#painelHist .lt-v button{min-height:28px;font-size:12px;border-radius:8px}#painelHist .lt-v .on{color:#172B46;box-shadow:0 1px 3px rgba(23,43,70,.14)}#painelHist .kp{padding:10px 12px 0}#painelHist .rm{margin:7px 12px 0;padding:6px 10px;border-radius:10px;background:#f5f8fb;border:1px solid #eef2f6;font-size:11.5px;color:#4d5f74;display:flex;gap:7px;align-items:center;flex:none}#painelHist .rm i{width:7px;height:7px;border-radius:50%;background:#2B9B83;flex:none}#painelHist .rm.at{background:#fdf8ec;border-color:#f1e2bd;color:#7d5f1c}#painelHist .rm.at i{background:#D6A348}#painelHist .nv-t{display:flex;gap:2px;margin:9px 12px 0;padding:3px;background:#eef2f6;border-radius:10px;flex:none}#painelHist .nv-t button{flex:1;border:0;background:transparent;border-radius:8px;min-height:28px;font:600 12px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#5d6c80;cursor:pointer;padding:0 4px;white-space:nowrap}#painelHist .nv-t .on{background:#fff;color:#172B46;box-shadow:0 1px 3px rgba(23,43,70,.14)}#painelHist .ch.sv1{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#painelHist .px{border:1.5px dashed #D6A348;background:#fdf8ec;border-radius:12px;padding:9px 11px;margin:8px 0 6px}#painelHist .pxh{display:flex;justify-content:space-between;gap:8px;font:700 10px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#9a7426;text-transform:uppercase;letter-spacing:.05em}#painelHist .pxl{display:flex;justify-content:space-between;gap:8px;margin-top:4px;align-items:baseline}#painelHist .pxl b{font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#painelHist .pxl>span{font-size:11.5px;color:#5d6c80;white-space:nowrap}#painelHist .pxv{font-size:11px;color:#78879A;margin-top:2px}#painelHist .px .ac{margin:7px 0 0!important}#painelHist .dc{display:block;width:100%;text-align:left;border:1px solid #DCE4ED;border-radius:12px;padding:9px 10px;margin-bottom:7px;background:#fff;font:13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#172B46}#painelHist .dc.c{background:#fffafa;border-color:#f3d7d9}#painelHist button.dc{cursor:pointer}#painelHist button.dc:hover{border-color:#315D88;box-shadow:0 2px 8px rgba(23,43,70,.06)}#painelHist .dch{display:flex;gap:10px;align-items:center}#painelHist .dc .dt{width:42px;font-size:16px}#painelHist .dc .sv b{font-size:13px}#painelHist .dc .sv div{text-transform:none}#painelHist .tt{text-align:right;flex:none}#painelHist .tt b{display:block;font-size:13.5px;font-weight:700;color:#172B46}#painelHist .tt b.z{color:#D95C64}#painelHist .tt small{display:block;font-size:10.5px;color:#78879A}#painelHist .pl{display:inline-block;font-size:10px;font-weight:700;border-radius:99px;padding:1px 8px;margin-top:3px}#painelHist .pl.ok{background:#e5f4f0;color:#1f7a66}#painelHist .pl.ca{background:#fbebec;color:#b8434b}#painelHist .pl.am{background:#fbf3df;color:#9a7426}#painelHist .dcl{margin:8px 0 0 52px;border-top:1px solid #eef2f6;padding-top:5px}#painelHist .dcl div{display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:2px 0}#painelHist .dcl div span:first-child{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#painelHist .dcl i{font-style:normal;font-weight:400;color:#78879A}#painelHist .dcl div span:last-child{color:#5d6c80;white-space:nowrap}#painelHist .dcl .cx{color:#b8434b;text-decoration:line-through;opacity:.8}#painelHist .dcl .cx span:last-child{color:#b8434b}#painelHist .dca{display:flex;gap:6px;margin:8px 0 0 52px}#painelHist .dca .ab{flex:0 1 auto;padding:5px 10px}#painelHist .ab.pr{background:#315D88;border-color:#315D88;color:#fff}#painelHist .ab.pr:hover{background:#274d72}#painelHist .src{font-size:10.5px;color:#78879A;text-align:center;padding:6px 0 2px}#painelHist .dc .dca{display:none}#painelHist .dc.um .dca,#painelHist .dc:hover .dca,#painelHist .dc:focus-within .dca{display:flex}';(doc.head||doc.documentElement).appendChild(s);}
 
 /* ---------- botao na etiqueta do telefone ---------- */
 function botao(){var bar=doc.getElementById('painelFone');if(!bar||bar.querySelector('[data-painel-historico]'))return;
@@ -19820,7 +19844,7 @@ function listaProcura(r){var el=caixa(),l=r.lista||[];
 function esperar(meu){function msg(h){if(atual!==meu||!atual.__carregando)return;var e=doc.querySelector('#painelHist .msg');if(e)e.innerHTML=h;}
   setTimeout(function(){msg('<span class="spin"></span>A Zelo está ocupada com outra leitura. O histórico é o próximo da fila…');},8000);
   setTimeout(function(){msg('A Zelo ainda não respondeu. Se ela responder, o histórico aparece aqui sozinho.<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button>');},45000);}
-function carregarChave(chave,extra,nome){filtro='tudo';servicoSel='';
+function carregarChave(chave,extra,nome){filtro='tudo';servicoSel='';profSel='';
   var c=cache[chave];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__tel=chave;atual.__nome=nome||atual.__nome;desenhar();return;}
   atual={__carregando:true,__tel:chave,__nome:nome};var meu=atual;
   var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
@@ -19829,7 +19853,7 @@ function carregarChave(chave,extra,nome){filtro='tudo';servicoSel='';
 function abrir(){var tel=telefoneAtual(),nome=nomeAtual();
   if(!tel){var e0=caixa();atual=null;e0.innerHTML=cab('Histórico de serviços','')+'<div class="msg">'+(root.__painelInsta?'Digite o nome ou o número da cliente para ver o histórico, os próximos agendamentos e as confirmações.':'Não achei o telefone desta conversa. Busque a cliente pelo nome ou número.')+'</div>';var q0=e0.querySelector('[data-q]');if(q0)q0.focus();return;}
   buscaTxt='';
-  filtro='tudo';servicoSel='';
+  filtro='tudo';servicoSel='';profSel='';
   var c=cache[tel];if(c&&Date.now()-c.t<CACHE_MS){atual=c.r;atual.__tel=tel;atual.__nome=nome;atual.__auto=true;delete atual.__conv;desenhar();return;}
   atual={__carregando:true,__tel:tel,__nome:nome,__auto:true};var meu=atual;
   var el=caixa();el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'Buscando na Zelo…')+'<div class="msg"><span class="spin"></span>Lendo o histórico da cliente na Zelo…</div>';
@@ -19859,38 +19883,81 @@ function resumo(itens){var feitos=itens.filter(function(x){return x.situacao==='
   var desde=ult?Math.round((hoje-dt(ult))/86400000):null,top=Object.keys(prof).sort(function(a,b){return prof[b]-prof[a];})[0]||'';
   return {visitas:ds.length,ultima:ult,desde:desde,total:temV?total:null,top:top,faltas:itens.filter(function(x){return x.situacao==='cancelado'||x.situacao==='faltou';}).length,primeiro:ds[0]};}
 function nomeCurto(s){s=String(s||'').replace(/\(.*?\)/g,'').trim();var p=s.split(/\s+/);return p.length>2?p[0]+' '+p[p.length-1]:s;}
+// 23/12 (visual aprovado): um cartao por dia (servicos, valor de cada um, total, status, Abrir comanda),
+// proximo horario em destaque, ritmo da cliente e abas Servicos / Por profissional.
+function ritmo(itens){var m={};itens.forEach(function(x){if(x.situacao==='feito'&&x.dia)m[x.dia]=1;});var ds=Object.keys(m).sort();if(ds.length<3)return null;
+  var u=ds.slice(-13),g=[];for(var i=1;i<u.length;i++)g.push(Math.round((dt(u[i])-dt(u[i-1]))/86400000));g.sort(function(a,b){return a-b;});var med=g[Math.floor(g.length/2)];if(!(med>0))return null;
+  var hoje=new Date();hoje.setHours(12,0,0,0);var desde=Math.round((hoje-dt(ds[ds.length-1]))/86400000);return {med:med,desde:desde,atras:desde>med*1.3&&desde-med>=5};}
+function primeiroNome(p){p=String(p||'').replace(/\(.*?\)/g,'').trim().split(/\s+/)[0]||'';return p?p.charAt(0).toUpperCase()+p.slice(1).toLowerCase():'';}
+function juntar(l){return l.length<2?(l[0]||''):l.slice(0,-1).join(', ')+' e '+l[l.length-1];}
+function diasTxt(n){return n===0?'hoje':n===1?'ontem':'há '+n+' dias';}
+function agrupa(lista,chave){var o={},ordem=[];lista.forEach(function(x){var k=chave(x);if(!o[k]){o[k]=[];ordem.push(k);}o[k].push(x);});return ordem.map(function(k){return {k:k,l:o[k]};});}
+var profSel='';
 function desenhar(){var el=caixa(),r=atual;if(!r)return;
   var nome=(r.clientes&&r.clientes[0]&&r.clientes[0].nome)||r.__nome||'';
   if(r.erro){el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),'')+'<div class="msg">'+esc(r.erro)+'<br><br><button class="bt" type="button" data-a="tentar">Tentar de novo</button></div>';return;}
-  var itens=r.itens||[],s=resumo(itens),hoje=new Date().toISOString().slice(0,10);
+  if(vista==='linha')vista='lista';
+  var itens=r.itens||[],s=resumo(itens),d0=new Date(),hoje=d0.getFullYear()+'-'+String(d0.getMonth()+1).padStart(2,'0')+'-'+String(d0.getDate()).padStart(2,'0');
   itens.forEach(function(x){if(ajustados[x.id])x.ajustado=true;});
   var desdeTxt=s.desde==null?'—':s.desde===0?'hoje':s.desde===1?'ontem':s.desde+' dias';
-  var kp='<div class="kp"><div class="k"><b>'+s.visitas+'</b><span>visitas</span></div><div class="k"><b>'+esc(desdeTxt)+'</b><span>última visita</span></div>'+
-    (s.total!=null?'<div class="k grn" title="'+esc(brl(s.total))+'"><b>'+esc(brlCurto(s.total))+'</b><span>gasto total</span></div>':'')+
-    '<div class="k" title="'+esc(s.top)+'"><b class="nm">'+esc((nomeCurto(s.top)||'—').split(/\s+/)[0].toLowerCase())+'</b><span>mais atende</span></div><div class="k'+(s.faltas?' red':'')+'"><b>'+s.faltas+'</b><span>faltas/cancel.</span></div></div>';
-  var servs={};itens.forEach(function(x){servs[x.servico]=(servs[x.servico]||0)+1;});
-  var opts='<option value="">Serviço</option>'+Object.keys(servs).sort().map(function(k){return '<option value="'+esc(k)+'"'+(k===servicoSel?' selected':'')+'>'+esc(k)+' ('+servs[k]+')</option>';}).join('');
-  var f='<div class="f">'+[['tudo','Tudo'],['feito','Feitos'],['agendado','Próximos'],['cancelado','Cancelados']].map(function(p){return '<button type="button" class="ch'+(filtro===p[0]?' on':'')+'" data-f="'+p[0]+'">'+p[1]+'</button>';}).join('')+'<select class="ch'+(servicoSel?' on':'')+'" data-sel="servico">'+opts+'</select></div>';
-  var vis=itens.filter(function(x){if(servicoSel&&x.servico!==servicoSel)return false;if(filtro==='tudo')return true;if(filtro==='cancelado')return x.situacao==='cancelado'||x.situacao==='faltou';return x.situacao===filtro;});
-  var prox=vis.filter(function(x){return x.situacao==='agendado';}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);}),resto=vis.filter(function(x){return x.situacao!=='agendado';});
-  var html='',mesAtual='';
-  if(prox.length){html+='<div class="mo">PRÓXIMOS</div>'+prox.map(linha).join('');}
-  resto.forEach(function(x){var d=dt(x.dia),m=d?MESES[d.getMonth()]+' '+d.getFullYear():'SEM DATA';if(m!==mesAtual){mesAtual=m;html+='<div class="mo">'+m+'</div>';}html+=linha(x);});
-  if(!vis.length)html='<div class="msg">'+(itens.length?'Nada neste filtro.':'Nenhum serviço encontrado na Zelo para esta cliente.')+'</div>';
+  var kp='<div class="kp">'+'<div class="k"><b>'+s.visitas+'</b><span>visitas</span></div>'+
+    (s.total!=null?'<div class="k grn" title="'+esc(brl(s.total))+'"><b>'+esc(s.total>=10000?'R$ '+(s.total/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' mil':brlCurto(s.total))+'</b><span>gasto total</span></div>'+
+      '<div class="k"><b>'+esc(s.visitas?brlCurto(s.total/s.visitas):'—')+'</b><span>por visita</span></div>':
+      '<div class="k"><b>'+esc(desdeTxt)+'</b><span>última visita</span></div><div class="k" title="'+esc(s.top)+'"><b class="nm">'+esc(primeiroNome(s.top)||'—')+'</b><span>mais atende</span></div>')+
+    '<div class="k'+(s.faltas?' red':'')+'"><b>'+s.faltas+'</b><span>cancelou/faltou</span></div></div>';
+  var futuros=itens.filter(function(x){return x.situacao==='agendado'&&x.dia>=hoje;}),rt=ritmo(itens);
+  if(rt)kp+='<div class="rm'+(rt.atras&&!futuros.length?' at':'')+'"><i></i>Vem a cada ~'+rt.med+' dias · última '+diasTxt(rt.desde)+' · '+(futuros.length?'já tem horário marcado':rt.atras?'já passou da média':'dentro do ritmo')+'</div>';
+  var abas='<div class="nv-t" role="group" aria-label="Como ver">'+[['lista','Linha do tempo'],['serv','Serviços'],['prof','Por profissional']].map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(vista===v[0]?'on':'')+'" aria-pressed="'+(vista===v[0])+'">'+v[1]+'</button>';}).join('')+'</div>';
+  var f='',html='';
+  if(vista==='serv'||vista==='prof')html=painelResumo(itens,vista);
+  else{
+    f='<div class="f">'+[['tudo','Tudo'],['feito','Feitos'],['cancelado','Cancelados'],['agendado','Marcados']].map(function(p){return '<button type="button" class="ch'+(filtro===p[0]?' on':'')+'" data-f="'+p[0]+'">'+p[1]+'</button>';}).join('')+
+      (servicoSel?'<button type="button" class="ch on sv1" data-a="serv-limpa" title="Mostrar todos os serviços">'+esc(frase(servicoSel))+' ✕</button>':'')+(profSel?'<button type="button" class="ch on sv1" data-a="serv-limpa" title="Mostrar todas as profissionais" style="text-transform:capitalize">'+esc(String(profSel).toLowerCase())+' ✕</button>':'')+'</div>';
+    var vis=itens.filter(function(x){if(servicoSel&&x.servico!==servicoSel)return false;if(profSel&&x.profissional!==profSel)return false;if(filtro==='tudo')return true;if(filtro==='cancelado')return x.situacao==='cancelado'||x.situacao==='faltou';return x.situacao===filtro;});
+    var prox=vis.filter(function(x){return x.situacao==='agendado'&&x.dia>=hoje;}).sort(function(a,b){return (a.dia+a.hora).localeCompare(b.dia+b.hora);});
+    var resto=vis.filter(function(x){return prox.indexOf(x)<0;}).sort(function(a,b){return (b.dia+(b.hora||'')).localeCompare(a.dia+(a.hora||''));});
+    prox.forEach(function(x,n){var i=itens.indexOf(x),d=dt(x.dia);html+='<div class="px"><div class="pxh"><span>'+(n?'Também marcado':'Próximo horário')+'</span><span>'+esc((d?SEM[d.getDay()]+' ':'')+br(x.dia).slice(0,5)+(x.hora?' · '+x.hora:''))+'</span></div>'+
+      '<div class="pxl"><b title="'+esc(x.servico)+'">'+esc(frase(x.servico))+'</b><span>'+esc((x.profissional?'com '+primeiroNome(x.profissional):'')+(x.confirmado?' · confirmada':' · não confirmada'))+(x.ajustado?' <span class="aj">↻ ajustado</span>':'')+'</span></div>'+
+      (x.valor!=null?'<div class="pxv">Valor previsto '+esc(brl(x.valor))+'</div>':'')+acoes(x,i)+'</div>';});
+    var mes='',nCart=0;
+    agrupa(resto,function(x){return x.dia||'';}).forEach(function(g){var d=dt(g.k),m=d?MESES[d.getMonth()]+' '+d.getFullYear():'SEM DATA';if(m!==mes){mes=m;html+='<div class="mo">'+m+'</div>';}html+=cartao(g.k,g.l);});
+    if(!vis.length)html='<div class="msg">'+(itens.length?'Nada neste filtro.':'Nenhum serviço encontrado na Zelo para esta cliente.')+'</div>';
+    else html+='<div class="src">'+(r.fonteServicos==='ficha'?'Serviços e valores da ficha da Zelo':'Serviços da agenda da Zelo')+' · '+(r.guardado?'última leitura':'atualizado agora')+'</div>';}
   var sub=(r.guardado?'Última leitura':'Puxado da Zelo agora')+(s.primeiro?' · cliente desde '+br(s.primeiro).slice(3):'')+(r.clientes&&r.clientes.length>1?' · '+r.clientes.length+' cadastros com este telefone':'');
-  var LT=root.__painelLinhaTempo,abas=LT?'<div class="lt-v" role="group" aria-label="Como ver">'+[['lista','Lista'],['linha','Linha do tempo']].map(function(v){return '<button type="button" data-v="'+v[0]+'" class="'+(vista===v[0]?'on':'')+'" aria-pressed="'+(vista===v[0])+'">'+v[1]+'</button>';}).join('')+'</div>':'';
-  if(LT&&vista==='linha'){f='';if(!r.__conv)r.__conv=conversasHuggy();html=LT.html({itens:itens,conversas:r.__conv,filtro:ltFiltro,abertos:ltAbertos,max:ltMax});}
-  kp+=abas;var ls0=el.querySelector('.ls'),sobe=ls0&&el.__vista===vista?ls0.scrollTop:0;el.__vista=vista;
-  el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),sub)+kp+(r.aviso?'<div class="av">'+esc(r.aviso)+'</div>':'')+f+'<div class="ls">'+html+'</div>'+
+  var ls0=el.querySelector('.ls'),sobe=ls0&&el.__vista===vista?ls0.scrollTop:0;el.__vista=vista;
+  el.innerHTML=cab('Histórico de serviços'+(nome?' · '+nome:''),sub)+kp+abas+(r.aviso?'<div class="av">'+esc(r.aviso)+'</div>':'')+f+'<div class="ls">'+html+'</div>'+
     '<div class="ft"><button class="bt" type="button" data-a="copiar">📋 Copiar resumo</button><button class="bt" type="button" data-a="ficha">↗ Abrir na Zelo</button></div>';
   if(sobe){var ls1=el.querySelector('.ls');if(ls1)ls1.scrollTop=sobe;}
-  function linha(x){var d=dt(x.dia),t=TAG[x.situacao]||[x.status||'—','#f2f2f2','#555'],i=itens.indexOf(x);
-    return '<div class="it"><div class="dt">'+esc(x.dia?x.dia.slice(8,10)+'/'+x.dia.slice(5,7):'—')+'<i>'+esc((d?SEM[d.getDay()]:'')+' '+(x.hora||''))+'</i></div>'+
-      '<div class="sv"><b title="'+esc(x.servico)+'">'+esc(frase(x.servico))+'</b><div>'+esc(String(x.profissional||'').toLowerCase())+(x.ajustado?'<span class="aj">↻ ajustado</span>':'')+(x.situacao==='agendado'&&x.confirmado?' <span class="cf">✓ confirmado</span>':'')+'</div></div>'+
-      '<div class="rt"><span class="tg" style="background:'+t[1]+';color:'+t[2]+'" title="'+esc(x.status)+'">'+esc(t[0])+'</span>'+
-      (x.situacao==='cancelado'?'':'<span class="vl">'+(x.valor!=null?esc(brl(x.valor)):'')+'</span>')+
-      (x.situacao==='feito'&&x.dia&&x.dia<=hoje?'<button class="cm" type="button" data-a="comanda" data-i="'+i+'">🧾 Comanda do dia</button>':'')+'</div></div>'+(x.situacao==='agendado'?acoes(x,i):'');}
+  function cartao(dia,l){var d=dt(dia),feitos=l.filter(function(x){return x.situacao==='feito';}),canc=l.filter(function(x){return x.situacao==='cancelado'||x.situacao==='faltou';}),
+      vale=l.filter(function(x){return x.situacao!=='cancelado'&&x.situacao!=='faltou';}),comV=vale.filter(function(x){return x.valor!=null;}),tot=comV.reduce(function(a,x){return a+x.valor;},0);
+    var st=feitos.length?(feitos.some(function(x){return /pag/i.test(x.status||'');})?['Pago','ok']:['Feito','ok']):canc.length?(canc.every(function(x){return x.situacao==='faltou';})?['Faltou','ca']:['Cancelou','ca']):['Sem baixa na Zelo','am'];
+    var nomes=[];(vale.length?vale:l).forEach(function(x){var n=frase(x.servico);if(nomes.indexOf(n)<0)nomes.push(n);});
+    var tit=nomes.length===1?nomes[0]:nomes.join(' + ').length<=30?nomes.join(' + '):nomes.length+' serviços';
+    var prs=[];(vale.length?vale:l).forEach(function(x){var p=primeiroNome(x.profissional);if(p&&prs.indexOf(p)<0)prs.push(p);});
+    var hr=(l.map(function(x){return x.hora;}).filter(Boolean).sort()[0])||'',aj=l.some(function(x){return x.ajustado;});
+    var h='<div class="dc'+(st[1]==='ca'?' c':'')+(nCart++?'':' um')+'"><div class="dch"><div class="dt">'+esc(dia?dia.slice(8,10):'—')+'<i>'+esc(d?SEM[d.getDay()]:'')+'</i></div>'+
+      '<div class="sv"><b title="'+esc(l.map(function(x){return x.servico;}).join(', '))+'">'+esc(tit)+'</b><div>'+esc((prs.length?'com '+juntar(prs):'')+(hr?(prs.length?' · ':'')+hr:''))+(aj?'<span class="aj">↻ ajustado</span>':'')+'</div><span class="pl '+st[1]+'">'+st[0]+'</span></div>'+
+      '<div class="tt">'+(comV.length?'<b>'+esc(brl(tot))+'</b>':'<b class="z">—</b>')+'</div></div>';
+    if(l.length>1)h+='<div class="dcl">'+l.map(function(x){var cx=x.situacao==='cancelado'||x.situacao==='faltou';return '<div class="'+(cx?'cx':'')+'"><span title="'+esc(x.servico)+'">'+esc(frase(x.servico))+(x.profissional&&prs.length>1?' <i>· '+esc(primeiroNome(x.profissional))+'</i>':'')+'</span><span>'+(cx?(x.situacao==='faltou'?'faltou':'cancelado'):x.valor!=null?esc(brl(x.valor)):'')+'</span></div>';}).join('')+'</div>';
+    var bts='';if(feitos.length&&dia<=hoje)bts+='<button class="ab pr" type="button" data-a="comanda" data-i="'+itens.indexOf(feitos[0])+'">🧾 Abrir comanda</button>';
+    if(vale.length&&root.__painelPrever)bts+='<button class="ab" type="button" data-a="repetir" data-i="'+itens.indexOf(vale[0])+'" title="Ver as agendas para marcar este serviço de novo">📅 Marcar de novo</button>';
+    return h+(bts?'<div class="dca">'+bts+'</div>':'')+'</div>';}
 }
+// Abas Servicos e Por profissional: o que ela fez, quantas vezes, quanto gastou e com quem.
+function painelResumo(itens,modo){var feitos=itens.filter(function(x){return x.situacao==='feito';}),canc=itens.filter(function(x){return x.situacao==='cancelado'||x.situacao==='faltou';});
+  var porServ=modo==='serv',chave=function(x){return porServ?(x.servico||'Serviço sem nome'):(x.profissional||'Sem profissional');};
+  var g={};feitos.forEach(function(x){var k=chave(x),o=g[k]||(g[k]={n:0,t:0,v:0,ult:'',dias:[],out:{}});o.n++;if(x.valor!=null){o.t+=x.valor;o.v++;}if(x.dia>o.ult)o.ult=x.dia;o.dias.push(x.dia);var w=porServ?x.profissional:x.servico;if(w)o.out[w]=(o.out[w]||0)+1;});
+  var cn={};canc.forEach(function(x){var k=chave(x);cn[k]=(cn[k]||0)+1;});
+  var ks=Object.keys(g).sort(function(a,b){return g[b].n-g[a].n||g[b].t-g[a].t;});
+  if(!ks.length)return '<div class="msg">Nenhum serviço feito registrado na Zelo.</div>';
+  return ks.map(function(k){var o=g[k],top=Object.keys(o.out).sort(function(a,b){return o.out[b]-o.out[a];}),info=[o.n+(o.n===1?' vez':' vezes')];
+    if(porServ){var ds=o.dias.slice().sort(),gp=[];for(var i=1;i<ds.length;i++)if(ds[i]!==ds[i-1])gp.push((dt(ds[i])-dt(ds[i-1]))/86400000);
+      if(gp.length>=2){gp.sort(function(a,b){return a-b;});info.push('a cada ~'+Math.round(gp[Math.floor(gp.length/2)])+' dias');}else info.push('última '+br(o.ult).slice(0,5));
+      if(cn[k])info.push(cn[k]+(cn[k]===1?' cancelamento':' cancelamentos'));if(top[0])info.push((top.length>1&&o.out[top[0]]/o.n>=.7?'quase sempre com ':'')+primeiroNome(top[0]));}
+    else{info.push('última '+br(o.ult).slice(0,5));if(top.length)info.push(top.slice(0,2).map(frase).join(', '));}
+    return '<button type="button" class="dc rs" data-a="'+(porServ?'serv-ver':'prof-ver')+'" data-k="'+esc(k)+'"><div class="dch"><div class="sv"><b title="'+esc(k)+'">'+esc(porServ?frase(k):String(k).toLowerCase())+'</b><div>'+esc(info.join(' · '))+'</div></div>'+
+      '<div class="tt">'+(o.v?'<b>'+esc(brlCurto(o.t))+'</b><small>'+esc(brlCurto(o.t/o.v))+' cada</small>':'<b class="z">—</b>')+'</div></div></button>';}).join('')+
+    '<div class="src">'+(porServ?'Toque num serviço para ver as datas dele':'Toque numa profissional para ver os serviços com ela')+'</div>';}
 
 /* ---------- 20/12: acoes nos proximos agendamentos ---------- */
 var acEstado={},ajustados={};   // id -> {modo:'cancelar'|'trocar'|'lendo'|'ok'|'erro', texto, livres}
@@ -19957,6 +20024,10 @@ function onClick(e){var b=e.target&&e.target.closest&&e.target.closest('[data-a]
   if(a==='copiar'){try{root.navigator.clipboard.writeText(texto());b.textContent='✓ Copiado';setTimeout(function(){b.textContent='📋 Copiar resumo';},1600);}catch(_){}return;}
   if(!atual||!atual.itens)return;
   if(/^ag-/.test(a))return acaoAg(a,b);
+  if(a==='serv-ver'){servicoSel=b.dataset.k||'';profSel='';filtro='tudo';vista='lista';var l0=doc.querySelector('#painelHist .ls');if(l0)l0.scrollTop=0;return desenhar();}
+  if(a==='prof-ver'){var pk=b.dataset.k||'';servicoSel='';filtro='tudo';vista='lista';profSel=pk;return desenhar();}
+  if(a==='serv-limpa'){servicoSel='';profSel='';return desenhar();}
+  if(a==='repetir'){var xr=atual.itens[+b.dataset.i];if(xr&&root.__painelPrever)root.__painelPrever.abrir({texto:xr.servico,profId:xr.profissionalId});return;}
   var nome=(atual.clientes&&atual.clientes[0]&&atual.clientes[0].nome)||atual.__nome||'';
   if(a==='ficha'){post({type:'historico-zelo-abrir',acao:'cliente',clienteId:atual.clientes&&atual.clientes[0]&&atual.clientes[0].id,nome:nome});return;}
   if(a==='comanda'){var x=atual.itens[+b.dataset.i];if(!x)return;post({type:'historico-zelo-abrir',acao:'comanda',comanda:x.comanda||'',clienteId:x.clienteId,dia:x.dia,nome:nome});}
