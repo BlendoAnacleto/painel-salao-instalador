@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2114'
+$script:painelVersao = '2026.12.23.2115'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -35900,6 +35900,34 @@ function Set-PainelTheme([bool]$dark,[switch]$remember) {
     & $script:tsTemaAnterior $dark -remember:$remember
 }
 
+# ---------- marca: monograma AB branco e, ao lado, a assinatura (23/12, quinto pedido) ----------
+# A imagem vai aqui dentro porque o botao Atualizar troca so o painel, sem a pasta assets. Clicar nela continua bloqueando.
+$script:tsMarcaPng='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'
+function New-TsMarcaImagem {
+    $mem=New-Object IO.MemoryStream(,[Convert]::FromBase64String($script:tsMarcaPng))
+    $img=[Drawing.Image]::FromStream($mem)
+    try{ return (New-Object Drawing.Bitmap($img)) }finally{ $img.Dispose(); $mem.Dispose() }
+}
+function Set-TsMarca {
+    if(!$brandLogo -or !$script:brandAssinatura){ return }
+    $antes=@{Imagem=$script:brandImages['prata'];Logo=$brandLogo.Bounds;Texto=$script:brandAssinaturaTexto;Fonte=$script:brandAssinaturaFonte;Lugar=$script:brandAssinatura.Bounds}
+    $img=New-TsMarcaImagem
+    $script:tsMarcaAntes=$antes
+    $script:brandImages['prata']=@{Image=$img;Bounds=[Drawing.Rectangle]::new(0,0,242,186)}
+    $brandLogo.SetBounds(0,3,44,34)
+    $script:brandAssinaturaTexto='Desenvolvido por Blendo Anacleto'
+    $script:brandAssinaturaFonte=Get-DqFonte 9
+    $larg=[Windows.Forms.TextRenderer]::MeasureText($script:brandAssinaturaTexto,$script:brandAssinaturaFonte,[Drawing.Size]::new(1000,30),([Windows.Forms.TextFormatFlags]'NoPadding,NoPrefix,SingleLine')).Width+4
+    $script:brandAssinatura.AccessibleName=$script:brandAssinaturaTexto
+    $script:brandAssinatura.SetBounds(54,10,$larg,20)
+}
+function Undo-TsMarca {
+    $a=$script:tsMarcaAntes; if(!$a){ return }
+    $script:brandImages['prata']=$a.Imagem; $brandLogo.Bounds=$a.Logo
+    $script:brandAssinaturaTexto=$a.Texto; $script:brandAssinaturaFonte=$a.Fonte; $script:brandAssinatura.AccessibleName=$a.Texto; $script:brandAssinatura.Bounds=$a.Lugar
+    $brandLogo.Invalidate(); $script:brandAssinatura.Invalidate()
+}
+
 # ---------- arrumacao: uma linha so ----------
 function Hide-TsSairam {
     foreach($c in @($script:telaSeletor,$btnTheme,$btnForecast,$script:btnLanguage,$script:alertShowBtn,$script:alertRow,$script:g2Clock,$script:arqBotaoTopo,$script:btnNovaAba,$script:dqMais,$script:btnModoSimples,$greetingArea,$productTitle)){
@@ -35927,7 +35955,7 @@ function Update-Painel2Header {
             elseif($c -eq $script:btnQuadro -and [string]$c.Text){ $cw=[Windows.Forms.TextRenderer]::MeasureText([string]$c.Text,$c.Font).Width+48 }
             $c.SetBounds(($right-$cw),$topo,$cw,$alto); $c.BringToFront(); $right=$c.Left-4
         }
-        $marca=156; if($script:brandAssinatura -and $script:brandAssinaturaLigada){ $marca=[Math]::Max(156,$script:brandAssinatura.Right+2) }
+        $marca=if($script:tsMarcaAntes){$brandLogo.Right+2}else{156}; if($script:brandAssinatura -and $script:brandAssinaturaLigada){ $marca=[Math]::Max($marca,$script:brandAssinatura.Right+2) }
         $brandArea.SetBounds(16,7,$marca,42)
         $esq=$brandArea.Right+14; $dir=$right-10
         # Barra no meio da janela; se um lado aperta, encosta sem cobrir a logo nem os botoes.
@@ -35950,6 +35978,7 @@ function Update-Painel2Header {
 # Qualquer falha na arrumacao volta o topo anterior inteiro, sem deixar botao sumido.
 function Undo-Topo {
     $script:tsLigado=$false; $script:alertRowHidden=$false
+    try{ Undo-TsMarca }catch{}
     if($null -ne $script:tsSomAntes){ $script:alertSom=$script:tsSomAntes }
     foreach($c in @($script:telaSeletor,$btnTheme,$script:arqBotaoTopo,$script:btnNovaAba,$script:btnAtualizar,$script:btnQuadro)){ if($c){ $c.Visible=$true } }
     if($script:dqMenuBtn){ $script:dqMenuBtn.Glyph=[string][char]0xE700 }
@@ -35978,6 +36007,7 @@ function Initialize-TopoSegmentado {
             if($t -ne $script:tsTipTexto){ $script:tsTipTexto=$t; $script:tsTip.SetToolTip($s,$t) }
         }catch{}
     })
+    try{ Set-TsMarca }catch{ Write-TsErro 'marca' $_; try{ Undo-TsMarca }catch{} }   # sem a marca nova, fica a antiga
     Set-TpCabecalho
     Update-Painel2Header
     $form.add_Shown({ try{ Update-Painel2Header }catch{} })
