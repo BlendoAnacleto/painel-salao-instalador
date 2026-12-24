@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1306'
+$script:painelVersao = '2026.12.24.1313'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3673,7 +3673,7 @@ root.__painelInstaQuick={apply:function(raw){try{return aplicar(raw);}catch(e){r
 $script:painelPacote['atualizacao-painel.ps1'] = @'
 # Atualizacao do painel pela pasta do Google Drive (carregado no fim do PainelNavegador.ps1).
 # PC principal (o unico com a chave de assinatura): "Publicar esta versao" copia o painel para a pasta
-#   "Painel do Salao - Atualizacoes" no Google Drive e assina (RSA-SHA256). Pede senha de lider.
+#   "Painel do Salao - Atualizacoes" no Google Drive e assina (RSA-SHA256).
 # Outros PCs: conferem a pasta ao abrir e a cada 30 min. Versao nova = o botao vira "Atualizar".
 #   Ao clicar: confere a assinatura e o SHA-256, guarda copia do painel atual em _arquivo\, troca SO o
 #   arquivo do painel (config.txt, listas, contas, logins e sessoes ficam como estao), atualiza a
@@ -3937,7 +3937,7 @@ function Invoke-AtuAplicar($p){
             Copy-Item -LiteralPath (Join-Path $bk 'Painel do Salao.ps1') -Destination $alvo -Force
             throw 'A troca do arquivo não deu certo; o painel continua na versão anterior.'
         }
-        # Impressao digital: so a do arquivo do painel muda (outras alteracoes continuam pedindo lider).
+        # Impressao digital: so a do arquivo do painel muda (outras alteracoes mostram o aviso).
         $r=Read-SegArquivo 'integridade.dat'
         if($r.Status -eq 'ok' -and $r.Dados){
             $t=@{}; foreach($q in $r.Dados.PSObject.Properties){ $t[[string]$q.Name]=[string]$q.Value }
@@ -3957,7 +3957,7 @@ function Restart-AtuPainel {
 
 # ---------- Publicar (so no PC principal) ----------
 function Invoke-AtuPublicar($owner){
-    $lider=Read-SegSenhaLider $owner 'Publicar esta versão para os outros computadores: digite a senha de um líder.'
+    $lider=Get-SegLider
     if(!$lider){ return $false }
     $pasta=Get-AtuPasta
     if(!$pasta){ $pasta=Select-AtuPasta $owner }
@@ -17782,7 +17782,7 @@ function Initialize-PainelElegante {
 $script:painelPacote['entrada-painel.ps1'] = @'
 # Tela de entrada do Painel do Salao: logo AB Professional com animacao, "Welcome, <nome>"
 # digitando, seta oscilando para entrar e login (usuario + senha) em ingles.
-# Ligar/desligar: so em Ctrl+Shift+S com senha de lider (o ENTRADA do config.txt e ignorado).
+# Ligar/desligar: so em Ctrl+Shift+S, na Gestao (o ENTRADA do config.txt e ignorado).
 #   ENTRADA_SENHA (config.txt) so serve para criar a 1a conta do lider; essa senha e trocada
 #   obrigatoriamente no primeiro acesso.
 # Retorna $true quando a pessoa entra; $false quando fecha a tela.
@@ -26601,7 +26601,7 @@ async function lacoZelo(de,ate,novo,vez,k){
 }
 
 /* ---------- janela ---------- */
-var ultimoResumo='',host=null,ui=null,liberado=true,/* 18/12: sem senha de lider (pedido do usuario) */periodo='hoje',escolha={de:'',ate:''},ultimoCalc=null,agSel='',aba='placar',pergunta='',ultPinta=0,forcar=false;
+var ultimoResumo='',host=null,ui=null,periodo='hoje',escolha={de:'',ate:''},ultimoCalc=null,agSel='',aba='placar',pergunta='',ultPinta=0,forcar=false;
 function intervaloDe(p){var h=inicioDia(Date.now());
   if(p==='ontem')return [h-DIA,h];if(p==='semana')return [h-6*DIA,h+DIA];if(p==='mes'){var d=new Date(h);d.setDate(1);return [d.getTime(),h+DIA];}
   if(p==='escolher'&&escolha.de&&escolha.ate){var a=Date.parse(escolha.de+'T00:00:00'),b=Date.parse(escolha.ate+'T00:00:00')+DIA;if(a<b)return [a,b];}
@@ -26661,8 +26661,7 @@ setInterval(function(){if(aberto()||doc.hidden||!modelo.lista||analise&&analise.
 setInterval(function(){if(aberto()&&aba==='volta'&&!doc.hidden&&volta&&(volta.ligado||volta.verificando))pedirVolta('estado');},20000);
 function editando(){return !!(ui&&(ui.querySelector('.aj')||ui.activeElement&&/INPUT|SELECT/.test(ui.activeElement.tagName)));}
 function fechar(){if(ui)ui.querySelector('.fundo').hidden=true;}
-function abrir(){log('aberto ('+periodo+'; lista '+(modelo.lista?'sim':'nao')+', mensagens '+(modelo.msgs?'sim':'nao')+', '+Object.keys(db.conv).length+' guardadas)');if(!host)construir();ui.querySelector('.fundo').hidden=false;if(!liberado){trancado();post({type:'placar-liberar'});return;}desenhar(true);pedirVolta('estado');}
-function trancado(){ui.querySelector('.corpo').innerHTML='<div class="card"><h2>O placar é só para líder</h2><p>Digite a senha de líder na janela que abriu.</p><button class="pri" data-a="senha">Digitar a senha</button></div>';ui.querySelector('[data-a=senha]').onclick=function(){post({type:'placar-liberar'});};}
+function abrir(){log('aberto ('+periodo+'; lista '+(modelo.lista?'sim':'nao')+', mensagens '+(modelo.msgs?'sim':'nao')+', '+Object.keys(db.conv).length+' guardadas)');if(!host)construir();ui.querySelector('.fundo').hidden=false;desenhar(true);pedirVolta('estado');}
 function zeloNoPeriodo(z,lig){
   var r={porAgente:{},total:0,semLigacao:{},app:0};if(!z||!z.autores)return r;
   Object.keys(z.autores).forEach(function(nomeZ){var n=z.autores[nomeZ];if(/^(cliente pelo app|app)$/i.test(nomeZ)){r.app+=n;return;}r.total+=n;var h=lig(nomeZ);if(h)r.porAgente[h]=(r.porAgente[h]||0)+n;else r.semLigacao[nomeZ]=n;});
@@ -26778,7 +26777,7 @@ function cartaoConf(M){var k=M.de+'|'+M.ate,C=conf[k],h='<div class="card" data-
 function desenhar(b){return desenharTela(b).catch(function(e){log('erro ao montar o placar: '+(e&&e.message||e)+' '+String(e&&e.stack||'').split('\n').slice(1,3).join(' | '));});}
 function pintar(){if(aberto()&&!editando())desenhar(false);}
 async function desenharTela(buscar){
-  if(!aberto()||!liberado)return;
+  if(!aberto())return;
   Array.prototype.forEach.call(ui.querySelectorAll('.seg button'),function(b){b.classList.toggle('on',b.getAttribute('data-p')===periodo);});
   Array.prototype.forEach.call(ui.querySelectorAll('.abas button'),function(b){b.classList.toggle('on',b.getAttribute('data-aba')===aba);});
   ui.querySelector('.seg').hidden=aba!=='placar';
@@ -27021,7 +27020,6 @@ if(root.__painelPlacarBotao)botao();
 
 root.__painelPlacar={
   abrir:abrir,
-  liberado:function(ok){liberado=!!ok;if(!ui)return;if(liberado)desenhar(true);else trancado();},
   agendamentos:function(json){var d=null;try{d=typeof json==='string'?JSON.parse(json):json;}catch(_){d={erro:'resposta da Zelo ilegível'};}if(zelo.espera)zelo.espera(d||{erro:'sem resposta'});},
   conferido:function(json){try{var d=typeof json==='string'?JSON.parse(json):json,k=confZ&&confZ.k;if(!k)return;d.t=Date.now();conf[k]=conf[k]||{};conf[k].z=d;if(!d.erro)confFeita(k+'|z2',Date.now());log('conferencia Zelo: '+(d.erro||(d.igual?'IGUAL, ':'DIFERENTE, ')+d.total+' agendamentos'));pintar();}catch(e){log('conferencia Zelo: '+e.message);}},
   volta:receberVolta,
@@ -28689,8 +28687,7 @@ function Initialize-PainelQuadro {
 
 '@
 $script:painelPacote['quem-agendou-painel.js'] = @'
-/* QUEM AGENDOU (aba da tela Gestao agenda, 01/12/2026). Somente o lider ve (senha de lider
-   pedida pelo Painel). Le os dias do periodo como as outras abas, busca "Agendado em ... por ..."
+/* QUEM AGENDOU (aba da tela Gestao agenda, 01/12/2026). Somente na Gestao. Le os dias do periodo como as outras abas, busca "Agendado em ... por ..."
    de cada agendamento com window.__painelQuemAgendou (relatorios-zelo.js: cache + busca em lote)
    e mostra: Atendentes (quantos cada uma marcou) e Clientes (quantas vezes cada cliente agendou,
    com quem e quem marcou). Saidas: Excel (pelo Painel) e resumo para copiar. Somente leitura. */
@@ -28699,9 +28696,6 @@ $script:painelPacote['quem-agendou-painel.js'] = @'
 if(!root||!root.document||root.__painelQuemAgendouAba)return;
 var doc=root.document,api={},MAX_DIAS=62;
 root.__painelQuemAgendouAba=api;
-// 19/12: sem senha (pedido do Blendo). __painelQuemAgendouLiberado continua existindo para o Painel.
-var liberado=true,aoLiberar=[];
-root.__painelQuemAgendouLiberado=function(ok){liberado=!!ok;var l=aoLiberar.slice();aoLiberar=[];l.forEach(function(f){try{f(liberado);}catch(_){}});};
 function norm(v){return String(v||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();}
 function pad(n){return String(n).padStart(2,'0');}
 function parseDia(s){var m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(s||'').trim());if(!m)return null;var d=new Date(Date.UTC(+m[3],+m[2]-1,+m[1]));return d.getUTCDate()===+m[1]&&d.getUTCMonth()===+m[2]-1?d:null;}
@@ -28779,18 +28773,6 @@ api.montar=function(box,dia0,aoFechar,rodape){
   function botao(t,cls){var b=doc.createElement('button');b.type='button';b.textContent=t;if(cls)b.className=cls;b.disabled=true;act.appendChild(b);return b;}
   var bCopiar=botao('💬 Copiar resumo','primary'),bXls=botao('📊 Excel');
   var controller=null,L=[],vista='at',escolhida='',clienteAberto='',buscaTxt='',lendo=false;
-  function trancado(){
-    corpo.replaceChildren();var w=doc.createElement('div');w.className='qa-lock';
-    w.innerHTML='<div class="ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#f4dec8" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></div><h3>Quem agendou</h3><p>Quantos agendamentos cada atendente fez e quantas vezes cada cliente agendou.</p>';
-    var b=doc.createElement('button');b.type='button';b.className='primary';b.textContent='Desbloquear com senha de líder';w.appendChild(b);var msg=doc.createElement('p');w.appendChild(msg);
-    b.onclick=function(){
-      if(!(root.chrome&&root.chrome.webview)){msg.textContent='Abra pelo Painel do Salão.';return;}
-      b.disabled=true;msg.textContent='Digite a senha de líder na janela do Painel…';
-      aoLiberar.push(function(ok){b.disabled=false;if(ok)montarTela();else msg.textContent='Senha não confirmada.';});
-      root.chrome.webview.postMessage(JSON.stringify({type:'quem-agendou-liberar'}));
-    };
-    corpo.appendChild(w);
-  }
   var de,ate,sum,area,perBtns=[],perAtual='Hoje',stBox,stTit,stSub,stBar,stPassos,outroBox;
   // 22/12: periodos em botoes (sem Buscar), cartao de andamento e ranking que vai enchendo.
   function periodoDe(n){var h=parseDia(hoje()),d=h.getUTCDay(),dd=function(x){return fmtDia(new Date(h.getTime()+x*86400000));};
@@ -28931,8 +28913,8 @@ api.montar=function(box,dia0,aoFechar,rodape){
     root.chrome.webview.postMessage(JSON.stringify({type:'exportar-tabela',retorno:'',titulo:'Painel ABUSER  ·  Quem agendou',sub:de.value+' a '+ate.value+'  ·  '+L.length+' agendamento(s)',colunas:['Marcado em','Para o dia','Hora','Cliente','Serviço','Profissional','Quem marcou'],larguras:[14,12,8,30,28,22,26],linhas:linhas,arquivo:'Quem-agendou_'+(de.value+'_'+ate.value).replace(/[^\d]+/g,'-')}));
     cont.textContent='Escolha onde salvar o Excel…';
   };
-  if(liberado)montarTela();else trancado();
-  return {parar:function(){if(controller)controller.abort();},mostrar:function(){if(!liberado)return;if(!de)montarTela();if(root.__painelQuemBuscaPendente)pendente();else if(!jaBuscou)buscar();}};
+  montarTela();
+  return {parar:function(){if(controller)controller.abort();},mostrar:function(){if(!de)montarTela();if(root.__painelQuemBuscaPendente)pendente();else if(!jaBuscou)buscar();}};
 };
 api._teste={juntar:juntar,porAtendente:porAtendente,porCliente:porCliente};
 })(typeof window==='undefined'?null:window);
@@ -30851,7 +30833,7 @@ $script:painelPacote['seguranca-nucleo.ps1'] = @'
 # O que faz:
 #  1) Configuracao protegida: ENTRADA, BLOQUEIO_MIN, SEGURANCA_ORIGEM, DEVTOOLS e VERIFICAR_ARQUIVOS
 #     ficam em %LOCALAPPDATA%\PainelDoSalao\seguranca-config.dat (criptografado). O que estiver no
-#     config.txt para essas opcoes e ignorado. Muda so pelo painel: Ctrl+Shift+S + senha de lider.
+#     config.txt para essas opcoes e ignorado. Muda so pelo painel: Ctrl+Shift+S (so na Gestao).
 #  2) Contas criptografadas: usuarios.json vira usuarios.dat (migracao automatica, uma vez).
 #  3) Tentativas de login gravadas (tentativas.dat): 5 erros = 30 s, 10 = 2 min, 15+ = 10 min.
 #  4) Impressoes digitais (SHA-256) dos .ps1/.js/.html/.bat: se algum mudar, o painel pede senha
@@ -30998,7 +30980,7 @@ function Initialize-PainelSegNucleo {
     if($script:segCfgStatus -ne 'ok'){ Save-SegConfig }
     foreach($k in @($script:segPadrao.Keys)){
         if($cfg.ContainsKey($k) -and $cfg[$k] -and ([string]$cfg[$k]).ToLowerInvariant() -ne ([string]$c[$k]).ToLowerInvariant()){
-            Write-SegLog ('config.txt tentou mudar '+$k+'='+[string]$cfg[$k]+' (ignorado: mude em Ctrl+Shift+S com senha de lider)')
+            Write-SegLog ('config.txt tentou mudar '+$k+'='+[string]$cfg[$k]+' (ignorado: mude em Ctrl+Shift+S, na Gestao)')
         }
         $cfg[$k]=[string]$c[$k]
     }
@@ -31062,7 +31044,7 @@ function Test-SegSenhaFraca([string]$senha,[string]$usuario=''){
 # ---------- Historico de senhas (historico-senhas.dat, criptografado) ----------
 # Pedido do lider (09/12/2026): poder ver as senhas e ter o historico de trocas.
 # Fica criptografado com DPAPI (so abre nesta conta do Windows) e so aparece no Ctrl+Shift+S,
-# depois da senha de lider. GUARDAR_SENHAS=nao (Ctrl+Shift+S) guarda so a troca, sem a senha.
+# so na Gestao. GUARDAR_SENHAS=nao (Ctrl+Shift+S) guarda so a troca, sem a senha.
 function Get-SegHistoricoSenhas {
     $r=Read-SegArquivo 'historico-senhas.dat'
     if($r.Status -eq 'ok' -and $r.Dados){ return @($r.Dados | ForEach-Object { $_ } | Where-Object { $_ -and $_.usuario }) }
@@ -31232,28 +31214,13 @@ function Show-SegTrocaSenha($owner,$conta,[bool]$obrigatoria){
     try{ [void](Show-SegModal $d $owner); return $script:segTroca.Nova }finally{ $script:segTroca=$null; $d.Dispose() }
 }
 
-# Pede a senha de um lider. Retorna a conta do lider ou $null. Erros contam como tentativas.
-function Read-SegSenhaLider($owner,[string]$motivo){
-    $espera=Get-SegEsperaLogin '*lider'
-    if($espera -gt 0){ [void][Windows.Forms.MessageBox]::Show(('Muitas tentativas. Espere '+(Format-SegEspera $espera)+'.'),'Painel do Salão'); return $null }
-    $d=New-SegDialogo 'Senha de líder' 420 190
-    [void](Add-SegRotulo $d $motivo 20 16 380 50)
-    $t=Add-SegCaixa $d 20 74 380 $true
-    $cbv=Add-SegMostrarSenha $d 20 106 @($t); $cbv.Text='Mostrar senha'
-    $ok=Add-SegBotao $d 'Confirmar' 188 134 110; $ok.DialogResult='OK'
-    $ca=Add-SegBotao $d 'Cancelar' 304 134 96; $ca.DialogResult='Cancel'
-    $d.AcceptButton=$ok; $d.CancelButton=$ca
-    try{
-        if((Show-SegModal $d $owner) -ne [Windows.Forms.DialogResult]::OK){ return $null }
-        $senha=[string]$t.Text
-    }finally{ $d.Dispose() }
-    $rc=Read-PainelContas
-    foreach($x in @($rc.Lista)){ if($x -and $x.lider -and (Test-SegSenhaConta $x $senha)){ Reset-SegFalhaLogin '*lider'; return $x } }
-    $w=Add-SegFalhaLogin '*lider'
-    Write-SegLog ('senha de lider errada ('+$motivo+')')
-    $txt='Senha de líder incorreta.'; if($w -gt 0){ $txt+=' Espere '+(Format-SegEspera $w)+'.' }
-    [void][Windows.Forms.MessageBox]::Show($txt,'Painel do Salão')
-    return $null
+# 24/12/2026 (pedido do usuario): nada mais pede senha de lider. Devolve a conta do lider sem perguntar;
+# sem conta criada neste computador, usa o nome do config.txt. Na edicao da equipe devolve $null: as telas
+# de lider nao existem la.
+function Get-SegLider {
+    if($script:painelAtendimento){ return $null }
+    try{ foreach($x in @((Read-PainelContas).Lista)){ if($x -and $x.lider){ return $x } } }catch{}
+    return [pscustomobject]@{ nome=$(if($script:nomeOperador){ [string]$script:nomeOperador }else{ 'Blendo Anacleto' }); usuario='blendo'; lider=$true }
 }
 
 # Login simples de reserva: usado se a tela de entrada animada nao carregar ou der erro.
@@ -31338,29 +31305,15 @@ function Test-SegIntegridade {
     return $res
 }
 function Show-SegAprovarArquivos($owner,$lista){
-    $d=New-SegDialogo 'Painel do Salão · arquivos alterados' 560 430
+    $d=New-SegDialogo 'Painel do Salão · arquivos alterados' 560 340
     [void](Add-SegRotulo $d 'Arquivos do painel mudaram desde a última vez que ele abriu:' 20 14 520 26)
     $tx=New-Object Windows.Forms.TextBox; $tx.Multiline=$true; $tx.ReadOnly=$true; $tx.ScrollBars='Vertical'; $tx.SetBounds(20,44,520,170)
     $tx.Text=(@($lista) -join "`r`n"); $tx.BackColor=[Drawing.Color]::FromArgb(244,247,250); [void]$d.Controls.Add($tx)
-    [void](Add-SegRotulo $d 'Se foi uma atualização do painel, um líder aprova com a senha. Se ninguém reconhece a mudança, feche e avise o líder.' 20 222 520 50)
-    [void](Add-SegRotulo $d 'Senha de líder' 20 278 520 24)
-    $t=Add-SegCaixa $d 20 304 520 $true
-    $ok=Add-SegBotao $d 'Aprovar e abrir' 250 370 150; $ok.DialogResult='OK'
-    $ca=Add-SegBotao $d 'Fechar painel' 406 370 134; $ca.DialogResult='Cancel'
+    [void](Add-SegRotulo $d 'Se foi uma atualização do painel, clique em Abrir o painel. Se ninguém reconhece a mudança, feche e avise o Blendo.' 20 222 520 50)
+    $ok=Add-SegBotao $d 'Abrir o painel' 250 284 150; $ok.DialogResult='OK'
+    $ca=Add-SegBotao $d 'Fechar painel' 406 284 134; $ca.DialogResult='Cancel'
     $d.AcceptButton=$ok; $d.CancelButton=$ca
-    for($i=0;$i -lt 5;$i++){
-        $t.Text=''
-        if((Show-SegModal $d $owner) -ne [Windows.Forms.DialogResult]::OK){ $d.Dispose(); return $null }
-        $espera=Get-SegEsperaLogin '*lider'
-        if($espera -gt 0){ [void][Windows.Forms.MessageBox]::Show(('Muitas tentativas. Espere '+(Format-SegEspera $espera)+'.'),'Painel do Salão'); continue }
-        $senha=[string]$t.Text
-        $rc=Read-PainelContas
-        foreach($x in @($rc.Lista)){ if($x -and $x.lider -and (Test-SegSenhaConta $x $senha)){ Reset-SegFalhaLogin '*lider'; $d.Dispose(); return $x } }
-        $w=Add-SegFalhaLogin '*lider'
-        $txt='Senha de líder incorreta.'; if($w -gt 0){ $txt+=' Espere '+(Format-SegEspera $w)+'.' }
-        [void][Windows.Forms.MessageBox]::Show($txt,'Painel do Salão')
-    }
-    $d.Dispose(); return $null
+    try{ return ((Show-SegModal $d $owner) -eq [Windows.Forms.DialogResult]::OK) }finally{ $d.Dispose() }
 }
 # Versao de montagem (aaaa.mm.dd.HHMM) aprovada por ultimo, guardada protegida (DPAPI).
 function Get-SegVersaoAprovada {
@@ -31392,7 +31345,7 @@ function Confirm-SegIntegridade($owner){
         return $true
     }
     # Atualizacao oficial: so o arquivo unico mudou e ele traz uma versao de montagem MAIOR que a
-    # ultima aprovada. Aceita sozinho (sem senha). Qualquer outra mudanca continua pedindo lider.
+    # ultima aprovada. Aceita sozinho. Qualquer outra mudanca mostra o aviso (sem senha desde 24/12).
     if(Test-SegAtualizacaoOficial $t){
         Write-SegArquivo 'integridade.dat' $t.Atual
         $ant=Get-SegVersaoAprovada
@@ -31407,11 +31360,10 @@ function Confirm-SegIntegridade($owner){
     foreach($n in @($t.Removidos)){ $lista+=('removido: '+$n) }
     if(!$lista.Count){ return $true }
     Write-SegLog ('arquivos do painel mudaram: '+($lista -join '; '))
-    $lider=Show-SegAprovarArquivos $owner $lista
-    if($lider){
+    if(Show-SegAprovarArquivos $owner $lista){
         Write-SegArquivo 'integridade.dat' $t.Atual
         Save-SegVersaoAprovada
-        Write-SegLog ('alteracoes aprovadas por '+[string]$lider.usuario)
+        Write-SegLog 'alteracoes aprovadas na abertura (sem senha)'
         return $true
     }
     Write-SegLog 'alteracoes nao aprovadas: painel fechado'
@@ -31420,7 +31372,7 @@ function Confirm-SegIntegridade($owner){
 
 # ---------- Configuracoes de seguranca (Ctrl+Shift+S, so lider) ----------
 function Show-SegConfiguracoes($owner){
-    $lider=Read-SegSenhaLider $owner 'Configurações de segurança: digite a senha de um líder.'
+    $lider=Get-SegLider   # equipe: $null, a tela nao abre
     if(!$lider){ return }
     $c=Get-SegConfig
     $d=New-SegDialogo 'Painel do Salão · segurança' 600 520
@@ -31432,7 +31384,7 @@ function Show-SegConfiguracoes($owner){
         @('SEGURANCA_ORIGEM','Só aceitar comandos vindos da Huggy, da Zelo e do WhatsApp'),
         @('VERIFICAR_ARQUIVOS','Avisar quando arquivos do painel forem alterados'),
         @('DEVTOOLS','Ferramentas de desenvolvedor (F12) nas páginas (deixe desligado)'),
-        @('GUARDAR_SENHAS','Guardar as senhas para consulta (só líder vê, aqui no Ctrl+Shift+S)'))){
+        @('GUARDAR_SENHAS','Guardar as senhas para consulta (aparecem aqui no Ctrl+Shift+S)'))){
         $cb=New-Object Windows.Forms.CheckBox; $cb.Text=$it[1]; $cb.SetBounds(20,$y,560,30); $cb.Checked=(([string]$c[$it[0]]) -match '^(?i)s'); [void]$d.Controls.Add($cb)
         $cks[$it[0]]=$cb; $y+=38
     }
@@ -31483,7 +31435,7 @@ function Show-SegConfiguracoes($owner){
 }
 
 # ---------- Contas, senhas e historico (Ctrl+Shift+S > Contas, senhas e historico) ----------
-# So abre depois da senha de lider (vem de Show-SegConfiguracoes).
+# So na Gestao (vem de Show-SegConfiguracoes).
 function Update-SegContasUI {
     $S=$script:segContasUI; if(!$S){ return }
     $ver=[bool]$S.Ver.Checked
@@ -31560,7 +31512,7 @@ $script:painelPacote['seguranca-painel.ps1'] = @'
 # (criptografia, lista de sites, registro) ficam em seguranca-nucleo.ps1, carregado no inicio.
 # 1) So aceita pedidos vindos dos sites do painel (Huggy, Zelo, WhatsApp: lista EXATA, o site ou um
 #    subdominio dele) e das paginas locais. Um site qualquer nao manda o painel ler a area de
-#    transferencia, gravar arquivos etc. Ligar/desligar: Ctrl+Shift+S (senha de lider).
+#    transferencia, gravar arquivos etc. Ligar/desligar: Ctrl+Shift+S, na Gestao.
 # 2) Aba Arquivos nao mostra nem mexe na pasta do proprio painel.
 # 3) Ctrl+Shift+S abre as configuracoes de seguranca (so lider).
 
@@ -31605,6 +31557,7 @@ function Initialize-PainelSeguranca {
 # Ctrl+Shift+S: configuracoes de seguranca. Vai no menu invisivel de atalhos (unico caminho para as
 # teclas chegarem ao painel quando o foco esta dentro de um site).
 function Initialize-SegurancaAtalho {
+    if($script:painelAtendimento){ return }   # 24/12: sem senha de lider, esta tela so existe na Gestao
     try{
         $item=New-Object Windows.Forms.ToolStripMenuItem('Seguranca')
         $item.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Shift -bor [Windows.Forms.Keys]::S); $item.ShowShortcutKeys=$false
@@ -44568,7 +44521,7 @@ try { . (Get-PainelArquivo 'seguranca-nucleo.ps1'); Initialize-PainelSegNucleo }
     exit 1
 }
 # Impressoes digitais dos arquivos do painel: conferidas ANTES de carregar qualquer outro modulo, para
-# um arquivo alterado nao chegar a rodar. Mudou algo = senha de lider para aprovar, senao fecha.
+# um arquivo alterado nao chegar a rodar. Mudou algo = aviso com Abrir o painel ou Fechar (sem senha desde 24/12).
 $vArq = @($false)
 try { $vArq = @(Confirm-SegIntegridade $null) } catch {
     try { Add-Content -LiteralPath (Get-PainelRegistro 'seguranca-erro.txt') -Value ((Get-Date).ToString('s')+' arquivos: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { }
@@ -44584,15 +44537,15 @@ $huggyRight  = (Cfg 'LADO_HUGGY' 'esquerda') -match '^(?i)d'
 $pctHuggy    = [int](Cfg 'LARGURA_HUGGY' '42'); if ($pctHuggy -lt 25) { $pctHuggy = 25 }; if ($pctHuggy -gt 75) { $pctHuggy = 75 }
 $abrirAssist = (Cfg 'ABRIR_ASSISTENTE' 'sim') -match '^(?i)s'
 # Tela de entrada (logo animado + login). Sempre aparece ao abrir (reiniciar nao pula mais o login).
-# Ligar/desligar so em Ctrl+Shift+S com senha de lider (o ENTRADA do config.txt e ignorado).
+# Ligar/desligar so em Ctrl+Shift+S, na Gestao (o ENTRADA do config.txt e ignorado).
 # Ela abre POR CIMA do painel ja aberto: Huggy e Zelo carregam por tras enquanto a animacao roda,
 # entao, ao entrar, o painel ja esta pronto. Se a tela animada falhar, entra o login simples.
 $script:entradaAtiva = $false
 $script:entradaCarregada = $false
 # 11/12/2026: login SEM SENHA (pedido do usuario). O painel abre direto, sem tela de usuario/senha,
 # sem bloqueio automatico e sem bloqueio pela logo. {atendente} usa o NOME do config.txt.
-# LOGIN_SENHA=sim no config.txt volta o login com senha de antes. A senha de lider continua so no
-# Ctrl+Shift+S e na verificacao de arquivos.
+# LOGIN_SENHA=sim no config.txt volta o login com senha de antes. Com o login ligado, criar conta nova na tela
+# de entrada ainda pede a senha de lider; fora isso, nada mais pede (24/12).
 $script:loginComSenha = ((Cfg 'LOGIN_SENHA' 'nao') -match '^(?i)s')
 if ($script:loginComSenha -and (Cfg 'ENTRADA' 'sim') -match '^(?i)s') {
     $script:entradaAtiva = $true
@@ -46552,9 +46505,7 @@ function Invoke-PainelMensagem($we, $ws) {
             'resposta-lembrete' { PLog ('Resposta do lembrete: ' + [string]$o.modo + ' (' + [string]$o.nome + ')'); if ([string]$o.modo -eq 'nao-vai-cancelado' -and [int]$o.qtd -gt 0) { Send-RespostaLembrete 'cancelado' ([string]$o.nome) }; try { $sj = @{modo=[string]$o.modo;nome=[string]$o.nome;dia=[string]$o.dia} | ConvertTo-Json -Compress; $hv = $false; try { $hv = [bool]($script:wvHuggy -and $script:wvHuggy.CoreWebView2 -and $script:wvHuggy.Visible -and $script:wvHuggy.Width -gt 80 -and [string]$script:telaModo -ne 'zelo') } catch { }; if ($hv) { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelSeloResposta&&window.__painelSeloResposta(' + $sj + ');') } elseif ($ws) { [void]$ws.ExecuteScriptAsync('window.__painelConfirmarZelo&&window.__painelConfirmarZelo.aviso&&window.__painelConfirmarZelo.aviso(' + $sj + ');') } } catch { } }
             'cancelar'  { PLog 'Huggy pediu CANCELAR';  if ($script:ponteConfirmado) { Acao-NoZelo 'cancelar'  $o.nome $o.telefone } }
             'log'       { PLog ([string]$o.msg); if ($script:qaRecuperarArq -and ([string]$o.msg) -match '^Quem agendou: observando respostas da Zelo; (\d+) autores' -and [int]$Matches[1] -ge $script:qaRecuperarQtd) { try { Move-Item -LiteralPath $script:qaRecuperarArq -Destination ($script:qaRecuperarArq + '.importado') -Force; PLog ('Quem agendou: ' + $script:qaRecuperarQtd + ' registros recuperados da copia antiga') } catch { }; $script:qaRecuperarArq = $null } }
-            'quem-agendou-liberar' { $okQ=$false; try { if(Get-Command Read-SegSenhaLider -ErrorAction SilentlyContinue){ $lq=Read-SegSenhaLider $form 'Quem agendou: digite a senha de um líder.'; if($lq){ $okQ=$true; PLog ('Quem agendou: aba liberada para '+[string]$lq.usuario) } } else { PLog 'Quem agendou: modulo de seguranca ausente' } } catch { PLog ('Quem agendou: '+$_.Exception.Message) }; try { $jsQ = 'window.__painelQuemAgendouLiberado&&window.__painelQuemAgendouLiberado(' + $(if($okQ){'true'}else{'false'}) + ')'; [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($jsQ) } catch { } }
             # 18/12: Placar das agentes (placar-huggy.js na Huggy, placar-zelo.js roda na Zelo sob pedido).
-            'placar-liberar' { $okP=$false; try { if(Get-Command Read-SegSenhaLider -ErrorAction SilentlyContinue){ $lp=Read-SegSenhaLider $form 'Placar das agentes: digite a senha de um líder.'; if($lp){ $okP=$true; PLog ('Placar: liberado para '+[string]$lp.usuario) } } else { PLog 'Placar: modulo de seguranca ausente' } } catch { PLog ('Placar: '+$_.Exception.Message) }; try { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelPlacar&&window.__painelPlacar.liberado(' + $(if($okP){'true'}else{'false'}) + ')') } catch { } }
             'placar-agendamentos' {
                 try {
                     $argP = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]',''); pedido = [int]$o.pedido; novo = [bool]$o.novo } | ConvertTo-Json -Compress
@@ -46931,7 +46882,7 @@ if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
     } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'assistente-huggy-erro.txt') -Value ((Get-Date).ToString('s')+' '+$_.Exception.Message) -Encoding UTF8 } catch { } }
 }
 # Placar das agentes (18/12/2026): botao "🏆 Placar" na Huggy com clientes, agendamentos e tempo de resposta
-# por agente (senha de lider). Guarda so horarios/lado/agente, nunca o texto. PLACAR_AGENTES=nao desliga.
+# por agente (so Gestao). Guarda so horarios/lado/agente, nunca o texto. PLACAR_AGENTES=nao desliga.
 # 22/12: sem botao flutuante; abre pelo menu de 3 tracos (destaque-painel.ps1) ou Ctrl+Shift+P. PLACAR_BOTAO=sim volta o botao,
 # que tambem fica quando o cabecalho novo (e o menu) esta desligado.
 if ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s') {
