@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1026'
+$script:painelVersao = '2026.12.24.1037'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14519,10 +14519,16 @@ function openQuemLivre(textoInicial){
     resp.appendChild(ac);lista.appendChild(resp);
     if(!(n+res.perto.length+res.semCliente.length+res.semVaga.length+res.conferir.length)){lista.appendChild(el('div','vazio','Nenhuma profissional desse serviço na agenda desse dia.'));return;}
     if(n){var g=el('div','lin');res.livres.forEach(function(r){g.appendChild(cartao(r));});lista.appendChild(g);}
-    bloco(res.passou?'Com vaga ainda hoje':'Com vaga perto','clique no horário para abrir na agenda',res.perto);
-    bloco('Sem nenhuma cliente no dia, confira se trabalham','',res.semCliente);
-    bloco('Confira na agenda','não consegui ler um horário delas',res.conferir,false,function(r){return r.erro;});
-    bloco('Sem vaga',null,res.semVaga,true,function(r){return r.maiorBuraco?'Maior espaço: '+qlDurTxt(r.maiorBuraco.min)+' às '+r.maiorBuraco.de:'Dia cheio';});
+    // 24/12: na tela só quem está disponível no que foi pedido; o resto fica fechado e quem está ocupada não aparece
+    var outras=res.perto.length+res.semCliente.length+res.conferir.length;
+    if(outras){
+      var mais=el('details'),dentro=lista;mais.open=!!estado.mais;mais.ontoggle=function(){estado.mais=mais.open;};mais.appendChild(el('summary','','Outras opções ('+outras+')'));dentro.appendChild(mais);
+      lista=mais;try{
+        bloco(res.passou?'Com vaga ainda hoje':'Com vaga em outro horário','clique no horário para abrir na agenda',res.perto);
+        bloco('Sem nenhuma cliente no dia, confira se trabalham','',res.semCliente);
+        bloco('Confira na agenda','não consegui ler um horário delas',res.conferir,false,function(r){return r.erro;});
+      }finally{lista=dentro;}
+    }
     corpo.scrollTop=topoAntes;
   }
   function iso(dia){return dia.split('/').reverse().join('-');}
@@ -21039,7 +21045,8 @@ $form.add_FormClosed({if($script:panelLanguageTimer){$script:panelLanguageTimer.
 '@
 $script:painelPacote['campo-zelo.js'] = @'
 /* 24/12/2026: "Um campo só" da janela separada da Zelo. O campo de texto fica na barra da janela (campo-zelo.ps1);
-   aqui ficam a lista de respostas embaixo dele e a "tela limpa" (só a agenda, sem o topo, o menu e a coluna da Zelo).
+   aqui fica a lista de respostas embaixo dele. A página da Zelo não é mexida: topo, menu e calendário continuam à vista
+   (a versão 1026 escondia; ele pediu de volta em 24/12, e sem a coluna do calendário a agenda da Zelo achatava).
    Só é carregado na janela separada, depois do disponibilidade-zelo.js. Nada aqui grava na Zelo. */
 (function(root){
 'use strict';
@@ -21066,7 +21073,7 @@ var CSS=':host{all:initial;position:fixed;top:0;left:0;z-index:2147483645;font:1
  'button{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:5px 14px;border-radius:10px;cursor:pointer;font:inherit;color:inherit}button.on{background:#e4eef9}'+
  'svg{flex:none;width:18px;height:18px}.t{min-width:0}.t small{display:block;font-size:12.5px;color:#8a5a0c}.d{margin-left:auto;padding-left:12px;font-size:13px;color:#4b5f77;white-space:nowrap;font-variant-numeric:tabular-nums}'+
  'button.ok{background:#14633a;color:#fff}button.ok .d,button.ok small{color:#fff}h4{margin:10px 14px 2px;font-size:13px;font-weight:600;color:#4b5f77}p{margin:0;padding:12px 14px;font-size:14px;color:#4b5f77}p.nota{margin-top:6px;border-top:1px solid #dde5ee;font-size:13px}';
-var IC={copiar:'M10.500 8.500h7a2 2 0 012 2v7a2 2 0 01-2 2h-7a2 2 0 01-2-2v-7a2 2 0 012-2zM15.500 8.500v-2a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2',dia:'M6.500 5h11a2.500 2.500 0 012.500 2.500v10a2.500 2.500 0 01-2.500 2.500h-11A2.500 2.500 0 014 17.500v-10A2.500 2.500 0 016.500 5zM4 10h16M8.500 3v4M15.500 3v4',ok:'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.500l2.800 2.800L16 9.500',nao:'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',menu:'M5 7h14M5 12h14M5 17h14',volta:'M14.500 6l-6 6 6 6',girar:'M19 12a7 7 0 11-2-5l2 2M19 4v5h-5',tela:'M5 5h14v14H5z',fixar:'M9 4h6l-1 6 3.500 3.500h-11L10 10zM12 13.500V20',site:'M20.500 12a8.500 8.500 0 11-17 0 8.500 8.500 0 0117 0zM3.500 12h17'};
+var IC={copiar:'M10.500 8.500h7a2 2 0 012 2v7a2 2 0 01-2 2h-7a2 2 0 01-2-2v-7a2 2 0 012-2zM15.500 8.500v-2a2 2 0 00-2-2h-7a2 2 0 00-2 2v7a2 2 0 002 2h2',dia:'M6.500 5h11a2.500 2.500 0 012.500 2.500v10a2.500 2.500 0 01-2.500 2.500h-11A2.500 2.500 0 014 17.500v-10A2.500 2.500 0 016.500 5zM4 10h16M8.500 3v4M15.500 3v4',ok:'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM8 12.500l2.800 2.800L16 9.500',nao:'M21 12a9 9 0 11-18 0 9 9 0 0118 0zM9 9l6 6M15 9l-6 6',volta:'M14.500 6l-6 6 6 6',girar:'M19 12a7 7 0 11-2-5l2 2M19 4v5h-5',tela:'M5 5h14v14H5z',fixar:'M9 4h6l-1 6 3.500 3.500h-11L10 10zM12 13.500V20',site:'M20.500 12a8.500 8.500 0 11-17 0 8.500 8.500 0 0117 0zM3.500 12h17'};
 // desenho por elementos (sem innerHTML): há sites que recusam HTML montado por texto
 function icone(n){var N='http://www.w3.org/2000/svg',v=doc.createElementNS(N,'svg'),p=doc.createElementNS(N,'path'),a={viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'};Object.keys(a).forEach(function(k){v.setAttribute(k,a[k]);});p.setAttribute('d',IC[n]);v.appendChild(p);return v;}
 function monta(){
@@ -21102,8 +21109,7 @@ function comandos(){
   c.push(['ok','Confirmados',conta.conf,function(){pedeLista('conf');},'confirmadas confirmacoes'],['nao','Cancelados',conta.canc,function(){pedeLista('canc');},'cancelamentos canceladas desmarcou']);
   c.push(['copiar','Copiar horários livres','',function(){fechar();envia({type:'campo-pronto'});P.openCopiar();},'lista disponiveis']);
   if(g)c.push(['dia','Gestão agenda','',function(){fechar();envia({type:'campo-pronto'});g.click();},'exportar verificar relatorio']);
-  if(naAgenda)c.push(['menu',limpo?'Mostrar o menu da Zelo':'Esconder o menu da Zelo','',function(){limpo=!limpo;try{root.localStorage.setItem('painelCampoMenuZelo',limpo?'':'sim');}catch(_){}falhou=false;fechar();envia({type:'campo-pronto'});if(limpo)ajusta();else desfaz();},'menu lateral calendario profissionais filtro coluna topo']);
-  else c.push(['dia','Início da Zelo','',host1('zelo'),'abrir agenda']);
+  if(!naAgenda)c.push(['dia','Início da Zelo','',host1('zelo'),'abrir agenda']);
   c.push(['volta','Voltar','',host1('voltar'),'pagina anterior'],['girar','Recarregar','F5',host1('recarregar'),'atualizar'],['tela','Tela cheia','',host1('cheia'),'maximizar tamanho'],['fixar','Sempre por cima','',host1('fixar'),'alfinete prender']);
   return c;
 }
@@ -21146,11 +21152,16 @@ function mostraLivres(q,dia,profs,em){
   }
   if(res.passou)titulo('Hoje às '+q.exato+' já passou');else titulo(tit+' · '+(res.livres.length?res.livres.length+(res.livres.length===1?' livre':' livres'):'ninguém livre'));
   res.livres.slice(0,40).forEach(function(r){por(r,!!res.exato);});
-  if(res.perto.length){titulo(res.passou?'Com vaga ainda hoje':'Com vaga em outro horário');res.perto.slice(0,res.livres.length?6:15).forEach(function(r){por(r,false);});}
-  if(res.semCliente.length){titulo('Sem cliente no dia, confira se trabalham');res.semCliente.slice(0,10).forEach(function(r){por(r,false);});}
-  if(res.conferir.length)nota('Confira na agenda: '+res.conferir.map(function(r){return P.nomeCliente(String(r.name).replace(/\s*\([^)]*\)\s*$/,''));}).join(', ')+'.');
+  // 24/12: só quem está disponível no que foi pedido. O resto fica atrás de uma linha, e só aparece se clicar.
+  var resto=[];if(res.perto.length)resto.push(res.perto.length+' em outro horário');if(res.semCliente.length)resto.push(res.semCliente.length+' sem cliente no dia');if(res.conferir.length)resto.push(res.conferir.length+' para conferir');
+  if(resto.length&&!verMais)linha('dia','Ver outras opções',resto.join(', '),function(){verMais=true;mostraLivres(q,dia,profs,em);});
+  if(verMais){
+    if(res.perto.length){titulo(res.passou?'Com vaga ainda hoje':'Com vaga em outro horário');res.perto.slice(0,15).forEach(function(r){por(r,false);});}
+    if(res.semCliente.length){titulo('Sem cliente no dia, confira se trabalham');res.semCliente.slice(0,10).forEach(function(r){por(r,false);});}
+    if(res.conferir.length)nota('Não consegui ler um horário, confira na agenda: '+res.conferir.map(function(r){return P.nomeCliente(String(r.name).replace(/\s*\([^)]*\)\s*$/,''));}).join(', ')+'.');
+  }
   if(diaAberto()&&diaAberto()!==dia)linha('dia','Abrir a agenda de '+quando(dia),'',function(){vaiDia(dia);});
-  nota((res.livres.length||res.perto.length||res.semCliente.length?'Clique para copiar a frase. ':'')+'Agenda lida às '+new Date(em).toTimeString().slice(0,5)+'.',true);
+  nota((res.livres.length||verMais?'Clique para copiar a frase. ':'')+'Agenda lida às '+new Date(em).toTimeString().slice(0,5)+'.',true);
   return res;
 }
 function mudouEm(){try{return +root.localStorage.getItem('painelZeloAgendaMudou')||0;}catch(_){return 0;}}
@@ -21173,9 +21184,9 @@ async function livres(q,meu){
     else{limpa();nota('Não consegui ler '+quando(dia)+'. '+m);linha('girar','Tentar de novo','',function(){texto(textoAtual);});}
   }
 }
-var espera=0;
+var espera=0,verMais=false;
 function texto(t){
-  clearTimeout(espera);t=String(t||'').trim();textoAtual=t;copiado='';esperaLista='';var meu=++vez;
+  clearTimeout(espera);t=String(t||'').trim();textoAtual=t;copiado='';esperaLista='';verMais=false;var meu=++vez;
   if(!t){limpa();comandos().forEach(function(c){linha(c[0],c[1],c[2],c[3]);});nota('Ou digite: manicure 14h, cílios amanhã, sábado, 02/01.',true);return;}
   if(/^(https?:\/\/|www\.)\S+$/i.test(t)||/^[\w-]+(\.[\w-]+)*\.(com|br|net|org|app|io)(\/\S*)?$/i.test(t)){limpa();linha('site','Abrir '+t.slice(0,60),'',function(){fechar();envia({type:'campo-pronto'});envia({type:'campo-site',url:t});});return;}
   var cs=comandoDe(t);if(cs.length){limpa();cs.forEach(function(c){linha(c[0],c[1],c[2],c[3]);});return;}
@@ -21195,49 +21206,6 @@ doc.addEventListener('mousedown',function(e){if(host&&e.composedPath().indexOf(h
 doc.addEventListener('keydown',function(e){if(host&&/^(Escape|ArrowDown|ArrowUp|Enter)$/.test(e.key)){e.preventDefault();e.stopPropagation();tecla(e.key);}},true);
 root.addEventListener('resize',posiciona);
 
-// ---------- tela limpa: só a agenda ----------
-// Marca o topo, o menu e a coluna da esquerda da Zelo com um atributo e um CSS os tira do caminho. A coluna do calendário só vai
-// para fora da tela (as ferramentas leem e clicam nela). Fora da agenda tudo volta. Se a agenda não couber depois, desfaz sozinho.
-var limpo=!(root.__painelCampoCfg&&root.__painelCampoCfg.limpo===false)&&!guardado(),falhou=false,aplicado=null,conferir=0,A='data-painel-limpo',B='data-painel-alto';
-function guardado(){try{return root.localStorage.getItem('painelCampoMenuZelo')==='sim';}catch(_){return false;}}
-function estilo(){
-  if(doc.getElementById('painelCampoCss'))return;var s=el('style');s.id='painelCampoCss';
-  s.textContent='['+A+'="some"]{display:none!important}['+A+'="fora"]{position:absolute!important;left:-6000px!important;top:0!important;width:320px!important}['+A+'="cheio"]{flex:1 1 100%!important;max-width:100%!important;width:100%!important;margin-left:0!important;margin-right:0!important}['+A+'="topo"]{padding-top:0!important;margin-top:0!important;top:0!important}['+A+'="lado"]{padding-left:0!important;margin-left:0!important;left:0!important}['+A+'="toplado"]{padding-top:0!important;margin-top:0!important;top:0!important;padding-left:0!important;margin-left:0!important;left:0!important}';
-  s.textContent+='['+B+'="caixa"]{height:var(--painel-alto)!important;max-height:none!important}['+B+'="agenda"]{min-height:var(--painel-alto)!important}';
-  doc.head.appendChild(s);
-}
-function desfaz(){if(!aplicado&&!doc.querySelector('['+A+'],['+B+']'))return;Array.prototype.forEach.call(doc.querySelectorAll('['+A+']'),function(e){e.removeAttribute(A);});Array.prototype.forEach.call(doc.querySelectorAll('['+B+']'),function(e){e.removeAttribute(B);e.style.removeProperty('--painel-alto');});aplicado=null;clearTimeout(conferir);try{root.dispatchEvent(new Event('resize'));}catch(_){}}
-function alto(e,tipo,menos){e.style.setProperty('--painel-alto','calc(100vh - '+menos+'px)');e.setAttribute(B,tipo);}
-function subir(e,linhaAg,ok){var achou=null;for(;e&&e!==doc.body&&e!==doc.documentElement;e=e.parentElement){if(e.contains(linhaAg))break;if(ok(e.getBoundingClientRect()))achou=e;}return achou;}
-function ajusta(){
-  var ag=doc.getElementById('agenda-principal'),dv=doc.getElementById('divCanvas');
-  if(!ag||!dv||!dv.offsetParent||!limpo||falhou){if(aplicado)desfaz();return;}
-  if(aplicado&&aplicado.ag===ag){if(aplicado.col&&!aplicado.col.isConnected){desfaz();}else return;}
-  if(doc.querySelector('md-dialog,.modal.in,.modal.show')||ag.getBoundingClientRect().width<200)return;
-  estilo();var card=doc.getElementById('calendario-card'),W=root.innerWidth,H=root.innerHeight,antes=dv.getBoundingClientRect(),est={ag:ag,col:null};
-  try{
-    var topo=subir(doc.elementFromPoint(Math.round(W/2),6),ag,function(r){return r.top<=4&&r.height>=30&&r.height<=130&&r.width>=W*.8;});if(topo)topo.setAttribute(A,'some');
-    var menu=subir(doc.elementFromPoint(6,Math.round(H*.6)),ag,function(r){return r.left<=4&&r.width>=30&&r.width<=340&&r.height>=H*.5;});if(menu)menu.setAttribute(A,'some');
-    Array.prototype.some.call(ag.children,function(ch){if(ch.id!=='calendario-card'&&!ch.contains(dv)&&ch.querySelector('.datetimepicker')){est.col=ch;ch.setAttribute(A,'fora');return true;}});
-    if(est.col)Array.prototype.forEach.call(ag.children,function(ch){if(ch.contains(dv))ch.setAttribute(A,'cheio');});
-    // tira a folga que a página reservava para o topo e para o menu (de fora para dentro, só enquanto sobrar)
-    var pais=[];for(var e=ag.parentElement;e&&e!==doc.documentElement;e=e.parentElement)pais.unshift(e);
-    pais.forEach(function(p){var r=ag.getBoundingClientRect(),cs=root.getComputedStyle(p),v=topo&&r.top>12&&(parseFloat(cs.paddingTop)>=30||parseFloat(cs.marginTop)>=30||(/absolute|fixed|relative/.test(cs.position)&&parseFloat(cs.top)>=30)),h=menu&&r.left>24&&(parseFloat(cs.paddingLeft)>=40||parseFloat(cs.marginLeft)>=40||(/absolute|fixed|relative/.test(cs.position)&&parseFloat(cs.left)>=40));if(v||h)p.setAttribute(A,v&&h?'toplado':v?'topo':'lado');});
-    // a página que rola e o quadro da agenda ganham a altura que o topo ocupava
-    var cx=null;for(var k=ag.parentElement;k&&k!==doc.body&&k!==doc.documentElement;k=k.parentElement)if(/auto|scroll/.test(root.getComputedStyle(k).overflowY)){cx=k;break;}
-    if(cx){var rc0=cx.getBoundingClientRect();if(rc0.bottom<H-10&&rc0.bottom>H-140&&rc0.top<12)alto(cx,'caixa',Math.round(rc0.top));}
-    if(card){var fim=cx?Math.min(H,cx.getBoundingClientRect().bottom):H,tc=card.getBoundingClientRect().top+(cx?cx.scrollTop:0);if(tc<85){alto(card,'agenda',Math.round(H-fim+tc)+4);var sobra=cx?cx.scrollHeight-cx.clientHeight:0;if(sobra>0&&sobra<=60)alto(card,'agenda',Math.round(H-fim+tc)+4+sobra);}}
-  }catch(e){log('tela limpa: '+String(e&&e.message||e).slice(0,120));}
-  aplicado=est;try{root.dispatchEvent(new Event('resize'));}catch(_){}
-  var vezes=0;clearTimeout(conferir);conferir=setTimeout(function ver(){
-    if(aplicado!==est||!dv.isConnected)return;var d=dv.getBoundingClientRect(),cv=doc.getElementById('agenda'),rc=cv&&cv.getBoundingClientRect(),bom=d.width>=antes.width-4&&d.top>=-4&&d.top<=antes.top+4&&rc&&rc.width>100&&rc.height>100;
-    if(!bom&&++vezes<5){conferir=setTimeout(ver,900);return;} // a agenda pode estar sendo redesenhada neste instante
-    log('tela limpa '+(bom?'ok':'DESFEITA')+': agenda '+Math.round(antes.width)+'x'+Math.round(antes.height)+' em '+Math.round(antes.left)+','+Math.round(antes.top)+' -> '+Math.round(d.width)+'x'+Math.round(d.height)+' em '+Math.round(d.left)+','+Math.round(d.top)+' (topo '+(topo?'sim':'nao')+', menu '+(menu?'sim':'nao')+', coluna '+(est.col?'sim':'nao')+', janela '+W+'x'+H+')');
-    if(!bom){falhou=true;desfaz();}
-  },3500);
-}
-setInterval(function(){if(!doc.hidden)try{ajusta();}catch(_){}},600);
-
 root.__painelCampo={texto:function(b64,conf,canc,c,w,z){try{var bin=root.atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);conta={conf:conf||'',canc:canc||''};pos={c:c||.5,w:w||.5,z:z||1};texto(new TextDecoder('utf-8').decode(a));}catch(e){log('campo: '+String(e&&e.message||e).slice(0,120));}},
   tecla:tecla,fechar:fechar,lista:function(k,b64){try{var bin=root.atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);recebeLista(k,JSON.parse(new TextDecoder('utf-8').decode(a)));}catch(e){log('lista: '+String(e&&e.message||e).slice(0,120));}}};
 })(typeof window!=='undefined'?window:null);
@@ -21246,17 +21214,8 @@ $script:painelPacote['campo-zelo.ps1'] = @'
 # 24/12/2026: "Um campo só" na janela separada da Zelo (escolha do Blendo). A barra fica com a data, um campo e dois
 # botoes (minimizar e fechar). O que se digita vai para campo-zelo.js, que mostra a resposta embaixo do campo, dentro da Zelo.
 # Os botoes que sairam (voltar, recarregar, tela cheia, sempre por cima) estao no botao direito da barra e no proprio campo.
-# So na Zelo; as janelas da Huggy e de outros sites nao mudam. config.txt: JANELA_ZELO_CAMPO=nao volta a barra antiga;
-# JANELA_ZELO_LIMPA=nao deixa o topo, o menu e o calendario da Zelo na tela. Erro ao montar = barra antiga, com registro.
-
-Add-PainelTipoRapido -Tipo 'PainelCampoNativo' -Codigo @'
-using System;
-using System.Runtime.InteropServices;
-public static class PainelCampoNativo {
-    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, string l);
-    public static void Dica(IntPtr h, string t){ SendMessage(h, 0x1501, (IntPtr)1, t); }
-}
-#PAINEL#'@
+# So na Zelo; as janelas da Huggy e de outros sites nao mudam. O topo, o menu e o calendario da Zelo ficam a vista.
+# config.txt: JANELA_ZELO_CAMPO=nao volta a barra antiga. Erro ao montar = barra antiga, com registro.
 
 $script:campoAzul=[Drawing.Color]::FromArgb(23,43,70)
 $script:campoCiInv=[Globalization.CultureInfo]::InvariantCulture
@@ -21303,6 +21262,7 @@ function Set-CampoLayout($j){
     $j.CampoCaixa.SetBounds($x,[int](($h-$ch)/2),$cw,$ch)
     $th=$j.CampoTexto.PreferredHeight
     $j.CampoTexto.SetBounds(38,[int](($ch-$th)/2),[Math]::Max(40,$cw-52),$th)
+    $j.CampoDica.SetBounds(41,[int](($ch-$th)/2)-1,[Math]::Max(40,$cw-55),$th+2)   # 3 px livres para o cursor piscando
     $j.CampoCaixa.Invalidate()
 }
 function Set-CampoDia($j,[string]$dia){
@@ -21367,9 +21327,7 @@ function Receive-FlutCampo($j,[string]$raw){
 }
 
 function Add-CampoScript($wv){
-    $js=''
-    if((Cfg 'JANELA_ZELO_LIMPA' 'sim') -match '^(?i)n'){ $js="window.__painelCampoCfg={limpo:false};`n" }
-    $script:campoZeloJs=$js+[IO.File]::ReadAllText((Get-PainelArquivo 'campo-zelo.js'),[Text.Encoding]::UTF8)
+    $script:campoZeloJs=[IO.File]::ReadAllText((Get-PainelArquivo 'campo-zelo.js'),[Text.Encoding]::UTF8)
     $wv.add_CoreWebView2InitializationCompleted({param($s,$e) if($e.IsSuccess){ try{ [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:campoZeloJs) }catch{ Write-FlutErro 'campo-script' $_ } } })
     # a primeira pagina pode abrir antes do registro acima; repetir nao faz nada se ja estiver la
     $wv.add_NavigationCompleted({param($s,$e) if($e.IsSuccess){ try{ [void]$s.CoreWebView2.ExecuteScriptAsync($script:campoZeloJs) }catch{} } })
@@ -21404,9 +21362,8 @@ function Enable-FlutCampo($j){
         $tx=New-Object Windows.Forms.TextBox
         $tx.BorderStyle='None'; $tx.Font=$script:campoFonteTexto; $tx.BackColor=[Drawing.Color]::White; $tx.ForeColor=$script:campoAzul
         $tx.MaxLength=200; $tx.Tag=$j; $tx.AccessibleName='Campo da Zelo: serviço e hora, um dia, confirmados ou cancelados'
-        $tx.add_HandleCreated({param($s,$ev) try{ [PainelCampoNativo]::Dica($s.Handle,'Digite: manicure 14h, sábado, confirmados') }catch{} })
         $tx.add_GotFocus({param($s,$ev) Send-CampoTexto $s.Tag })
-        $tx.add_TextChanged({param($s,$ev) $jj=$s.Tag; if($jj.CampoMudo -or !$s.Focused){ return }; $jj.CampoPendente=$true; $jj.CampoTimer.Stop(); $jj.CampoTimer.Start() })
+        $tx.add_TextChanged({param($s,$ev) $jj=$s.Tag; $jj.CampoDica.Visible=!$s.Text; if($jj.CampoMudo -or !$s.Focused){ return }; $jj.CampoPendente=$true; $jj.CampoTimer.Stop(); $jj.CampoTimer.Start() })
         $tx.add_KeyDown({param($s,$ev)
             $jj=$s.Tag; $k=switch([string]$ev.KeyCode){ 'Down'{'ArrowDown'} 'Up'{'ArrowUp'} 'Return'{'Enter'} 'Enter'{'Enter'} 'Escape'{'Escape'} 'F5'{'F5'} default{''} }
             if(!$k){ return }
@@ -21416,7 +21373,13 @@ function Enable-FlutCampo($j){
             if($jj.CampoPendente){ Send-CampoTexto $jj }
             Invoke-CampoJs $jj ("tecla('"+$k+"')")
         })
-        $cx.Controls.Add($tx)
+        # texto de exemplo: um rotulo por cima do campo vazio (a dica do proprio Windows nao apareceu no PC)
+        $dc=New-Object Windows.Forms.Label
+        $dc.AutoSize=$false; $dc.AutoEllipsis=$true; $dc.UseMnemonic=$false; $dc.TextAlign='MiddleLeft'; $dc.Font=$script:campoFonteTexto; $dc.Cursor='IBeam'
+        $dc.Text='Digite: manicure 14h, sábado, confirmados'; $dc.ForeColor=[Drawing.Color]::FromArgb(91,107,126); $dc.BackColor=[Drawing.Color]::White; $dc.Tag=$j
+        $dc.add_MouseDown({param($s,$ev) try{ [void]$s.Tag.CampoTexto.Focus() }catch{} })
+        $j.CampoDica=$dc
+        $cx.Controls.Add($dc); $cx.Controls.Add($tx); $dc.BringToFront()
 
         $tm=New-Object Windows.Forms.Timer; $tm.Interval=140; $tm.Tag=$j
         $tm.add_Tick({param($s,$ev) $s.Stop(); if(!$s.Tag.Form.IsDisposed){ Send-CampoTexto $s.Tag } })
