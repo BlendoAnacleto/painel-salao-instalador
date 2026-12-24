@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2112'
+$script:painelVersao = '2026.12.23.2113'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -34019,6 +34019,29 @@ public class PainelGlassButton : Button {
     public int RestAlpha {get;set;}
     public string Glyph {get;set;}
     public Color GlyphColor {get;set;}
+    // Acoes rapidas (23/12/2026): icone em cima e nome embaixo; com o mouse em cima fica azul com letra branca.
+    public bool Empilhado {get;set;}
+    static Font glyphGrande;
+    static Font GlyphGrande(){ if(glyphGrande==null){ try{glyphGrande=new Font(PainelTheme.IconFont,15f);}catch{glyphGrande=SystemFonts.DefaultFont;} } return glyphGrande; }
+    public static int AlturaEmpilhado(Font f){return GlyphGrande().Height+4+f.Height+12;}
+    void PintarEmpilhado(PaintEventArgs e){
+        base.OnPaintBackground(e);
+        Graphics g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+        float h=down?1f:k;
+        if(h>0.01f){
+            Color azul=down?Color.FromArgb(23,72,135):Color.FromArgb(31,95,174);
+            using(GraphicsPath p=new GraphicsPath())using(var b=new SolidBrush(Color.FromArgb((int)(255*h),azul))){
+                const int d=18;int r=Width-1,f=Height-1;
+                p.AddArc(0,0,d,d,180,90);p.AddArc(r-d,0,d,d,270,90);p.AddArc(r-d,f-d,d,d,0,90);p.AddArc(0,f-d,d,d,90,90);p.CloseFigure();
+                g.FillPath(b,p);
+            }
+        }
+        int gh=GlyphGrande().Height,th=Font.Height,y=(Height-gh-4-th)/2;
+        const TextFormatFlags fl=TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding;
+        TextRenderer.DrawText(g,Glyph,GlyphGrande(),new Rectangle(0,y,Width,gh),Blend(GlyphColor.IsEmpty?ForeColor:GlyphColor,Color.White,h),fl);
+        TextRenderer.DrawText(g,Text,Font,new Rectangle(0,y+gh+4,Width,th),Blend(ForeColor,Color.White,h),fl);
+        if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Width-6,Height-6));
+    }
     static Font glyphFont;
     static Font GlyphFont(){ if(glyphFont==null){ try{glyphFont=new Font(PainelTheme.Elegance?PainelTheme.IconFont:"Segoe MDL2 Assets",10.5f);}catch{glyphFont=SystemFonts.DefaultFont;} } return glyphFont; }
     public PainelGlassButton(){DoubleBuffered=true;FlatStyle=FlatStyle.Flat;FlatAppearance.BorderSize=0;}
@@ -34035,6 +34058,7 @@ public class PainelGlassButton : Button {
     static int Mix(int a,int b,float k){return (int)Math.Round(a+(b-a)*k);}
     protected override void OnPaint(PaintEventArgs e){
         if(Width<4||Height<4)return;
+        if(Empilhado){PintarEmpilhado(e);return;}
         Graphics g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         Color surf=PainelTheme.Surface;
         for(Control pp=Parent;pp!=null;pp=pp.Parent){if(pp.BackColor.A!=0){surf=pp.BackColor;break;}}
@@ -37655,6 +37679,134 @@ function Initialize-PainelDestaque {
     try{ Update-Painel2Header }catch{ Write-DestaqueErro 'cabecalho layout' $_ }
 }
 
+'@
+$script:painelPacote['acoes-icones.ps1'] = @'
+# =====================================================================================
+# Acoes rapidas com icone em cima e nome embaixo (23/12/2026, ideia 6 da previa, escolhida por ele).
+#  - todas em uma linha, de ponta a ponta; o que nao couber na janela vai para o botao "Mais"
+#  - fundo branco, icone azul; ao passar o mouse o botao fica azul com a letra branca
+#  - sairam o titulo "Acoes rapidas" e a setinha de esconder (Ctrl+Espaco continua escondendo e mostrando)
+#  - clique, botao direito, balao com a mensagem e lapis de editar continuam os mesmos
+# O desenho do botao fica na classe PainelGlassButton (Empilhado), no visual-vidro.ps1.
+# Carregado por ultimo. Desligar: ACOES_ICONES=nao no config.txt. Erros: registros\acoes-erro.txt.
+# =====================================================================================
+$script:aiLayoutAnterior=${function:Layout-Acoes}
+$script:aiCorAnterior=${function:Set-Painel2AcoesK}
+$script:aiCor=@{ icone=[Drawing.Color]::FromArgb(31,111,208); texto=[Drawing.Color]::FromArgb(23,43,70) }
+$script:aiLigado=$true
+
+function Write-AiErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'acoes-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+function Set-AiBotao($b,[int]$largura,[int]$altura,[int]$margem){
+    $b.Empilhado=$true
+    if($b.AutoSize){ $b.AutoSize=$false }
+    if($b.Font -ne $script:acoesFont){ $b.Font=$script:acoesFont }
+    if($b.Width -ne $largura -or $b.Height -ne $altura){ $b.Size=[Drawing.Size]::new($largura,$altura) }
+    if($b.Margin.Left -ne $margem -or $b.Margin.Top -ne 0){ $b.Margin=[Windows.Forms.Padding]::new($margem,0,$margem,0) }
+}
+# Quantas cabem: primeiro com folga, depois apertadas, por ultimo com "Mais".
+# Devolve quantas ficam a vista, a sobra de cada botao e o espaco dos dois lados dele.
+function Get-AiDivisao([int[]]$textos,[int]$livre,[int]$larguraMais){
+    $n=$textos.Count
+    if($n -eq 0){ return @{Vistas=0;Folga=0;Margem=0} }
+    $soma=0; foreach($t in $textos){ $soma+=$t }
+    foreach($folga in 14,8,2){
+        $resto=$livre-$soma-$n*$folga
+        if($resto -ge 0){ return @{Vistas=$n;Folga=$folga;Margem=[Math]::Min(24,[int][Math]::Floor($resto/(2*$n)))} }
+    }
+    $folga=8; $usado=$larguraMais; $v=0
+    foreach($t in $textos){ if($usado+$t+$folga -gt $livre){ break }; $usado+=$t+$folga; $v++ }
+    return @{Vistas=$v;Folga=$folga;Margem=[Math]::Min(24,[int][Math]::Floor([Math]::Max(0,$livre-$usado)/(2*($v+1))))}
+}
+function Layout-Acoes {
+    if(!$script:aiLigado -or $script:acoesOcultas){
+        if($script:acoesMais){ $script:acoesMais.Visible=$false }
+        & $script:aiLayoutAnterior; return
+    }
+    if($script:acoesLayout -or !$flowAcoes -or !$bottom){ return }
+    $script:acoesLayout=$true; $falha=$null
+    $flowAcoes.SuspendLayout()
+    try{
+        $botoes=@($flowAcoes.Controls | Where-Object { $_ -is [PainelGlassButton] })
+        $alt=[PainelGlassButton]::AlturaEmpilhado($script:acoesFont)
+        $W=$bottom.ClientSize.Width; $editW=38; $lado=8
+        $livre=[Math]::Max(120,$W-2*$lado-$editW-6)
+        $textos=@(foreach($b in $botoes){
+            if(!$b.Glyph){ $b.Glyph=Get-Painel2AcaoGlyph $b.Text }
+            [Math]::Max(30,[Windows.Forms.TextRenderer]::MeasureText([string]$b.Text,$script:acoesFont).Width)
+        })
+        $mais=$script:acoesMais
+        $maisW=[Math]::Max(30,[Windows.Forms.TextRenderer]::MeasureText('Mais',$script:acoesFont).Width)+14
+        $d=Get-AiDivisao $textos $livre $maisW
+        $usado=0; $fora=@()
+        for($i=0;$i -lt $botoes.Count;$i++){
+            $b=$botoes[$i]
+            if($i -lt $d.Vistas){
+                Set-AiBotao $b ($textos[$i]+$d.Folga) $alt $d.Margem
+                $b.Visible=$true; $usado+=$textos[$i]+$d.Folga+2*$d.Margem
+            } else { $b.Visible=$false; $fora+=$b }
+        }
+        $script:acoesHidden=$fora
+        $altura=$alt+9
+        if($bottom.Height -ne $altura){ $bottom.Height=$altura }
+        $script:acoesPill=[Drawing.Rectangle]::new(0,0,$W,$altura)
+        $temMais=($fora.Count -gt 0)
+        $grupo=$usado+$(if($temMais){$maisW+2*$d.Margem}else{0})
+        $x=$lado+[int](($livre-$grupo)/2)
+        $flowAcoes.WrapContents=$false
+        $flowAcoes.SetBounds($x,5,($usado+2),$alt)
+        if($mais){
+            if($temMais){
+                Set-AiBotao $mais $maisW $alt 0
+                $mais.Location=[Drawing.Point]::new(($x+$usado+$d.Margem),5); $mais.BringToFront()
+            }
+            $mais.Visible=$temMais
+        }
+        $btnEditAcoes.SetBounds(($W-$lado-$editW),(5+[int](($alt-36)/2)),$editW,36)
+        if($script:acoesToggle){ $script:acoesToggle.Visible=$false }
+        Set-Painel2AcoesK ([double]$script:acoesK) -Force
+    }catch{ $falha=$_ }
+    finally{ $flowAcoes.ResumeLayout(); $script:acoesLayout=$false }
+    if($falha){ Write-AiErro 'arrumar' $falha; Undo-AcoesIcones }
+}
+function Set-Painel2AcoesK([double]$k,[switch]$Force){
+    if(!$script:aiLigado -or $script:acoesOcultas){ & $script:aiCorAnterior $k -Force:$Force; return }
+    $k=[Math]::Max(0.0,[Math]::Min(1.0,$k))
+    if(!$Force -and [Math]::Abs($k-[double]$script:acoesK) -lt 0.001){ return }
+    $script:acoesK=$k
+    if($Force){
+        foreach($c in @(@(Get-Painel2AcoesControles)+$script:acoesMais)){
+            if(!$c){ continue }
+            $c.BackColor=[Drawing.Color]::Transparent; $c.RestAlpha=0; $c.RestEdge=[Drawing.Color]::Empty
+            $c.ForeColor=if($c -eq $btnEditAcoes){$script:aiCor.icone}else{$script:aiCor.texto}
+            $c.GlyphColor=$script:aiCor.icone
+        }
+    }
+    $mostrar=($k -le 0.001)
+    if($Force -or $script:acoesBtnsVis -ne $mostrar){
+        $script:acoesBtnsVis=$mostrar
+        $flowAcoes.Visible=$mostrar; $btnEditAcoes.Visible=$mostrar; $lblAcoes.Visible=$false
+        if($script:acoesMais){ $script:acoesMais.Visible=($mostrar -and @($script:acoesHidden).Count -gt 0) }
+        $bottom.Invalidate($true)
+    } else { $bottom.Invalidate($false) }
+}
+# Qualquer falha volta a barra anterior inteira, sem deixar botao sumido.
+function Undo-AcoesIcones {
+    $script:aiLigado=$false
+    try{
+        foreach($b in @(@($flowAcoes.Controls)+$script:acoesMais)){ if($b -is [PainelGlassButton]){ $b.Empilhado=$false; $b.Visible=$true } }
+        if($script:acoesMais){ $script:acoesMais.Visible=$false }
+        $lblAcoes.Visible=$true
+        Layout-Acoes
+    }catch{ Write-AiErro 'voltar' $_ }
+}
+function Initialize-AcoesIcones {
+    if(!$bottom -or !$script:acoesMais){ $script:aiLigado=$false; return }
+    try{ Set-Painel2DoubleBuffer $bottom; Set-Painel2DoubleBuffer $flowAcoes }catch{}
+    $script:acoesLayout=$false
+    Layout-Acoes
+}
 '@
 $script:painelPacote['topo-segmentado.ps1'] = @'
 # =====================================================================================
@@ -46191,6 +46343,7 @@ Add-MarcaAbertura 'destaque'
 # Versao premium, fase 1 (22/12): por cima do Destaque. Se falhar, o painel segue no visual anterior.
 if($script:tpLigado){ try { . (Get-PainelArquivo 'tema-premium.ps1'); Initialize-PainelPremium } catch { $script:tpLigado=$false; $script:tpCabEscuro=$false; [PainelTheme]::Premium=$false; try { Set-PainelTheme ([bool]$script:auroraWebEscuro) } catch { }; try { Add-Content -LiteralPath (Get-PainelRegistro 'premium-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } } }
 if($script:tsLigado -and $script:tpLigado){ try { . (Get-PainelArquivo 'topo-segmentado.ps1'); Initialize-TopoSegmentado } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'topo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { }; try { Undo-Topo } catch { $script:tsLigado=$false } } }
+if($script:tpLigado -and (([string](Cfg 'ACOES_ICONES' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$')){ try { . (Get-PainelArquivo 'acoes-icones.ps1'); Initialize-AcoesIcones } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'acoes-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { }; try { Undo-AcoesIcones } catch { } } }
 Add-MarcaAbertura 'premium'
 # 22/12: quando cada site terminou de carregar pela primeira vez (contado desde o inicio da abertura).
 if ($script:medirDesempenho) {

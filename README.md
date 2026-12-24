@@ -9,7 +9,7 @@ Extraia o .zip e rode `Instalar Painel do Salao.exe`. Se o Windows mostrar o Sma
 
 # Painel de Atendimento AB (versão da equipe)
 
-Versão: 2026.12.23.2112 (Gestão 2026.12.23.2112, mesmo visual, sem Placar e sem Quem agendou)
+Versão: 2026.12.23.2114 (Gestão 2026.12.23.2113, mesmo visual, sem Placar e sem Quem agendou)
 
 [Baixar o instalador do Painel de Atendimento AB](https://github.com/BlendoAnacleto/painel-salao-instalador/raw/main/Instalador-Painel-de-Atendimento-AB.zip)
 
