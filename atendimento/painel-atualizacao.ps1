@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1250'
+$script:painelVersao = '2026.12.24.1300'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20145,15 +20145,16 @@ function mesmoFone(a,b){a=dig(a);b=dig(b);return a.length>=10&&a.length<=11&&b.l
 function plano(v){if(v==null||v===''||v===false||Array.isArray(v)&&!v.length)return null;if(Array.isArray(v))return v.map(plano);if(typeof v==='object'){var o={};Object.keys(v).sort().forEach(function(k){if(!/^\$\$|updated?_?at|[Uu]pdate/i.test(k)){var x=plano(v[k]);if(x!=null)o[k]=x;}});return Object.keys(o).length?o:null;}
   return String(v).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')||String(v);}
 function mesmo(a,b){return JSON.stringify(plano(a))===JSON.stringify(plano(b));}
-var MUDA_SOZINHO=/^(name|firstName|lastName|updatedAt|updated_at|last\w*|photo\w*|channelsSituation|links?|status\w*)$/;
-function outrosMudaram(a,b,pula){return Object.keys(a).filter(function(k){return !(pula||MUDA_SOZINHO).test(k)&&!mesmo(a[k],b[k]);});}
+// So os dados do contato. O resto (tokens, nameEmoji, fotos, datas de atualizacao) a Huggy recalcula sozinha a partir do nome.
+var DADOS=/^(email|phones?|mobile|birth_?date|gender|address|city|state|zipCode|district|obs|blocked|groups|organizations|custom_?fields)$/i;
+function outrosMudaram(a,b){return Object.keys(a).filter(function(k){return DADOS.test(k)&&!mesmo(a[k],b[k]);});}
 var regras={comparar:comparar,vestir:vestir,cabe:cabe,partes:partes,confiavel:confiavel,titulo:titulo,mesmoFone:mesmoFone,outrosMudaram:outrosMudaram,vazio:vazio};
 if(typeof module!=='undefined'&&module.exports)module.exports=regras;
 if(!root||!root.document||root.__painelInsta||root.__painelNomes)return;
 try{if(root.top!==root)return;}catch(_){return;}
 
 var doc=root.document,CH='painelNomesV1',mem=ler(),conv={id:'',tel:'',em:0},ocupado=false,falhas={huggy:0,zelo:0},pend={},ped=0,escolha=null;
-function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};if(m.v!==2){m.v=2;m.off={};}m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
+function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};if(m.v!==3){m.v=3;m.off={};}m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
 function salvar(){var ks=Object.keys(mem.vistos);if(ks.length>1500)ks.sort(function(a,b){return mem.vistos[a].t-mem.vistos[b].t;}).slice(0,400).forEach(function(k){delete mem.vistos[k];});mem.trocas=mem.trocas.slice(-300);try{root.localStorage.setItem(CH,JSON.stringify(mem));}catch(_){}}
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function log(m){post({type:'log',msg:'Nomes iguais: '+m});} // nunca com nome nem telefone
@@ -43039,8 +43040,8 @@ if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Nomes iguais (24/12/2026): nome completo da cliente nos dois cadastros (Huggy e Zelo), pelo telefone. NOMES_IGUAIS=nao desliga.
-# Na equipe comeca desligado ate o teste na Gestao dar certo (NOMES_IGUAIS=sim liga). Precisa do Historico e do Fechar em lote.
-$script:nomesIguais = (Cfg 'NOMES_IGUAIS' $(if ($script:painelAtendimento) { 'nao' } else { 'sim' })) -match '^(?i)s'
+# 24/12: gravou de verdade na Zelo e na Huggy pela Gestao; ligado tambem na equipe. Precisa do Historico e do Fechar em lote.
+$script:nomesIguais = (Cfg 'NOMES_IGUAIS' 'sim') -match '^(?i)s'
 if ($script:nomesIguais) {
     try {
         $script:nomesZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-iguais-zelo.js'),[Text.Encoding]::UTF8)
