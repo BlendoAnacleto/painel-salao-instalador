@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1351'
+$script:painelVersao = '2026.12.24.1637'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19740,6 +19740,8 @@ function pareceNome(r,c){
   return !!c.fone&&String(r.textContent||'').replace(/\D/g,'').indexOf(c.fone.slice(-8))>=0;}
 // Nome trocado na Huggy depois da leitura: a ultima mensagem ainda identifica. So quando nenhum nome bateu.
 function pareceTexto(r,c){if(idLinha(r))return false;var u=(c.ms||[]).filter(function(m){return m.x;}).pop(),x=u?simples(u.x).slice(0,40):'';return x.length>=12&&simples(previaLinha(r)).indexOf(x)>=0;}
+function ultTexto(c){var u=(c.ms||[]).filter(function(m){return m.x;}).pop();return u?simples(u.x).slice(0,40):'';}
+function textoUnico(c){var x=ultTexto(c);return x.length>=12&&S.itens.filter(function(y){return ultTexto(y)===x;}).length<2;}
 function linhas(){return Array.prototype.filter.call(doc.querySelectorAll('[data-test="chats-list"] [data-test="chatitem"],#inboxPanel [data-test="chatitem"]'),visivel);}
 function idLinha(row){var m=modelo(row),v=String(m.id||m.chatId||row.getAttribute('data-chat-id')||'').replace(/\D/g,'');if(v)return v;var t=/ID-(\d{4,})/.exec(row.textContent||'');return t?t[1]:'';}
 function rolagem(){try{return root.__painelPendencias.listScroll();}catch(_){return null;}}
@@ -19763,26 +19765,53 @@ var LISTAS={IC:'suas conversas',AL:'todas as conversas'};
 async function abrirLista(cod){
   cod=cod||(EQUIPE?'IC':'AL');var quer=LISTAS[cod];if(tituloLista()===quer)return true;
   var b=doc.querySelector('[data-test="filter-'+cod+'-button"]')||doc.querySelector('#fixedFilter'+cod+' button,#fixedFilter'+cod+' [role=button]')||doc.querySelector('#fixedFilter'+cod);
-  if(!b)return false;clicar(b);await ate(function(){return tituloLista()===quer;},5000);await ate(function(){return linhas().length;},2500);await esperar(500);return tituloLista()===quer;}
+  if(!b)return false;clicar(b);await ate(function(){return tituloLista()===quer;},5000);await ate(function(){return linhas().length;},2500);await esperar(500);fundoAlt=0;return tituloLista()===quer;}
 function parou(){return !!(lote&&lote.ativo&&lote.parar);}
 // Clica na linha e espera o topo mostrar o numero. true = e ela; false = abriu outra ou nao abriu.
 async function abrirLinha(r,c){
   var antes=ctxId(),mudou=0;r.scrollIntoView({block:'nearest'});clicar(r.querySelector('[data-test="contact-name"]')||r);
   var ok=await ate(function(){var id=ctxId();if(id===c.id)return 'sim';if(id&&id!==antes){if(!mudou)mudou=Date.now();else if(Date.now()-mudou>900)return 'outra';}else mudou=0;return null;},6000);
   return ok==='sim';}
+/* 24/12 (uso real, 32 conversas): a Huggy carrega a lista de 20 em 20 e demora para trazer a proxima parte. O painel desistia
+   em 1 s e dizia "não achei". Agora, no fim da lista, espera a proxima parte chegar. false = acabou mesmo. */
+var fundoAlt=0;
+async function descer(){
+  var h=rolagem();if(!h)return false;
+  if(h.scrollTop+h.clientHeight<h.scrollHeight-5){h.scrollTop+=Math.max(120,h.clientHeight*0.75);await esperar(120);return true;}
+  var alt=h.scrollHeight,t0=Date.now(),r0=linhas()[0],cabem=r0?Math.round(alt/Math.max(20,r0.offsetHeight)):0,
+    // Ja tem na lista tantas quantas a Huggy diz que estao abertas: espera menos.
+    lim=fundoAlt&&alt<=fundoAlt?700:cabem>=(S.abertas||1e9)-(lote?lote.fechou:0)?2500:8000,mudou=function(){return h.scrollHeight>alt+5;};
+  while(Date.now()-t0<lim&&!parou()){
+    // Mexe um pouco a rolagem: a Huggy so pede mais quando a lista rola ate o fim.
+    h.scrollTop=Math.max(0,h.scrollHeight-h.clientHeight-80);await esperar(60);h.scrollTop=h.scrollHeight;
+    if(await ate(mudou,Math.min(1200,lim))){await esperar(150);return true;}}
+  if(!parou())fundoAlt=alt;return false;}
+// A proxima do lote: uma que ja esteja na tela; senao desce a lista ate aparecer qualquer uma da fila.
+async function proxima(fila){
+  var resta=function(){return fila.find(function(y){return !y.res;});},cod=EQUIPE?'IC':'AL';
+  var acha=function(){var ls=linhas();return fila.find(function(y){return !y.res&&ls.some(function(r){return pareceNome(r,y);});});};
+  var varre=async function(){var t0=Date.now(),c;while(!parou()&&Date.now()-t0<120000){if(c=acha())return c;if(!await descer())return acha();}return null;};
+  if(!resta())return null;var c=acha();if(c)return c;
+  for(var volta=0;volta<2&&!parou();volta++){
+    // Depois de fechar as que estavam carregadas, a lista pode ficar curta: abre de novo, se algo mudou desde a ultima vez.
+    if(volta||lote.varreu!=null){if(lote.varreu===lote.fechou)break;await abrirLista(cod==='AL'?'IC':'AL');}
+    if(!await abrirLista(cod))break;await ate(function(){return linhas().length;},4000);
+    var h=rolagem();if(h&&h.scrollTop){h.scrollTop=0;await esperar(200);}
+    if(c=await varre())return c;
+    log('lista percorrida: '+linhas().length+' linha(s) carregada(s), faltam '+fila.filter(function(y){return !y.res;}).length);
+    lote.varreu=lote.fechou;}
+  return resta();}
 // Percorre a lista aberta do comeco ao fim tentando as linhas que batem com a cliente.
-async function procurar(c,bate,jaFoi,viu){
-  var h=rolagem(),t0=Date.now(),fim=0,alt=-1;
+async function procurar(c,bate,jaFoi,viu,max){
+  var h=rolagem(),t0=Date.now(),n=0;
   // Primeiro as linhas que ja estao na tela; so volta ao comeco da lista se nao estiver nelas.
   if(h&&h.scrollTop&&!linhas().some(function(r){return !jaFoi[sinalLinha(r)]&&bate(r,c);})){h.scrollTop=0;await esperar(350);}
   await ate(function(){return linhas().length;},2500);
   while(Date.now()-t0<60000&&!parou()){
     var ls=linhas();ls.forEach(function(r){viu.sinais[sinalLinha(r)]=1;});
     var r=ls.find(function(r){return !jaFoi[sinalLinha(r)]&&bate(r,c);});
-    if(r){jaFoi[sinalLinha(r)]=1;viu.tentou++;if(await abrirLinha(r,c))return true;await esperar(200);continue;}
-    if(!h||!h.isConnected)h=rolagem();if(!h)return false;
-    var fundo=h.scrollTop+h.clientHeight>=h.scrollHeight-5;if(fundo&&alt===h.scrollHeight){if(++fim>=3)return false;}else fim=0;alt=h.scrollHeight;
-    h.scrollTop+=Math.max(120,h.clientHeight*0.75);await esperar(fundo?350:220);}
+    if(r){jaFoi[sinalLinha(r)]=1;viu.tentou++;if(await abrirLinha(r,c))return true;if(max&&++n>=max)return false;await esperar(200);continue;}
+    if(!await descer())return false;}
   return false;}
 async function abrirConversa(c){
   if(ctxId()===c.id)return true;
@@ -19790,8 +19819,10 @@ async function abrirConversa(c){
   var ordem=EQUIPE?['IC']:tituloLista()===LISTAS.IC&&linhas().some(function(r){return pareceNome(r,c);})?['IC','AL']:['AL','IC'],viu={sinais:{},tentou:0},nums=[];
   for(var i=0;i<ordem.length&&!parou();i++){
     if(!await abrirLista(ordem[i])){nums.push(ordem[i]+' nao abriu');continue;}
+    if(!linhas().length){nums.push(ordem[i]+' vazia ('+doc.querySelectorAll('[data-test="chatitem"]').length+' escondida(s))');continue;}
     var ja={};if(await procurar(c,pareceNome,ja,viu))return true;
-    if(!parou()&&await procurar(c,pareceTexto,ja,viu))return true;
+    // Pela mensagem so quando ela e de uma cliente so: texto igual (confirmacao, aviso) abria uma conversa atras da outra.
+    if(!parou()&&textoUnico(c)&&await procurar(c,pareceTexto,ja,viu,2))return true;
     nums.push(ordem[i]+' '+linhas().length+' linha(s) na tela');}
   // Diagnostico sem nome nem texto da cliente.
   if(!parou()){var ls=linhas();log('"'+c.id+'" não achada: '+nums.join(', ')+'; '+Object.keys(viu.sinais).length+' vista(s), '+viu.tentou+' aberta(s) com outro numero; com nome '+ls.filter(nomeLinha).length+', com numero '+ls.filter(idLinha).length+', rolagem '+(rolagem()?'sim':'nao')+', titulo "'+tituloLista()+'"');}
@@ -19885,7 +19916,7 @@ async function analisarTudo(){
   try{
     if(!lista){await abrirLista();var b=doc.querySelector('[data-test="filter-IC-button"]');if(!lista&&b){clicar(b);await esperar(1200);await abrirLista();}await ate(function(){return lista;},4000);}
     if(!lista)throw Error('Ainda não consegui ler a lista. Abra as conversas na Huggy e tente de novo.');
-    var ab=await lerAbertas(function(n){if(vez===leitura){S.total=n;pintar();}});if(vez!==leitura)return;
+    var ab=await lerAbertas(function(n){if(vez===leitura){S.total=n;pintar();}});if(vez!==leitura)return;var abertas=ab.length;
     if(ab.length&&ab.some(function(x){return /^Agente \d/.test(agenteDe(x).nome);})){try{guardaAgentes(await pedir(lista.base.replace(/\/chats$/,'/agents')));}catch(_){}}
     if(EQUIPE&&ab.length){S.eu=await meuId(ab);if(!S.eu){if(linhas().length)throw Error('Não consegui ver quais conversas são suas. Abra “Suas conversas” na Huggy e tente de novo.');ab=[];}else ab=ab.filter(function(x){return agenteDe(x).id===S.eu;});}
     // Sem agente ainda e fila de espera, nao atendimento.
@@ -19896,7 +19927,7 @@ async function analisarTudo(){
       var a=antes[c.id];if(a&&a.liberada&&a.sig===c.sig&&c.sig){c.g='ok';c.motivo='Liberada por você';c.liberada=true;c.marcada=a.marcada;}
       itens.push(c);S.lidas++;if(vez===leitura)pintar();}}));
     if(vez!==leitura)return;
-    itens.sort(function(a,b){return a.t-b.t;});S.itens=itens;S.hora=Date.now();S.fase='lista';
+    itens.sort(function(a,b){return a.t-b.t;});S.itens=itens;S.abertas=abertas;S.hora=Date.now();S.fase='lista';
     if(S.agente&&!itens.some(function(c){return c.agId===S.agente;}))S.agente='';
     log(itens.length+' em atendimento, '+conta('r')+' esperando retorno, '+conta('v')+' para conferir, '+conta('ok')+' podem fechar'+(falhas?', '+falhas+' nao lidas':'')+', em '+((Date.now()-ini)/1000).toFixed(1)+' s');
   }catch(e){if(vez!==leitura)return;S.fase='erro';S.erro=/HTTP 40[13]/.test(e.message)?'A Huggy pediu login de novo. Entre na Huggy e tente outra vez.':/HTTP/.test(e.message)?'A Huggy não respondeu agora. Tente de novo em instantes.':e.message;log('leitura parou: '+e.message);}
@@ -19928,7 +19959,7 @@ async function pausado(){
 async function fecharMarcadas(){
   if(lote&&lote.ativo)return;if(root.__painelLoteAtivo){S.aviso='Espere as confirmações de agenda terminarem.';S.fase='lista';pintar();return;}
   var fila=deQuem().filter(function(c){return c.marcada&&c.g!=='r';});if(!fila.length)return;
-  lote={ativo:true,parar:false,fila:fila,feitas:0,ok:0,voltou:0,erros:0,atual:'',t0:Date.now(),motivo:''};S.fase='roda';S.aviso='';fila.forEach(function(c){c.res='';});pintar();
+  lote={ativo:true,parar:false,fila:fila,feitas:0,ok:0,fechou:0,varreu:null,voltou:0,erros:0,atual:'',t0:Date.now(),motivo:''};S.fase='roda';S.aviso='';fila.forEach(function(c){c.res='';});pintar();
   root.__painelLoteAtivo=true;root.__painelFecharRodando=true;log('inicio, '+fila.length+' conversa(s)');
   var seguidas=0,confs=[],primeira=null,T={abrir:0,fechar:0,n:0};
   var errou=function(c,msg){c.res='erro';lote.erros++;c.motivo='Não fechou: '+msg;c.g='v';c.marcada=false;log('"'+c.id+'" nao fechou: '+msg);};
@@ -19939,7 +19970,7 @@ async function fecharMarcadas(){
     // Na ordem em que aparecem na tela: menos rolagem.
     for(var i=0;i<fila.length&&!lote.parar&&!lote.motivo;i++){
       if(lote.pausa&&!await pausado())break;
-      var c=fila.find(function(y){return !y.res&&linhas().some(function(r){return pareceNome(r,y);});})||fila.find(function(y){return !y.res;});if(!c)break;
+      var c=await proxima(fila);if(!c||lote.parar)break;
       lote.atual=c.id;c.clicou=false;pintar();var msg='',achou=true,feito='';
       for(var tent=0;tent<2&&!feito;tent++)try{
         var t0=Date.now();
@@ -19950,7 +19981,7 @@ async function fecharMarcadas(){
         if(feito==='clicou'){T.abrir+=t1-t0;T.fechar+=Date.now()-t1;T.n++;}
       }catch(e){if(lote.parar&&/parado/.test(e.message)||lote.motivo&&!c.clicou)break;msg=String(e&&e.message||e);if(c.clicou||tent||!/conversa aberta mudou/.test(msg))feito='erro';}
       if(!feito)break; // parado por voce no meio: esta fica aberta
-      if(feito==='clicou'){c.res='conf';seguidas=0;var cf=conferir(c);confs.push(cf);pintar();if(!lote.ok)primeira=cf;continue;}
+      if(feito==='clicou'){c.res='conf';lote.fechou++;seguidas=0;var cf=conferir(c);confs.push(cf);pintar();if(!lote.ok)primeira=cf;continue;}
       if(feito==='ja'){c.res='ok';c.g='fim';lote.ok++;}
       else if(feito==='voltou'){c.res='voltou';c.marcada=false;lote.voltou++;}
       else{errou(c,msg);if(achou)seguidas++;}
