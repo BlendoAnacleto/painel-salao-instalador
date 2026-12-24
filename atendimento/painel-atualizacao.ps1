@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2055'
+$script:painelVersao = '2026.12.23.2101'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -35481,7 +35481,9 @@ $script:painelPacote['topo-segmentado.ps1'] = @'
 #  - uma linha so: logo | Atendimento, Lista de Espera, WhatsApp, Instagram (+ a tela aberta) e "Todas as telas" |
 #    Atualizar (so com versao nova), Dividir, Equipe e "..."
 #  - a pedido dele sairam da tela: faixa Esperando, Modo simples, clima, idioma, quadro e esconder acoes rapidas
-#  - relogio, modo escuro, Arquivos e seletor de tela sairam da barra; os tres ultimos estao nos menus
+#  - relogio, Arquivos e seletor de tela sairam da barra; os dois ultimos estao nos menus
+#  - 23/12, segundo pedido: azul profundo de antes; sairam tambem o modo escuro da Huggy/Zelo (abre sempre claro)
+#    e o som de cliente esperando (fica mudo). tema.txt e som-alerta.txt nao sao alterados.
 # Carregado por ultimo (depois do tema-premium.ps1). O codigo antigo continua no painel.
 # Desligar: TOPO_SEGMENTADO=nao no config.txt (volta tudo como antes). Erros: registros\topo-erro.txt.
 # =====================================================================================
@@ -35492,10 +35494,13 @@ $script:tsMenuAnterior=${function:Show-DqMenu}
 $script:tsTrilhoAnterior=${function:Draw-MinimalAbasTrilho}
 $script:tsPilulaAnterior=${function:Draw-MinimalAbaPilula}
 $script:tsSeletorAnterior=${function:Update-TelaSeletor}
+$script:tsTemaAnterior=${function:Set-PainelTheme}
+# Cores para o azul profundo do cabecalho (tpCor.profundo, do tema-premium.ps1).
 $script:tsCor=@{
-    tinta=[Drawing.Color]::FromArgb(29,29,31);     suave=[Drawing.Color]::FromArgb(84,88,96)
-    trilho=[Drawing.Color]::FromArgb(219,226,234); passar=[Drawing.Color]::FromArgb(222,229,237)
-    aviso=[Drawing.Color]::FromArgb(201,32,47);    nova=[Drawing.Color]::FromArgb(22,150,84)
+    tinta=[Drawing.Color]::FromArgb(23,43,70);     suave=[Drawing.Color]::FromArgb(213,223,234)
+    trilho=[Drawing.Color]::FromArgb(56,73,96);    passar=[Drawing.Color]::FromArgb(62,80,105)
+    aviso=[Drawing.Color]::FromArgb(214,48,64);    nova=[Drawing.Color]::FromArgb(74,214,146)
+    novaSel=[Drawing.Color]::FromArgb(22,150,84);  fecharSel=[Drawing.Color]::FromArgb(84,98,118)
 }
 $script:tsFixas=@('atendimento','espera','whatsapp','instagram')
 
@@ -35592,14 +35597,14 @@ function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
         $cor=[Drawing.Color]::White
     } else {
         if($h -le 0.01){ return }
-        $cor=if($it.Grupo -eq 'grade'){[Drawing.Color]::FromArgb([int](255*$h),$script:tsCor.passar)}else{[Drawing.Color]::FromArgb([int](110*$h),255,255,255)}
+        $cor=if($it.Grupo -eq 'grade'){[Drawing.Color]::FromArgb([int](255*$h),$script:tsCor.passar)}else{[Drawing.Color]::FromArgb([int](30*$h),255,255,255)}
     }
     $p=New-Painel2RoundPath $r 9; $b=New-Object Drawing.SolidBrush($cor)
     try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
 }
 function Draw-TsItem($g,$it,[double]$h,[bool]$selected){
     $r=$it.Rect; $cy=$r.Y+[int]($r.Height/2)
-    $tinta=if($selected){$script:tsCor.tinta}else{Get-ElMistura $script:tsCor.suave $script:tsCor.tinta $h}
+    $tinta=if($selected){$script:tsCor.tinta}else{Get-ElMistura $script:tsCor.suave ([Drawing.Color]::White) $h}
     if($it.Grupo -eq 'grade'){
         $cx=$r.X+[int]($r.Width/2); $pen=New-Object Drawing.Pen($tinta,[single]1.5)
         try{ foreach($dx in -7,1){ foreach($dy in -7,1){ $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(($cx+$dx),($cy+$dy),5,5)) 1; try{ $g.DrawPath($pen,$p) }finally{ $p.Dispose() } } } }finally{ $pen.Dispose() }
@@ -35616,10 +35621,10 @@ function Draw-TsItem($g,$it,[double]$h,[bool]$selected){
     }
     # WhatsApp e Instagram so avisam "tem mensagem nova" (a pagina nao da o numero): bolinha.
     if(($it.Grupo -eq 'whatsapp' -or $it.Grupo -eq 'instagram') -and $script:socialUnread -and $script:socialUnread[$it.Grupo]){
-        $b=New-Object Drawing.SolidBrush($script:tsCor.nova); try{ $g.FillEllipse($b,[single]($x+2),[single]($cy-4),[single]8,[single]8) }finally{ $b.Dispose() }
+        $b=New-Object Drawing.SolidBrush($(if($selected){$script:tsCor.novaSel}else{$script:tsCor.nova})); try{ $g.FillEllipse($b,[single]($x+2),[single]($cy-4),[single]8,[single]8) }finally{ $b.Dispose() }
     }
     if($it.Close){
-        $cx=$it.CloseRect.X+12; $pen=New-Object Drawing.Pen($script:tsCor.suave,[single]1.4); $pen.StartCap='Round'; $pen.EndCap='Round'
+        $cx=$it.CloseRect.X+12; $pen=New-Object Drawing.Pen($(if($selected){$script:tsCor.fecharSel}else{$script:tsCor.suave}),[single]1.4); $pen.StartCap='Round'; $pen.EndCap='Round'
         try{ $g.DrawLine($pen,[single]($cx-3.5),[single]($cy-3.5),[single]($cx+3.5),[single]($cy+3.5)); $g.DrawLine($pen,[single]($cx+3.5),[single]($cy-3.5),[single]($cx-3.5),[single]($cy+3.5)) }finally{ $pen.Dispose() }
     }
 }
@@ -35693,17 +35698,7 @@ function Show-TsDividir {
 function Show-DqMenu {
     if(!$script:tsLigado){ & $script:tsMenuAnterior; return }
     $m=New-TsMenu
-    if($btnTheme){ Add-TsOpcao $m 'Huggy e Zelo em modo escuro' { try{ Set-PainelTheme (!$script:painelDark) -remember }catch{ Write-TsErro 'modo escuro' $_ } } $null ([bool]$script:auroraWebEscuro) }
-    if($script:painel2SoundRefresh){
-        Add-TsOpcao $m 'Som quando alguém espera mais de 30 min' {
-            try{
-                $script:alertSom=-not [bool]$script:alertSom
-                [IO.File]::WriteAllText((Join-Path $dataDir 'som-alerta.txt'),$(if($script:alertSom){'sim'}else{'nao'}))
-                & $script:painel2SoundRefresh
-            }catch{ Write-TsErro 'som' $_ }
-        } $null ([bool]$script:alertSom)
-    }
-    Add-TsRisco $m
+    $m.ShowCheckMargin=$false   # nada aqui e de marcar
     if(Test-DqPlacar){ Add-TsOpcao $m 'Placar das agentes (Ctrl+Shift+P)' { Open-DqPlacar } }
     if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ Add-TsOpcao $m 'Ligar os computadores do salão' { try{ Show-RedeJanela $form }catch{ Write-TsErro 'computadores' $_ } } }
     if($script:btnAtualizar){ Add-TsOpcao $m 'Atualizar o painel' { try{ Show-AtuJanela $form }catch{ Write-TsErro 'atualizar' $_ } } }
@@ -35743,19 +35738,17 @@ function Update-TelaSeletor {
     if($script:tsDividir){ $script:tsDividir.Invalidate() }
 }
 
-# ---------- cores do topo claro (a troca de tema devolve as cores de nascenca: reaplica) ----------
+# ---------- cores e tema ----------
 function Set-TpCabecalho {
     & $script:tsCoresAnterior
     if(!$script:tsLigado){ return }
-    foreach($b in @($script:dqMenuBtn,$script:btnEquipe,$script:btnQuadro,$script:btnAtualizar)){
-        if(!$b){ continue }
-        if($b -is [PainelGlassButton]){ $b.SobreEscuro=$false; $b.RestBorder=$false; $b.GlyphColor=[Drawing.Color]::Empty }
-        $b.ForeColor=if($b -eq $script:btnAtualizar -and $script:atuDisponivel){[Drawing.Color]::FromArgb(200,40,110)}
-            elseif($b -eq $script:btnEquipe -and [string]$b.Text){[Drawing.Color]::FromArgb(176,58,67)}   # mensagem nova no chat
-            else{$script:tsCor.suave}
-        $b.Invalidate()
-    }
+    if($script:btnEquipe -and [string]$script:btnEquipe.Text){ $script:btnEquipe.ForeColor=[Drawing.Color]::FromArgb(240,200,119) }   # mensagem nova no chat
     if($script:tsDividir){ $script:tsDividir.Invalidate() }
+}
+# O modo escuro saiu do menu: Huggy e Zelo ficam sempre claras, tambem para quem tinha deixado escuro.
+function Set-PainelTheme([bool]$dark,[switch]$remember) {
+    if($script:tsLigado){ & $script:tsTemaAnterior $false; return }
+    & $script:tsTemaAnterior $dark -remember:$remember
 }
 
 # ---------- arrumacao: uma linha so ----------
@@ -35806,8 +35799,7 @@ function Update-Painel2Header {
 # Qualquer falha na arrumacao volta o topo anterior inteiro, sem deixar botao sumido.
 function Undo-Topo {
     $script:tsLigado=$false; $script:alertRowHidden=$false
-    if($script:tsCorAntes){ $script:tpCor.profundo=$script:tsCorAntes }
-    $script:tpCabEscuro=[bool]$script:tpLigado
+    if($null -ne $script:tsSomAntes){ $script:alertSom=$script:tsSomAntes }
     if($script:tsDividir){ $script:tsDividir.Visible=$false }
     foreach($c in @($script:telaSeletor,$btnTheme,$script:arqBotaoTopo,$script:btnNovaAba,$script:btnAtualizar,$script:btnQuadro)){ if($c){ $c.Visible=$true } }
     if($script:dqMenuBtn){ $script:dqMenuBtn.Glyph=[string][char]0xE700 }
@@ -35822,9 +35814,7 @@ function Get-TsDica($it){
 }
 function Initialize-TopoSegmentado {
     if(!$script:headerTabs -or !$script:dqMenuBtn){ $script:tsLigado=$false; return }
-    $script:tsCorAntes=$script:tpCor.profundo
-    $script:tpCor.profundo=[PainelTheme]::Surface   # topo da mesma cor do fundo do painel
-    $script:tpCabEscuro=$false
+    $script:tsSomAntes=[bool]$script:alertSom; $script:alertSom=$false   # som de cliente esperando: saiu junto com o Esperando
     $script:alertRowHidden=$true
     $script:dqClima=$false
     $script:dqMenuBtn.Glyph=[string][char]0xE712
