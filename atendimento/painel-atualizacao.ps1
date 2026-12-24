@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1159'
+$script:painelVersao = '2026.12.24.1207'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19966,9 +19966,9 @@ root.__painelFecharLote={abrir:abrirJanela,fechar:fechar,puro:puro,estado:functi
 '@
 $script:painelPacote['nomes-iguais-huggy.js'] = @'
 /* NOMES IGUAIS (24/12/2026) - lado da Huggy. Ao abrir a conversa, compara o nome da cliente na Huggy e na Zelo pelo telefone.
-   Se um e so a versao mais curta do outro, o completo vai para o lado que falta, com aviso e Desfazer.
-   Nome que nao combina nunca muda sozinho: aparece o botao "Nome diferente" na etiqueta do telefone.
-   A PRIMEIRA troca de cada lado, em cada computador, pede um clique; so depois que ela deu certo fica automatico.
+   Se um e so a versao mais curta do outro, avisa na hora com os dois nomes e um botao: um clique completa o lado que falta.
+   Nada muda sem clique. O aviso some em 20 s, mas o botao continua na etiqueta do telefone.
+   Nome que nao combina: so o botao "Nome diferente", para escolher.
    Cada troca le o cadastro antes, muda so o nome e le de novo: se outro campo mudou, aquele lado e desligado.
    Huggy: GET/PUT /contacts/{id} (API oficial). Zelo: nomes-iguais-zelo.js. NOMES_IGUAIS=nao no config.txt desliga. */
 (function(root){
@@ -20006,7 +20006,7 @@ if(!root||!root.document||root.__painelInsta||root.__painelNomes)return;
 try{if(root.top!==root)return;}catch(_){return;}
 
 var doc=root.document,CH='painelNomesV1',VALE=6*3600000,mem=ler(),conv={id:'',tel:'',em:0},ocupado=false,falhas={huggy:0,zelo:0},pend={},ped=0,escolha=null;
-function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};m.ok=m.ok||{};m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
+function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
 function salvar(){var ks=Object.keys(mem.vistos);if(ks.length>1500)ks.sort(function(a,b){return mem.vistos[a].t-mem.vistos[b].t;}).slice(0,400).forEach(function(k){delete mem.vistos[k];});mem.trocas=mem.trocas.slice(-300);try{root.localStorage.setItem(CH,JSON.stringify(mem));}catch(_){}}
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function log(m){post({type:'log',msg:'Nomes iguais: '+m});} // nunca com nome nem telefone
@@ -20036,7 +20036,7 @@ async function gravarHuggy(id,de,para){
   var corpo={name:para};['email','phone','mobile','birthDate'].forEach(function(k){if(c[k]!=null&&c[k]!=='')corpo[k]=c[k];});
   await chamar('PUT','/contacts/'+encodeURIComponent(id),corpo);
   var d=await contato(id),mud=outrosMudaram(c,d);
-  if(mud.length){desligar('huggy','outros campos mudaram: '+mud.join(','));throw Error('outro campo mudou na Huggy');}
+  if(mud.length){desligar('huggy','outros campos mudaram: '+mud.join(','));throw Object.assign(Error(mud.join(', ')),{cod:'campos'});}
   if(norm(d.name)!==norm(para))throw Error('a Huggy não guardou o nome');}
 function desligar(lado,motivo){mem.off[lado]=motivo;salvar();log(lado+' DESLIGADO: '+motivo);}
 
@@ -20044,35 +20044,28 @@ function desligar(lado,motivo){mem.off[lado]=motivo;salvar();log(lado+' DESLIGAD
 function zelo(o){return new Promise(function(ok,no){var p=++ped,t=root.setTimeout(function(){delete pend[p];no(Error('a Zelo demorou'));},90000);
   pend[p]=function(r){root.clearTimeout(t);delete pend[p];if(r.erro){var e=Error(r.erro);e.cod=r.cod;no(e);}else ok(r);};post(Object.assign({type:'nome-zelo',pedido:p},o));});}
 function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}if(r&&pend[r.pedido])pend[r.pedido](r);}
-async function gravarZelo(id,de,para,tel){try{await zelo({acao:'gravar',id:String(id),de:de,para:para,telefone:tel});}catch(e){if(e.cod==='campos')desligar('zelo',e.message);throw e;}}
+async function gravarZelo(id,de,para,tel){try{await zelo({acao:'gravar',id:String(id),de:de,para:para,telefone:tel});}catch(e){if(e.cod==='campos')desligar('zelo','outro campo mudou junto');throw e;}}
 
 /* ---------- troca ---------- */
 async function trocar(c,lado,para,desfaz){
   var de=lado==='huggy'?c.h:c.z;
   if(lado==='huggy')await gravarHuggy(c.cid,de,para);else await gravarZelo(c.zid,de,para,c.tel);
-  falhas[lado]=0;if(!desfaz)mem.ok[lado]=1;
+  falhas[lado]=0;
   if(lado==='huggy')c.h=para;else c.z=para;
   mem.trocas.push({t:Date.now(),lado:lado,id:String(lado==='huggy'?c.cid:c.zid),de:de,para:para});
   marcar(c,desfaz?'desfeito':'feito');log(lado+(desfaz?': troca desfeita':': nome completado e conferido'));return de;}
 function marcar(c,r){mem.vistos[c.tel]={t:Date.now(),r:r,h:norm(c.h),z:norm(c.z)};salvar();}
-function falhou(lado,e){falhas[lado]++;log(lado+': '+String(e&&e.message||e).slice(0,160)+(falhas[lado]>=3?' (parado ate reabrir)':''));}
-function pode(lado){return !mem.off[lado]&&falhas[lado]<3;}
+function falhou(lado,e){falhas[lado]++;log(lado+': '+(e&&e.cod==='campos'?'outro campo mudou junto':String(e&&e.message||e).slice(0,160)));}
 
 async function olhar(alvo,cli){
   var c={id:alvo.id,tel:alvo.tel,zid:cli.id,z:cli.nome},cc=await contatoDaConversa(alvo.id,alvo.tel);c.cid=cc.id;c.h=String(cc.name||'');
   var d=comparar(c.h,c.z);
   if(d.r!=='igual'){ // o nome do historico pode ser antigo: le o cadastro na hora
-    var z=await zelo({acao:'ler',id:String(c.zid),telefone:c.tel});c.z=z.nome;c.zGrava=!!z.grava;d=comparar(c.h,c.z);}
-  if(!naTela(alvo)){mem.vistos[alvo.tel]&&delete mem.vistos[alvo.tel];return;}
+    try{c.z=(await zelo({acao:'ler',id:String(c.zid),telefone:c.tel})).nome;d=comparar(c.h,c.z);}catch(e){log('leitura na zelo: '+String(e&&e.message||e).slice(0,120));if(/telefone/.test(e.message))return;}}
+  if(!naTela(alvo))return;
   if(d.r==='igual'){escolha=null;return marcar(c,'igual');}
   var v=mem.vistos[c.tel];if(v&&(v.r==='desfeito'||v.r==='pessoas')&&v.h===norm(c.h)&&v.z===norm(c.z)){v.t=Date.now();salvar();return;}
-  if(d.r==='muda'&&pode(d.lado)){
-    if(d.lado==='zelo'&&!c.zGrava){log('zelo: falta aprender como a Zelo salva (salve uma cliente na Zelo uma vez)');escolha=c;return;}
-    var para=vestir(d.nome,d.lado,d.lado==='zelo'?c.z:c.h);
-    if(!mem.ok[d.lado])return cartaoTeste(c,d.lado,para);
-    try{var de=await trocar(c,d.lado,para);if(naTela(alvo))cartaoFeito(c,d.lado,de,para,true);}catch(e){falhou(d.lado,e);escolha=c;}
-    return;}
-  escolha=c;}
+  escolha=c;if(d.r==='muda'){c.lado=d.lado;c.para=vestir(d.nome,d.lado,d.lado==='zelo'?c.z:c.h);cartaoIgualar(c);}}
 
 /* ---------- tela ---------- */
 function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createElement('style');s.id='painelNomesCss';s.textContent=
@@ -20094,57 +20087,65 @@ function nomeLado(l){return l==='huggy'?'Huggy':'Zelo';}
 function muda(lado,de,para){return '<div class="l"><span class="g '+lado+'">'+nomeLado(lado)+'</span><span class="s">'+esc(vazio(de)?'Sem nome':de)+'</span><span aria-hidden="true">→</span><b>'+esc(para)+'</b></div>';}
 function trava(e,x){Array.prototype.forEach.call(e.querySelectorAll('button,input'),function(b){b.disabled=x;});}
 function erro(e,t){var p=e.querySelector('.e');if(!p){p=doc.createElement('p');p.className='e';p.setAttribute('role','alert');e.appendChild(p);}p.textContent=t;}
-function cartaoFeito(c,lado,de,para,auto){escolha=null;
-  var e=cartao('<div class="t"><span class="ok" aria-hidden="true">✓</span>'+(auto?'Nome igualado sozinho':'Nome igual nos dois')+'</div>'+muda(lado,de,para)+'<div class="b"><button type="button" data-d>Desfazer</button></div>');
+function cartaoFeito(c,lado,de,para){escolha=null;
+  var e=cartao('<div class="t"><span class="ok" aria-hidden="true">✓</span>Nome igual nos dois</div>'+muda(lado,de,para)+'<div class="b"><button type="button" data-d>Desfazer</button></div>');
   var conta=function(ms){root.clearTimeout(sumir);sumir=root.setTimeout(fechar,ms);};conta(12000);e.addEventListener('mouseenter',function(){root.clearTimeout(sumir);});e.addEventListener('mouseleave',function(){conta(5000);});
   e.querySelector('[data-d]').addEventListener('click',async function(){root.clearTimeout(sumir);trava(e,true);
-    try{await trocar(c,lado,vazio(de)?(de||'Sem nome'):de,true);e.innerHTML='<div class="t">Desfeito</div><p>O nome voltou como estava e não muda mais sozinho.</p>';conta(5000);}catch(x){falhou(lado,x);trava(e,false);erro(e,'Não consegui desfazer: '+x.message+'.');}});}
-function cartaoTeste(c,lado,para){var de=lado==='huggy'?c.h:c.z;
-  var e=cartao('<div class="t">Testar com esta cliente?</div>'+muda(lado,de,para)+'<p>É a primeira troca na '+nomeLado(lado)+' neste computador. Se der certo, as próximas são automáticas.</p><div class="b"><button type="button" data-n>Agora não</button><button type="button" class="p" data-s>Igualar nome</button></div>','Testar a troca de nome');
-  e.querySelector('[data-n]').addEventListener('click',function(){escolha=c;fechar();});
-  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;trava(e,true);
-    try{var antes=await trocar(c,lado,para);cartaoFeito(c,lado,antes,para,false);}catch(x){falhou(lado,x);escolha=c;trava(e,false);erro(e,'Não troquei: '+x.message+'.');}});}
-function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='zelo'||vazio(c.z)?'huggy':'zelo',semZelo=!c.zGrava||!!mem.off.zelo;
+    try{await trocar(c,lado,vazio(de)?(de||'Sem nome'):de,true);e.innerHTML='<div class="t">Desfeito</div><p>O nome voltou como estava e não aviso mais desta cliente.</p>';conta(5000);}catch(x){falhou(lado,x);trava(e,false);erro(e,'Não consegui desfazer: '+x.message+'.');}});}
+function motivo(lado,x){if(x.cod==='campos')return 'O nome foi salvo na '+nomeLado(lado)+', mas outro dado do cadastro também mudou: '+x.message+'. Confira a ficha. Não faço mais trocas na '+nomeLado(lado)+' neste computador.';
+  return (/demorou/.test(x.message)?'Não consegui confirmar na ':'Não mudou na ')+nomeLado(lado)+': '+x.message+'.';}
+function barrado(lado){return mem.off[lado]?'As trocas na '+nomeLado(lado)+' estão desligadas neste computador, porque uma mudou outro dado do cadastro.':'';}
+function cartaoIgualar(c){var lado=c.lado,de=lado==='huggy'?c.h:c.z,n=nomeLado(lado);
+  var e=cartao('<div class="t">Nome incompleto na '+n+'</div>'+muda(lado,de,c.para)+'<div class="b"><button type="button" data-x>Escolher outro</button><button type="button" class="p" data-s>Igualar na '+n+'</button></div>');
+  var conta=function(){root.clearTimeout(sumir);sumir=root.setTimeout(fechar,20000);};conta();e.addEventListener('mouseenter',function(){root.clearTimeout(sumir);});e.addEventListener('mouseleave',function(){if(!e.dataset.preso)conta();});
+  e.querySelector('[data-x]').addEventListener('click',function(){cartaoEscolher(c);});
+  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;if(barrado(lado))return erro(e,barrado(lado));if(ocupado)return erro(e,'Espere um instante e toque de novo.');
+    root.clearTimeout(sumir);e.dataset.preso='1';ocupado=true;trava(e,true);var b=ev.currentTarget;b.textContent='Salvando na '+n+'…';
+    try{var antes=await trocar(c,lado,c.para);if(naTela(c))cartaoFeito(c,lado,antes,c.para);else escolha=null;}
+    catch(x){falhou(lado,x);trava(e,false);b.textContent='Tentar de novo';erro(e,motivo(lado,x));}
+    finally{ocupado=false;botao();}});}
+function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='zelo'||vazio(c.z)?'huggy':'zelo';
   function op(l,n){return '<button type="button" class="o" data-o="'+l+'" aria-pressed="'+(l===sel)+'"><span class="g '+l+'">'+nomeLado(l)+'</span><b>'+esc(vazio(n)?'Sem nome':n)+'</b></button>';}
   var e=cartao('<div class="t">Qual nome vale?</div>'+(d.r==='diferente'?'<p>O telefone é o mesmo, mas os nomes não combinam. Pode ser outra pessoa da família.</p>':'')+op('huggy',c.h)+op('zelo',c.z)+'<label for="painelNomeNovo">Vai ficar assim nos dois</label><input id="painelNomeNovo" maxlength="80" autocomplete="off"><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Igualar nos dois</button></div>','Escolher o nome');
   var inp=e.querySelector('input');function por(){inp.value=vestir(sel==='huggy'?c.h:c.z,'huggy');}por();
   Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(b){b.addEventListener('click',function(){sel=b.dataset.o;Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(x){x.setAttribute('aria-pressed',String(x===b));});por();});});
   e.querySelector('[data-p]').addEventListener('click',function(){marcar(c,'pessoas');escolha=null;fechar();});
   e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var n=limpar(inp.value);if(vazio(n))return erro(e,'Escreva o nome.');
-    var mudaZ=norm(n)!==norm(c.z);if(mudaZ&&semZelo)return erro(e,mem.off.zelo?'A troca na Zelo está desligada neste computador.':'Ainda não sei salvar na Zelo. Salve o cadastro de uma cliente na Zelo uma vez e abra esta conversa de novo.');
+    var mudaZ=norm(n)!==norm(c.z);var bar=mudaZ&&barrado('zelo')||norm(n)!==norm(c.h)&&barrado('huggy');if(bar)return erro(e,bar);
     if(ocupado)return erro(e,'Espere um instante e toque de novo.');ocupado=true;trava(e,true);var lado='zelo',ult=null;
     try{if(mudaZ){var pz=vestir(n,'zelo',c.z);ult=['zelo',await trocar(c,'zelo',pz),pz];}lado='huggy';if(norm(n)!==norm(c.h))ult=['huggy',await trocar(c,'huggy',n),n];marcar(c,'feito');
-      if(ult)cartaoFeito(c,ult[0],ult[1],ult[2],false);else{escolha=null;fechar();}}
-    catch(x){falhou(lado,x);trava(e,false);erro(e,'Não troquei na '+nomeLado(lado)+': '+x.message+'.');}finally{ocupado=false;}});}
+      if(ult&&naTela(c))cartaoFeito(c,ult[0],ult[1],ult[2]);else{escolha=null;if(e.isConnected)fechar();}}
+    catch(x){falhou(lado,x);trava(e,false);erro(e,motivo(lado,x));}finally{ocupado=false;}});}
 function botao(){var bar=doc.getElementById('painelFone');if(!bar)return;var b=bar.querySelector('[data-painel-nome]'),quer=!!(escolha&&naTela(escolha));
-  if(!quer){if(b)b.remove();return;}if(b)return;css();b=doc.createElement('button');b.type='button';b.dataset.painelNome='true';b.textContent='Nome diferente';b.title='O nome na Huggy e na Zelo não é igual';
-  ['pointerdown','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(escolha)cartaoEscolher(escolha);});bar.appendChild(b);}
+  if(!quer){if(b)b.remove();return;}var tx=escolha.lado?'Igualar nome na '+nomeLado(escolha.lado):'Nome diferente';if(b){if(b.textContent!==tx)b.textContent=tx;return;}css();b=doc.createElement('button');b.type='button';b.dataset.painelNome='true';b.textContent=tx;b.title='O nome na Huggy e na Zelo não é igual';
+  ['pointerdown','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(escolha)(escolha.lado?cartaoIgualar:cartaoEscolher)(escolha);});bar.appendChild(b);}
 
 /* ---------- vigia ---------- */
 async function passo(){
   botao();if(doc.hidden||ocupado)return;if(root.__painelLoteAtivo||root.__painelFecharRodando)return;
   var a=agora();if(!a.id||a.tel.length<10){return;}
-  if(a.id!==conv.id||a.tel!==conv.tel){conv={id:a.id,tel:a.tel,em:Date.now(),feito:false};escolha=null;fechar();botao();return;}
-  if(conv.feito||Date.now()-conv.em<3000)return;
+  if(a.id!==conv.id||a.tel!==conv.tel){conv={id:a.id,tel:a.tel,em:Date.now(),feito:false,n:0};escolha=null;fechar();botao();return;}
+  if(conv.feito||Date.now()-conv.em<700)return;
   var H=root.__painelHistorico,d=H&&H.dados&&H.dados(a.tel);if(!d||d.estado!=='ok'||!api())return;
   var cl=d.r&&d.r.clientes||[];conv.feito=true;
   if(cl.length!==1||cl[0].id==null)return; // sem cadastro na Zelo, ou mais de um com o mesmo telefone: nao mexe
   var v=mem.vistos[a.tel];if(v&&(v.r==='igual'||v.r==='feito')&&Date.now()-v.t<VALE)return;
-  ocupado=true;try{await olhar({id:a.id,tel:a.tel},cl[0]);}catch(e){log('nao comparei: '+String(e&&e.message||e).slice(0,160));}finally{ocupado=false;}
+  ocupado=true;try{await olhar({id:a.id,tel:a.tel},cl[0]);}catch(e){log('nao comparei: '+String(e&&e.message||e).slice(0,160));if(conv.id===a.id&&++conv.n<3){conv.feito=false;conv.em=Date.now()+2000*conv.n;}}finally{ocupado=false;}
   botao();}
 root.__painelNomes={resposta:resposta,passo:passo,regras:regras,estado:function(){return {mem:mem,escolha:escolha,falhas:falhas};}};
-root.setInterval(function(){passo().catch(function(){});},1500);
-log('ligado; huggy '+(mem.off.huggy?'desligado':mem.ok.huggy?'automatico':'aguardando teste')+', zelo '+(mem.off.zelo?'desligado':mem.ok.zelo?'automatico':'aguardando teste'));
+root.setInterval(function(){passo().catch(function(){});},600);
+log('ligado, com botao; huggy '+(mem.off.huggy?'desligado':'ok')+', zelo '+(mem.off.zelo?'desligado':'ok'));
 })(typeof window==='undefined'?null:window);
 '@
 $script:painelPacote['nomes-iguais-zelo.js'] = @'
 /* NOMES IGUAIS (24/12/2026) - lado da Zelo. Le e troca SO o nome do cadastro da cliente, a pedido da Huggy.
-   A Zelo nao tem documentacao: o painel aprende o jeito de salvar quando alguem salva uma cliente pela propria tela
-   (metodo, endereco e nomes dos campos, nunca os dados) e so usa se o que foi salvo volta igual na leitura.
+   A Zelo nao tem documentacao. A tela dela salva uma cliente existente com POST /api/clientes e a ficha inteira, com id
+   (visto no ponte-log em 23/12, 15:48 e 18:59). O painel faz igual: ficha lida na hora, so com o nome trocado.
+   Se alguem salvar uma cliente pela tela, o painel confere e passa a usar exatamente aquele jeito.
    Cada troca le o cadastro na hora, muda o nome, le de novo e avisa se qualquer outro campo mudou. */
 (function(root){
 'use strict';
-var CH='painelNomeZeloApi',IGNORA=/^(\$\$.*|.*[Uu]pdate.*|.*[Aa]tualiza.*|.*[Aa]lteracao.*|version|versao|nomeTelefone|nomeCelular)$/;
+var CH='painelNomeZeloApi',IGNORA=/^(\$\$.*|.*[Uu]pdate.*|.*[Aa]tualiza.*|.*[Aa]lteracao.*|version|versao|nomeTelefone|nomeCelular|nomeComApelido|idade|aniversarioHoje)$/;
 function vaz(v){return v==null||v===''||v===false||Array.isArray(v)&&!v.length;}
 function js(v){return JSON.stringify(vaz(v)?null:v,function(k,x){return /^\$\$/.test(k)?undefined:x;});}
 function diferentes(a,b,pula){return Object.keys(a).filter(function(k){return !IGNORA.test(k)&&k!==pula&&js(a[k])!==js(b[k]);});}
@@ -20152,7 +20153,10 @@ function diferentes(a,b,pula){return Object.keys(a).filter(function(k){return !I
 function aprender(corpo,volta){var dif=diferentes(corpo,volta);if(!('nome' in corpo))return {ok:false,dif:['sem nome']};if(dif.length)return {ok:false,dif:dif};
   var fora=Object.keys(volta).filter(function(k){return !(k in corpo)&&!vaz(volta[k]);});return {ok:true,fora:fora,extra:Object.keys(corpo).filter(function(k){return !(k in volta);}).map(function(k){return [k,corpo[k]];})};}
 function montar(cad,a,nome){var c={};Object.keys(cad).forEach(function(k){if(!/^\$\$/.test(k)&&a.fora.indexOf(k)<0)c[k]=cad[k];});(a.extra||[]).forEach(function(x){if(!(x[0] in c))c[x[0]]=x[1];});c.nome=nome;return c;}
-if(typeof module!=='undefined'&&module.exports)module.exports={aprender:aprender,montar:montar,diferentes:diferentes};
+// Jeito padrao. Sem estes campos na leitura, a ficha veio cortada, e salvar poderia apagar dados.
+var PADRAO={m:'POST',comId:false,barra:false,fora:[],extra:[]},TEM=['clienteComplemento','celular','email','dataNascimento','profissional'];
+function faltam(c){return TEM.filter(function(k){return !(k in c);});}
+if(typeof module!=='undefined'&&module.exports)module.exports={aprender:aprender,montar:montar,diferentes:diferentes,faltam:faltam,PADRAO:PADRAO};
 if(!root||!root.document||root.__painelNomeZelo)return;
 var doc=root.document;
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
@@ -20192,18 +20196,20 @@ async function trechos(){try{if(mem()||Date.now()-(+root.localStorage.getItem(CH
 
 /* ---------- pedidos da Huggy ---------- */
 function atualizarGuardados(id,nome){try{var k='painelHistCli',m=JSON.parse(root.localStorage.getItem(k)||'{}');Object.keys(m).forEach(function(t){(m[t]||[]).forEach(function(c){if(String(c.id)===String(id))c.nome=nome;});});root.localStorage.setItem(k,JSON.stringify(m));}catch(_){}}
+function forma(v){return v==null?'vazio':typeof v==='object'?'objeto':String(v).replace(/\d/g,'#').replace(/\p{L}/gu,'a').slice(0,30);} // formato, nunca o valor
 var fila=Promise.resolve();
 async function fazer(o){
   var c=await ler(o.id);if(!temFone(c,o.telefone))throw Error('o telefone do cadastro da Zelo não é o da conversa');
-  if(o.acao==='ler'){atualizarGuardados(o.id,c.nome);if(!mem())trechos();return {nome:c.nome,grava:!!mem()};}
+  if(o.acao==='ler'){atualizarGuardados(o.id,c.nome);return {nome:c.nome};}
   if(o.acao!=='gravar')throw Error('pedido desconhecido');
-  var a=mem();if(!a)throw Error('ainda não sei salvar na Zelo');
+  var a=mem(),falta=a?[]:faltam(c);if(falta.length){log('nao salvei: a ficha veio sem '+falta.join(',')+'; campos lidos='+Object.keys(c).join(',').slice(0,600));trechos();throw Error('a ficha da Zelo veio incompleta, e salvar assim poderia apagar dados');}a=a||PADRAO;
   if(norm(c.nome)!==norm(o.de))throw Error('o nome mudou agora há pouco');
   if(!String(o.para||'').trim())throw Error('nome vazio');
-  meu=true;try{await http({method:a.m,url:'/api/clientes'+(a.comId?'/'+encodeURIComponent(o.id):'')+(a.barra?'/':''),data:montar(c,a,o.para)});}finally{meu=false;}
+  var ruim=null;meu=true;try{await http({method:a.m,url:'/api/clientes'+(a.comId?'/'+encodeURIComponent(o.id):'')+(a.barra?'/':''),data:montar(c,a,o.para)});}catch(e){ruim=e;log('salvar: '+String(e&&e.message||e).slice(0,120));}finally{meu=false;}
   var d=await ler(o.id),mud=diferentes(c,d,'nome');
-  if(mud.length)throw Object.assign(Error('outros campos mudaram na Zelo ('+mud.join(', ').slice(0,120)+')'),{cod:'campos'});
-  if(norm(d.nome)!==norm(o.para))throw Error('a Zelo não guardou o nome');
+  if(mud.length){log('outros campos mudaram: '+mud.map(function(k){return k+' ('+forma(c[k])+' > '+forma(d[k])+')';}).join(', ').slice(0,500));
+    throw Object.assign(Error(mud.map(function(k){return k+(c[k]!=null&&typeof c[k]!=='object'?' (era '+String(c[k]).slice(0,40)+')':'');}).join(', ').slice(0,180)),{cod:'campos'});}
+  if(norm(d.nome)!==norm(o.para)){trechos();throw ruim||Error('a Zelo não guardou o nome');}
   atualizarGuardados(o.id,d.nome);log('nome trocado e conferido');return {nome:d.nome};}
 root.__painelNomeZelo=function(o){fila=fila.then(async function(){var r;try{r=await fazer(o);}catch(e){r={erro:String(e&&e.message||e).slice(0,200),cod:e&&e.cod||''};}r.pedido=o.pedido;post({type:'nome-zelo-resposta',json:JSON.stringify(r)});});};
 })(typeof window==='undefined'?null:window);
