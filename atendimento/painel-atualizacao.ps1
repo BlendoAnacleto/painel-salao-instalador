@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1656'
+$script:painelVersao = '2026.12.24.1807'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -626,6 +626,7 @@ function Initialize-PainelTabs {
         if($txt -like 'WhatsApp*'){
             $page.Tag='loaded'
             $web=New-Web 'https://web.whatsapp.com/' $script:perfilCompartilhado
+            if(Get-Command Connect-AudWhats -ErrorAction SilentlyContinue){ Connect-AudWhats $web }
             $script:socialViews['whatsapp']=$web;Connect-SocialNotifications $web;Connect-SocialAddressTab $web $page 'whatsapp' 'https://web.whatsapp.com/'
         } elseif($txt -eq 'Instagram'){
             # Instagram com duas contas (salao "AB" + pessoal "Ble"), trocaveis no topo.
@@ -5491,6 +5492,7 @@ function Set-WhatsAppConta($bar,[string]$key){
         $web=New-Web 'https://web.whatsapp.com/' ([string]$ct.Perfil)
         $web.Dock='Fill'
         $script:waWebs[$key]=$web
+        if(Get-Command Connect-AudWhats -ErrorAction SilentlyContinue){ Connect-AudWhats $web }
         $web.add_CoreWebView2InitializationCompleted({param($s,$ev)
             if(!$ev.IsSuccess){ return }
             try{ $s.CoreWebView2.Settings.AreBrowserAcceleratorKeysEnabled=$true }catch{}
@@ -35307,6 +35309,11 @@ $script:painelPacote['chatgpt-historico.js'] = @'
     else if (d.painelGemini === 'conversa' && d.conv) { telaConversa(d.conv); }
   });
   window.__painelGemHist = {
+    colocar: function(t){
+      fechar(); try { sessionStorage.removeItem('__pgContinuando'); } catch(_){}
+      if (coletar().length) { try { sessionStorage.setItem('__pgColar', t); } catch(_){ return false; } location.href = 'https://chatgpt.com/'; return true; }
+      conv = null; ultimo = ''; colocarNoCampo(t); return true;
+    },
     abrir: function(){ if (host) { fechar(); return; } lista = lista || []; telaLista(); W.postMessage({ painelGemini: 'listar' }); },
     fechar: fechar
   };
@@ -36217,11 +36224,13 @@ function Send-TrHuggy([string]$js) {
     try { if ($script:wvHuggy -and $script:wvHuggy.CoreWebView2) { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync($js) } } catch { }
 }
 function Send-TrResposta([string]$id, [string]$texto, [string]$erro) {
+    if ($id.StartsWith('aud')) { Receive-AudTexto $id $texto $erro; return }
     $h = @{ id = $id }; if ($erro) { $h.erro = $erro } else { $h.texto = $texto }
     $j = $h | ConvertTo-Json -Compress
     Send-TrHuggy ('window.__painelTranscrever&&window.__painelTranscrever.resposta(' + (ConvertTo-Json -InputObject $j -Compress) + ')')
 }
 function Send-TrProgresso([string]$id, [string]$msg, $pct) {
+    if ($id.StartsWith('aud')) { Receive-AudProgresso $id $msg $pct; return }
     $p = if ($null -eq $pct) { 'null' } else { [string][int]$pct }
     Send-TrHuggy ('window.__painelTranscrever&&window.__painelTranscrever.progresso(' + (ConvertTo-Json -InputObject $id -Compress) + ',' + (ConvertTo-Json -InputObject $msg -Compress) + ',' + $p + ')')
 }
@@ -40240,6 +40249,446 @@ if(doc.head||doc.documentElement)css();else doc.addEventListener('DOMContentLoad
 })(window);
 
 '@
+$script:painelPacote['audios-paginas.js'] = @'
+/* AUDIOS DE RECLAMACAO (24/12/2026): botoes "Como responder?" e "Baixar áudio" embaixo dos audios recebidos,
+   no WhatsApp Web e na Huggy. A pagina so pega o arquivo do audio e entrega ao painel (aba Áudios).
+   Nada e enviado para a pessoa: colocar() so preenche o campo de mensagem vazio da conversa certa.
+   Mensagem crua: AUDIOREC|acao|dados em base64|audio em base64. AUDIOS_RECLAMACAO=nao (config.txt) desliga. */
+(function(root){
+'use strict';
+if(!root||!root.document||root.top!==root||root.__painelAudios)return;
+var host=root.location.hostname,WA=host==='web.whatsapp.com'||!!root.__painelAudiosTesteWa;
+var doc=root.document,api=root.__painelAudios={},LIMITE=25*1024*1024;
+function b64(u8){var s='',C=0x8000;for(var i=0;i<u8.length;i+=C)s+=String.fromCharCode.apply(null,u8.subarray(i,i+C));return root.btoa(s);}
+function envia(acao,o,u8){try{root.chrome.webview.postMessage('AUDIOREC|'+acao+'|'+b64(new TextEncoder().encode(JSON.stringify(o||{})))+'|'+(u8?b64(u8):''));}catch(_){}}
+function log(m){envia('log',{msg:String(m).slice(0,200)});}
+function el(t,c,x){var e=doc.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e;}
+
+/* O WhatsApp cria o arquivo na hora de tocar (blob:) e o player fica fora da pagina: guarda os ultimos audios criados. */
+var blobs=new Map(),ultimo=null,captura=0;
+try{var U=root.URL,co=U.createObjectURL;U.createObjectURL=function(b){var u=co.apply(U,arguments);
+  try{if(b&&b instanceof root.Blob&&/^(audio|video|application\/ogg)/i.test(b.type||'')&&b.size<LIMITE){blobs.set(u,b);while(blobs.size>6)blobs.delete(blobs.keys().next().value);}}catch(_){}return u;};}catch(_){}
+try{var P=root.HTMLMediaElement.prototype,pl=P.play;P.play=function(){var u=null;try{u=ultimo={el:this,n:(ultimo?ultimo.n:0)+1};
+  if(captura>Date.now()&&!this.__pAudMudo){this.__pAudMudo=1;this.__pAudEra=this.muted;this.muted=true;}}catch(_){}var r=pl.apply(this,arguments);if(u)u.p=r;return r;};}catch(_){}
+function solta(m){try{m.pause();}catch(_){}try{m.currentTime=0;}catch(_){}try{if(m.__pAudMudo){m.muted=!!m.__pAudEra;delete m.__pAudMudo;}}catch(_){}}
+function srcDe(a){if(!a)return '';var s=a.currentSrc||a.src||'';if(!s){var q=a.querySelector&&a.querySelector('source[src]');if(q)s=q.src;}return s;}
+
+var CSS='.pAudBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0 3px;font:600 13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
+'.pAudBt{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #8CA3BA;background:#fff;color:#1C2A3A;border-radius:99px;padding:5px 13px;line-height:18px}.pAudBt:hover{background:#E8EEF5}'+
+'.pAudBt.p{background:#1F4E7A;border-color:#1F4E7A;color:#fff}.pAudBt.p:hover{background:#173C5F}.pAudBt:focus-visible{outline:3px solid #E39A3B;outline-offset:2px}.pAudBt[disabled]{opacity:.6;cursor:default}'+
+'.pAudMsg{font-weight:400;color:#33475B;background:#fff;border-radius:8px;padding:3px 9px;max-width:330px}.pAudMsg:empty{display:none}'+
+'#pAudAviso{position:fixed;z-index:2147483600;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(460px,90vw);background:#172B46;color:#fff;border-radius:12px;padding:11px 18px;font:15px/1.4 "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px #0004}';
+function css(){if(doc.getElementById('pAudCss')||!doc.head)return;var s=el('style');s.id='pAudCss';s.textContent=CSS;doc.head.appendChild(s);}
+var avT=null;
+function aviso(t){css();var a=doc.getElementById('pAudAviso');if(!a){a=el('div');a.id='pAudAviso';a.setAttribute('role','status');doc.body.appendChild(a);}a.textContent=t;clearTimeout(avT);avT=setTimeout(function(){a.remove();},7000);}
+api.aviso=aviso;
+
+/* Conversa aberta: nome (para conferir antes de preencher) e, na Huggy, o numero dela. */
+function conversa(){
+  if(WA){var h=doc.querySelector('#main header'),n=h&&(h.querySelector('span[dir="auto"][title]')||h.querySelector('span[dir="auto"]'));return {id:'',nome:n?(n.getAttribute('title')||n.textContent||'').trim().slice(0,80):''};}
+  var c=null;try{c=root.__painelHuggyContext&&root.__painelHuggyContext();}catch(_){}return {id:c&&c.id?String(c.id):'',nome:c&&c.name?String(c.name):''};
+}
+
+/* ---------- onde estao os audios ---------- */
+var WPLAY='[data-icon="audio-play"],[data-icon="audio-download"],[data-icon^="ic-play"],button[aria-label*="mensagem de voz" i],button[aria-label*="voice message" i]';
+function botaoWa(m){var i=m.querySelector(WPLAY);return i?(i.closest('button,[role="button"]')||i):null;}
+function ehAudioWa(m){
+  if(m.querySelector('[data-icon="audio-play"],[data-icon="audio-download"],[data-icon^="ptt"],[data-icon^="mic"],[aria-label*="mensagem de voz" i],[aria-label*="voice message" i]'))return !!botaoWa(m);
+  return !!(m.querySelector('[role="slider"]')&&botaoWa(m)&&!m.querySelector('video'));
+}
+function playerDe(a){var e=a,n=0;while(e&&e.parentElement&&e.parentElement.id!=='chatPanelMessagesList'&&n<6){var r=e.getBoundingClientRect();if(r.width>=140&&r.height>=24)break;e=e.parentElement;n++;}return e||a;}
+function semAudio(escopo){
+  var out=[];Array.from(escopo.querySelectorAll('button,[role="button"],span')).forEach(function(b){
+    if(b.children.length>1||b.closest('.pAudBar'))return;if(!/^(0[.,]5|1|1[.,]5|2)x$/i.test((b.textContent||'').trim()))return;
+    var p=b,n=0;while(p&&n<4){p=p.parentElement;n++;if(p&&/\b\d{1,2}:\d{2}\b/.test(p.textContent||'')&&(p.textContent||'').length<40)break;}
+    if(p&&!p.__pAud&&!p.querySelector('audio')&&out.indexOf(p)<0)out.push(p);});
+  return out;
+}
+/* Toca mudo por um instante so para descobrir o arquivo. */
+function tocarMudo(bt){
+  var antes=ultimo?ultimo.n:0;captura=Date.now()+15000;
+  try{bt.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,view:root}));}catch(_){}
+  return new Promise(function(ok){var n=0,iv=setInterval(function(){n++;
+    if(ultimo&&ultimo.n!==antes){var m=ultimo.el,s=srcDe(m);if(s||n>140){clearInterval(iv);captura=0;Promise.race([Promise.resolve(ultimo.p).catch(function(){}),espera(1500)]).then(function(){solta(m);ok(s);});}}
+    else if(n>140){clearInterval(iv);captura=0;ok('');}},100);});
+}
+function lerArquivo(src){
+  if(!src)return Promise.reject(new Error('Não achei o arquivo. Toque o áudio uma vez e tente de novo.'));
+  var b=blobs.get(src);
+  if(b)return b.arrayBuffer().then(function(x){return {u8:new Uint8Array(x),mime:b.type};});
+  return root.fetch(src,{credentials:/^(blob|data):/.test(src)?'same-origin':'include'}).then(function(r){if(!r.ok)throw 0;var t=r.headers.get('content-type')||'';return r.arrayBuffer().then(function(x){return {u8:new Uint8Array(x),mime:t};});})
+  .catch(function(){if(/^https:/i.test(src))return {url:src};throw new Error('Não consegui ler este áudio.');});
+}
+function barra(depois,dentro,pegar){
+  css();var b=el('div','pAudBar'),r=el('button','pAudBt p','Como responder?'),d=el('button','pAudBt','Baixar áudio'),m=el('span','pAudMsg');
+  r.type=d.type='button';m.setAttribute('role','status');b.appendChild(r);b.appendChild(d);b.appendChild(m);
+  function vai(acao){
+    var c=conversa();r.setAttribute('disabled','');d.setAttribute('disabled','');m.textContent='Pegando o áudio…';
+    Promise.resolve().then(pegar).then(lerArquivo).then(function(x){
+      if(x.u8&&x.u8.length>LIMITE)throw new Error('Áudio grande demais.');
+      if(x.u8&&!x.u8.length)throw new Error('O áudio veio vazio. Tente de novo.');
+      envia(acao,{nome:c.nome,conversa:c.id,mime:String(x.mime||'').slice(0,80),url:x.url||''},x.u8);m.textContent=acao==='baixar'?'Salvando…':'Abrindo na aba Áudios…';
+      setTimeout(function(){m.textContent='';},6000);
+    }).catch(function(e){m.textContent=(e&&e.message)||'Não consegui pegar este áudio.';log('falhou: '+m.textContent);})
+    .then(function(){r.removeAttribute('disabled');d.removeAttribute('disabled');});
+  }
+  ['click','mousedown','pointerdown'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});
+  r.addEventListener('click',function(e){e.preventDefault();if(!r.hasAttribute('disabled'))vai('responder');});
+  d.addEventListener('click',function(e){e.preventDefault();if(!d.hasAttribute('disabled'))vai('baixar');});
+  if(dentro)dentro.appendChild(b);else depois.insertAdjacentElement('afterend',b);
+}
+function varrer(){
+  if(!doc.body)return;
+  if(WA){
+    doc.querySelectorAll('#main .message-in').forEach(function(m){
+      if(m.querySelector('.pAudBar')||!ehAudioWa(m))return;
+      barra(null,m,function(){var a=m.querySelector('audio'),s=srcDe(a);if(s)return s;var bt=botaoWa(m);return bt?tocarMudo(bt):'';});
+    });return;
+  }
+  var e=doc.querySelector('#chatPanelMessagesList');if(!e)return;
+  e.querySelectorAll('audio').forEach(function(a){if(a.__pAud)return;var p=playerDe(a);a.__pAud=1;if(p.__pAud||!p.parentElement)return;p.__pAud=1;barra(p,null,function(){return srcDe(a);});});
+  semAudio(e).forEach(function(p){if(!p.parentElement)return;p.__pAud=1;barra(p,null,function(){
+    var a=p.querySelector('audio,source[src]');if(a)return srcDe(a);
+    var l=Array.from(p.querySelectorAll('a[href]')).find(function(x){return /\.(ogg|oga|opus|mp3|m4a|aac|wav|webm|mp4)(\?|$)/i.test(x.href);});if(l)return l.href;
+    var bt=Array.from(p.querySelectorAll('button,[role="button"],svg')).find(function(b){return !/x$/i.test((b.textContent||'').trim());});
+    return bt?tocarMudo(bt.closest('button,[role="button"]')||bt):'';});});
+}
+
+/* ---------- resposta escolhida: so preenche o campo vazio, nunca envia ---------- */
+function igual(a,b){function n(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}return n(a)===n(b);}
+function espera(ms){return new Promise(function(r){setTimeout(r,ms);});}
+api.colocar=function(o){
+  function fim(ok,msg){envia('colocado',{ok:ok,id:o.id});aviso(ok?'Resposta no campo. Confira e envie.':msg+' O texto foi copiado: é só colar.');}
+  var c=conversa();
+  Promise.resolve().then(async function(){
+    if(!WA){
+      if(!o.conversa||c.id!==o.conversa)return fim(false,'Abra a conversa '+(o.nome?'de '+o.nome:'certa')+'.');
+      var q=root.__painelQuickAction,ok=q?await q.run({text:o.texto,autoSend:false,requireStarted:true,expectedId:o.conversa}):false;
+      return fim(!!ok,'O campo não estava livre.');
+    }
+    if(!o.nome||!igual(c.nome,o.nome))return fim(false,'Abra a conversa '+(o.nome?'de '+o.nome:'certa')+'.');
+    var e=doc.querySelector('#main footer [contenteditable="true"]');if(!e)return fim(false,'Não achei o campo de mensagem.');
+    if((e.innerText||'').trim())return fim(false,'Já havia um texto no campo e ele foi mantido.');
+    e.focus();
+    var dt=new DataTransfer();dt.setData('text/plain',o.texto);e.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));
+    await espera(250);
+    if(!(e.innerText||'').trim()){doc.execCommand('insertText',false,o.texto);await espera(150);}
+    fim(!!(e.innerText||'').trim(),'O campo não aceitou o texto.');
+  }).catch(function(){fim(false,'Não consegui preencher.');});
+};
+var tv=null;
+function liga(){if(!doc.body){setTimeout(liga,300);return;}new MutationObserver(function(){if(!tv)tv=setTimeout(function(){tv=null;try{varrer();}catch(e){log('varrer: '+e.message);}},500);}).observe(doc.body,{childList:true,subtree:true});varrer();}
+liga();
+})(window);
+'@
+$script:painelPacote['audios-painel.html'] = @'
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Áudios</title>
+<style>
+:root{color-scheme:light}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;background:#EEF2F6;color:#1C2A3A;font:16px/1.5 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}
+main{max-width:900px;margin:0 auto;padding:26px 24px 60px;display:flex;flex-direction:column;gap:16px}
+h1{margin:0;font-size:26px;line-height:1.2}h2{margin:0 0 6px;font-size:18px}p{margin:0}.mu{color:#4A5B6E;font-size:14.5px}
+section{background:#fff;border:1px solid #D5DEE8;border-radius:12px;padding:18px 22px;display:flex;flex-direction:column;gap:10px}
+button,textarea,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 18px;border:1px solid #8CA3BA;border-radius:8px;background:#fff;font-weight:600;cursor:pointer}button:hover{background:#E8EEF5}
+button.p{background:#1F4E7A;border-color:#1F4E7A;color:#fff}button.p:hover{background:#173C5F}button[aria-pressed=true]{background:#D9E9F8;border:2px solid #1F4E7A}button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid #E39A3B;outline-offset:2px}
+textarea{width:100%;border:1px solid #8CA3BA;border-radius:8px;padding:10px 13px;line-height:1.5;resize:vertical;background:#fff}
+.li{display:flex;flex-wrap:wrap;gap:8px;align-items:center}label{font-weight:600}
+.pr{height:6px;border-radius:3px;background:#E1E8EF;overflow:hidden}.pr i{display:block;height:100%;width:30%;background:#1F4E7A;transition:width .4s}
+.er{color:#9B2C2C;font-weight:600}.cu{background:#FFF4DC;color:#4A3500;border-radius:8px;padding:10px 14px}
+#solta{border:2px dashed #9FB2C4;background:#F8FAFC;text-align:center;align-items:center;padding:34px 22px}body.so #solta{border-color:#1F4E7A;background:#E3EFFA}
+</style></head><body><main>
+<div><h1>Áudios</h1><p class="mu">Entenda a reclamação e monte uma boa resposta. Nada é enviado sozinho.</p></div>
+<div class="li" id="lista" role="group" aria-label="Áudios abertos"></div>
+<section id="solta"><h2 style="margin:0">Abra um áudio</h2><p>Clique em “Como responder?” embaixo do áudio no WhatsApp ou na Huggy, ou solte aqui um áudio que você baixou.</p><button id="esc">Escolher arquivo</button><input id="arq" type="file" accept="audio/*,.ogg,.oga,.opus,.m4a,.mp4,.webm" hidden aria-label="Escolher arquivo de áudio"></section>
+<section id="s1" hidden><h2 id="tit"></h2><audio id="tocar" controls style="width:100%"></audio>
+<div id="and" role="status"><p id="andt"></p><div class="pr"><i id="andb"></i></div></div><p class="er" id="err" role="alert"></p><button id="nov" style="align-self:flex-start">Tentar de novo</button>
+<label for="tx">O que foi dito no áudio</label><textarea id="tx" rows="5"></textarea><p class="mu">O computador pode errar palavras. Ouça e corrija aqui antes de continuar.</p></section>
+<section id="s2" hidden><h2>Pedir ajuda ao ChatGPT</h2>
+<div class="li" role="group" aria-label="Quem mandou o áudio"><span>Quem mandou:</span><button id="qc">Cliente</button><button id="qp">Profissional do salão</button></div>
+<label for="rg">O que o salão pode oferecer (opcional)</label><textarea id="rg" rows="2" placeholder="Exemplo: refazer sem cobrar em até 7 dias"></textarea>
+<label for="pe">É isto que vai para o ChatGPT</label><textarea id="pe" rows="9"></textarea>
+<p class="cu">Este texto sai do computador e o ChatGPT pode guardá-lo. O nome do contato, telefones, e-mails e CPF são retirados. Apague também outros nomes que aparecerem.</p>
+<div class="li"><button class="p" id="lev">Levar ao ChatGPT</button><span class="mu" id="chs" role="status">Você confere e clica em enviar lá.</span></div></section>
+<section id="s3" hidden><h2>Usar a resposta</h2><label for="re">Cole aqui a resposta que você escolheu e mude o que quiser</label><textarea id="re" rows="5"></textarea>
+<div class="li"><button id="col">Colar o que copiei</button><button class="p" id="usa">Colocar na conversa</button><span class="mu" id="uss" role="status">Vai para o campo da conversa. Quem envia é você.</span></div></section>
+</main><script>
+{
+const $=i=>document.getElementById(i),W=window.chrome&&chrome.webview,itens=[];let at=null,regras='',nv=0,rt=null;
+const post=o=>{try{W.postMessage(JSON.stringify({type:'audios',...o}))}catch(_){}};
+const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+/* Tira do texto o nome do contato, telefone, e-mail e CPF. */
+function limpar(t,nome){
+  t=String(t||'').replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g,'[e-mail]').replace(/\b\d{3}\.?\d{3}\.?\d{3}-\d{2}\b/g,'[CPF]').replace(/\+?\(?\d(?:[\s().-]*\d){7,13}/g,'[telefone]');
+  String(nome||'').split(/[^\p{L}]+/u).filter(p=>p.length>2&&!/^(cliente|profissional|dos|das|salao|salão|manicure|cabelo|unha|unhas)$/i.test(p)).forEach(p=>{t=t.replace(new RegExp('(?<!\\p{L})'+escRe(p)+'(?!\\p{L})','giu'),'[nome]');});
+  return t;
+}
+function pedido(i){
+  const prof=i.quem==='p';
+  return 'Você ajuda a responder mensagens de um salão de beleza no Brasil.\n'+(prof?'Uma profissional que trabalha no salão':'Uma cliente do salão')+' mandou um áudio, que pode ser uma reclamação. O texto foi transcrito pelo computador e pode ter erros.\n\nÁudio: "'+limpar(i.texto,i.nome).trim()+'"\n\n'+
+  (regras.trim()?'O que o salão pode oferecer: '+limpar(regras,i.nome).trim()+'\n\n':'')+
+  'Responda em português do Brasil, com palavras simples:\n1. Qual é o problema, em uma frase, e como a pessoa parece se sentir.\n2. O que eu devo conferir antes de responder.\n3. Três respostas prontas para o WhatsApp: uma que acolhe e resolve, uma curta e uma firme e educada.\n\nNas respostas, diga qual é o próximo passo para resolver. '+
+  (regras.trim()?'Ofereça só o que o salão pode oferecer. ':'Não prometa desconto, devolução ou serviço de graça. ')+'Não invente fatos nem diga de quem é a culpa antes de conferir.'+(prof?' Fale com respeito, como a gerência falando com alguém da equipe.':'');
+}
+function wav16(f){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const s=(o,x)=>[...x].forEach((c,k)=>v.setUint8(o+k,c.charCodeAt(0)));
+  s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true);}return new Uint8Array(b);}
+function b64(u){let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);}
+async function transcrever(i){
+  i.erro='';i.est='Preparando o áudio…';i.pct=null;ver(i);
+  try{
+    const cx=new OfflineAudioContext(1,16000,16000);let ab;
+    try{ab=await cx.decodeAudioData(i.u8.slice().buffer);}catch(_){throw Error('Este arquivo não abriu como áudio.');}
+    if(ab.duration>900)throw Error('O áudio tem mais de 15 minutos.');
+    const of=new OfflineAudioContext(1,Math.max(1,Math.ceil(ab.duration*16000)),16000),s=of.createBufferSource();s.buffer=ab;s.connect(of.destination);s.start();
+    const r=await of.startRendering();i.est='Transcrevendo neste computador…';ver(i);W.postMessage('WAV|'+i.id+'|'+b64(wav16(r.getChannelData(0))));
+  }catch(e){i.est='';i.erro=e.message;ver(i);}
+}
+function novo(id,nome,origem,u8){
+  const i={id,nome:nome||'',origem,u8,url:URL.createObjectURL(new Blob([u8])),texto:'',est:'',erro:'',pct:null,quem:'c',ped:'',mexeu:false,resp:'',chs:'',uss:''};
+  itens.unshift(i);while(itens.length>8)URL.revokeObjectURL(itens.pop().url);abrir(i);transcrever(i);
+}
+const rot=i=>(i.nome||'Áudio')+' · '+i.origem;
+function abrir(i){at=i;$('tocar').src=i.url;$('tx').value=i.texto;$('re').value=i.resp;ver(i);}
+function lista(){const l=$('lista');l.textContent='';if(itens.length<2)return;itens.forEach(i=>{const b=document.createElement('button');b.textContent=rot(i);b.setAttribute('aria-pressed',i===at);b.onclick=()=>abrir(i);l.appendChild(b);});}
+function ver(i){
+  lista();if(i!==at)return;const tem=!!i.texto.trim();
+  $('s1').hidden=false;$('s2').hidden=$('s3').hidden=!tem;$('tit').textContent=rot(i);
+  $('and').hidden=!i.est;$('andt').textContent=i.est;$('andb').style.width=i.pct==null?'30%':Math.max(3,Math.min(100,i.pct))+'%';
+  $('err').textContent=i.erro;$('err').hidden=!i.erro;$('nov').hidden=!i.erro;
+  $('qc').setAttribute('aria-pressed',i.quem==='c');$('qp').setAttribute('aria-pressed',i.quem==='p');
+  if(!i.mexeu)i.ped=tem?pedido(i):'';if($('pe').value!==i.ped)$('pe').value=i.ped;
+  $('chs').textContent=i.chs||'Você confere e clica em enviar lá.';$('uss').textContent=i.uss||(i.origem==='Arquivo'?'O texto será copiado para você colar.':'Vai para o campo da conversa. Quem envia é você.');
+  $('usa').textContent=i.origem==='Arquivo'?'Copiar resposta':'Colocar na conversa';$('usa').disabled=!i.resp.trim();
+}
+$('tx').oninput=()=>{at.texto=$('tx').value;at.mexeu=false;ver(at);};
+$('pe').oninput=()=>{at.ped=$('pe').value;at.mexeu=true;};
+$('re').oninput=()=>{at.resp=$('re').value;ver(at);};
+$('rg').oninput=()=>{regras=$('rg').value;clearTimeout(rt);rt=setTimeout(()=>post({acao:'regras',texto:regras}),700);if(at){at.mexeu=false;ver(at);}};
+for(const q of ['c','p'])$('q'+q).onclick=()=>{at.quem=q;at.mexeu=false;ver(at);};
+$('nov').onclick=()=>transcrever(at);
+$('lev').onclick=()=>{if(!at.ped.trim())return;at.chs='Abrindo o ChatGPT…';ver(at);post({acao:'chat',id:at.id,texto:at.ped});};
+$('col').onclick=()=>post({acao:'colar',id:at.id});
+$('usa').onclick=()=>post({acao:'colocar',id:at.id,texto:at.resp});
+async function arquivo(f){if(!f)return;if(f.size>25*1048576){alertar('Arquivo grande demais.');return;}novo('v'+(++nv),f.name.replace(/\.[^.]+$/,'').slice(0,50),'Arquivo',new Uint8Array(await f.arrayBuffer()));}
+function alertar(t){$('solta').querySelector('p').textContent=t;}
+$('esc').onclick=()=>$('arq').click();$('arq').onchange=()=>{arquivo($('arq').files[0]);$('arq').value='';};
+addEventListener('dragover',e=>{e.preventDefault();document.body.classList.add('so');});addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('so');});
+addEventListener('drop',e=>{e.preventDefault();document.body.classList.remove('so');arquivo(e.dataTransfer.files[0]);});
+if(W)W.addEventListener('message',e=>{
+  let o;try{o=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch(_){return;}
+  if(o.tipo==='regras'){regras=o.texto||'';$('rg').value=regras;return;}
+  if(o.tipo==='audio'){const s=atob(o.b64),u=new Uint8Array(s.length);for(let k=0;k<s.length;k++)u[k]=s.charCodeAt(k);novo(o.id,o.nome,o.origem,u);return;}
+  const i=itens.find(x=>x.id===o.id);if(!i)return;
+  if(o.tipo==='progresso'){i.est=o.msg;i.pct=o.pct;}
+  else if(o.tipo==='texto'){i.est='';i.erro=o.erro||(o.texto?'':'Não ouvi fala neste áudio. Você pode escrever o que foi dito.');i.texto=o.texto||'';i.mexeu=false;if(i===at)$('tx').value=i.texto;}
+  else if(o.tipo==='chat')i.chs=o.ok?'O pedido está no ChatGPT. Clique em enviar lá e copie a resposta que preferir.':'O ChatGPT não abriu a tempo. O pedido foi copiado: cole lá com Ctrl+V.';
+  else if(o.tipo==='colar'){if(o.texto){i.resp=o.texto;if(i===at)$('re').value=o.texto;i.uss='';}else i.uss='Copie primeiro a resposta no ChatGPT.';}
+  else if(o.tipo==='copiado')i.uss='Resposta copiada.';
+  ver(i);
+});
+window.__teste={limpar,pedido,itens};post({acao:'iniciar'});
+}
+</script></body></html>
+'@
+$script:painelPacote['audios-painel.ps1'] = @'
+# Aba Audios (24/12/2026): recebe o audio do WhatsApp, da Huggy ou solto na aba, transcreve neste PC (Whisper, pelo
+# transcrever-huggy.ps1) e leva o pedido ao ChatGPT sem login. O painel so preenche o campo do ChatGPT: quem envia
+# e quem usa. O texto do audio e o audio nao ficam gravados. AUDIOS_RECLAMACAO=nao desliga.
+$script:audNome='Áudios'; $script:audPage=$null; $script:audWeb=$null; $script:audPronta=$false
+$script:audFila=New-Object System.Collections.ArrayList   # mensagens esperando a tela abrir
+$script:audOrig=@{}      # id -> pagina de onde veio (core), nome, conversa
+$script:audDown=New-Object System.Collections.ArrayList
+$script:audChat=$null; $script:audTimer=$null; $script:audSeq=0
+
+function Write-AudLog([string]$t){ try{ PLog ('Audios: '+$t) }catch{} }
+function Send-Aud($o){
+    $j=ConvertTo-Json -InputObject $o -Depth 4 -Compress
+    if($script:audPronta -and $script:audWeb -and $script:audWeb.CoreWebView2){ try{ $script:audWeb.CoreWebView2.PostWebMessageAsString($j) }catch{ Write-AudLog ('enviar para a tela: '+$_.Exception.Message) } }
+    else{ [void]$script:audFila.Add($j) }
+}
+function Get-AudOrigem($ws){
+    if($script:wvHuggy -and $script:wvHuggy.CoreWebView2 -and [object]::ReferenceEquals($ws,$script:wvHuggy.CoreWebView2)){ return 'Huggy' }
+    if($script:waWebs){ foreach($w in @($script:waWebs.Values)){ try{ if($w -and $w.CoreWebView2 -and [object]::ReferenceEquals($ws,$w.CoreWebView2)){ return 'WhatsApp' } }catch{} } }
+    return ''
+}
+function Get-AudExt([string]$mime,[string]$url){
+    if($mime -match 'ogg|opus'){ return '.ogg' }; if($mime -match 'mpeg|mp3'){ return '.mp3' }; if($mime -match 'mp4|m4a|aac'){ return '.m4a' }; if($mime -match 'wav'){ return '.wav' }; if($mime -match 'webm'){ return '.webm' }
+    if($url -match '\.(ogg|oga|opus|mp3|m4a|aac|wav|webm|mp4)(\?|$)'){ return '.'+$Matches[1].ToLower() }
+    return '.ogg'
+}
+function Save-AudArquivo([byte[]]$b,$m,$ws){
+    $aviso='Não consegui salvar o áudio.'
+    try{
+        $dir=Join-Path $env:USERPROFILE 'Downloads'; if(!(Test-Path -LiteralPath $dir)){ [void](New-Item -ItemType Directory -Path $dir -Force) }
+        $n=([string]$m.nome -replace '[\\/:*?"<>|\x00-\x1f]+',' ').Trim(); if($n.Length -gt 40){ $n=$n.Substring(0,40).Trim() }
+        $arq='Áudio '+$(if($n){ $n+' ' })+(Get-Date).ToString('dd-MM HH-mm-ss')+(Get-AudExt ([string]$m.mime) ([string]$m.url))
+        [IO.File]::WriteAllBytes((Join-Path $dir $arq),$b); $aviso='Salvo na pasta Downloads: '+$arq
+    }catch{ Write-AudLog ('salvar: '+$_.Exception.Message) }
+    try{ [void]$ws.ExecuteScriptAsync('window.__painelAudios&&window.__painelAudios.aviso('+(ConvertTo-Json -InputObject $aviso -Compress)+')') }catch{}
+}
+function Open-AudItem([string]$b64,$m,$ws,[string]$origem){
+    $script:audSeq++; $id='i'+$script:audSeq
+    $script:audOrig[$id]=@{ Core=$ws; Origem=$origem; Nome=[string]$m.nome; Conversa=[string]$m.conversa }
+    Send-Aud @{ tipo='audio'; id=$id; nome=[string]$m.nome; origem=$origem; b64=$b64 }
+    [void](Open-PainelDestino $script:audNome)
+}
+# "AUDIOREC|acao|dados|audio", vindo do WhatsApp ou da Huggy (audios-paginas.js).
+function Receive-AudPagina([string]$raw,$ws){
+    try{
+        if($raw.Length -gt 40MB){ return }
+        $origem=Get-AudOrigem $ws; if(!$origem){ return }
+        $p=$raw.Split([char[]]@('|'),4); if($p.Count -ne 4 -or $p[2].Length -gt 8000){ return }
+        $m=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p[2]))|ConvertFrom-Json
+        switch($p[1]){
+            'log' { Write-AudLog ($origem+' '+[string]$m.msg) }
+            'colocado' {
+                $o=$script:audOrig[[string]$m.id]
+                if($o -and !$m.ok -and $o.Texto){ try{ [Windows.Forms.Clipboard]::SetText([string]$o.Texto) }catch{} }
+            }
+            { $_ -in 'responder','baixar' } {
+                if($p[3]){
+                    if($p[1] -eq 'baixar'){ Save-AudArquivo ([Convert]::FromBase64String($p[3])) $m $ws }else{ Open-AudItem $p[3] $m $ws $origem }
+                }elseif([string]$m.url -match '^https://'){
+                    # o site nao deixou a pagina ler o arquivo: o painel baixa
+                    Add-Type -AssemblyName System.Net.Http
+                    [Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+                    $c=New-Object System.Net.Http.HttpClient; $c.Timeout=[TimeSpan]::FromSeconds(50); $c.MaxResponseContentBufferSize=26MB
+                    $c.DefaultRequestHeaders.UserAgent.ParseAdd('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')
+                    [void]$script:audDown.Add(@{ Cli=$c; Tarefa=$c.GetByteArrayAsync([string]$m.url); Acao=$p[1]; M=$m; Ws=$ws; Origem=$origem }); Start-AudTimer
+                }
+            }
+        }
+    }catch{ Write-AudLog ('receber: '+$_.Exception.Message) }
+}
+function Start-AudTimer {
+    if(!$script:audTimer){
+        $script:audTimer=New-Object Windows.Forms.Timer; $script:audTimer.Interval=500
+        $script:audTimer.add_Tick({ try{ Step-Aud }catch{ Write-AudLog ('passo: '+$_.Exception.Message) } })
+    }
+    $script:audTimer.Start()
+}
+function Step-Aud {
+    foreach($d in $script:audDown.ToArray()){
+        if(!$d.Tarefa.IsCompleted){ continue }
+        $script:audDown.Remove($d)
+        if($d.Tarefa.IsFaulted -or $d.Tarefa.IsCanceled){
+            Write-AudLog 'download falhou'
+            try{ [void]$d.Ws.ExecuteScriptAsync('window.__painelAudios&&window.__painelAudios.aviso("Não consegui baixar o áudio. Salve pela própria Huggy e solte na aba Áudios.")') }catch{}
+        }elseif($d.Acao -eq 'baixar'){ Save-AudArquivo $d.Tarefa.Result $d.M $d.Ws }
+        else{ Open-AudItem ([Convert]::ToBase64String($d.Tarefa.Result)) $d.M $d.Ws $d.Origem }
+        try{ $d.Cli.Dispose() }catch{}
+    }
+    # ChatGPT ainda abrindo: tenta ate a pagina aceitar o texto (no maximo 45 s)
+    $k=$script:audChat
+    if($k){
+        if($k.Tarefa -and $k.Tarefa.IsCompleted){
+            $r=''; try{ $r=[string]$k.Tarefa.Result }catch{}; $k.Tarefa=$null
+            if($r -eq '1'){ $script:audChat=$null; Send-Aud @{ tipo='chat'; id=$k.Id; ok=$true } }
+        }
+        if($script:audChat -and !$k.Tarefa){
+            if(((Get-Date)-$k.Ini).TotalSeconds -gt 45){
+                $script:audChat=$null; try{ [Windows.Forms.Clipboard]::SetText($k.Texto) }catch{}
+                Write-AudLog 'o ChatGPT nao aceitou o texto a tempo'; Send-Aud @{ tipo='chat'; id=$k.Id; ok=$false }
+            }else{
+                $w=$null; try{ $w=$script:gemChat.WebChat.CoreWebView2 }catch{}
+                if($w){ try{ $k.Tarefa=$w.ExecuteScriptAsync('(function(){try{return document.readyState!=="loading"&&window.__painelGemHist&&window.__painelGemHist.colocar&&window.__painelGemHist.colocar('+(ConvertTo-Json -InputObject $k.Texto -Compress)+')?1:0}catch(e){return 0}})()') }catch{} }
+            }
+        }
+    }
+    if(!$script:audDown.Count -and !$script:audChat){ $script:audTimer.Stop() }
+}
+# Respostas do Whisper para ids "aud..." (desviadas em transcrever-huggy.ps1).
+function Receive-AudTexto([string]$id,[string]$texto,[string]$erro){ Send-Aud @{ tipo='texto'; id=$id.Substring(3); texto=$texto; erro=$erro } }
+function Receive-AudProgresso([string]$id,[string]$msg,$pct){ Send-Aud @{ tipo='progresso'; id=$id.Substring(3); msg=($msg -replace '^[^\p{L}]+',''); pct=$pct } }
+function Get-AudRegrasArq { return (Join-Path (Join-Path $env:LOCALAPPDATA 'PainelDoSalao') 'audios-regras.txt') }
+
+function Invoke-AudMensagem([string]$raw){
+    if(!$raw -or $raw.Length -gt 45MB){ return }
+    try{
+        if($raw.StartsWith('WAV|')){
+            $p=$raw.Split([char[]]@('|'),3); if($p.Count -ne 3 -or $p[1] -notmatch '^[iv]\d{1,6}$'){ return }
+            $id='aud'+$p[1]; $tmp=Join-Path $script:trDir 'tmp'
+            if(!(Test-Path -LiteralPath $tmp)){ [void](New-Item -ItemType Directory -Path $tmp -Force) }
+            $wav=Join-Path $tmp ($id+'.wav'); [IO.File]::WriteAllBytes($wav,[Convert]::FromBase64String($p[2]))
+            [void]$script:trFila.Add(@{ id=$id; wav=$wav; base=(Join-Path $tmp $id) }); Start-TrTimer; Step-Transcrever
+            return
+        }
+        if($raw.Length -gt 60000){ return }
+        $o=$raw|ConvertFrom-Json; if([string]$o.type -ne 'audios'){ return }
+        switch([string]$o.acao){
+            'iniciar' {
+                $script:audPronta=$true
+                $rg=''; try{ $rg=[IO.File]::ReadAllText((Get-AudRegrasArq),[Text.Encoding]::UTF8) }catch{}
+                Send-Aud @{ tipo='regras'; texto=$rg }
+                $f=$script:audFila.ToArray(); $script:audFila.Clear(); foreach($j in $f){ $script:audWeb.CoreWebView2.PostWebMessageAsString($j) }
+            }
+            'regras' { $t=[string]$o.texto; if($t.Length -gt 2000){ $t=$t.Substring(0,2000) }; $a=Get-AudRegrasArq; $d=Split-Path $a; if(!(Test-Path -LiteralPath $d)){ [void](New-Item -ItemType Directory -Path $d -Force) }; [IO.File]::WriteAllText($a,$t,(New-Object Text.UTF8Encoding $false)) }
+            'chat' {
+                $t=[string]$o.texto; if(!$t.Trim()){ return }
+                if(!(Get-Command Show-GemChat -ErrorAction SilentlyContinue) -or !(Test-GemLigado)){ [Windows.Forms.Clipboard]::SetText($t); Send-Aud @{ tipo='chat'; id=[string]$o.id; ok=$false }; return }
+                Show-GemChat; Switch-GemAba 'chat'
+                $script:audChat=@{ Id=[string]$o.id; Texto=$t; Ini=(Get-Date); Tarefa=$null }; Start-AudTimer
+            }
+            'colar' { $t=''; try{ if([Windows.Forms.Clipboard]::ContainsText()){ $t=[Windows.Forms.Clipboard]::GetText() } }catch{}; if($t.Length -gt 6000){ $t=$t.Substring(0,6000) }; Send-Aud @{ tipo='colar'; id=[string]$o.id; texto=$t } }
+            'colocar' {
+                $t=([string]$o.texto).Trim(); if(!$t){ return }
+                $x=$script:audOrig[[string]$o.id]
+                if(!$x){ [Windows.Forms.Clipboard]::SetText($t); Send-Aud @{ tipo='copiado'; id=[string]$o.id }; return }
+                $x.Texto=$t
+                [void](Open-PainelDestino $(if($x.Origem -eq 'Huggy'){ 'Atendimento' }else{ 'WhatsApp*' }))
+                $j=ConvertTo-Json -InputObject @{ id=[string]$o.id; texto=$t; nome=$x.Nome; conversa=$x.Conversa } -Compress
+                [void]$x.Core.ExecuteScriptAsync('window.__painelAudios&&window.__painelAudios.colocar('+$j+')')
+            }
+        }
+    }catch{ Write-AudLog ('tela: '+$_.Exception.Message); if($raw.StartsWith('WAV|')){ Send-Aud @{ tipo='texto'; id=$raw.Split([char[]]@('|'),3)[1]; texto=''; erro='Não consegui preparar a transcrição.' } } }
+}
+# Liga a leitura dos audios em cada WhatsApp do painel (a Huggy recebe o mesmo script pelo summaryJs).
+function Connect-AudWhats($web){
+    if(!$script:audLigado -or !$web -or !$web.PSObject.Methods['add_CoreWebView2InitializationCompleted']){ return }
+    $web.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ return }
+        try{
+            $js=[IO.File]::ReadAllText((Get-PainelArquivo 'audios-paginas.js'),[Text.Encoding]::UTF8)
+            [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($js); [void]$s.CoreWebView2.ExecuteScriptAsync($js)
+            $s.CoreWebView2.add_WebMessageReceived({ param($ws,$we) try{ $raw=$we.TryGetWebMessageAsString(); if($raw -and $raw.StartsWith('AUDIOREC|') -and ([uri]$we.Source).Host -eq 'web.whatsapp.com'){ Receive-AudPagina $raw $ws } }catch{} })
+        }catch{ Write-AudLog ('ligar no WhatsApp: '+$_.Exception.Message) }
+    })
+}
+function Open-AudTab {
+    $page=$script:audPage; if(!$page -or $page.Tag -eq 'loaded'){ return }
+    $page.Tag='loaded'
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp; $script:audWeb=$wv
+    $wv.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ Write-AudLog 'a tela nao abriu'; return }
+        try{
+            $c=$s.CoreWebView2; try{ $c.Settings.IsStatusBarEnabled=$false }catch{}; try{ Set-SegWebView $c }catch{}
+            $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
+            $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
+            $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-AudMensagem $raw })
+            $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo 'audios-painel.html'),[Text.Encoding]::UTF8))
+        }catch{ Write-AudLog ('iniciar a tela: '+$_.Exception.Message) }
+    })
+    $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-AudLog ('navegador da tela: '+$_.Exception.Message) }
+}
+function Add-AudAba {
+    if($script:audPage -and !$script:painelTabs.TabPages.Contains($script:audPage)){ Insert-PainelTab $script:audPage }
+    try{ if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ Update-Painel2Header } }catch{}
+}
+function Initialize-PainelAudios {
+    if(!$script:painelTabs){ return }
+    $page=New-Object Windows.Forms.TabPage; $page.Text=$script:audNome; try{ $page.BackColor=$bg }catch{}
+    $script:audPage=$page; if($script:tabRefs){ $script:tabRefs[$script:audNome]=$page }
+    if($script:tabCanon -and ($script:tabCanon -notcontains $script:audNome)){ $script:tabCanon=@($script:tabCanon)+$script:audNome }
+    if($script:painelTabs.IsHandleCreated){ Add-AudAba }else{ $form.add_Shown({ Add-AudAba }) }
+    $script:painelTabs.add_SelectedIndexChanged({ try{ if($script:audPage -and [object]::ReferenceEquals($script:painelTabs.SelectedTab,$script:audPage)){ Open-AudTab } }catch{ Write-AudLog ('abrir a aba: '+$_.Exception.Message) } })
+}
+'@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -42688,6 +43137,8 @@ function Invoke-PainelMensagem($we, $ws) {
         if (-not $raw) { return }
         # 21/12: audio da Huggy para transcrever (grande, vem cru, sem JSON)
         if ($raw.StartsWith('TRANSCREVER|')) { Receive-TranscreverWav $raw $ws; return }
+        # 24/12: audio para a aba Audios (o WhatsApp tem o proprio recebedor)
+        if ($raw.StartsWith('AUDIOREC|')) { if ($script:audLigado -and $script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2)) { Receive-AudPagina $raw $ws }; return }
         $o = $raw | ConvertFrom-Json
         $script:medMsg = 'mensagem ' + [string]$o.type
         switch ([string]$o.type) {
@@ -43181,6 +43632,9 @@ $trOn = (Cfg 'TRANSCREVER_AUDIOS' 'nao') -match '^(?i)s'; $rdOn = (Cfg 'REMOVER_
 if ($trOn -or $rdOn) {
     try { $script:summaryJs += "`nwindow.__painelTranscreverCfg={transcrever:" + $(if ($trOn) { 'true' } else { 'false' }) + ",ruido:" + $(if ($rdOn) { 'true' } else { 'false' }) + "};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'transcrever-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Transcrever: nao carregou ' + $_.Exception.Message) } catch { } }
 }
+# Aba Audios (24/12/2026): "Como responder?" nos audios do WhatsApp e da Huggy, com o ChatGPT sem login. AUDIOS_RECLAMACAO=nao desliga.
+$script:audLigado = (Cfg 'AUDIOS_RECLAMACAO' 'sim') -match '^(?i)s'
+if ($script:audLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'audios-paginas.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Audios: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
 # Previa das agendas pelo pedido da cliente (20/12/2026): pilula embaixo da mensagem da cliente com dia/horario;
 # abre a comparacao de agendas da Zelo (so leitura). PREVER_AGENDA=nao desliga.
 if ((Cfg 'PREVER_AGENDA' 'sim') -match '^(?i)s') {
@@ -43970,6 +44424,8 @@ Add-MarcaAbertura 'gestor'
 # 23/12: Quem faz o que (quemfaz-painel.ps1), nas duas versoes; a equipe so consulta.
 if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'quemfaz'
+if ($script:audLigado) { try { . (Get-PainelArquivo 'audios-painel.ps1'); Initialize-PainelAudios } catch { PLog ('Audios nao carregou: ' + $_.Exception.Message) } }
+Add-MarcaAbertura 'audios'
 # 23/12: chat da equipe, nas duas versoes.
 if ($script:eqLigado) { try { . (Get-PainelArquivo 'equipe-painel.ps1'); Initialize-PainelEquipe } catch { PLog ('Chat da equipe nao carregou: ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) } }
 Add-MarcaAbertura 'equipe'
