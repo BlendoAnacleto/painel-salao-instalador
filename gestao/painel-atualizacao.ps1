@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1258'
+$script:painelVersao = '2026.12.24.1305'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19746,7 +19746,18 @@ function rolagem(){try{return root.__painelPendencias.listScroll();}catch(_){ret
 function clicar(el){el.click();}
 function clicarForte(el){var r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,view:root,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2};
   ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){var C=/^pointer/.test(t)&&root.PointerEvent||root.MouseEvent;el.dispatchEvent(new C(t,o));});}
-async function ate(fn,ms){var t0=Date.now();for(;;){var r=fn();if(r)return r;if(Date.now()-t0>ms)return null;await esperar(40);}}
+async function ate(fn,ms){var t0=Date.now();for(;;){var r=fn();if(r)return r;if(Date.now()-t0>ms)return null;await esperar(25);}}
+/* 24/12 (uso real: 3,2 s por conversa no fechamento): alguns campos da Huggy so abrem com o clique completo do mouse, e cada um
+   esperava 1,5 s pelo clique simples antes de tentar o outro. Agora guarda qual clique funciona em cada campo e comeca por ele. */
+var jeito={};try{jeito=JSON.parse(root.localStorage.getItem('painelFecharJeito')||'{}')||{};}catch(_){}
+async function acionar(nome,alvo,pronto,ms){
+  var t0=Date.now(),r=pronto(),forte=!!jeito[nome],espera=[350,700,1200,1500];if(r)return r;
+  for(var i=0;Date.now()-t0<ms;i++){
+    var el=alvo();if(el)(forte?clicarForte:clicar)(el);
+    r=await ate(pronto,espera[Math.min(i,3)]);
+    if(r){if(el&&!!jeito[nome]!==forte){jeito[nome]=forte?1:0;try{root.localStorage.setItem('painelFecharJeito',JSON.stringify(jeito));}catch(_){}}return r;}
+    forte=!forte;}
+  return null;}
 function tituloLista(){var ib=doc.querySelector('#inboxPanel');if(!ib)return '';var e=Array.prototype.find.call(ib.querySelectorAll('span,h1,h2,h3'),function(el){return visivel(el)&&/^(suas conversas|todas as conversas|fila de espera)$/.test(norm(el.textContent))&&!el.closest('[id^="fixedFilter"],[data-test="chats-list"]');});return e?norm(e.textContent):'';}
 var LISTAS={IC:'suas conversas',AL:'todas as conversas'};
 async function abrirLista(cod){
@@ -19823,35 +19834,35 @@ async function finalizarAberta(c,antes){
   if(dialogo())throw Error('já havia uma janela de finalizar aberta');
   var tr=await ate(function(){var e=doc.querySelector('[data-test="situation-trigger"]');return visivel(e)?e:null;},3000);if(!tr)throw Error('não achei o menu de situação');
   var item=function(){var e=doc.querySelector('[data-test="situation-finish"]');return visivel(e)?e:null;};
-  if(!item()){clicar(tr);if(!await ate(item,1500))clicarForte(tr);}
-  var fin=await ate(item,2500);if(!fin)throw Error('o menu de situação não abriu');
-  mesma();clicar(fin);var d=await ate(dialogo,2000);if(!d&&item()){clicarForte(item());}d=d||await ate(dialogo,3000);if(!d)throw Error('a janela de finalizar não abriu');
+  var et=[],tm=Date.now(),marca=function(){var n=Date.now();et.push(n-tm);tm=n;};
+  var rel=antes();rel.catch(function(){}); // relê a conversa enquanto a tela abre
+  var fin=await acionar('menu',function(){return tr.isConnected?tr:doc.querySelector('[data-test="situation-trigger"]');},item,5000);marca();if(!fin)throw Error('o menu de situação não abriu');
+  mesma();var d=await acionar('finalizar',item,dialogo,5000);marca();if(!d)throw Error('a janela de finalizar não abriu');
   try{
-    var rel=antes();rel.catch(function(){});
     var campo=await ate(function(){var x=dialogo();return x&&campoTab(x.el);},2500);
     if(!campo)throw Error('não achei o campo de tabulação');
     // Conversa que ja tem outra tabulacao escolhida: nao mexe na escolha.
     if(!valorTab(campo)||VAZIO.test(valorTab(campo))){
       if(campo.tagName==='SELECT'){var op=Array.prototype.find.call(campo.options,function(o){return /^atendimento ao cliente/.test(norm(o.textContent));});if(!op)throw Error('não achei a tabulação Atendimento ao Cliente');campo.value=op.value;campo.dispatchEvent(new root.Event('change',{bubbles:true}));}
       else{
-        clicar(campo);var o=await ate(function(){return opcaoTab(campo);},1500);if(!o){clicarForte(campo);o=await ate(function(){return opcaoTab(campo);},2500);}
+        var o=await acionar('campo',function(){var x=dialogo();if(!campo.isConnected&&x)campo=campoTab(x.el)||campo;return campo;},function(){return opcaoTab(campo);},5000);marca();
         if(!o)throw Error('não achei a tabulação Atendimento ao Cliente');
         mesma();var ficou=function(){var x=dialogo(),f=x&&(campo.isConnected?campo:campoTab(x.el));return !!f&&TAB.test(valorTab(f));};
-        clicar(o);if(!await ate(ficou,1500)){var o2=opcaoTab(campo);if(o2)clicarForte(o2);if(!await ate(ficou,2000))throw Error('a tabulação não foi escolhida');}
+        if(!await acionar('opcao',function(){return opcaoTab(campo);},ficou,4000))throw Error('a tabulação não foi escolhida');marca();
       }}
     var pronto=await ate(function(){var x=dialogo();return x&&ativo(x.botao)?x.botao:null;},2500);if(!pronto)throw Error('o botão Finalizar não liberou');
-    if(!await rel){fecharDialogo();return false;}
+    tm=Date.now();if(!await rel){fecharDialogo();return false;}marca();
     mesma();if(lote&&lote.parar)throw Error('parado por você');
     c.clicou=true;clicar(pronto);
-    if(!await ate(function(){return !dialogo();},5000))throw Error('a janela de finalizar não fechou');
-    await ate(function(){return ctxId()!==c.id;},450); // a Huggy troca a tela sozinha; clicar na proxima antes disso se perde
+    if(!await ate(function(){return !dialogo();},5000))throw Error('a janela de finalizar não fechou');marca();
+    await ate(function(){return ctxId()!==c.id;},450);marca();log('etapas em ms (menu, janela, campo, tabulacao, releitura, gravar, troca): '+et.join(', ')); // a Huggy troca a tela sozinha; clicar na proxima antes disso se perde
     return true;
   }catch(e){fecharDialogo();throw e;}
 }
 // Confere na propria Huggy se a conversa saiu do atendimento.
 async function fechou(id){
   var erro=null;
-  for(var i=0;i<5;i++){await esperar(i?1000:200);erro=null;
+  for(var i=0;i<5;i++){await esperar([200,400,800,1000,1000][i]);erro=null;
     if(i<2)try{var d=await pedir(lista.base+'/'+encodeURIComponent(id)),x=[d,d&&d.data,d&&d.chat].find(ehConversa);if(x&&String(x.id)===id){if(!abertaApi(x))return true;continue;}}catch(_){}
     try{if(!(await lerAbertas()).some(function(y){return String(y.id)===id;}))return true;}catch(e){erro=e;}}
   if(erro)throw Error('cliquei em Finalizar, mas não consegui conferir na Huggy');
@@ -19870,7 +19881,7 @@ async function meuId(ab){ // equipe: quem e a dona das conversas de "Suas conver
   var ks=Object.keys(n).sort(function(a,b){return n[b]-n[a];}),tot=ks.reduce(function(a,k){return a+n[k];},0);
   if(!ks.length||n[ks[0]]<=tot/2){log('dona da lista nao identificada: '+ls.length+' linha(s), '+tot+' reconhecida(s)');return '';}return ks[0];}
 async function analisarTudo(){
-  if(lote&&lote.ativo)return;var vez=++leitura;S.fase='lendo';S.erro='';S.lidas=0;S.total=0;S.agente=EQUIPE?S.agente:'';S.busca='';S.filtro='';pintar();
+  if(lote&&lote.ativo)return;var vez=++leitura,ini=Date.now();S.fase='lendo';S.erro='';S.lidas=0;S.total=0;S.agente=EQUIPE?S.agente:'';S.busca='';S.filtro='';pintar();
   try{
     if(!lista){await abrirLista();var b=doc.querySelector('[data-test="filter-IC-button"]');if(!lista&&b){clicar(b);await esperar(1200);await abrirLista();}await ate(function(){return lista;},4000);}
     if(!lista)throw Error('Ainda não consegui ler a lista. Abra as conversas na Huggy e tente de novo.');
@@ -19887,7 +19898,7 @@ async function analisarTudo(){
     if(vez!==leitura)return;
     itens.sort(function(a,b){return a.t-b.t;});S.itens=itens;S.hora=Date.now();S.fase='lista';
     if(S.agente&&!itens.some(function(c){return c.agId===S.agente;}))S.agente='';
-    log(itens.length+' em atendimento, '+conta('r')+' esperando retorno, '+conta('v')+' para conferir, '+conta('ok')+' podem fechar'+(falhas?', '+falhas+' nao lidas':''));
+    log(itens.length+' em atendimento, '+conta('r')+' esperando retorno, '+conta('v')+' para conferir, '+conta('ok')+' podem fechar'+(falhas?', '+falhas+' nao lidas':'')+', em '+((Date.now()-ini)/1000).toFixed(1)+' s');
   }catch(e){if(vez!==leitura)return;S.fase='erro';S.erro=/HTTP 40[13]/.test(e.message)?'A Huggy pediu login de novo. Entre na Huggy e tente outra vez.':/HTTP/.test(e.message)?'A Huggy não respondeu agora. Tente de novo em instantes.':e.message;log('leitura parou: '+e.message);}
   pintar();
 }
@@ -19919,9 +19930,9 @@ async function fecharMarcadas(){
   var fila=deQuem().filter(function(c){return c.marcada&&c.g!=='r';});if(!fila.length)return;
   lote={ativo:true,parar:false,fila:fila,feitas:0,ok:0,voltou:0,erros:0,atual:'',t0:Date.now(),motivo:''};S.fase='roda';S.aviso='';fila.forEach(function(c){c.res='';});pintar();
   root.__painelLoteAtivo=true;root.__painelFecharRodando=true;log('inicio, '+fila.length+' conversa(s)');
-  var seguidas=0,confs=[],T={abrir:0,fechar:0,n:0};
+  var seguidas=0,confs=[],primeira=null,T={abrir:0,fechar:0,n:0};
   var errou=function(c,msg){c.res='erro';lote.erros++;c.motivo='Não fechou: '+msg;c.g='v';c.marcada=false;log('"'+c.id+'" nao fechou: '+msg);};
-  // Confere na Huggy sem segurar a proxima. A primeira e o teste: espera a resposta antes de seguir.
+  // Confere na Huggy sem segurar a proxima. A primeira e o teste: a proxima abre, mas so clica em Finalizar depois da resposta dela.
   var conferir=function(c){return fechou(c.id).then(function(ok){if(ok){c.res='ok';c.g='fim';lote.ok++;}else throw Error('a Huggy ainda mostra como aberta');}).catch(function(e){errou(c,e.message);if(!lote.motivo)lote.motivo=e.message;}).then(function(){lote.feitas++;pintar();});};
   try{
     if(ctxId()&&rascunho())throw Error('tem mensagem digitada na conversa aberta. Envie ou apague e tente de novo');
@@ -19935,11 +19946,11 @@ async function fecharMarcadas(){
         if(!await abrirConversa(c)){if(lote.parar)break;achou=false;feito=await jaFechada(c.id)?'ja':'erro';msg='não achei na lista da Huggy';break;}
         if(lote.parar)break;var t1=Date.now();
         // Se ela escreveu enquanto isso, a conversa fica aberta.
-        feito=await finalizarAberta(c,async function(){return !(await reler(c)&&c.g!=='ok');})?'clicou':'voltou';
+        feito=await finalizarAberta(c,async function(){var mudou=await reler(c)&&c.g!=='ok';if(primeira)await primeira;if(lote.motivo)throw Error('a anterior não foi confirmada');return !mudou;})?'clicou':'voltou';
         if(feito==='clicou'){T.abrir+=t1-t0;T.fechar+=Date.now()-t1;T.n++;}
-      }catch(e){if(lote.parar&&/parado/.test(e.message))break;msg=String(e&&e.message||e);if(c.clicou||tent||!/conversa aberta mudou/.test(msg))feito='erro';}
+      }catch(e){if(lote.parar&&/parado/.test(e.message)||lote.motivo&&!c.clicou)break;msg=String(e&&e.message||e);if(c.clicou||tent||!/conversa aberta mudou/.test(msg))feito='erro';}
       if(!feito)break; // parado por voce no meio: esta fica aberta
-      if(feito==='clicou'){c.res='conf';seguidas=0;var cf=conferir(c);confs.push(cf);pintar();if(!lote.ok)await cf;continue;}
+      if(feito==='clicou'){c.res='conf';seguidas=0;var cf=conferir(c);confs.push(cf);pintar();if(!lote.ok)primeira=cf;continue;}
       if(feito==='ja'){c.res='ok';c.g='fim';lote.ok++;}
       else if(feito==='voltou'){c.res='voltou';c.marcada=false;lote.voltou++;}
       else{errou(c,msg);if(achou)seguidas++;}
