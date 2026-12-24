@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1116'
+$script:painelVersao = '2026.12.24.1201'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19962,6 +19962,250 @@ function fechar(){if(lote&&lote.ativo){lote.parar=true;pintar();return;}leitura+
 function abrirJanela(){if(ui){ui.mini=false;colocar();pintar();return;}montar();vigia=root.setInterval(vigiar,5000);analisarTudo();}
 root.addEventListener('resize',colocar);
 root.__painelFecharLote={abrir:abrirJanela,fechar:fechar,puro:puro,estado:function(){return {S:S,lote:lote,lista:lista};}};
+})(typeof window==='undefined'?null:window);
+'@
+$script:painelPacote['nomes-iguais-huggy.js'] = @'
+/* NOMES IGUAIS (24/12/2026) - lado da Huggy. Ao abrir a conversa, compara o nome da cliente na Huggy e na Zelo pelo telefone.
+   Se um e so a versao mais curta do outro, o completo vai para o lado que falta, com aviso e Desfazer.
+   Nome que nao combina nunca muda sozinho: aparece o botao "Nome diferente" na etiqueta do telefone.
+   A PRIMEIRA troca de cada lado, em cada computador, pede um clique; so depois que ela deu certo fica automatico.
+   Cada troca le o cadastro antes, muda so o nome e le de novo: se outro campo mudou, aquele lado e desligado.
+   Huggy: GET/PUT /contacts/{id} (API oficial). Zelo: nomes-iguais-zelo.js. NOMES_IGUAIS=nao no config.txt desliga. */
+(function(root){
+'use strict';
+/* ---------- regras (sem tela, testaveis) ---------- */
+var LIGA={de:1,da:1,do:1,das:1,dos:1,e:1,di:1,du:1,del:1};
+var NEGOCIO=/\b(vendas?|loja|salao|studio|estudio|nails?|hair|makeup|make|oficial|store|dra?|cabelei\w*|manicure|pedicure|esteticista|estetica|sobrancelhas?|cilios|unhas?|cliente|amiga|mae|filh[ao]|irma|irmao|espos[ao]|marido|prima|cunhad[ao]|sogra|vizinha|indicacao|trabalho|recado|antig[ao]|nov[ao]|whats\w*|zap|contato|adv|advogada|corretora?|personal|consultora?|delivery|ltda|me|mei)\b/;
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function limpar(s){return String(s||'').normalize('NFC').replace(/[^\p{L}\p{N}\s.'’()\-\/|&+_,:;@#*]/gu,' ').replace(/\s+/g,' ').trim();}
+function vazio(s){var n=norm(limpar(s));return !n||n==='sem nome'||n==='cliente'||!/[a-z]{2}/.test(n);}
+function partes(s){return norm(limpar(s)).replace(/[.'’\-]/g,' ').split(/\s+/).filter(function(p){return p&&!LIGA[p];});}
+// So letras, sem anotacao: serve para ir ao outro cadastro sem ninguem olhar.
+function confiavel(s){s=limpar(s);var n=norm(s);return s.length<=80&&/^[\p{L}\s.'’\-]+$/u.test(s)&&!NEGOCIO.test(n)&&partes(s).length>=1;}
+// 'a' cabe em 'b'? mesmo primeiro nome e o resto na mesma ordem; letra sozinha vale como abreviacao.
+function cabe(a,b){if(!a.length||a.length>b.length||a[0]!==b[0])return false;var j=1;for(var i=1;i<a.length;i++){while(j<b.length&&!(a[i]===b[j]||a[i].length===1&&b[j].charAt(0)===a[i]))j++;if(j>=b.length)return false;j++;}return true;}
+// lado = onde o nome precisa mudar
+function comparar(h,z){
+  var vh=vazio(h),vz=vazio(z);if(vh&&vz)return {r:'igual'};
+  if(vz)return {r:'diferente'};
+  if(vh)return confiavel(z)?{r:'muda',lado:'huggy',nome:limpar(z)}:{r:'diferente'};
+  var a=partes(h),b=partes(z);if(a.join(' ')===b.join(' '))return {r:'igual'};
+  if(cabe(a,b))return confiavel(z)?{r:'muda',lado:'huggy',nome:limpar(z)}:{r:'diferente'};
+  if(cabe(b,a))return confiavel(h)?{r:'muda',lado:'zelo',nome:limpar(h)}:{r:'diferente'};
+  return {r:'diferente'};}
+function titulo(s){return limpar(s).toLowerCase().split(' ').map(function(p,i){return i&&LIGA[norm(p)]?p:p.replace(/(^|[-'’])(\p{L})/gu,function(_,x,l){return x+l.toUpperCase();});}).join(' ');}
+// Na Huggy, nome em maiusculas vira "Nome Sobrenome"; na Zelo, segue o jeito do cadastro que ja esta la.
+function vestir(nome,lado,antes){nome=limpar(nome);if(lado==='zelo'){if(antes&&antes===antes.toUpperCase()&&/\p{L}{2}/u.test(antes))return nome.toUpperCase();return nome===nome.toUpperCase()||nome===nome.toLowerCase()?titulo(nome):nome;}return nome===nome.toUpperCase()||nome===nome.toLowerCase()?titulo(nome):nome;}
+function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
+function mesmoFone(a,b){a=dig(a);b=dig(b);return a.length>=10&&a.length<=11&&b.length>=10&&b.length<=11&&a.slice(0,2)===b.slice(0,2)&&a.slice(-8)===b.slice(-8);}
+var MUDA_SOZINHO=/^(name|firstName|lastName|updatedAt|updated_at|last\w*|photo\w*|channelsSituation|links?|status\w*)$/;
+function outrosMudaram(a,b,pula){return Object.keys(a).filter(function(k){return !(pula||MUDA_SOZINHO).test(k)&&JSON.stringify(a[k]==null||a[k]===''?null:a[k])!==JSON.stringify(b[k]==null||b[k]===''?null:b[k]);});}
+var regras={comparar:comparar,vestir:vestir,cabe:cabe,partes:partes,confiavel:confiavel,titulo:titulo,mesmoFone:mesmoFone,outrosMudaram:outrosMudaram,vazio:vazio};
+if(typeof module!=='undefined'&&module.exports)module.exports=regras;
+if(!root||!root.document||root.__painelInsta||root.__painelNomes)return;
+try{if(root.top!==root)return;}catch(_){return;}
+
+var doc=root.document,CH='painelNomesV1',VALE=6*3600000,mem=ler(),conv={id:'',tel:'',em:0},ocupado=false,falhas={huggy:0,zelo:0},pend={},ped=0,escolha=null;
+function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};m.ok=m.ok||{};m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
+function salvar(){var ks=Object.keys(mem.vistos);if(ks.length>1500)ks.sort(function(a,b){return mem.vistos[a].t-mem.vistos[b].t;}).slice(0,400).forEach(function(k){delete mem.vistos[k];});mem.trocas=mem.trocas.slice(-300);try{root.localStorage.setItem(CH,JSON.stringify(mem));}catch(_){}}
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function log(m){post({type:'log',msg:'Nomes iguais: '+m});} // nunca com nome nem telefone
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+function agora(){var c=null,t='';try{c=root.__painelHuggyContext();}catch(_){}try{t=dig(root.__painelClientPhone());}catch(_){}return {id:String(c&&c.id||'').replace(/\D/g,''),tel:t};}
+function naTela(c){var a=agora();return a.id===c.id&&a.tel===c.tel;}
+
+/* ---------- Huggy ---------- */
+function api(){try{var l=root.__painelFecharLote.estado().lista;return l&&l.base?l:null;}catch(_){return null;}}
+async function chamar(metodo,caminho,corpo){
+  var l=api();if(!l)throw Error('a Huggy ainda não terminou de carregar');
+  var h=Object.assign({},l.h);if(corpo)h['Content-Type']='application/json';
+  var r=await root.fetch(l.base.replace(/\/chats$/,'')+caminho,{method:metodo,headers:h,credentials:'include',body:corpo?JSON.stringify(corpo):undefined,__fl:1});
+  if(!r.ok)throw Error('a Huggy respondeu '+r.status);
+  var t=await r.text();try{return t?JSON.parse(t):null;}catch(_){return null;}}
+function objeto(d){if(Array.isArray(d))d=d[0];if(d&&d.data&&typeof d.data==='object')d=Array.isArray(d.data)?d.data[0]:d.data;return d&&typeof d==='object'?d:null;}
+function fones(c){var out=[];(function anda(o,p,ok){if(o==null||p>3)return;if(typeof o==='object'){Object.keys(o).forEach(function(k){if(!/(^|_)id$|Id$|ID$|uuid|date|At$|_at$/.test(k))anda(o[k],p+1,ok||/phone|mobile|cel|whats|tele|fone/i.test(k));});return;}if(ok){var d=dig(String(o).split('@')[0]);if(d.length===10||d.length===11)out.push(d);}})(c,0,false);return out;}
+async function contatoDaConversa(id,tel){
+  var ch=objeto(await chamar('GET','/chats/'+encodeURIComponent(id))),cu=ch&&(ch.customer||ch.contact),cid=cu&&cu.id;
+  if(cid==null||!/^\d+$/.test(String(cid)))throw Error('conversa sem contato');
+  var c=await contato(cid);
+  if(!fones(c).concat(fones(cu)).some(function(f){return mesmoFone(f,tel);}))throw Error('o telefone do contato não é o da etiqueta');
+  return c;}
+async function contato(id){var c=objeto(await chamar('GET','/contacts/'+encodeURIComponent(id)));if(!c||String(c.id)!==String(id)||!('name' in c))throw Error('não li o contato');return c;}
+async function gravarHuggy(id,de,para){
+  var c=await contato(id);if(norm(c.name)!==norm(de))throw Error('o nome mudou agora há pouco');
+  var corpo={name:para};['email','phone','mobile','birthDate'].forEach(function(k){if(c[k]!=null&&c[k]!=='')corpo[k]=c[k];});
+  await chamar('PUT','/contacts/'+encodeURIComponent(id),corpo);
+  var d=await contato(id),mud=outrosMudaram(c,d);
+  if(mud.length){desligar('huggy','outros campos mudaram: '+mud.join(','));throw Error('outro campo mudou na Huggy');}
+  if(norm(d.name)!==norm(para))throw Error('a Huggy não guardou o nome');}
+function desligar(lado,motivo){mem.off[lado]=motivo;salvar();log(lado+' DESLIGADO: '+motivo);}
+
+/* ---------- Zelo (vai pelo PowerShell) ---------- */
+function zelo(o){return new Promise(function(ok,no){var p=++ped,t=root.setTimeout(function(){delete pend[p];no(Error('a Zelo demorou'));},90000);
+  pend[p]=function(r){root.clearTimeout(t);delete pend[p];if(r.erro){var e=Error(r.erro);e.cod=r.cod;no(e);}else ok(r);};post(Object.assign({type:'nome-zelo',pedido:p},o));});}
+function resposta(js){var r;try{r=typeof js==='string'?JSON.parse(js):js;}catch(_){return;}if(r&&pend[r.pedido])pend[r.pedido](r);}
+async function gravarZelo(id,de,para,tel){try{await zelo({acao:'gravar',id:String(id),de:de,para:para,telefone:tel});}catch(e){if(e.cod==='campos')desligar('zelo',e.message);throw e;}}
+
+/* ---------- troca ---------- */
+async function trocar(c,lado,para,desfaz){
+  var de=lado==='huggy'?c.h:c.z;
+  if(lado==='huggy')await gravarHuggy(c.cid,de,para);else await gravarZelo(c.zid,de,para,c.tel);
+  falhas[lado]=0;if(!desfaz)mem.ok[lado]=1;
+  if(lado==='huggy')c.h=para;else c.z=para;
+  mem.trocas.push({t:Date.now(),lado:lado,id:String(lado==='huggy'?c.cid:c.zid),de:de,para:para});
+  marcar(c,desfaz?'desfeito':'feito');log(lado+(desfaz?': troca desfeita':': nome completado e conferido'));return de;}
+function marcar(c,r){mem.vistos[c.tel]={t:Date.now(),r:r,h:norm(c.h),z:norm(c.z)};salvar();}
+function falhou(lado,e){falhas[lado]++;log(lado+': '+String(e&&e.message||e).slice(0,160)+(falhas[lado]>=3?' (parado ate reabrir)':''));}
+function pode(lado){return !mem.off[lado]&&falhas[lado]<3;}
+
+async function olhar(alvo,cli){
+  var c={id:alvo.id,tel:alvo.tel,zid:cli.id,z:cli.nome},cc=await contatoDaConversa(alvo.id,alvo.tel);c.cid=cc.id;c.h=String(cc.name||'');
+  var d=comparar(c.h,c.z);
+  if(d.r!=='igual'){ // o nome do historico pode ser antigo: le o cadastro na hora
+    var z=await zelo({acao:'ler',id:String(c.zid),telefone:c.tel});c.z=z.nome;c.zGrava=!!z.grava;d=comparar(c.h,c.z);}
+  if(!naTela(alvo)){mem.vistos[alvo.tel]&&delete mem.vistos[alvo.tel];return;}
+  if(d.r==='igual'){escolha=null;return marcar(c,'igual');}
+  var v=mem.vistos[c.tel];if(v&&(v.r==='desfeito'||v.r==='pessoas')&&v.h===norm(c.h)&&v.z===norm(c.z)){v.t=Date.now();salvar();return;}
+  if(d.r==='muda'&&pode(d.lado)){
+    if(d.lado==='zelo'&&!c.zGrava){log('zelo: falta aprender como a Zelo salva (salve uma cliente na Zelo uma vez)');escolha=c;return;}
+    var para=vestir(d.nome,d.lado,d.lado==='zelo'?c.z:c.h);
+    if(!mem.ok[d.lado])return cartaoTeste(c,d.lado,para);
+    try{var de=await trocar(c,d.lado,para);if(naTela(alvo))cartaoFeito(c,d.lado,de,para,true);}catch(e){falhou(d.lado,e);escolha=c;}
+    return;}
+  escolha=c;}
+
+/* ---------- tela ---------- */
+function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createElement('style');s.id='painelNomesCss';s.textContent=
+'#painelNomes,#painelNomes *{box-sizing:border-box}#painelNomes{position:fixed;z-index:2147483645;width:min(440px,calc(100vw - 24px));padding:14px 16px;border:1px solid #DCE4ED;border-radius:14px;background:#fff;color:#172B46;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;box-shadow:0 14px 36px rgba(12,28,50,.26)}'+
+'#painelNomes b{font-weight:600}#painelNomes .t{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:600}#painelNomes .ok{flex:none;width:24px;height:24px;border-radius:50%;background:#1D7A4B;color:#fff;display:grid;place-items:center;font-size:14px}'+
+'#painelNomes .l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-top:10px}#painelNomes .g{flex:none;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:600;background:#E4EEF9;color:#174F8F}#painelNomes .g.zelo{background:#DFF1F0;color:#0F5A56}'+
+'#painelNomes .s{color:#4B5F77}#painelNomes p{margin:6px 0 0;color:#4B5F77}#painelNomes .b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}'+
+'#painelNomes button{min-height:36px;padding:0 14px;border:1px solid #9FB3C8;border-radius:9px;background:#fff;color:#234B73;font:600 14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer}#painelNomes button.p{background:#315D88;border-color:#315D88;color:#fff}#painelNomes button:disabled{opacity:.6;cursor:default}#painelNomes button:focus-visible{outline:2px solid #315D88;outline-offset:2px}'+
+'#painelNomes button.o{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;text-align:left;color:#172B46}#painelNomes button.o[aria-pressed=true]{border:2px solid #315D88;background:#F2F7FC}'+
+'#painelNomes label{display:block;margin:12px 0 5px;color:#4B5F77}#painelNomes input{width:100%;height:42px;padding:0 12px;border:1px solid #8CA3BA;border-radius:9px;background:#fff;color:#172B46;font:16px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
+'#painelNomes .e{color:#A32020}#painelFone [data-painel-nome]{order:3;background:#FBEFD3;border-color:#DDB863;color:#7A4B00}';(doc.head||doc.documentElement).appendChild(s);}
+var sumir=null;
+function fechar(){root.clearTimeout(sumir);var e=doc.getElementById('painelNomes');if(e)e.remove();}
+function cartao(html,rotulo){css();fechar();var e=doc.createElement('section');e.id='painelNomes';e.setAttribute('role',rotulo?'dialog':'status');if(rotulo)e.setAttribute('aria-label',rotulo);e.innerHTML=html;doc.body.appendChild(e);
+  var b=doc.getElementById('painelFone'),r=b&&b.getBoundingClientRect(),w=e.offsetWidth;
+  e.style.top=Math.max(8,Math.min(r&&r.height?r.bottom+10:90,root.innerHeight-e.offsetHeight-8))+'px';e.style.left=Math.max(12,Math.min(r&&r.width?r.left:root.innerWidth-w-16,root.innerWidth-w-12))+'px';
+  ['pointerdown','keydown'].forEach(function(t){e.addEventListener(t,function(ev){if(ev.key==='Escape')fechar();ev.stopPropagation();});});return e;}
+function nomeLado(l){return l==='huggy'?'Huggy':'Zelo';}
+function muda(lado,de,para){return '<div class="l"><span class="g '+lado+'">'+nomeLado(lado)+'</span><span class="s">'+esc(vazio(de)?'Sem nome':de)+'</span><span aria-hidden="true">→</span><b>'+esc(para)+'</b></div>';}
+function trava(e,x){Array.prototype.forEach.call(e.querySelectorAll('button,input'),function(b){b.disabled=x;});}
+function erro(e,t){var p=e.querySelector('.e');if(!p){p=doc.createElement('p');p.className='e';p.setAttribute('role','alert');e.appendChild(p);}p.textContent=t;}
+function cartaoFeito(c,lado,de,para,auto){escolha=null;
+  var e=cartao('<div class="t"><span class="ok" aria-hidden="true">✓</span>'+(auto?'Nome igualado sozinho':'Nome igual nos dois')+'</div>'+muda(lado,de,para)+'<div class="b"><button type="button" data-d>Desfazer</button></div>');
+  var conta=function(ms){root.clearTimeout(sumir);sumir=root.setTimeout(fechar,ms);};conta(12000);e.addEventListener('mouseenter',function(){root.clearTimeout(sumir);});e.addEventListener('mouseleave',function(){conta(5000);});
+  e.querySelector('[data-d]').addEventListener('click',async function(){root.clearTimeout(sumir);trava(e,true);
+    try{await trocar(c,lado,vazio(de)?(de||'Sem nome'):de,true);e.innerHTML='<div class="t">Desfeito</div><p>O nome voltou como estava e não muda mais sozinho.</p>';conta(5000);}catch(x){falhou(lado,x);trava(e,false);erro(e,'Não consegui desfazer: '+x.message+'.');}});}
+function cartaoTeste(c,lado,para){var de=lado==='huggy'?c.h:c.z;
+  var e=cartao('<div class="t">Testar com esta cliente?</div>'+muda(lado,de,para)+'<p>É a primeira troca na '+nomeLado(lado)+' neste computador. Se der certo, as próximas são automáticas.</p><div class="b"><button type="button" data-n>Agora não</button><button type="button" class="p" data-s>Igualar nome</button></div>','Testar a troca de nome');
+  e.querySelector('[data-n]').addEventListener('click',function(){escolha=c;fechar();});
+  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;trava(e,true);
+    try{var antes=await trocar(c,lado,para);cartaoFeito(c,lado,antes,para,false);}catch(x){falhou(lado,x);escolha=c;trava(e,false);erro(e,'Não troquei: '+x.message+'.');}});}
+function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='zelo'||vazio(c.z)?'huggy':'zelo',semZelo=!c.zGrava||!!mem.off.zelo;
+  function op(l,n){return '<button type="button" class="o" data-o="'+l+'" aria-pressed="'+(l===sel)+'"><span class="g '+l+'">'+nomeLado(l)+'</span><b>'+esc(vazio(n)?'Sem nome':n)+'</b></button>';}
+  var e=cartao('<div class="t">Qual nome vale?</div>'+(d.r==='diferente'?'<p>O telefone é o mesmo, mas os nomes não combinam. Pode ser outra pessoa da família.</p>':'')+op('huggy',c.h)+op('zelo',c.z)+'<label for="painelNomeNovo">Vai ficar assim nos dois</label><input id="painelNomeNovo" maxlength="80" autocomplete="off"><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Igualar nos dois</button></div>','Escolher o nome');
+  var inp=e.querySelector('input');function por(){inp.value=vestir(sel==='huggy'?c.h:c.z,'huggy');}por();
+  Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(b){b.addEventListener('click',function(){sel=b.dataset.o;Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(x){x.setAttribute('aria-pressed',String(x===b));});por();});});
+  e.querySelector('[data-p]').addEventListener('click',function(){marcar(c,'pessoas');escolha=null;fechar();});
+  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var n=limpar(inp.value);if(vazio(n))return erro(e,'Escreva o nome.');
+    var mudaZ=norm(n)!==norm(c.z);if(mudaZ&&semZelo)return erro(e,mem.off.zelo?'A troca na Zelo está desligada neste computador.':'Ainda não sei salvar na Zelo. Salve o cadastro de uma cliente na Zelo uma vez e abra esta conversa de novo.');
+    if(ocupado)return erro(e,'Espere um instante e toque de novo.');ocupado=true;trava(e,true);var lado='zelo',ult=null;
+    try{if(mudaZ){var pz=vestir(n,'zelo',c.z);ult=['zelo',await trocar(c,'zelo',pz),pz];}lado='huggy';if(norm(n)!==norm(c.h))ult=['huggy',await trocar(c,'huggy',n),n];marcar(c,'feito');
+      if(ult)cartaoFeito(c,ult[0],ult[1],ult[2],false);else{escolha=null;fechar();}}
+    catch(x){falhou(lado,x);trava(e,false);erro(e,'Não troquei na '+nomeLado(lado)+': '+x.message+'.');}finally{ocupado=false;}});}
+function botao(){var bar=doc.getElementById('painelFone');if(!bar)return;var b=bar.querySelector('[data-painel-nome]'),quer=!!(escolha&&naTela(escolha));
+  if(!quer){if(b)b.remove();return;}if(b)return;css();b=doc.createElement('button');b.type='button';b.dataset.painelNome='true';b.textContent='Nome diferente';b.title='O nome na Huggy e na Zelo não é igual';
+  ['pointerdown','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(escolha)cartaoEscolher(escolha);});bar.appendChild(b);}
+
+/* ---------- vigia ---------- */
+async function passo(){
+  botao();if(doc.hidden||ocupado)return;if(root.__painelLoteAtivo||root.__painelFecharRodando)return;
+  var a=agora();if(!a.id||a.tel.length<10){return;}
+  if(a.id!==conv.id||a.tel!==conv.tel){conv={id:a.id,tel:a.tel,em:Date.now(),feito:false};escolha=null;fechar();botao();return;}
+  if(conv.feito||Date.now()-conv.em<3000)return;
+  var H=root.__painelHistorico,d=H&&H.dados&&H.dados(a.tel);if(!d||d.estado!=='ok'||!api())return;
+  var cl=d.r&&d.r.clientes||[];conv.feito=true;
+  if(cl.length!==1||cl[0].id==null)return; // sem cadastro na Zelo, ou mais de um com o mesmo telefone: nao mexe
+  var v=mem.vistos[a.tel];if(v&&(v.r==='igual'||v.r==='feito')&&Date.now()-v.t<VALE)return;
+  ocupado=true;try{await olhar({id:a.id,tel:a.tel},cl[0]);}catch(e){log('nao comparei: '+String(e&&e.message||e).slice(0,160));}finally{ocupado=false;}
+  botao();}
+root.__painelNomes={resposta:resposta,passo:passo,regras:regras,estado:function(){return {mem:mem,escolha:escolha,falhas:falhas};}};
+root.setInterval(function(){passo().catch(function(){});},1500);
+log('ligado; huggy '+(mem.off.huggy?'desligado':mem.ok.huggy?'automatico':'aguardando teste')+', zelo '+(mem.off.zelo?'desligado':mem.ok.zelo?'automatico':'aguardando teste'));
+})(typeof window==='undefined'?null:window);
+'@
+$script:painelPacote['nomes-iguais-zelo.js'] = @'
+/* NOMES IGUAIS (24/12/2026) - lado da Zelo. Le e troca SO o nome do cadastro da cliente, a pedido da Huggy.
+   A Zelo nao tem documentacao: o painel aprende o jeito de salvar quando alguem salva uma cliente pela propria tela
+   (metodo, endereco e nomes dos campos, nunca os dados) e so usa se o que foi salvo volta igual na leitura.
+   Cada troca le o cadastro na hora, muda o nome, le de novo e avisa se qualquer outro campo mudou. */
+(function(root){
+'use strict';
+var CH='painelNomeZeloApi',IGNORA=/^(\$\$.*|.*[Uu]pdate.*|.*[Aa]tualiza.*|.*[Aa]lteracao.*|version|versao|nomeTelefone|nomeCelular)$/;
+function vaz(v){return v==null||v===''||v===false||Array.isArray(v)&&!v.length;}
+function js(v){return JSON.stringify(vaz(v)?null:v,function(k,x){return /^\$\$/.test(k)?undefined:x;});}
+function diferentes(a,b,pula){return Object.keys(a).filter(function(k){return !IGNORA.test(k)&&k!==pula&&js(a[k])!==js(b[k]);});}
+// corpo = o que a tela mandou; volta = o cadastro lido logo depois
+function aprender(corpo,volta){var dif=diferentes(corpo,volta);if(!('nome' in corpo))return {ok:false,dif:['sem nome']};if(dif.length)return {ok:false,dif:dif};
+  var fora=Object.keys(volta).filter(function(k){return !(k in corpo)&&!vaz(volta[k]);});return {ok:true,fora:fora,extra:Object.keys(corpo).filter(function(k){return !(k in volta);}).map(function(k){return [k,corpo[k]];})};}
+function montar(cad,a,nome){var c={};Object.keys(cad).forEach(function(k){if(!/^\$\$/.test(k)&&a.fora.indexOf(k)<0)c[k]=cad[k];});(a.extra||[]).forEach(function(x){if(!(x[0] in c))c[x[0]]=x[1];});c.nome=nome;return c;}
+if(typeof module!=='undefined'&&module.exports)module.exports={aprender:aprender,montar:montar,diferentes:diferentes};
+if(!root||!root.document||root.__painelNomeZelo)return;
+var doc=root.document;
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function log(m){post({type:'log',msg:'Nomes iguais (Zelo): '+m});}
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function mem(){try{var m=JSON.parse(root.localStorage.getItem(CH)||'null');return m&&m.v===1&&m.ok?m:null;}catch(_){return null;}}
+function injDe(w){try{var d=w.document;if(!w.angular)return null;var i=w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector();if(i)return i;var els=d.querySelectorAll('[ng-app],[data-ng-app],.ng-scope');for(var k=0;k<els.length&&k<40;k++){i=w.angular.element(els[k]).injector();if(i)return i;}}catch(_){}return null;}
+function injector(){var i=injDe(root);if(i)return i;var fs=doc.querySelectorAll('iframe');for(var k=0;k<fs.length;k++){try{i=injDe(fs[k].contentWindow);if(i)return i;}catch(_){}}return null;}
+function http(cfg){var inj=injector();if(!inj)return Promise.reject(Error('a Zelo ainda não carregou'));var h=inj.get('$http'),rs=inj.get('$rootScope');function cut(){try{if(!rs.$$phase)rs.$digest();}catch(_){}}
+  return (root.__painelPorteiro?root.__painelPorteiro.pedir:function(t,f){return f();})('nomes',function(){var p=h(cfg),fim=false;cut();var tk=setInterval(function(){if(!fim)cut();},150);
+    return Promise.race([p,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e&&e.message?e:Object.assign(Error('a Zelo respondeu '+(e&&e.status)),{status:e&&e.status});});},{p:1});}
+async function ler(id){var d=await http({method:'GET',url:'/api/clientes/'+encodeURIComponent(id)}),c=d&&d.content&&typeof d.content==='object'?d.content:d;if(Array.isArray(c))c=c[0];
+  if(!c||typeof c!=='object'||String(c.id)!==String(id)||typeof c.nome!=='string')throw Error('não li o cadastro');return c;}
+function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
+function temFone(c,tel){tel=dig(tel);if(tel.length<10)return false;return Object.keys(c).some(function(k){if(!/cel|fone|tel|whats/i.test(k)||c[k]==null||typeof c[k]==='object')return false;var d=dig(c[k]);if(k==='nomeTelefone')d=d.slice(-11);
+  return (d.length===10||d.length===11)&&d.slice(-8)===tel.slice(-8)&&d.slice(0,2)===tel.slice(0,2);});}
+
+/* ---------- aprende com um salvar feito na tela ---------- */
+var X=root.XMLHttpRequest&&root.XMLHttpRequest.prototype,meu=false;
+if(X&&!X.__painelNome){X.__painelNome=1;var op=X.open,se=X.send;
+  X.open=function(m,u){this.__pn=null;try{var x=new URL(u,root.location.href),r=/^\/api\/clientes(?:\/(\d+))?\/?$/.exec(x.pathname);if(r&&/^(PUT|POST|PATCH)$/i.test(m)&&!meu)this.__pn={m:String(m).toUpperCase(),id:r[1]||'',q:x.search,mesmo:x.origin===root.location.origin,barra:/\/$/.test(x.pathname)};}catch(_){}return op.apply(this,arguments);};
+  X.send=function(b){var a=this.__pn,x=this;if(a&&typeof b==='string')x.addEventListener('load',function(){if(x.status>=200&&x.status<300)visto(a,b);});return se.apply(this,arguments);};}
+async function visto(a,b){try{if(mem())return;var c=JSON.parse(b);if(!c||typeof c!=='object')return;var id=a.id||c.id;
+  if(id==null)return log('vi criar uma cliente nova; para aprender preciso de um salvar em cliente que ja existe');
+  log('vi salvar uma cliente: '+a.m+' /api/clientes'+(a.id?'/#':'')+(a.q?' com parametros':'')+' campos='+Object.keys(c).join(',').slice(0,500));
+  if(a.q||!a.mesmo)return log('nao aprendi: endereco com parametros ou de fora');
+  var v=await ler(id),r=aprender(c,v);
+  if(!r.ok)return log('nao aprendi: campos que voltam diferentes do que foi salvo: '+r.dif.join(',').slice(0,400));
+  root.localStorage.setItem(CH,JSON.stringify({v:1,ok:true,m:a.m,comId:!!a.id,barra:a.barra,fora:r.fora,extra:r.extra.filter(function(e){return vaz(e[1]);}).slice(0,60),em:Date.now()}));
+  log('aprendi a salvar; campos que a tela nao manda: '+(r.fora.join(',')||'nenhum').slice(0,300));
+}catch(e){log('nao aprendi: '+String(e&&e.message||e).slice(0,120));}}
+/* Trechos do codigo da Zelo sobre salvar cliente, uma vez por semana, so para diagnostico no registro. */
+async function trechos(){try{if(mem()||Date.now()-(+root.localStorage.getItem(CH+'Trecho')||0)<7*86400000)return;root.localStorage.setItem(CH+'Trecho',String(Date.now()));var n=0,vis={};
+  for(var i=0;i<doc.scripts.length&&n<6;i++){var s=doc.scripts[i].src;if(!s||vis[s]||new URL(s,root.location.href).origin!==root.location.origin)continue;vis[s]=1;var t=await (await root.fetch(s,{credentials:'same-origin'})).text(),re=/\/api\/clientes\b/g,m;
+    while(n<6&&(m=re.exec(t))){var p=t.slice(Math.max(0,m.index-140),m.index+140).replace(/\s+/g,' ');if(/\.(put|post|patch|save)\b|"(PUT|POST)"/i.test(p)){n++;log('codigo: '+p);}}}
+  if(!n)log('codigo: nenhum trecho de salvar cliente achado');}catch(e){log('codigo: '+String(e&&e.message||e).slice(0,100));}}
+
+/* ---------- pedidos da Huggy ---------- */
+function atualizarGuardados(id,nome){try{var k='painelHistCli',m=JSON.parse(root.localStorage.getItem(k)||'{}');Object.keys(m).forEach(function(t){(m[t]||[]).forEach(function(c){if(String(c.id)===String(id))c.nome=nome;});});root.localStorage.setItem(k,JSON.stringify(m));}catch(_){}}
+var fila=Promise.resolve();
+async function fazer(o){
+  var c=await ler(o.id);if(!temFone(c,o.telefone))throw Error('o telefone do cadastro da Zelo não é o da conversa');
+  if(o.acao==='ler'){atualizarGuardados(o.id,c.nome);if(!mem())trechos();return {nome:c.nome,grava:!!mem()};}
+  if(o.acao!=='gravar')throw Error('pedido desconhecido');
+  var a=mem();if(!a)throw Error('ainda não sei salvar na Zelo');
+  if(norm(c.nome)!==norm(o.de))throw Error('o nome mudou agora há pouco');
+  if(!String(o.para||'').trim())throw Error('nome vazio');
+  meu=true;try{await http({method:a.m,url:'/api/clientes'+(a.comId?'/'+encodeURIComponent(o.id):'')+(a.barra?'/':''),data:montar(c,a,o.para)});}finally{meu=false;}
+  var d=await ler(o.id),mud=diferentes(c,d,'nome');
+  if(mud.length)throw Object.assign(Error('outros campos mudaram na Zelo ('+mud.join(', ').slice(0,120)+')'),{cod:'campos'});
+  if(norm(d.nome)!==norm(o.para))throw Error('a Zelo não guardou o nome');
+  atualizarGuardados(o.id,d.nome);log('nome trocado e conferido');return {nome:d.nome};}
+root.__painelNomeZelo=function(o){fila=fila.then(async function(){var r;try{r=await fazer(o);}catch(e){r={erro:String(e&&e.message||e).slice(0,200),cod:e&&e.cod||''};}r.pedido=o.pedido;post({type:'nome-zelo-resposta',json:JSON.stringify(r)});});};
 })(typeof window==='undefined'?null:window);
 '@
 $script:painelPacote['finalizar-huggy.js'] = @'
@@ -46142,6 +46386,27 @@ function Invoke-PainelMensagem($we, $ws) {
                     Send-PainelClientes ('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $jh -Compress) + ')')
                 } catch { PLog ('Historico: resposta ' + $_.Exception.Message) }
             }
+            'nome-zelo' {
+                $pedN = 0; [void][int]::TryParse([string]$o.pedido, [ref]$pedN)
+                try {
+                    if (-not $script:nomesIguais -or -not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
+                    $zN = Get-PainelZeloAtiva; if (-not ($zN -and $zN.CoreWebView2)) { throw 'a Zelo não está aberta no painel' }
+                    $lN = { param($t) $x = ([string]$t) -replace '[\x00-\x1f]',' '; if ($x.Length -gt 200) { $x.Substring(0, 200) } else { $x } }
+                    $argN = @{ pedido = $pedN; acao = $(if ([string]$o.acao -eq 'gravar') { 'gravar' } else { 'ler' }); id = ([string]$o.id -replace '[^0-9]',''); telefone = ([string]$o.telefone -replace '\D',''); de = (& $lN $o.de); para = (& $lN $o.para) } | ConvertTo-Json -Compress
+                    [void]$zN.CoreWebView2.ExecuteScriptAsync($script:nomesZeloJs + "`n;window.__painelNomeZelo&&window.__painelNomeZelo($argN);")
+                } catch {
+                    PLog ('Nomes iguais: ' + $_.Exception.Message)
+                    try { $eN = @{ pedido = $pedN; erro = 'a Zelo não está aberta no painel' } | ConvertTo-Json -Compress; [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelNomes&&window.__painelNomes.resposta(' + $eN + ')') } catch { }
+                }
+            }
+            'nome-zelo-resposta' {
+                try {
+                    $zN = Get-PainelZeloAtiva
+                    if (-not (($script:wvZelo -and [object]::ReferenceEquals($ws, $script:wvZelo.CoreWebView2)) -or ($zN -and [object]::ReferenceEquals($ws, $zN.CoreWebView2)))) { return }
+                    $jN = [string]$o.json; if ($jN.Length -gt 4000) { return }
+                    [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync('window.__painelNomes&&window.__painelNomes.resposta(' + (ConvertTo-Json -InputObject $jN -Compress) + ')')
+                } catch { PLog ('Nomes iguais: resposta ' + $_.Exception.Message) }
+            }
             'historico-zelo-abrir' {
                 try {
                     if (-not (Test-PainelOrigemCliente $ws)) { return }
@@ -46416,6 +46681,15 @@ if (((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') -and ((Cfg 'LINHA_TEMPO' 'si
 if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
 }
+# Nomes iguais (24/12/2026): nome completo da cliente nos dois cadastros (Huggy e Zelo), pelo telefone. NOMES_IGUAIS=nao desliga.
+# Na equipe comeca desligado ate o teste na Gestao dar certo (NOMES_IGUAIS=sim liga). Precisa do Historico e do Fechar em lote.
+$script:nomesIguais = (Cfg 'NOMES_IGUAIS' $(if ($script:painelAtendimento) { 'nao' } else { 'sim' })) -match '^(?i)s'
+if ($script:nomesIguais) {
+    try {
+        $script:nomesZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-iguais-zelo.js'),[Text.Encoding]::UTF8)
+        $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-iguais-huggy.js'),[Text.Encoding]::UTF8)
+    } catch { $script:nomesIguais = $false; try { PLog ('Nomes iguais: nao carregou ' + $_.Exception.Message) } catch { } }
+}
 # Lista de Espera (22/12/2026): botao "Espera" ao lado do Historico, na etiqueta do telefone. LISTA_ESPERA=nao desliga.
 if ((Cfg 'LISTA_ESPERA' 'sim') -match '^(?i)s') {
     try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'espera-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Lista de espera: botao nao carregou ' + $_.Exception.Message) } catch { } }
@@ -46672,6 +46946,7 @@ $script:zeloNavBloco = {
     # ferramentas; sem ela, as copias antigas assumiam com 50/min nessa pagina. Se ela ja estiver la, nao faz nada.
     $zeloAntes = 'if(!window.__painelPorteiro){' + [string]$script:porteiroCfgJs + '}' + "`n" + [string]$script:centralZeloJs + "`n"
     if($e.IsSuccess){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($zeloAntes + $script:agendaCaptureJs + "`n" + $script:dayExportJs + "`n" + $script:zeloFastJs + "`n" + $script:voiceJs) } catch { } }
+    if($e.IsSuccess -and $script:nomesZeloJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:nomesZeloJs) } catch { } }
     if($e.IsSuccess -and $script:rolagemZeloJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:rolagemZeloJs) } catch { } }
     if($e.IsSuccess -and $script:buscaZeloJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:buscaZeloJs) } catch { } }
     if($e.IsSuccess -and $script:autoTelBuscaJs){ try { [void]$s.CoreWebView2.ExecuteScriptAsync($script:autoTelBuscaJs) } catch { } }
@@ -46713,6 +46988,7 @@ $script:zeloInitBloco = {
         try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:porteiroCfgJs) } catch { }
         if ($script:centralZeloJs) { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:centralZeloJs) } catch { } }
         try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:mouseCfgJs); [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:mouseBotoesJs) } catch { }
+        if ($script:nomesZeloJs) { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:nomesZeloJs) } catch { } }
         if ($script:vigiaJs) { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:vigiaJs) } catch { } }
         if ($script:telMode -ne 'completo') { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:telJs) } catch { } }
         if ($script:destaqueZelo)        { try { [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:hlJs) } catch { } }
