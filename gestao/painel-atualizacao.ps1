@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.23.2101'
+$script:painelVersao = '2026.12.23.2106'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -37660,9 +37660,9 @@ $script:painelPacote['topo-segmentado.ps1'] = @'
 # =====================================================================================
 # Topo em controle segmentado (23/12/2026, previa 2 das "10 estilo Apple", escolhida por ele).
 #  - uma linha so: logo | Atendimento, Lista de Espera, WhatsApp, Instagram (+ a tela aberta) e "Todas as telas" |
-#    Atualizar (so com versao nova), Dividir, Equipe e "..."
+#    [Dividir | So Huggy | So Zelo] sempre a vista (terceiro pedido, 23/12) | Atualizar (so com versao nova), Equipe e "..."
 #  - a pedido dele sairam da tela: faixa Esperando, Modo simples, clima, idioma, quadro e esconder acoes rapidas
-#  - relogio, Arquivos e seletor de tela sairam da barra; os dois ultimos estao nos menus
+#  - relogio e Arquivos sairam da barra; Arquivos esta no menu de telas
 #  - 23/12, segundo pedido: azul profundo de antes; sairam tambem o modo escuro da Huggy/Zelo (abre sempre claro)
 #    e o som de cliente esperando (fica mudo). tema.txt e som-alerta.txt nao sao alterados.
 # Carregado por ultimo (depois do tema-premium.ps1). O codigo antigo continua no painel.
@@ -37869,13 +37869,6 @@ function Show-TsTelas($it){
     Add-TsOpcao $m 'Nova pesquisa (Ctrl+T)' { try{ [void](Open-FavoritoTab 'Nova aba' 'https://www.google.com/' $false) }catch{ Write-TsErro 'nova pesquisa' $_ } }
     $m.Show($script:headerTabs,$it.Rect.X,($it.Rect.Bottom+6))
 }
-function Show-TsDividir {
-    $m=New-TsMenu
-    foreach($o in @(@('dividida','Dividir: Huggy e Zelo (Alt+1)'),@('huggy','Só Huggy (Alt+2)'),@('zelo','Só Zelo (Alt+3)'))){
-        Add-TsOpcao $m $o[1] {param($s,$e) try{ if($script:painelTabs.SelectedIndex -ne 0){ $script:painelTabs.SelectedIndex=0 }; Set-PainelTela ([string]$s.Tag) }catch{ Write-TsErro 'dividir' $_ } } $o[0] ($script:telaModo -eq $o[0])
-    }
-    $m.Show($script:tsDividir,0,($script:tsDividir.Height+4))
-}
 function Show-DqMenu {
     if(!$script:tsLigado){ & $script:tsMenuAnterior; return }
     $m=New-TsMenu
@@ -37888,30 +37881,72 @@ function Show-DqMenu {
     $m.Show($script:dqMenuBtn,0,($script:dqMenuBtn.Height+4))
 }
 
-# ---------- botao Dividir (icone de duas colunas; a coluna cheia e a que esta na tela) ----------
+# ---------- seletor Dividir | So Huggy | So Zelo, ao lado das abas ----------
+# Nivel 0 = icone e texto; 1 = so texto (janela mais estreita); 2 = so icone. Get-TelaRotulo e do tela-modos.ps1.
+function Measure-TsDividir([int]$nivel){
+    $x=3; $rects=@()
+    foreach($m in $script:telaModos){
+        $w=if($nivel -eq 2){38}else{ 22+[Windows.Forms.TextRenderer]::MeasureText((Get-TelaRotulo $m),$script:headerTabsFontBold,[Drawing.Size]::new(4000,100),[Windows.Forms.TextFormatFlags]::NoPrefix).Width }
+        if($nivel -eq 0){ $w+=24 }
+        $rects+=[Drawing.Rectangle]::new($x,3,$w,30); $x+=$w+2
+    }
+    $script:tsDivNivel=$nivel; $script:tsDivRects=$rects
+    return ($x+1)
+}
+function Get-TsDivisao([int]$px){
+    for($i=0;$i -lt $script:tsDivRects.Count;$i++){ if($px -lt $script:tsDivRects[$i].Right+1){ return $i } }
+    return ($script:tsDivRects.Count-1)
+}
+function Set-TsDivisao([string]$modo){
+    # De outra tela, volta ao Atendimento, que e onde a Huggy e a Zelo ficam.
+    if($script:painelTabs.SelectedIndex -ne 0){ $script:painelTabs.SelectedIndex=0 }
+    Set-PainelTela $modo
+}
+function Draw-TsDivIcone($g,[string]$modo,[int]$x,[int]$y,$cor){
+    $pen=New-Object Drawing.Pen($cor,[single]1.5); $b=New-Object Drawing.SolidBrush($cor); $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($x,$y,18,13)) 3
+    try{
+        $g.DrawPath($pen,$p)
+        if($modo -eq 'dividida'){
+            $g.FillRectangle($b,[single]($x+3),[single]($y+3),[single]5,[single]7); $g.FillRectangle($b,[single]($x+10.5),[single]($y+3),[single]5,[single]7)
+        } else {
+            # A parte cheia e o lado que fica na tela.
+            $esq=(($modo -eq 'huggy') -ne [bool]$huggyRight)
+            $g.FillRectangle($b,[single]($(if($esq){$x+3}else{$x+6})),[single]($y+3),[single]9.5,[single]7)
+        }
+    }finally{ $pen.Dispose(); $b.Dispose(); $p.Dispose() }
+}
 function New-TsDividir {
     $b=New-Object Windows.Forms.Panel
     Set-Painel2DoubleBuffer $b
-    $b.BackColor=[Drawing.Color]::Transparent; $b.Cursor='Hand'; $b.AccessibleName='Dividir a tela, só Huggy ou só Zelo'; $b.Tag=@{Hover=$false}
+    $b.BackColor=[Drawing.Color]::Transparent; $b.Cursor='Hand'; $b.AccessibleName='Escolher a tela: dividir, só Huggy ou só Zelo'; $b.Tag=@{Hover=-1}
     $b.add_Paint({param($s,$e)
         try{
             $g=$e.Graphics; $g.SmoothingMode='AntiAlias'
-            if($s.Tag.Hover){ $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 9; $bf=New-Object Drawing.SolidBrush($script:tsCor.passar); try{ $g.FillPath($bf,$p) }finally{ $bf.Dispose(); $p.Dispose() } }
-            $x=[int]($s.Width/2)-9; $y=[int]($s.Height/2)-7
-            $pen=New-Object Drawing.Pen($script:tsCor.suave,[single]1.6); $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($x,$y,18,14)) 3; $bf=New-Object Drawing.SolidBrush($script:tsCor.suave)
-            try{
-                $g.DrawPath($pen,$p); $g.DrawLine($pen,[single]($x+9),[single]$y,[single]($x+9),[single]($y+14))
-                if($script:telaModo -eq 'huggy' -or $script:telaModo -eq 'zelo'){
-                    $esq=(($script:telaModo -eq 'huggy') -ne [bool]$huggyRight)
-                    $g.FillRectangle($bf,[single]($(if($esq){$x+2}else{$x+11})),[single]($y+2),[single]5,[single]10)
+            $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),35)) 11; $bf=New-Object Drawing.SolidBrush($script:tsCor.trilho)
+            try{ $g.FillPath($bf,$p) }finally{ $bf.Dispose(); $p.Dispose() }
+            for($i=0;$i -lt $script:tsDivRects.Count;$i++){
+                $m=$script:telaModos[$i]; $r=$script:tsDivRects[$i]; $sel=($m -eq $script:telaModo); $em=($i -eq $s.Tag.Hover)
+                if($sel -or $em){
+                    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new($r.X,$r.Y,($r.Width-1),($r.Height-1))) 9
+                    $bf=New-Object Drawing.SolidBrush($(if($sel){[Drawing.Color]::White}else{[Drawing.Color]::FromArgb(30,255,255,255)}))
+                    try{ $g.FillPath($bf,$p) }finally{ $bf.Dispose(); $p.Dispose() }
                 }
-            }finally{ $pen.Dispose(); $p.Dispose(); $bf.Dispose() }
-        }catch{}
+                $cor=if($sel){$script:tsCor.tinta}elseif($em){[Drawing.Color]::White}else{$script:tsCor.suave}
+                $x=$r.X
+                if($script:tsDivNivel -ne 1){ Draw-TsDivIcone $g $m ($r.X+10) ($r.Y+8) $cor; $x+=24 }
+                if($script:tsDivNivel -ne 2){
+                    [Windows.Forms.TextRenderer]::DrawText($g,(Get-TelaRotulo $m),$(if($sel){$script:headerTabsFontBold}else{$script:headerTabsFont}),[Drawing.Rectangle]::new($x,$r.Y,($r.Right-$x),$r.Height),$cor,[Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine')
+                }
+            }
+        }catch{ if(!$script:tsDivErro){ $script:tsDivErro=$true; Write-TsErro 'desenho dividir' $_ } }
     })
-    $b.add_MouseEnter({param($s,$e) $s.Tag.Hover=$true; $s.Invalidate() })
-    $b.add_MouseLeave({param($s,$e) $s.Tag.Hover=$false; $s.Invalidate() })
-    $b.add_Click({ try{ Show-TsDividir }catch{ Write-TsErro 'menu dividir' $_ } })
-    if($tipBar){ $tipBar.SetToolTip($b,'Dividir a tela, só Huggy ou só Zelo (Alt+1, 2, 3)') }
+    $script:tsDivDica=New-Object Windows.Forms.ToolTip
+    $b.add_MouseMove({param($s,$e)
+        $i=Get-TsDivisao $e.X
+        if($i -ne $s.Tag.Hover){ $s.Tag.Hover=$i; $s.Invalidate(); try{ $script:tsDivDica.SetToolTip($s,((Get-TelaRotulo $script:telaModos[$i])+' (Alt+'+($i+1)+')')) }catch{} }
+    })
+    $b.add_MouseLeave({param($s,$e) $s.Tag.Hover=-1; $s.Invalidate() })
+    $b.add_MouseClick({param($s,$e) if($e.Button -eq [Windows.Forms.MouseButtons]::Left){ try{ Set-TsDivisao $script:telaModos[(Get-TsDivisao $e.X)] }catch{ Write-TsErro 'dividir' $_ } } })
     return $b
 }
 function Update-TelaSeletor {
@@ -37951,7 +37986,7 @@ function Update-Painel2Header {
         $temAtu=[bool]($script:btnAtualizar -and $script:atuDisponivel); if($script:btnAtualizar){ $script:btnAtualizar.Visible=$temAtu }
         $temQuadro=[bool]($script:btnQuadro -and $script:quadroAberto); if($script:btnQuadro){ $script:btnQuadro.Visible=$temQuadro }
         $script:dqMenuBtn.Visible=$true
-        foreach($c in @($script:dqMenuBtn,$script:btnEquipe,$script:tsDividir,$(if($temQuadro){$script:btnQuadro}),$(if($temAtu){$script:btnAtualizar}))){
+        foreach($c in @($script:dqMenuBtn,$script:btnEquipe,$(if($temQuadro){$script:btnQuadro}),$(if($temAtu){$script:btnAtualizar}))){
             if(!$c){ continue }
             $cw=40
             if($c -eq $script:btnEquipe){ $cw=Measure-EqBotao }
@@ -37963,13 +37998,26 @@ function Update-Painel2Header {
         $brandArea.SetBounds(16,7,$marca,42)
         $abas=Measure-Painel2Tabs
         $esq=$brandArea.Right+14; $dir=$right-10
-        if($abas -le ($dir-$esq)){
-            # No meio da janela; se um lado aperta, encosta sem cobrir a logo nem os botoes.
-            $x=[Math]::Max($esq,[Math]::Min(($dir-$abas),[int](($W-$abas)/2)))
+        # Abas e seletor formam um grupo no meio da janela; se um lado aperta, encosta sem cobrir a logo nem os botoes.
+        # Faltando espaco o seletor encolhe; se nem assim couber, as abas descem para uma segunda linha.
+        $livre=$dir-$esq; $div=0; $folga=0; $umaLinha=($abas -le $livre)
+        if($script:tsDividir){
+            $folga=14
+            foreach($n in 0,1,2){ $div=Measure-TsDividir $n; $umaLinha=(($abas+$folga+$div) -le $livre); if($umaLinha){ break } }
+        }
+        if($umaLinha){
+            $grupo=$abas+$folga+$div
+            $x=[Math]::Max($esq,[Math]::Min(($dir-$grupo),[int](($W-$grupo)/2)))
             $script:headerTabs.SetBounds($x,$topo,$abas,37); $alt=54
+            if($script:tsDividir){ $script:tsDividir.SetBounds(($x+$abas+$folga),$topo,$div,37) }
         } else {
             $script:headerTabs.SetBounds([Math]::Max(14,[int](($W-$abas)/2)),50,[Math]::Min($abas,$W-28),37); $alt=94
+            if($script:tsDividir){
+                foreach($n in 0,1,2){ $div=Measure-TsDividir $n; if($div -le $livre){ break } }
+                $script:tsDividir.SetBounds(($dir-$div),$topo,$div,37)
+            }
         }
+        if($script:tsDividir){ $script:tsDividir.Visible=$true; $script:tsDividir.Invalidate() }
         if($bar.Height -ne $alt){ $bar.Height=$alt }
         $script:painel2TabSig=Get-Painel2TabSignature
         $script:headerTabs.Invalidate(); $brandArea.Invalidate()
