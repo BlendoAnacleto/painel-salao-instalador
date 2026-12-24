@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1216'
+$script:painelVersao = '2026.12.24.1220'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -14592,7 +14592,7 @@ function preverGet0(inj,params,ms){var http=inj.get('$http'),rs=null;try{rs=inj.
   return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||15000);})]).then(function(r){fim=true;clearInterval(tk);var c=r&&r.data&&r.data.content;return Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(r&&r.data)?r.data:[];},function(e){fim=true;clearInterval(tk);throw e;});}
 /* 22/12: so profissionais ATIVAS. Le o cadastro da Zelo (/api/usuariosprofissionais) 1x a cada 12 h, pela fila do
    porteiro, e marca quem esta inativa/desligada/fora da agenda. Sem informacao no cadastro, ninguem some. */
-var ATIVAS_KEY='painelZeloAtivas1',ativasMapa=null,ativasLendo=null;
+var ATIVAS_KEY='painelZeloAtivas2',ativasMapa=null,ativasLendo=null;
 (function(){try{var g=JSON.parse(root.localStorage.getItem(ATIVAS_KEY)||'null');if(g&&g.em&&Date.now()-g.em<43200000)ativasMapa=g;}catch(_){}})();
 function ativasNorm(n){return norm(String(n||'').replace(/\s*\([^)]*\)\s*$/,'')).replace(/\s+/g,' ').trim();}
 function ativasLer(u){var objs=[u,u&&u.profissional,u&&u.usuario,u&&u.pessoa].filter(function(o){return o&&typeof o==='object';}),res,campo='';
@@ -14610,20 +14610,34 @@ function ativasBuscar(){if(ativasLendo)return ativasLendo;var inj=preverInjector
   ativasLendo=pedirP('ativas',function(){var pz=http.get('/api/usuariosprofissionais',{params:{page:1,rpp:500}});try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}
       return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},15000);})]);})
     .then(function(r){var d=r&&r.data,c=d&&d.content,l=Array.isArray(c&&c.resultList)?c.resultList:Array.isArray(c)?c:Array.isArray(d)?d:Array.isArray(d&&d.resultList)?d.resultList:Array.isArray(d&&d.lista)?d.lista:[];
-      var m={em:Date.now(),ids:{},nomes:{},n:l.length,inativas:[],campos:''};
+      var tot=c&&(c.totalResults!=null?c.totalResults:c.total!=null?c.total:c.totalRegistros!=null?c.totalRegistros:c.totalElements);tot=+tot||0;
+      /* 24/12: m.todos = cadastro inteiro (ativa ou nao); quem tem horario na agenda e NAO esta no cadastro devolvido conta como fora (inativa),
+         desde que o cadastro tenha vindo inteiro (sem mais paginas) e bata com a maioria das profissionais do dia. */
+      var m={em:Date.now(),ids:{},nomes:{},todosIds:{},todosNomes:{},n:l.length,total:tot,inteiro:!(tot>l.length),inativas:[],campos:'',ativoVal:{}};
       if(l[0]){var ks=Object.keys(l[0]);if(l[0].profissional&&typeof l[0].profissional==='object')ks=ks.concat(Object.keys(l[0].profissional).map(function(k){return 'profissional.'+k;}));m.campos=ks.slice(0,60).join(',');}
-      l.forEach(function(u){if(!u||typeof u!=='object')return;var a=ativasLer(u);if(!a)return;var pf=u.profissional&&typeof u.profissional==='object'?u.profissional:null;
+      l.forEach(function(u){if(!u||typeof u!=='object')return;var av=String(u.ativo);m.ativoVal[av]=(m.ativoVal[av]||0)+1;var pf=u.profissional&&typeof u.profissional==='object'?u.profissional:null;
+        [pf&&pf.id,u.profissionalId,u.idProfissional,u.id].forEach(function(v){if(v!=null&&v!=='')m.todosIds[String(v)]=1;});
+        [pf&&pf.nomeAgenda,pf&&pf.nome,u.nomeAgenda,u.nome,u.apelido,u.usuario&&u.usuario.nome].filter(Boolean).forEach(function(v){m.todosNomes[ativasNorm(v)]=1;});
+        var a=ativasLer(u);if(!a)return;
         var ids=[pf?pf.id:(u.profissionalId!=null?u.profissionalId:(u.idProfissional!=null?u.idProfissional:u.id))].filter(function(v){return v!=null&&v!=='';}).map(String),
           nomes=[pf&&pf.nomeAgenda,pf&&pf.nome,u.nomeAgenda,u.nome,u.usuario&&u.usuario.nome].filter(Boolean).map(ativasNorm);
         ids.forEach(function(i){m.ids[i]=a[0];});nomes.forEach(function(n){m.nomes[n]=a[0];});if(!a[0])m.inativas.push((nomes[0]||ids[0]||'?')+' ('+a[1]+')');});
       ativasMapa=m;try{root.localStorage.setItem(ATIVAS_KEY,JSON.stringify(m));}catch(_){}
-      try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: cadastro da Zelo com '+m.n+' profissionais; inativas: '+(m.inativas.length?m.inativas.slice(0,15).join('; '):'nenhuma identificada')+' | campos: '+m.campos}));}catch(_){}
+      try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: cadastro da Zelo com '+m.n+' profissionais'+(tot?' (total '+tot+')':'')+'; ativo='+JSON.stringify(m.ativoVal)+'; inativas: '+(m.inativas.length?m.inativas.slice(0,15).join('; '):'nenhuma identificada')+' | campos: '+m.campos}));}catch(_){}
       ativasLendo=null;return m;},
     function(e){ativasLendo=null;ativasMapa={em:Date.now()-36000000,ids:{},nomes:{},n:0,erro:String(e&&e.status||e)};
       try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: cadastro da Zelo nao respondeu ('+(e&&e.status)+'); ninguem foi escondido'}));}catch(_){}return null;});
   return ativasLendo;}
 async function ativasPronto(){if(ativasMapa&&Date.now()-ativasMapa.em<43200000)return ativasMapa;var t=ativasBuscar();try{return await Promise.race([t,new Promise(function(ok){setTimeout(function(){ok(null);},5000);})]);}catch(_){return null;}}
-function ehInativa(x){var m=ativasMapa;if(!m||!x)return false;/* trava: se o cadastro marcar quase todo mundo como inativa, a leitura esta errada e ninguem e escondido */if(m.n&&m.inativas&&m.inativas.length>m.n*0.6)return false;var id=x.id!=null?String(x.id):'';if(id&&m.ids[id]===false)return true;if(id&&m.ids[id]===true)return false;var n=ativasNorm(x.name);return m.nomes[n]===false;}
+function ativasNoCadastro(x){var m=ativasMapa;if(!m||!m.todosIds||!x)return null;var id=x.id!=null?String(x.id):'';return !!((id&&m.todosIds[id])||m.todosNomes[ativasNorm(x.name)]);}
+function ehInativa(x){var m=ativasMapa;if(!m||!x)return false;/* trava: se o cadastro marcar quase todo mundo como inativa, a leitura esta errada e ninguem e escondido */if(m.n&&m.inativas&&m.inativas.length>m.n*0.6)return false;var id=x.id!=null?String(x.id):'';if(id&&m.ids[id]===false)return true;if(id&&m.ids[id]===true)return false;var n=ativasNorm(x.name);if(m.nomes[n]===false)return true;if(m.nomes[n]===true)return false;
+  /* fora do cadastro: so esconde se ativasConferir aprovou (cadastro inteiro e batendo com a maioria do dia) */
+  return !!m.foraOk&&ativasNoCadastro(x)===false;}
+/* confere, com as profissionais de um dia lido, se "fora do cadastro" e um sinal confiavel; grava no mapa e registra uma vez */
+function ativasConferir(lista,dia){var m=ativasMapa;if(!m||!m.todosIds||!lista||lista.length<5)return;var dentro=lista.filter(function(x){return ativasNoCadastro(x);}),fora=lista.filter(function(x){return !ativasNoCadastro(x);});
+  var bom=m.inteiro&&m.n>0&&dentro.length>=Math.max(5,lista.length*0.4),ruim=!m.inteiro||dentro.length<lista.length*0.2,ok=m.foraOk?!ruim:bom;
+  if(m.foraOk!==ok||!m.foraLog){m.foraOk=ok;m.foraLog=1;try{root.localStorage.setItem(ATIVAS_KEY,JSON.stringify(m));}catch(_){}
+    try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: '+dia+' '+lista.length+' profissionais com horario; '+dentro.length+' no cadastro, '+fora.length+' fora'+(ok?' (escondidas)':' (NAO escondidas: cadastro '+(m.inteiro?'bate pouco':'incompleto')+')')+': '+fora.slice(0,40).map(function(x){return x.name+'#'+x.id;}).join('; ')+' | no cadastro: '+dentro.slice(0,8).map(function(x){return x.name+'#'+x.id;}).join('; ')}));}catch(_){}}}
 root.__painelAtivas={ehInativa:ehInativa,mapa:function(){return ativasMapa;},atualizar:function(){ativasMapa=null;return ativasBuscar();}};
 /* 20/12 (3): o dia inteiro sem "fields" vinha com ~800 horarios completos e levava 30-37 s. Agora descobre uma vez
    os nomes dos campos (1 horario so), guarda e pede so o necessario, numa pagina grande. */
@@ -14701,7 +14715,7 @@ async function preverAgenda(req){
   var servico=p.servico,dur=+req.dur||p.dur||0;
   var lido=await preverLerDia(dia,!!req.__forcar,req.auto?1:0),abre=qlMin(regras.abre),fecha=qlMin(regras.fecha),passo=regras.passo||30,base=dateNumber(dia);
   await ativasPronto();
-  var todos0=(lido.profs||[]).filter(function(x){return !/Administrativo|Mídia/.test(preverSetor(x.name));}),todos=todos0.filter(function(x){return !ehInativa(x);});
+  var todos0=(lido.profs||[]).filter(function(x){return !/Administrativo|Mídia/.test(preverSetor(x.name));});ativasConferir(todos0,dia);var todos=todos0.filter(function(x){return !ehInativa(x);});
   if(!todos.length&&todos0.length){todos=todos0;try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Ativas: o filtro esconderia todas as '+todos0.length+' profissionais do dia; filtro ignorado'}));}catch(_){}}
   // Profissional pedida: candidatos vindos da Huggy ("com Lahini") e, sem eles, o que sobrou da frase.
   var cands=(Array.isArray(req.nomes)?req.nomes:[]).map(String).filter(function(s){return s.trim().length>=3;}),pedida=null,naoAchou='';
