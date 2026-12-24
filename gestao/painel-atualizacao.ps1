@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1037'
+$script:painelVersao = '2026.12.24.1051'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38073,7 +38073,9 @@ $script:painelPacote['acoes-icones.ps1'] = @'
 # Acoes rapidas com icone em cima e nome embaixo (23/12/2026, ideia 6 da previa, escolhida por ele).
 #  - todas em uma linha, de ponta a ponta; o que nao couber na janela vai para o botao "Mais"
 #  - fundo branco, icone azul; ao passar o mouse o botao fica azul com a letra branca
-#  - sairam o titulo "Acoes rapidas" e a setinha de esconder (Ctrl+Espaco continua escondendo e mostrando)
+#  - saiu o titulo "Acoes rapidas"
+#  - setinha ao lado do lapis esconde a barra (pedido de 24/12); escondida, fica uma faixa fina com "Acoes rapidas"
+#    no meio, que mostra de novo com um clique. Ctrl+Espaco faz o mesmo. A escolha fica salva (acoes-ocultas.txt).
 #  - clique, botao direito, balao com a mensagem e lapis de editar continuam os mesmos
 # O desenho do botao fica na classe PainelGlassButton (Empilhado), no visual-vidro.ps1.
 # Carregado por ultimo. Desligar: ACOES_ICONES=nao no config.txt. Erros: registros\acoes-erro.txt.
@@ -38109,6 +38111,7 @@ function Get-AiDivisao([int[]]$textos,[int]$livre,[int]$larguraMais){
 }
 function Layout-Acoes {
     if(!$script:aiLigado -or $script:acoesOcultas){
+        if($script:acoesOcultas){ foreach($c in @($flowAcoes,$lblAcoes,$btnEditAcoes)){ if($c){ $c.Visible=$false } } }
         if($script:acoesMais){ $script:acoesMais.Visible=$false }
         & $script:aiLayoutAnterior; return
     }
@@ -38118,8 +38121,8 @@ function Layout-Acoes {
     try{
         $botoes=@($flowAcoes.Controls | Where-Object { $_ -is [PainelGlassButton] })
         $alt=[PainelGlassButton]::AlturaEmpilhado($script:acoesFont)
-        $W=$bottom.ClientSize.Width; $editW=38; $lado=8
-        $livre=[Math]::Max(120,$W-2*$lado-$editW-6)
+        $W=$bottom.ClientSize.Width; $editW=38; $setaW=36; $lado=8
+        $livre=[Math]::Max(120,$W-2*$lado-$editW-$setaW-6)
         $textos=@(foreach($b in $botoes){
             if(!$b.Glyph){ $b.Glyph=Get-Painel2AcaoGlyph $b.Text }
             [Math]::Max(30,[Windows.Forms.TextRenderer]::MeasureText([string]$b.Text,$script:acoesFont).Width)
@@ -38152,7 +38155,7 @@ function Layout-Acoes {
             $mais.Visible=$temMais
         }
         $btnEditAcoes.SetBounds(($W-$lado-$editW),(5+[int](($alt-36)/2)),$editW,36)
-        if($script:acoesToggle){ $script:acoesToggle.Visible=$false }
+        if($script:acoesToggle){ $script:acoesToggle.SetBounds(($W-$lado-$editW-$setaW),(5+[int](($alt-36)/2)),$setaW,36); $script:acoesToggle.Visible=$true; $script:acoesToggle.BringToFront(); $script:acoesToggle.Invalidate() }
         Set-Painel2AcoesK ([double]$script:acoesK) -Force
     }catch{ $falha=$_ }
     finally{ $flowAcoes.ResumeLayout(); $script:acoesLayout=$false }
@@ -38175,6 +38178,7 @@ function Set-Painel2AcoesK([double]$k,[switch]$Force){
     if($Force -or $script:acoesBtnsVis -ne $mostrar){
         $script:acoesBtnsVis=$mostrar
         $flowAcoes.Visible=$mostrar; $btnEditAcoes.Visible=$mostrar; $lblAcoes.Visible=$false
+        if($script:acoesToggle){ $script:acoesToggle.Visible=$mostrar }
         if($script:acoesMais){ $script:acoesMais.Visible=($mostrar -and @($script:acoesHidden).Count -gt 0) }
         $bottom.Invalidate($true)
     } else { $bottom.Invalidate($false) }
@@ -38189,8 +38193,24 @@ function Undo-AcoesIcones {
         Layout-Acoes
     }catch{ Write-AiErro 'voltar' $_ }
 }
+# Setinha nas cores da barra. Roda depois do desenho antigo dela (visual-2.ps1) e cobre tudo.
+function Draw-AiSeta($s,$g){
+    $g.SmoothingMode='AntiAlias'; $g.Clear([Drawing.Color]::White)
+    $f=$script:acoesToggleFonts; $cor=$script:aiCor.icone
+    $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'; $meio=$fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter
+    if($s.Tag.Hover){
+        $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 9
+        $b=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(227,239,253))
+        try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+    }
+    if(!$script:acoesOcultas){ [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE70D,$f.G,[Drawing.Rectangle]::new(0,0,$s.Width,$s.Height),$cor,$meio); return }
+    $t='Ações rápidas'; $tw=[Windows.Forms.TextRenderer]::MeasureText($t,$f.T).Width; $x=[int](($s.Width-($tw+18))/2)
+    [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE70E,$f.G,[Drawing.Rectangle]::new($x,0,14,$s.Height),$cor,$meio)
+    [Windows.Forms.TextRenderer]::DrawText($g,$t,$f.T,[Drawing.Rectangle]::new(($x+18),0,($tw+4),$s.Height),$script:aiCor.texto,$fl)
+}
 function Initialize-AcoesIcones {
     if(!$bottom -or !$script:acoesMais){ $script:aiLigado=$false; return }
+    if($script:acoesToggle){ $script:acoesToggle.add_Paint({param($s,$e) if($script:aiLigado){ try{ Draw-AiSeta $s $e.Graphics }catch{ Write-AiErro 'setinha' $_ } } }) }
     try{ Set-Painel2DoubleBuffer $bottom; Set-Painel2DoubleBuffer $flowAcoes }catch{}
     $script:acoesLayout=$false
     Layout-Acoes
