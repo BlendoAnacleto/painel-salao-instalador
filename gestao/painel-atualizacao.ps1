@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1112'
+$script:painelVersao = '2026.12.24.1116'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -45582,7 +45582,7 @@ $huggyTpl = @'
     if(document.getElementById('painelLoteFab'))return;
     var fab=document.createElement('div');fab.id='painelLoteFab';
     fab.style.cssText='position:fixed;z-index:2147483645;font:600 13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;user-select:none;touch-action:none';
-    fab.innerHTML='<button type="button" data-a="menu" title="Confirmação de agenda e fechar em lote (arraste para mudar de lugar)" style="display:flex;align-items:center;gap:6px;background:#315d88;color:#fff;border:0;border-radius:999px;padding:9px 15px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8.5 15.5l2.4 2.4 4.6-4.6"/></svg><span>Confirmação de agenda</span><span data-a="selo" style="font-size:11px;background:#f3d9a4;color:#315d88;border-radius:999px;padding:1px 7px"></span></button>'+
+    fab.innerHTML='<button type="button" data-a="menu" title="Confirmação de agenda" aria-label="Confirmação de agenda" style="position:relative;display:grid;place-items:center;width:42px;height:42px;background:#315d88;color:#fff;border:0;border-radius:50%;padding:0;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8.5 15.5l2.4 2.4 4.6-4.6"/></svg><span data-a="selo" style="position:absolute;right:1px;bottom:1px;width:11px;height:11px;box-sizing:border-box;border-radius:50%;background:#f3d9a4;border:2px solid #315d88"></span></button>'+
       '<button type="button" data-a="esconder" title="Esconder (fica uma barrinha › na lateral)" style="position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid #adc0d3;background:#fff;color:#315d88;font:700 12px Segoe UI Variable Text,Segoe UI;line-height:16px;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)">‹</button>'+
       '<div data-a="lista" style="display:none;position:absolute;width:290px;background:#fff;border:1px solid #adc0d3;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;color:#16202a">'+
       '<div style="background:#315d88;color:#fff;padding:9px 12px;font-weight:700">Confirmação de agenda</div>'+
@@ -45603,10 +45603,10 @@ $huggyTpl = @'
     var btn=fab.querySelector('[data-a=menu]'),menu=fab.querySelector('[data-a=lista]'),chk=fab.querySelector('[data-a=envio]');
     fab.querySelector('[data-a=esconder]').addEventListener('click',function(e){if(!e.isTrusted)return;e.stopPropagation();menu.style.display='none';setEscondido(true);});
     var pos=null;try{pos=JSON.parse(localStorage.getItem('__painelLoteFabPos')||'null');}catch(_){}
-    function coloca(){var w=fab.offsetWidth||170,h=fab.offsetHeight||40,x=pos?pos.fx*innerWidth:70,y=pos?pos.fy*innerHeight:innerHeight-h-18;
+    function coloca(){var w=fab.offsetWidth||42,h=fab.offsetHeight||40,x=pos?pos.fx*innerWidth:70,y=pos?pos.fy*innerHeight:innerHeight-h-18;
       x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-h-4,y));fab.style.left=x+'px';fab.style.top=y+'px';
       var emCima=y>innerHeight/2;menu.style.top=emCima?'':'calc(100% + 6px)';menu.style.bottom=emCima?'calc(100% + 6px)':'';var aDir=x>innerWidth/2;menu.style.left=aDir?'':'0';menu.style.right=aDir?'0':'';}
-    function atualiza(){fab.querySelector('[data-a=lote]').style.display=window.__painelFecharLote?'block':'none';chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.textContent=envioLigado()?'✉ auto':'';sel.style.display=envioLigado()?'':'none';}
+    function atualiza(){fab.querySelector('[data-a=lote]').style.display=window.__painelFecharLote?'block':'none';chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.style.display=envioLigado()?'':'none';btn.title='Confirmação de agenda'+(envioLigado()?' (Responder sozinho ligado)':'')+'. Arraste para mudar de lugar';}
     coloca();atualiza();mostraEsconde();window.addEventListener('resize',function(){if(!escondido)coloca();else mostraEsconde();});
     var arr=null;
     btn.addEventListener('pointerdown',function(e){if(e.button!==0)return;var r=fab.getBoundingClientRect();arr={x:e.clientX,y:e.clientY,ox:r.left,oy:r.top,moveu:false};try{btn.setPointerCapture(e.pointerId);}catch(_){}});
