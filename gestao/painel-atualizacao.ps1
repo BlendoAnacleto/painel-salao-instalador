@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1305'
+$script:painelVersao = '2026.12.24.1306'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20159,7 +20159,28 @@ function mesmo(a,b){return JSON.stringify(plano(a))===JSON.stringify(plano(b));}
 // So os dados do contato. O resto (tokens, nameEmoji, fotos, datas de atualizacao) a Huggy recalcula sozinha a partir do nome.
 var DADOS=/^(email|phones?|mobile|birth_?date|gender|address|city|state|zipCode|district|obs|blocked|groups|organizations|custom_?fields)$/i;
 function outrosMudaram(a,b){return Object.keys(a).filter(function(k){return DADOS.test(k)&&!mesmo(a[k],b[k]);});}
-var regras={comparar:comparar,vestir:vestir,cabe:cabe,partes:partes,confiavel:confiavel,titulo:titulo,mesmoFone:mesmoFone,outrosMudaram:outrosMudaram,vazio:vazio};
+/* Sugestao para quando os nomes nao combinam. caso: escrita (mesmo nome escrito diferente), sobrenome (mesmo primeiro nome),
+   apelido, pessoas (primeiro nome diferente: nao sugere nada). */
+function semRuido(s){var t=limpar(s).replace(/\([^)]*\)?/g,' ').split(/\s+[-\/|]\s+/)[0].replace(/[^\p{L}\s.'’\-]/gu,' ').replace(/\s+/g,' ').trim(),ps=t.split(' ').filter(function(p){return !new RegExp(NEGOCIO.source).test(norm(p));});
+  while(ps.length&&LIGA[norm(ps[ps.length-1])])ps.pop();return ps.length?titulo(ps.join(' ')):'';}
+function dist(a,b){var p=[],i,j;for(j=0;j<=b.length;j++)p[j]=j;for(i=1;i<=a.length;i++){var q=[i];for(j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=q;}return p[b.length];}
+function parecido(a,b){if(a===b)return true;var m=Math.min(a.length,b.length);return m>=4&&dist(a,b)<=(m>=8?2:1);}
+function sugerir(h,z){
+  var nh=vazio(h)?'':semRuido(h),nz=vazio(z)?'':semRuido(z),a=partes(nh),b=partes(nz),o={caso:'pessoas',lado:'',nomes:{huggy:nh,zelo:nz,juntos:''},porque:'Os primeiros nomes são diferentes. Pode ser outra pessoa da família usando o mesmo número.'};
+  if(!a.length&&!b.length)return o;
+  if(!a.length||!b.length){o.caso='vazio';o.lado=a.length?'huggy':'zelo';o.porque='Só a '+(a.length?'Huggy':'Zelo')+' tem um nome de pessoa.';return o;}
+  var apelido=a[0]!==b[0]&&Math.min(a[0].length,b[0].length)>=2&&(a[0].indexOf(b[0])===0||b[0].indexOf(a[0])===0),dentro=a[0].length>2&&b.indexOf(a[0])>0||b[0].length>2&&a.indexOf(b[0])>0;
+  if(!parecido(a[0],b[0])&&!apelido&&!dentro)return o;
+  var cheio=function(p){return p.filter(function(x){return x.length>1;}).length;},ca=cheio(a),cb=cheio(b);
+  o.lado=apelido&&a[0].length!==b[0].length&&ca===cb?(a[0].length>b[0].length?'huggy':'zelo'):ca>cb?'huggy':'zelo';
+  var curto=ca<=cb?a:b,longo=ca<=cb?b:a,todos=curto.every(function(x){return longo.some(function(y){return parecido(x,y)||x.length===1&&y.charAt(0)===x;});});
+  if(apelido){o.caso='apelido';o.porque='Parece apelido da mesma pessoa. Sugiro o nome mais completo.';}
+  else if(todos){o.caso='escrita';o.porque=ca===cb?'É o mesmo nome, escrito de outro jeito. Sugiro o do cadastro da Zelo.':'Parece a mesma pessoa. Sugiro o nome mais completo.';}
+  else{o.caso='sobrenome';o.porque='Mesmo primeiro nome, sobrenome diferente. '+(ca===cb?'Sugiro o do cadastro da Zelo.':'Sugiro o nome mais completo.')+' Se os dois sobrenomes forem dela, use Juntar.';
+    var extra=nh.split(' ').slice(1).filter(function(p){var n=norm(p);return !LIGA[n]&&n.replace(/\W/g,'').length>1&&!b.some(function(y){return parecido(n,y);});});
+    if(a[0]===b[0]&&extra.length&&cb>1)o.nomes.juntos=(nz+' '+extra.join(' ')).slice(0,80);}
+  return o;}
+var regras={sugerir:sugerir,semRuido:semRuido,comparar:comparar,vestir:vestir,cabe:cabe,partes:partes,confiavel:confiavel,titulo:titulo,mesmoFone:mesmoFone,outrosMudaram:outrosMudaram,vazio:vazio};
 if(typeof module!=='undefined'&&module.exports)module.exports=regras;
 if(!root||!root.document||root.__painelInsta||root.__painelNomes)return;
 try{if(root.top!==root)return;}catch(_){return;}
@@ -20243,7 +20264,8 @@ function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createEl
 '#painelNomes,#painelNomes *{box-sizing:border-box}#painelNomes{position:fixed;z-index:2147483645;width:min(440px,calc(100vw - 24px));padding:14px 16px;border:1px solid #DCE4ED;border-radius:14px;background:#fff;color:#172B46;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;box-shadow:0 14px 36px rgba(12,28,50,.26)}'+
 '#painelNomes b{font-weight:600}#painelNomes .t{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:600}#painelNomes .ok{flex:none;width:24px;height:24px;border-radius:50%;background:#1D7A4B;color:#fff;display:grid;place-items:center;font-size:14px}'+
 '#painelNomes .l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-top:10px}#painelNomes .g{flex:none;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:600;background:#E4EEF9;color:#174F8F}#painelNomes .g.zelo{background:#DFF1F0;color:#0F5A56}'+
-'#painelNomes button.x{position:absolute;top:8px;right:8px;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:#4B5F77;font-size:15px}#painelNomes button.x:hover{background:#EAF0F6}#painelNomes .t{padding-right:36px}'+
+'#painelNomes button.x{position:absolute;top:8px;right:8px;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:#4B5F77;font-size:15px}#painelNomes button.x:hover{background:#EAF0F6}#painelNomes .t{padding-right:36px;cursor:move}#painelNomes{cursor:move;touch-action:none;user-select:none}#painelNomes button,#painelNomes input{touch-action:auto}#painelNomes input{cursor:text;user-select:text}'+
+'#painelNomes .g.juntos{background:#ECE7F6;color:#54398A}#painelNomes .sg{margin-left:auto;flex:none;padding:2px 8px;border-radius:6px;background:#E3F3EA;color:#1D6B43;font-size:12px;font-weight:600}#painelNomes .cd{margin-top:8px;padding:9px 12px;border:1px solid #C9D6E3;border-radius:9px;display:flex;align-items:center;gap:8px}#painelNomes .cd small{display:block;color:#4B5F77;font-size:13px}'+
 '#painelNomes .s{color:#4B5F77}#painelNomes p{margin:6px 0 0;color:#4B5F77}#painelNomes .b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}'+
 '#painelNomes button{min-height:36px;padding:0 14px;border:1px solid #9FB3C8;border-radius:9px;background:#fff;color:#234B73;font:600 14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer}#painelNomes button.p{background:#315D88;border-color:#315D88;color:#fff}#painelNomes button:disabled{opacity:.6;cursor:default}#painelNomes button:focus-visible{outline:2px solid #315D88;outline-offset:2px}'+
 '#painelNomes button.o{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;text-align:left;color:#172B46}#painelNomes button.o[aria-pressed=true]{border:2px solid #315D88;background:#F2F7FC}'+
@@ -20254,7 +20276,16 @@ function fechar(){root.clearTimeout(sumir);var e=doc.getElementById('painelNomes
 function cartao(html,rotulo){css();fechar();var e=doc.createElement('section');e.id='painelNomes';e.setAttribute('role',rotulo?'dialog':'status');if(rotulo)e.setAttribute('aria-label',rotulo);e.innerHTML='<button type="button" class="x" aria-label="Fechar sem mudar nada" title="Fechar sem mudar nada">✕</button>'+html;doc.body.appendChild(e);e.querySelector('.x').addEventListener('click',fechar);
   var b=doc.getElementById('painelFone'),r=b&&b.getBoundingClientRect(),w=e.offsetWidth;
   e.style.top=Math.max(8,Math.min(r&&r.height?r.bottom+10:90,root.innerHeight-e.offsetHeight-8))+'px';e.style.left=Math.max(12,Math.min(r&&r.width?r.left:root.innerWidth-w-16,root.innerWidth-w-12))+'px';
+  if(mem.pos)por(e,mem.pos.x*root.innerWidth,mem.pos.y*root.innerHeight);arrastar(e);
   ['pointerdown','keydown'].forEach(function(t){e.addEventListener(t,function(ev){if(ev.key==='Escape')fechar();ev.stopPropagation();});});return e;}
+function por(e,x,y){e.style.left=Math.max(4,Math.min(x,root.innerWidth-e.offsetWidth-4))+'px';e.style.top=Math.max(4,Math.min(y,root.innerHeight-e.offsetHeight-4))+'px';}
+// Arrasta por qualquer parte que nao seja botao nem campo; o lugar fica guardado. Duplo clique no titulo volta para perto do telefone.
+function arrastar(e){var d=null;
+  e.addEventListener('pointerdown',function(ev){if(ev.button!==0||ev.target.closest('button,input,label'))return;d={id:ev.pointerId,x:ev.clientX-e.offsetLeft,y:ev.clientY-e.offsetTop,m:false};});
+  e.addEventListener('pointermove',function(ev){if(!d||ev.pointerId!==d.id)return;var x=ev.clientX-d.x,y=ev.clientY-d.y;if(!d.m&&Math.abs(x-e.offsetLeft)+Math.abs(y-e.offsetTop)<4)return;if(!d.m){d.m=true;try{e.setPointerCapture(ev.pointerId);}catch(_){}}por(e,x,y);});
+  function fim(ev){if(!d||ev.pointerId!==d.id)return;if(d.m){mem.pos={x:e.offsetLeft/root.innerWidth,y:e.offsetTop/root.innerHeight};salvar();}d=null;}
+  e.addEventListener('pointerup',fim);e.addEventListener('pointercancel',fim);
+  e.addEventListener('dblclick',function(ev){if(!ev.target.closest('.t'))return;delete mem.pos;salvar();var b=doc.getElementById('painelFone'),r=b&&b.getBoundingClientRect();if(r&&r.width)por(e,r.left,r.bottom+10);});}
 function nomeLado(l){return l==='huggy'?'Huggy':'Zelo';}
 function muda(lado,de,para){return '<div class="l"><span class="g '+lado+'">'+nomeLado(lado)+'</span><span class="s">'+esc(vazio(de)?'Sem nome':de)+'</span><span aria-hidden="true">→</span><b>'+esc(para)+'</b></div>';}
 function trava(e,x){Array.prototype.forEach.call(e.querySelectorAll('button,input'),function(b){b.disabled=x;});}
@@ -20276,13 +20307,14 @@ function cartaoIgualar(c){var lado=c.lado,de=lado==='huggy'?c.h:c.z,n=nomeLado(l
     try{var antes=await trocar(c,lado,c.para);if(naTela(c))cartaoFeito(c,[[lado,antes,c.para]]);else escolha=null;}
     catch(x){falhou(lado,x);trava(e,false);b.textContent='Tentar de novo';erro(e,motivo(lado,x));}
     finally{ocupado=false;botao();}});}
-function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='zelo'||vazio(c.z)?'huggy':'zelo';
-  function op(l,n){return '<button type="button" class="o" data-o="'+l+'" aria-pressed="'+(l===sel)+'"><span class="g '+l+'">'+nomeLado(l)+'</span><b>'+esc(vazio(n)?'Sem nome':n)+'</b></button>';}
-  var e=cartao('<div class="t">Qual nome vale?</div>'+(d.r==='diferente'?'<p>O telefone é o mesmo, mas os nomes não combinam. Pode ser outra pessoa da família.</p>':'')+op('huggy',c.h)+op('zelo',c.z)+'<label for="painelNomeNovo">Vai ficar assim nos dois</label><input id="painelNomeNovo" maxlength="80" autocomplete="off"><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Igualar nos dois</button></div>','Escolher o nome');
-  var inp=e.querySelector('input');function por(){inp.value=vestir(sel==='huggy'?c.h:c.z,'huggy');}por();
+function cartaoEscolher(c){var d=comparar(c.h,c.z),g=d.r==='diferente'?sugerir(c.h,c.z):{lado:d.lado==='huggy'?'zelo':'huggy',caso:'escrita',porque:'Um é a versão completa do outro.',nomes:{}},sel=g.lado;
+  var nomes={huggy:g.nomes.huggy||c.h,zelo:g.nomes.zelo||c.z,juntos:g.nomes.juntos||''};
+  function op(l,n,rot){return '<button type="button" class="o" data-o="'+l+'" aria-pressed="'+(l===sel)+'"><span class="g '+l+'">'+rot+'</span><b>'+esc(vazio(n)?'Sem nome':n)+'</b>'+(l===g.lado?'<span class="sg">Sugestão</span>':'')+'</button>';}
+  var e=cartao('<div class="t">'+(g.caso==='pessoas'?'É a mesma pessoa?':'Qual nome vale?')+'</div><p>'+g.porque+'</p>'+op('huggy',c.h,'Huggy')+op('zelo',c.z,'Zelo')+(nomes.juntos?op('juntos',nomes.juntos,'Juntar'):'')+'<label for="painelNomeNovo">Vai ficar assim nos dois</label><input id="painelNomeNovo" maxlength="80" autocomplete="off" placeholder="Escolha acima ou escreva"><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Igualar nos dois</button></div>','Escolher o nome');
+  var inp=e.querySelector('input');function por(){inp.value=sel?vestir(nomes[sel],'huggy'):'';}por();
   Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(b){b.addEventListener('click',function(){sel=b.dataset.o;Array.prototype.forEach.call(e.querySelectorAll('[data-o]'),function(x){x.setAttribute('aria-pressed',String(x===b));});por();});});
   e.querySelector('[data-p]').addEventListener('click',function(){marcar(c,'pessoas');escolha=null;fechar();});
-  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var n=limpar(inp.value);if(vazio(n))return erro(e,'Escreva o nome.');
+  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var n=limpar(inp.value);if(vazio(n))return erro(e,'Escolha um dos nomes ou escreva o certo.');
     var mudaZ=norm(n)!==norm(c.z);var bar=mudaZ&&barrado('zelo')||norm(n)!==norm(c.h)&&barrado('huggy');if(bar)return erro(e,bar);
     if(ocupado)return erro(e,'Espere um instante e toque de novo.');ocupado=true;trava(e,true);var b=ev.currentTarget,fez=[],ruins=[];
     // Um lado que falha nao impede o outro.
@@ -20291,12 +20323,25 @@ function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='z
       if(ruins.length){trava(e,false);b.textContent='Tentar de novo';erro(e,(fez.length?'Mudou na '+nomeLado(fez[0][0])+'. ':'')+ruins.join(' '));}
       else{marcar(c,'feito');if(fez.length&&naTela(c))cartaoFeito(c,fez);else{escolha=null;if(e.isConnected)fechar();}}}
     finally{ocupado=false;}});}
+/* ---------- cadastros repetidos ---------- */
+function resumir(r){var hoje=new Date(),h=hoje.getFullYear()+'-'+String(hoje.getMonth()+1).padStart(2,'0')+'-'+String(hoje.getDate()).padStart(2,'0');
+  return r.clientes.map(function(c){var o={id:String(c.id),nome:String(c.nome||''),visitas:0,ultima:'',marcados:0},dias={};(r.itens||[]).forEach(function(x){if(String(x.clienteId)!==o.id||!x.dia)return;
+      if(x.situacao==='feito'&&x.dia<=h){dias[x.dia]=1;if(x.dia>o.ultima)o.ultima=x.dia;}else if(x.situacao==='agendado'&&x.dia>=h)o.marcados++;});o.visitas=Object.keys(dias).length;return o;})
+    .sort(function(a,b){return b.visitas-a.visitas||b.marcados-a.marcados||partes(b.nome).length-partes(a.nome).length||(+a.id)-(+b.id);});}
+function cartaoRepetidos(c){
+  var e=cartao('<div class="t">'+c.dup.length+' cadastros com este telefone</div>'+c.dup.slice(0,5).map(function(o,i){return '<div class="cd"><span><b>'+esc(vazio(o.nome)?'Sem nome':o.nome)+'</b><small>'+(o.visitas?o.visitas+(o.visitas>1?' visitas':' visita')+', última em '+o.ultima.split('-').reverse().join('/'):'Nenhuma visita')+(o.marcados?' · '+o.marcados+(o.marcados>1?' horários marcados':' horário marcado'):'')+'</small></span>'+(i?'':'<span class="sg">Manter este</span>')+'</div>';}).join('')+
+    '<p>Abro o Unificar da Zelo. Você confere e confirma lá, porque juntar cadastros pode não ter volta.</p><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Abrir Unificar na Zelo</button></div>','Cadastros repetidos');
+  e.querySelector('[data-p]').addEventListener('click',function(){mem.vistos[c.tel]={t:Date.now(),r:'separados',d:c.chave};salvar();escolha=null;fechar();botao();});
+  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var b=ev.currentTarget;trava(e,true);b.textContent='Abrindo na Zelo…';
+    try{await ate(zelo({acao:'unificar',id:c.dup[0].id,telefone:c.tel,de:c.dup[0].nome}),25000);b.textContent='Aberto na Zelo';log('unificar: aberto na zelo');}
+    catch(x){log('unificar: '+String(x&&x.message||x).slice(0,160));b.textContent='Tentar de novo';erro(e,'Não abri o Unificar: '+x.message+'. Nada mudou.');}finally{trava(e,false);}});}
+function abrirEscolha(){var c=escolha;if(c)(c.dup?cartaoRepetidos:c.lado?cartaoIgualar:cartaoEscolher)(c);}
 var some=null;
 function recado(t){var bar=doc.getElementById('painelFone');if(!bar)return;css();semRecado();var e=doc.createElement('span');e.dataset.painelNomeAviso='true';e.setAttribute('role','status');e.textContent=t;bar.appendChild(e);some=root.setTimeout(semRecado,6000);}
 function semRecado(){root.clearTimeout(some);var e=doc.querySelector('#painelFone [data-painel-nome-aviso]');if(e)e.remove();}
 function botao(){var bar=doc.getElementById('painelFone');if(!bar)return;var b=bar.querySelector('[data-painel-nome]'),quer=!!(escolha&&naTela(escolha));
-  if(!quer){if(b)b.remove();return;}var tx=escolha.lado?'Igualar nome na '+nomeLado(escolha.lado):'Nome diferente';if(b){if(b.textContent!==tx)b.textContent=tx;return;}css();b=doc.createElement('button');b.type='button';b.dataset.painelNome='true';b.textContent=tx;b.title='O nome na Huggy e na Zelo não é igual';
-  ['pointerdown','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();if(escolha)(escolha.lado?cartaoIgualar:cartaoEscolher)(escolha);});bar.appendChild(b);}
+  if(!quer){if(b)b.remove();return;}var tx=escolha.dup?escolha.dup.length+' cadastros na Zelo':escolha.lado?'Igualar nome na '+nomeLado(escolha.lado):'Nome diferente';if(b){if(b.textContent!==tx)b.textContent=tx;return;}css();b=doc.createElement('button');b.type='button';b.dataset.painelNome='true';b.textContent=tx;b.title='Conferir o cadastro desta cliente';
+  ['pointerdown','dblclick'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});b.addEventListener('click',function(e){e.stopPropagation();e.preventDefault();abrirEscolha();});bar.appendChild(b);}
 
 /* ---------- vigia ---------- */
 async function passo(){
@@ -20309,7 +20354,9 @@ async function passo(){
     if(H&&H.reler&&(!d||d.estado!=='lendo')&&conv.z<8&&Date.now()-conv.zEm>(d&&d.estado==='erro'?4000:6000)*(1+conv.z/2)){conv.z++;conv.zEm=Date.now();log('a zelo ainda nao respondeu, tentativa '+conv.z);H.reler(a.tel);}
     return;}
   var cl=d.r&&d.r.clientes||[];conv.feito=true;
-  if(cl.length!==1||cl[0].id==null){log('resultado: '+cl.length+' cadastro(s) na zelo com este telefone');recado(cl.length?cl.length+' cadastros na Zelo':'Sem cadastro na Zelo');return;}
+  if(cl.length>1&&cl.every(function(x){return x.id!=null;})){var dup=resumir(d.r),ch=dup.map(function(x){return x.id;}).sort().join(','),vd=mem.vistos[a.tel];log('resultado: '+cl.length+' cadastros na zelo com este telefone');
+    if(vd&&vd.r==='separados'&&vd.d===ch)return recado(cl.length+' cadastros na Zelo');escolha={id:a.id,tel:a.tel,dup:dup,chave:ch};return botao();}
+  if(cl.length!==1||cl[0].id==null){log('resultado: sem cadastro na zelo com este telefone');recado('Sem cadastro na Zelo');return;}
   ocupado=true;try{await olhar({id:a.id,tel:a.tel},cl[0]);}catch(e){log('nao comparei: '+String(e&&e.message||e).slice(0,160));if(conv.id===a.id&&++conv.n<3){conv.feito=false;conv.em=Date.now()+2000*conv.n;}}finally{ocupado=false;}
   botao();}
 root.__painelNomes={resposta:resposta,passo:passo,regras:regras,estado:function(){return {mem:mem,escolha:escolha,falhas:falhas};}};
@@ -20384,7 +20431,34 @@ async function trechos(){try{if(mem()||Date.now()-(+root.localStorage.getItem(CH
 function atualizarGuardados(id,nome){try{var k='painelHistCli',m=JSON.parse(root.localStorage.getItem(k)||'{}');Object.keys(m).forEach(function(t){(m[t]||[]).forEach(function(c){if(String(c.id)===String(id))c.nome=nome;});});root.localStorage.setItem(k,JSON.stringify(m));}catch(_){}}
 function forma(v){return v==null?'vazio':typeof v==='object'?'objeto':String(v).replace(/\d/g,'#').replace(/\p{L}/gu,'a').slice(0,30);} // formato, nunca o valor
 var fila=Promise.resolve();
+/* Unificar: abre a tela Clientes, busca pelo telefone e clica no botao Unificar que a pessoa mostrou com o F9 (24/12, 12:58).
+   So abre: escolher quem fica e confirmar e na propria Zelo. Anota no registro a estrutura da janela (nunca os dados). */
+function espera(f,ms){return new Promise(function(ok){var t0=Date.now(),h=setInterval(function(){var r=null;try{r=f();}catch(_){}if(r||Date.now()-t0>ms){clearInterval(h);ok(r||null);}},200);});}
+function aparece(el){var r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
+function ficha(el){return ['ng-click','aria-label','ui-sref','ng-model','placeholder','title'].map(function(k){return el.getAttribute(k)||'';}).join(' ');}
+var UNI=/unific|mescl|merge|juntar|duplicad/i;
+function botaoUnificar(){var bs=Array.prototype.filter.call(doc.querySelectorAll('button,a.md-button,a[ng-click]'),aparece),b=bs.filter(function(x){return UNI.test(ficha(x)+' '+x.textContent+' '+(x.querySelector('md-tooltip')||{textContent:''}).textContent);})[0];
+  return b||Array.prototype.filter.call(doc.querySelectorAll('md-card-content form > div.layout-align-end-stretch.layout-row > button.md-fab.md-hue-1:nth-of-type(3)'),function(x){return aparece(x)&&!/exclu|delet|remov|apag/i.test(ficha(x)+x.textContent);})[0]||null;}
+function estrutura(raiz){return Array.prototype.filter.call(raiz.querySelectorAll('button,input,md-select,md-autocomplete,md-checkbox,md-radio-button,[ng-click],[ng-repeat]'),function(x){return !x.parentElement.closest('[ng-repeat]');}).slice(0,60).map(function(x){return x.tagName.toLowerCase()+'{'+['ng-click','ng-model','ng-repeat','md-items','md-selected-item','md-search-text','ng-disabled'].map(function(k){var v=x.getAttribute(k);return v?k+'='+v.replace(/\s+/g,' ').slice(0,90):'';}).filter(Boolean).join(' ')+'}';}).join(' ').slice(0,3500);}
+async function unificar(o){
+  var inj=injector();if(!inj)throw Error('a Zelo ainda não carregou');var st=inj.get('$state'),rs=inj.get('$rootScope');
+  await Promise.race([Promise.resolve(st.go('main.clientes')),new Promise(function(ok){setTimeout(ok,6000);})]);try{if(!rs.$$phase)rs.$digest();}catch(_){}
+  var bt=await espera(botaoUnificar,9000);if(!bt)throw Error('não achei o botão Unificar na tela Clientes');
+  var inp=Array.prototype.filter.call(doc.querySelectorAll('md-card-content form input'),function(x){return aparece(x)&&!x.disabled&&!/date|checkbox|radio/.test(x.type);})[0];
+  if(inp){try{Object.getOwnPropertyDescriptor(root.HTMLInputElement.prototype,'value').set.call(inp,dig(o.telefone).slice(2));}catch(_){}['input','change'].forEach(function(t){inp.dispatchEvent(new Event(t,{bubbles:true}));});
+    ['keydown','keypress','keyup'].forEach(function(t){inp.dispatchEvent(new KeyboardEvent(t,{key:'Enter',keyCode:13,which:13,bubbles:true}));});await new Promise(function(ok){setTimeout(ok,1500);});}
+  bt=botaoUnificar()||bt;log('unificar: botao '+ficha(bt).replace(/\s+/g,' ').slice(0,200)+(UNI.test(ficha(bt)+bt.textContent)?'':' (pela posicao do F9)'));
+  var antes=st.current&&st.current.name;bt.click();try{if(!rs.$$phase)rs.$digest();}catch(_){}
+  var jan=await espera(function(){return Array.prototype.filter.call(doc.querySelectorAll('md-dialog,.md-dialog-container,.modal-dialog'),aparece)[0]||(st.current&&st.current.name!==antes?doc.body:null);},5000);
+  codigo(UNI,'Unificar');if(!jan)throw Error('cliquei no botão, mas a janela não abriu');
+  await new Promise(function(ok){setTimeout(ok,800);});log('unificar: tela '+(st.current&&st.current.name)+' estrutura: '+estrutura(jan));return {aberto:true};}
+/* Trechos do codigo da propria Zelo, para o registro. Uma vez por semana. */
+async function codigo(re0,nome){try{var k=CH+'Codigo'+nome;if(Date.now()-(+root.localStorage.getItem(k)||0)<7*86400000)return;root.localStorage.setItem(k,String(Date.now()));var n=0,vis={},ult=-1e9;
+  for(var i=0;i<doc.scripts.length&&n<14;i++){var s=doc.scripts[i].src;if(!s||vis[s]||new URL(s,root.location.href).origin!==root.location.origin)continue;vis[s]=1;ult=-1e9;var t=await (await root.fetch(s,{credentials:'same-origin'})).text(),re=/unific(?:a|ou|ad)|mesclar/gi,m;
+    while(n<14&&(m=re.exec(t))){if(m.index-ult<350)continue;ult=m.index;n++;log('codigo '+nome+': '+t.slice(Math.max(0,m.index-200),m.index+400).replace(/\s+/g,' '));}}
+  if(!n)log('codigo '+nome+': nada achado');}catch(e){log('codigo '+nome+': '+String(e&&e.message||e).slice(0,100));}}
 async function fazer(o){
+  if(o.acao==='unificar')return unificar(o);if(o.acao==='ler')codigo(UNI,'Unificar');
   var c=await ler(o.id);if(!temFone(c,o.telefone))throw Error('o telefone do cadastro da Zelo não é o da conversa');
   if(o.acao==='ler'){atualizarGuardados(o.id,c.nome);return {nome:c.nome};}
   if(o.acao!=='gravar')throw Error('pedido desconhecido');
@@ -46585,7 +46659,8 @@ function Invoke-PainelMensagem($we, $ws) {
                     if (-not $script:nomesIguais -or -not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
                     $zN = Get-PainelZeloAtiva; if (-not ($zN -and $zN.CoreWebView2)) { throw 'a Zelo não está aberta no painel' }
                     $lN = { param($t) $x = ([string]$t) -replace '[\x00-\x1f]',' '; if ($x.Length -gt 200) { $x.Substring(0, 200) } else { $x } }
-                    $argN = @{ pedido = $pedN; acao = $(if ([string]$o.acao -eq 'gravar') { 'gravar' } else { 'ler' }); id = ([string]$o.id -replace '[^0-9]',''); telefone = ([string]$o.telefone -replace '\D',''); de = (& $lN $o.de); para = (& $lN $o.para) } | ConvertTo-Json -Compress
+                    $argN = @{ pedido = $pedN; acao = $(if ([string]$o.acao -in @('gravar','unificar')) { [string]$o.acao } else { 'ler' }); id = ([string]$o.id -replace '[^0-9]',''); telefone = ([string]$o.telefone -replace '\D',''); de = (& $lN $o.de); para = (& $lN $o.para) } | ConvertTo-Json -Compress
+                    if ([string]$o.acao -eq 'unificar') { try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { } }
                     [void]$zN.CoreWebView2.ExecuteScriptAsync($script:nomesZeloJs + "`n;window.__painelNomeZelo&&window.__painelNomeZelo($argN);")
                 } catch {
                     PLog ('Nomes iguais: ' + $_.Exception.Message)
