@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1313'
+$script:painelVersao = '2026.12.24.1351'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20453,10 +20453,10 @@ async function unificar(o){
   codigo(UNI,'Unificar');if(!jan)throw Error('cliquei no botão, mas a janela não abriu');
   await new Promise(function(ok){setTimeout(ok,800);});log('unificar: tela '+(st.current&&st.current.name)+' estrutura: '+estrutura(jan));return {aberto:true};}
 /* Trechos do codigo da propria Zelo, para o registro. Uma vez por semana. */
-async function codigo(re0,nome){try{var k=CH+'Codigo'+nome;if(Date.now()-(+root.localStorage.getItem(k)||0)<7*86400000)return;root.localStorage.setItem(k,String(Date.now()));var n=0,vis={},ult=-1e9;
+async function codigo(re0,nome){try{var k=CH+'Codigo2'+nome;if(root.__painelNomeCodigo||!injector()||Date.now()-(+root.localStorage.getItem(k)||0)<7*86400000)return;root.__painelNomeCodigo=1;var n=0,vis={},ult=-1e9;
   for(var i=0;i<doc.scripts.length&&n<14;i++){var s=doc.scripts[i].src;if(!s||vis[s]||new URL(s,root.location.href).origin!==root.location.origin)continue;vis[s]=1;ult=-1e9;var t=await (await root.fetch(s,{credentials:'same-origin'})).text(),re=/unific(?:a|ou|ad)|mesclar/gi,m;
     while(n<14&&(m=re.exec(t))){if(m.index-ult<350)continue;ult=m.index;n++;log('codigo '+nome+': '+t.slice(Math.max(0,m.index-200),m.index+400).replace(/\s+/g,' '));}}
-  if(!n)log('codigo '+nome+': nada achado');}catch(e){log('codigo '+nome+': '+String(e&&e.message||e).slice(0,100));}}
+  if(n)root.localStorage.setItem(k,String(Date.now()));else log('codigo '+nome+': nada achado');}catch(e){log('codigo '+nome+': '+String(e&&e.message||e).slice(0,100));}}
 async function fazer(o){
   if(o.acao==='unificar')return unificar(o);if(o.acao==='ler')codigo(UNI,'Unificar');
   var c=await ler(o.id);if(!temFone(c,o.telefone))throw Error('o telefone do cadastro da Zelo não é o da conversa');
