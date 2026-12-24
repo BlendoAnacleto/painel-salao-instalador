@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1223'
+$script:painelVersao = '2026.12.24.1231'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20051,15 +20051,19 @@ function titulo(s){return limpar(s).toLowerCase().split(' ').map(function(p,i){r
 function vestir(nome,lado,antes){nome=limpar(nome);if(lado==='zelo'){if(antes&&antes===antes.toUpperCase()&&/\p{L}{2}/u.test(antes))return nome.toUpperCase();return nome===nome.toUpperCase()||nome===nome.toLowerCase()?titulo(nome):nome;}return nome===nome.toUpperCase()||nome===nome.toLowerCase()?titulo(nome):nome;}
 function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
 function mesmoFone(a,b){a=dig(a);b=dig(b);return a.length>=10&&a.length<=11&&b.length>=10&&b.length<=11&&a.slice(0,2)===b.slice(0,2)&&a.slice(-8)===b.slice(-8);}
+// Mesmo valor escrito de outro jeito ("55" e "+55", vazio e null) nao conta como mudanca.
+function plano(v){if(v==null||v===''||v===false||Array.isArray(v)&&!v.length)return null;if(Array.isArray(v))return v.map(plano);if(typeof v==='object'){var o={};Object.keys(v).sort().forEach(function(k){if(!/^\$\$|updated?_?at|[Uu]pdate/i.test(k)){var x=plano(v[k]);if(x!=null)o[k]=x;}});return Object.keys(o).length?o:null;}
+  return String(v).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')||String(v);}
+function mesmo(a,b){return JSON.stringify(plano(a))===JSON.stringify(plano(b));}
 var MUDA_SOZINHO=/^(name|firstName|lastName|updatedAt|updated_at|last\w*|photo\w*|channelsSituation|links?|status\w*)$/;
-function outrosMudaram(a,b,pula){return Object.keys(a).filter(function(k){return !(pula||MUDA_SOZINHO).test(k)&&JSON.stringify(a[k]==null||a[k]===''?null:a[k])!==JSON.stringify(b[k]==null||b[k]===''?null:b[k]);});}
+function outrosMudaram(a,b,pula){return Object.keys(a).filter(function(k){return !(pula||MUDA_SOZINHO).test(k)&&!mesmo(a[k],b[k]);});}
 var regras={comparar:comparar,vestir:vestir,cabe:cabe,partes:partes,confiavel:confiavel,titulo:titulo,mesmoFone:mesmoFone,outrosMudaram:outrosMudaram,vazio:vazio};
 if(typeof module!=='undefined'&&module.exports)module.exports=regras;
 if(!root||!root.document||root.__painelInsta||root.__painelNomes)return;
 try{if(root.top!==root)return;}catch(_){return;}
 
 var doc=root.document,CH='painelNomesV1',mem=ler(),conv={id:'',tel:'',em:0},ocupado=false,falhas={huggy:0,zelo:0},pend={},ped=0,escolha=null;
-function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
+function ler(){var m=null;try{m=JSON.parse(root.localStorage.getItem(CH)||'null');}catch(_){}m=m||{};if(m.v!==2){m.v=2;m.off={};}m.off=m.off||{};m.vistos=m.vistos||{};m.trocas=m.trocas||[];return m;}
 function salvar(){var ks=Object.keys(mem.vistos);if(ks.length>1500)ks.sort(function(a,b){return mem.vistos[a].t-mem.vistos[b].t;}).slice(0,400).forEach(function(k){delete mem.vistos[k];});mem.trocas=mem.trocas.slice(-300);try{root.localStorage.setItem(CH,JSON.stringify(mem));}catch(_){}}
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function log(m){post({type:'log',msg:'Nomes iguais: '+m});} // nunca com nome nem telefone
@@ -20073,7 +20077,7 @@ async function chamar(metodo,caminho,corpo,v){
   var l=api();if(!l)throw Error('a Huggy ainda não terminou de carregar');
   var h=Object.assign({},l.h);if(corpo)h['Content-Type']='application/json';
   var r=await root.fetch(l.base.replace(/\/chats$/,'').replace(/\/v\d+\/companies\//,v?'/'+v+'/companies/':'$&')+caminho,{method:metodo,headers:h,credentials:'include',body:corpo?JSON.stringify(corpo):undefined,__fl:1});
-  if(!r.ok)throw Object.assign(Error('a Huggy respondeu '+r.status),{status:r.status});
+  if(!r.ok)throw Object.assign(Error('a Huggy respondeu '+r.status+(metodo==='GET'?'':' ao salvar')),{status:r.status});
   var t=await r.text();try{return t?JSON.parse(t):null;}catch(_){return null;}}
 function objeto(d){if(Array.isArray(d))d=d[0];if(d&&d.data&&typeof d.data==='object')d=Array.isArray(d.data)?d.data[0]:d.data;return d&&typeof d==='object'?d:null;}
 function fones(c){var out=[];(function anda(o,p,ok){if(o==null||p>3)return;if(typeof o==='object'){Object.keys(o).forEach(function(k){if(!/(^|_)id$|Id$|ID$|uuid|date|At$|_at$/.test(k))anda(o[k],p+1,ok||/phone|mobile|cel|whats|tele|fone/i.test(k));});return;}if(ok){var d=dig(String(o).split('@')[0]);if(d.length===10||d.length===11)out.push(d);}})(c,0,false);return out;}
@@ -20088,7 +20092,11 @@ async function contato(id){var d;try{d=await chamar('GET','/contacts/'+encodeURI
   var c=objeto(d);if(!c||String(c.id)!==String(id)||!('name' in c))throw Error('não li o contato');return c;}
 async function gravarHuggy(id,de,para){
   var c=await contato(id);if(norm(c.name)!==norm(de))throw Error('o nome mudou agora há pouco');
-  var corpo={name:para};['email','phone','mobile','birthDate'].forEach(function(k){if(c[k]!=null&&c[k]!=='')corpo[k]=c[k];});
+  // Igual ao "salvar nome" da propria tela da Huggy: a ficha inteira, mais os ids de grupos, organizacoes e vinculados.
+  var lig=[];try{lig=await chamar('GET','/contacts/'+encodeURIComponent(id)+'/linkedContacts',null,versao);}catch(e){if(e.status!==404)throw Error('não li os contatos vinculados');}
+  if(lig&&!Array.isArray(lig))lig=Array.isArray(lig.data)?lig.data:Object.values(lig);
+  var ids=function(l){return Object.values(l||{}).map(function(x){return x&&x.id;}).filter(function(x){return x!=null;});};
+  var corpo=Object.assign({},c,{name:para,groupsID:ids(c.groups),organizationsID:ids(c.organizations),linksID:ids(lig)});if(/^0000/.test(corpo.birthDate||''))corpo.birthDate=null;
   await chamar('PUT','/contacts/'+encodeURIComponent(id),corpo,versao);
   var d=await contato(id),mud=outrosMudaram(c,d);
   if(mud.length){desligar('huggy','outros campos mudaram: '+mud.join(','));throw Object.assign(Error(mud.join(', ')),{cod:'campos'});}
@@ -20133,6 +20141,7 @@ function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createEl
 '#painelNomes,#painelNomes *{box-sizing:border-box}#painelNomes{position:fixed;z-index:2147483645;width:min(440px,calc(100vw - 24px));padding:14px 16px;border:1px solid #DCE4ED;border-radius:14px;background:#fff;color:#172B46;font:14px/1.4 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;box-shadow:0 14px 36px rgba(12,28,50,.26)}'+
 '#painelNomes b{font-weight:600}#painelNomes .t{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:600}#painelNomes .ok{flex:none;width:24px;height:24px;border-radius:50%;background:#1D7A4B;color:#fff;display:grid;place-items:center;font-size:14px}'+
 '#painelNomes .l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-top:10px}#painelNomes .g{flex:none;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:600;background:#E4EEF9;color:#174F8F}#painelNomes .g.zelo{background:#DFF1F0;color:#0F5A56}'+
+'#painelNomes button.x{position:absolute;top:8px;right:8px;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:#4B5F77;font-size:15px}#painelNomes button.x:hover{background:#EAF0F6}#painelNomes .t{padding-right:36px}'+
 '#painelNomes .s{color:#4B5F77}#painelNomes p{margin:6px 0 0;color:#4B5F77}#painelNomes .b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}'+
 '#painelNomes button{min-height:36px;padding:0 14px;border:1px solid #9FB3C8;border-radius:9px;background:#fff;color:#234B73;font:600 14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer}#painelNomes button.p{background:#315D88;border-color:#315D88;color:#fff}#painelNomes button:disabled{opacity:.6;cursor:default}#painelNomes button:focus-visible{outline:2px solid #315D88;outline-offset:2px}'+
 '#painelNomes button.o{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;text-align:left;color:#172B46}#painelNomes button.o[aria-pressed=true]{border:2px solid #315D88;background:#F2F7FC}'+
@@ -20140,7 +20149,7 @@ function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createEl
 '#painelNomes .e{color:#A32020}#painelFone [data-painel-nome]{order:3;background:#FBEFD3;border-color:#DDB863;color:#7A4B00}#painelFone [data-painel-nome-aviso]{order:3;padding:0 4px;color:#1B6F5D;font-weight:600}';(doc.head||doc.documentElement).appendChild(s);}
 var sumir=null;
 function fechar(){root.clearTimeout(sumir);var e=doc.getElementById('painelNomes');if(e)e.remove();}
-function cartao(html,rotulo){css();fechar();var e=doc.createElement('section');e.id='painelNomes';e.setAttribute('role',rotulo?'dialog':'status');if(rotulo)e.setAttribute('aria-label',rotulo);e.innerHTML=html;doc.body.appendChild(e);
+function cartao(html,rotulo){css();fechar();var e=doc.createElement('section');e.id='painelNomes';e.setAttribute('role',rotulo?'dialog':'status');if(rotulo)e.setAttribute('aria-label',rotulo);e.innerHTML='<button type="button" class="x" aria-label="Fechar sem mudar nada" title="Fechar sem mudar nada">✕</button>'+html;doc.body.appendChild(e);e.querySelector('.x').addEventListener('click',fechar);
   var b=doc.getElementById('painelFone'),r=b&&b.getBoundingClientRect(),w=e.offsetWidth;
   e.style.top=Math.max(8,Math.min(r&&r.height?r.bottom+10:90,root.innerHeight-e.offsetHeight-8))+'px';e.style.left=Math.max(12,Math.min(r&&r.width?r.left:root.innerWidth-w-16,root.innerWidth-w-12))+'px';
   ['pointerdown','keydown'].forEach(function(t){e.addEventListener(t,function(ev){if(ev.key==='Escape')fechar();ev.stopPropagation();});});return e;}
@@ -20148,11 +20157,11 @@ function nomeLado(l){return l==='huggy'?'Huggy':'Zelo';}
 function muda(lado,de,para){return '<div class="l"><span class="g '+lado+'">'+nomeLado(lado)+'</span><span class="s">'+esc(vazio(de)?'Sem nome':de)+'</span><span aria-hidden="true">→</span><b>'+esc(para)+'</b></div>';}
 function trava(e,x){Array.prototype.forEach.call(e.querySelectorAll('button,input'),function(b){b.disabled=x;});}
 function erro(e,t){var p=e.querySelector('.e');if(!p){p=doc.createElement('p');p.className='e';p.setAttribute('role','alert');e.appendChild(p);}p.textContent=t;}
-function cartaoFeito(c,lado,de,para){escolha=null;
-  var e=cartao('<div class="t"><span class="ok" aria-hidden="true">✓</span>Nome igual nos dois</div>'+muda(lado,de,para)+'<div class="b"><button type="button" data-d>Desfazer</button></div>');
+function cartaoFeito(c,feitas){escolha=null; // feitas: [lado, antes, depois]
+  var e=cartao('<div class="t"><span class="ok" aria-hidden="true">✓</span>Nome igual nos dois</div>'+feitas.map(function(f){return muda(f[0],f[1],f[2]);}).join('')+(feitas.some(function(f){return f[0]==='huggy';})?'<p>Se a tela da Huggy ainda mostrar o nome antigo, abra a conversa de novo.</p>':'')+'<div class="b"><button type="button" data-d>Desfazer</button></div>');
   var conta=function(ms){root.clearTimeout(sumir);sumir=root.setTimeout(fechar,ms);};conta(12000);e.addEventListener('mouseenter',function(){root.clearTimeout(sumir);});e.addEventListener('mouseleave',function(){conta(5000);});
-  e.querySelector('[data-d]').addEventListener('click',async function(){root.clearTimeout(sumir);trava(e,true);
-    try{await trocar(c,lado,vazio(de)?(de||'Sem nome'):de,true);e.innerHTML='<div class="t">Desfeito</div><p>O nome voltou como estava e não aviso mais desta cliente.</p>';conta(5000);}catch(x){falhou(lado,x);trava(e,false);erro(e,'Não consegui desfazer: '+x.message+'.');}});}
+  e.querySelector('[data-d]').addEventListener('click',async function(){root.clearTimeout(sumir);trava(e,true);var f=null;
+    try{while(feitas.length){f=feitas[0];await trocar(c,f[0],vazio(f[1])?(f[1]||'Sem nome'):f[1],true);feitas.shift();}e.innerHTML='<div class="t">Desfeito</div><p>O nome voltou como estava e não aviso mais desta cliente.</p>';conta(5000);}catch(x){falhou(f[0],x);trava(e,false);erro(e,'Não consegui desfazer na '+nomeLado(f[0])+': '+x.message+'.');}});}
 function motivo(lado,x){if(x.cod==='campos')return 'O nome foi salvo na '+nomeLado(lado)+', mas outro dado do cadastro também mudou: '+x.message+'. Confira a ficha. Não faço mais trocas na '+nomeLado(lado)+' neste computador.';
   return (/demorou/.test(x.message)?'Não consegui confirmar na ':'Não mudou na ')+nomeLado(lado)+': '+x.message+'.';}
 function barrado(lado){return mem.off[lado]?'As trocas na '+nomeLado(lado)+' estão desligadas neste computador, porque uma mudou outro dado do cadastro.':'';}
@@ -20162,7 +20171,7 @@ function cartaoIgualar(c){var lado=c.lado,de=lado==='huggy'?c.h:c.z,n=nomeLado(l
   e.querySelector('[data-x]').addEventListener('click',function(){cartaoEscolher(c);});
   e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;if(barrado(lado))return erro(e,barrado(lado));if(ocupado)return erro(e,'Espere um instante e toque de novo.');
     root.clearTimeout(sumir);e.dataset.preso='1';ocupado=true;trava(e,true);var b=ev.currentTarget;b.textContent='Salvando na '+n+'…';
-    try{var antes=await trocar(c,lado,c.para);if(naTela(c))cartaoFeito(c,lado,antes,c.para);else escolha=null;}
+    try{var antes=await trocar(c,lado,c.para);if(naTela(c))cartaoFeito(c,[[lado,antes,c.para]]);else escolha=null;}
     catch(x){falhou(lado,x);trava(e,false);b.textContent='Tentar de novo';erro(e,motivo(lado,x));}
     finally{ocupado=false;botao();}});}
 function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='zelo'||vazio(c.z)?'huggy':'zelo';
@@ -20173,10 +20182,13 @@ function cartaoEscolher(c){var d=comparar(c.h,c.z),sel=d.r==='muda'&&d.lado==='z
   e.querySelector('[data-p]').addEventListener('click',function(){marcar(c,'pessoas');escolha=null;fechar();});
   e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var n=limpar(inp.value);if(vazio(n))return erro(e,'Escreva o nome.');
     var mudaZ=norm(n)!==norm(c.z);var bar=mudaZ&&barrado('zelo')||norm(n)!==norm(c.h)&&barrado('huggy');if(bar)return erro(e,bar);
-    if(ocupado)return erro(e,'Espere um instante e toque de novo.');ocupado=true;trava(e,true);var lado='zelo',ult=null;
-    try{if(mudaZ){var pz=vestir(n,'zelo',c.z);ult=['zelo',await trocar(c,'zelo',pz),pz];}lado='huggy';if(norm(n)!==norm(c.h))ult=['huggy',await trocar(c,'huggy',n),n];marcar(c,'feito');
-      if(ult&&naTela(c))cartaoFeito(c,ult[0],ult[1],ult[2]);else{escolha=null;if(e.isConnected)fechar();}}
-    catch(x){falhou(lado,x);trava(e,false);erro(e,motivo(lado,x));}finally{ocupado=false;}});}
+    if(ocupado)return erro(e,'Espere um instante e toque de novo.');ocupado=true;trava(e,true);var b=ev.currentTarget,fez=[],ruins=[];
+    // Um lado que falha nao impede o outro.
+    async function um(lado,para){b.textContent='Salvando na '+nomeLado(lado)+'…';try{fez.push([lado,await trocar(c,lado,para),para]);}catch(x){falhou(lado,x);if(x.cod==='campos'){if(lado==='zelo')c.z=para;else c.h=para;}ruins.push(motivo(lado,x));}}
+    try{if(mudaZ)await um('zelo',vestir(n,'zelo',c.z));if(norm(n)!==norm(c.h))await um('huggy',n);
+      if(ruins.length){trava(e,false);b.textContent='Tentar de novo';erro(e,(fez.length?'Mudou na '+nomeLado(fez[0][0])+'. ':'')+ruins.join(' '));}
+      else{marcar(c,'feito');if(fez.length&&naTela(c))cartaoFeito(c,fez);else{escolha=null;if(e.isConnected)fechar();}}}
+    finally{ocupado=false;}});}
 var some=null;
 function recado(t){var bar=doc.getElementById('painelFone');if(!bar)return;css();semRecado();var e=doc.createElement('span');e.dataset.painelNomeAviso='true';e.setAttribute('role','status');e.textContent=t;bar.appendChild(e);some=root.setTimeout(semRecado,6000);}
 function semRecado(){root.clearTimeout(some);var e=doc.querySelector('#painelFone [data-painel-nome-aviso]');if(e)e.remove();}
@@ -20213,8 +20225,12 @@ $script:painelPacote['nomes-iguais-zelo.js'] = @'
 'use strict';
 var CH='painelNomeZeloApi',IGNORA=/^(\$\$.*|.*[Uu]pdate.*|.*[Aa]tualiza.*|.*[Aa]lteracao.*|version|versao|nomeTelefone|nomeCelular|nomeComApelido|idade|aniversarioHoje)$/;
 function vaz(v){return v==null||v===''||v===false||Array.isArray(v)&&!v.length;}
+// Mesmo valor escrito de outro jeito ("55" e "+55", vazio e null) nao conta como mudanca.
+function plano(v){if(v==null||v===''||v===false||Array.isArray(v)&&!v.length)return null;if(Array.isArray(v))return v.map(plano);if(typeof v==='object'){var o={};Object.keys(v).sort().forEach(function(k){if(!/^\$\$|updated?_?at|[Uu]pdate/i.test(k)){var x=plano(v[k]);if(x!=null)o[k]=x;}});return Object.keys(o).length?o:null;}
+  return String(v).toLowerCase().replace(/[^\p{L}\p{N}]/gu,'')||String(v);}
+function mesmo(a,b){return JSON.stringify(plano(a))===JSON.stringify(plano(b));}
 function js(v){return JSON.stringify(vaz(v)?null:v,function(k,x){return /^\$\$/.test(k)?undefined:x;});}
-function diferentes(a,b,pula){return Object.keys(a).filter(function(k){return !IGNORA.test(k)&&k!==pula&&js(a[k])!==js(b[k]);});}
+function diferentes(a,b,pula){return Object.keys(a).filter(function(k){return !IGNORA.test(k)&&k!==pula&&(pula?!mesmo(a[k],b[k]):js(a[k])!==js(b[k]));});}
 // corpo = o que a tela mandou; volta = o cadastro lido logo depois
 function aprender(corpo,volta){var dif=diferentes(corpo,volta);if(!('nome' in corpo))return {ok:false,dif:['sem nome']};if(dif.length)return {ok:false,dif:dif};
   var fora=Object.keys(volta).filter(function(k){return !(k in corpo)&&!vaz(volta[k]);});return {ok:true,fora:fora,extra:Object.keys(corpo).filter(function(k){return !(k in volta);}).map(function(k){return [k,corpo[k]];})};}
@@ -20231,9 +20247,10 @@ function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/
 function mem(){try{var m=JSON.parse(root.localStorage.getItem(CH)||'null');return m&&m.v===1&&m.ok?m:null;}catch(_){return null;}}
 function injDe(w){try{var d=w.document;if(!w.angular)return null;var i=w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector();if(i)return i;var els=d.querySelectorAll('[ng-app],[data-ng-app],.ng-scope');for(var k=0;k<els.length&&k<40;k++){i=w.angular.element(els[k]).injector();if(i)return i;}}catch(_){}return null;}
 function injector(){var i=injDe(root);if(i)return i;var fs=doc.querySelectorAll('iframe');for(var k=0;k<fs.length;k++){try{i=injDe(fs[k].contentWindow);if(i)return i;}catch(_){}}return null;}
+var prio=1; // 0 = clique da pessoa, passa na frente das leituras de fundo
 function http(cfg){var inj=injector();if(!inj)return Promise.reject(Error('a Zelo ainda não carregou'));var h=inj.get('$http'),rs=inj.get('$rootScope');function cut(){try{if(!rs.$$phase)rs.$digest();}catch(_){}}
   return (root.__painelPorteiro?root.__painelPorteiro.pedir:function(t,f){return f();})('nomes',function(){var p=h(cfg),fim=false;cut();var tk=setInterval(function(){if(!fim)cut();},150);
-    return Promise.race([p,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e&&e.message?e:Object.assign(Error('a Zelo respondeu '+(e&&e.status)),{status:e&&e.status});});},{p:1});}
+    return Promise.race([p,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e&&e.message?e:Object.assign(Error('a Zelo respondeu '+(e&&e.status)),{status:e&&e.status});});},{p:prio});}
 async function ler(id){var d=await http({method:'GET',url:'/api/clientes/'+encodeURIComponent(id)}),c=d&&d.content&&typeof d.content==='object'?d.content:d;if(Array.isArray(c))c=c[0];
   if(!c||typeof c!=='object'||String(c.id)!==String(id)||typeof c.nome!=='string')throw Error('não li o cadastro');return c;}
 function dig(s){var d=String(s||'').replace(/\D/g,'');return (d.length===12||d.length===13)&&d.indexOf('55')===0?d.slice(2):d;}
@@ -20278,7 +20295,7 @@ async function fazer(o){
     throw Object.assign(Error(mud.map(function(k){return k+(c[k]!=null&&typeof c[k]!=='object'?' (era '+String(c[k]).slice(0,40)+')':'');}).join(', ').slice(0,180)),{cod:'campos'});}
   if(norm(d.nome)!==norm(o.para)){trechos();throw ruim||Error('a Zelo não guardou o nome');}
   atualizarGuardados(o.id,d.nome);log('nome trocado e conferido');return {nome:d.nome};}
-root.__painelNomeZelo=function(o){fila=fila.then(async function(){var r;try{r=await fazer(o);}catch(e){r={erro:String(e&&e.message||e).slice(0,200),cod:e&&e.cod||''};}r.pedido=o.pedido;post({type:'nome-zelo-resposta',json:JSON.stringify(r)});});};
+root.__painelNomeZelo=function(o){fila=fila.then(async function(){var r;prio=o.acao==='gravar'?0:1;try{r=await fazer(o);}catch(e){r={erro:String(e&&e.message||e).slice(0,200),cod:e&&e.cod||''};}r.pedido=o.pedido;post({type:'nome-zelo-resposta',json:JSON.stringify(r)});});};
 })(typeof window==='undefined'?null:window);
 '@
 $script:painelPacote['finalizar-huggy.js'] = @'
