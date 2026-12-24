@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1231'
+$script:painelVersao = '2026.12.24.1250'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19746,7 +19746,7 @@ function rolagem(){try{return root.__painelPendencias.listScroll();}catch(_){ret
 function clicar(el){el.click();}
 function clicarForte(el){var r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,view:root,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2};
   ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){var C=/^pointer/.test(t)&&root.PointerEvent||root.MouseEvent;el.dispatchEvent(new C(t,o));});}
-async function ate(fn,ms){var t0=Date.now();for(;;){var r=fn();if(r)return r;if(Date.now()-t0>ms)return null;await esperar(100);}}
+async function ate(fn,ms){var t0=Date.now();for(;;){var r=fn();if(r)return r;if(Date.now()-t0>ms)return null;await esperar(40);}}
 function tituloLista(){var ib=doc.querySelector('#inboxPanel');if(!ib)return '';var e=Array.prototype.find.call(ib.querySelectorAll('span,h1,h2,h3'),function(el){return visivel(el)&&/^(suas conversas|todas as conversas|fila de espera)$/.test(norm(el.textContent))&&!el.closest('[id^="fixedFilter"],[data-test="chats-list"]');});return e?norm(e.textContent):'';}
 var LISTAS={IC:'suas conversas',AL:'todas as conversas'};
 async function abrirLista(cod){
@@ -19761,7 +19761,9 @@ async function abrirLinha(r,c){
   return ok==='sim';}
 // Percorre a lista aberta do comeco ao fim tentando as linhas que batem com a cliente.
 async function procurar(c,bate,jaFoi,viu){
-  var h=rolagem(),t0=Date.now(),fim=0,alt=-1;if(h&&h.scrollTop){h.scrollTop=0;await esperar(350);}
+  var h=rolagem(),t0=Date.now(),fim=0,alt=-1;
+  // Primeiro as linhas que ja estao na tela; so volta ao comeco da lista se nao estiver nelas.
+  if(h&&h.scrollTop&&!linhas().some(function(r){return !jaFoi[sinalLinha(r)]&&bate(r,c);})){h.scrollTop=0;await esperar(350);}
   await ate(function(){return linhas().length;},2500);
   while(Date.now()-t0<60000&&!parou()){
     var ls=linhas();ls.forEach(function(r){viu.sinais[sinalLinha(r)]=1;});
@@ -19774,7 +19776,7 @@ async function procurar(c,bate,jaFoi,viu){
 async function abrirConversa(c){
   if(ctxId()===c.id)return true;
   if(!lote||!lote.ativo)if(rascunho())throw Error('tem mensagem digitada na conversa aberta. Envie ou apague antes');
-  var ordem=EQUIPE?['IC']:['AL','IC'],viu={sinais:{},tentou:0},nums=[];
+  var ordem=EQUIPE?['IC']:tituloLista()===LISTAS.IC&&linhas().some(function(r){return pareceNome(r,c);})?['IC','AL']:['AL','IC'],viu={sinais:{},tentou:0},nums=[];
   for(var i=0;i<ordem.length&&!parou();i++){
     if(!await abrirLista(ordem[i])){nums.push(ordem[i]+' nao abriu');continue;}
     var ja={};if(await procurar(c,pareceNome,ja,viu))return true;
@@ -19813,7 +19815,8 @@ function opcaoTab(campo){
   return c.find(function(e){return e.matches(item);})||c[c.length-1]||null;}
 function rascunho(){var p=doc.querySelector('#chatPanel');return !!p&&Array.prototype.some.call(p.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'),function(e){return visivel(e)&&String(e.value!=null?e.value:e.innerText||e.textContent||'').trim();});}
 function fecharDialogo(){var d=dialogo();if(!d)return;var b=Array.prototype.find.call(d.el.querySelectorAll('button,[role="button"]'),function(e){return visivel(e)&&/^(cancelar|fechar|voltar)$/.test(norm(e.textContent));});if(b)clicar(b);}
-async function finalizarAberta(c){
+// antes(): releitura da conversa, feita junto com a escolha da tabulacao; so clica em Finalizar depois da resposta.
+async function finalizarAberta(c,antes){
   var mesma=function(){if(!certa(c))throw Error('a conversa aberta mudou');};
   if(!await ate(function(){return certa(c);},3000))throw Error('não consegui conferir o número da conversa no topo');
   if(rascunho())throw Error('tem mensagem digitada e não enviada');
@@ -19824,6 +19827,7 @@ async function finalizarAberta(c){
   var fin=await ate(item,2500);if(!fin)throw Error('o menu de situação não abriu');
   mesma();clicar(fin);var d=await ate(dialogo,2000);if(!d&&item()){clicarForte(item());}d=d||await ate(dialogo,3000);if(!d)throw Error('a janela de finalizar não abriu');
   try{
+    var rel=antes();rel.catch(function(){});
     var campo=await ate(function(){var x=dialogo();return x&&campoTab(x.el);},2500);
     if(!campo)throw Error('não achei o campo de tabulação');
     // Conversa que ja tem outra tabulacao escolhida: nao mexe na escolha.
@@ -19836,15 +19840,18 @@ async function finalizarAberta(c){
         clicar(o);if(!await ate(ficou,1500)){var o2=opcaoTab(campo);if(o2)clicarForte(o2);if(!await ate(ficou,2000))throw Error('a tabulação não foi escolhida');}
       }}
     var pronto=await ate(function(){var x=dialogo();return x&&ativo(x.botao)?x.botao:null;},2500);if(!pronto)throw Error('o botão Finalizar não liberou');
+    if(!await rel){fecharDialogo();return false;}
     mesma();if(lote&&lote.parar)throw Error('parado por você');
-    clicar(pronto);
+    c.clicou=true;clicar(pronto);
     if(!await ate(function(){return !dialogo();},5000))throw Error('a janela de finalizar não fechou');
+    await ate(function(){return ctxId()!==c.id;},450); // a Huggy troca a tela sozinha; clicar na proxima antes disso se perde
+    return true;
   }catch(e){fecharDialogo();throw e;}
 }
 // Confere na propria Huggy se a conversa saiu do atendimento.
 async function fechou(id){
   var erro=null;
-  for(var i=0;i<5;i++){await esperar(i?1200:500);erro=null;
+  for(var i=0;i<5;i++){await esperar(i?1000:200);erro=null;
     if(i<2)try{var d=await pedir(lista.base+'/'+encodeURIComponent(id)),x=[d,d&&d.data,d&&d.chat].find(ehConversa);if(x&&String(x.id)===id){if(!abertaApi(x))return true;continue;}}catch(_){}
     try{if(!(await lerAbertas()).some(function(y){return String(y.id)===id;}))return true;}catch(e){erro=e;}}
   if(erro)throw Error('cliquei em Finalizar, mas não consegui conferir na Huggy');
@@ -19897,38 +19904,114 @@ async function vigiar(){
   vigiar.on=false;}
 
 /* ---------- lote ---------- */
+async function jaFechada(id){try{return !(await lerAbertas()).some(function(y){return String(y.id)===id;});}catch(_){return false;}}
+// Pausar vale depois da conversa atual. Pausado, a Huggy fica livre para usar; Retomar segue da proxima. false = Parar.
+async function pausado(){
+  root.__painelLoteAtivo=false;root.__painelFecharRodando=false;lote.atual='';lote.parada=true;log('pausado por voce, '+lote.feitas+' de '+lote.fila.length);pintar();
+  for(;;){
+    while(lote.pausa&&!lote.parar)await esperar(150);
+    if(lote.parar)return false;
+    lote.aviso=root.__painelLoteAtivo?'Espere as confirmações de agenda terminarem e toque em Retomar.':ctxId()&&rascunho()?'Tem mensagem digitada na conversa aberta. Envie ou apague e toque em Retomar.':'';
+    if(!lote.aviso)break;lote.pausa=true;pintar();}
+  lote.parada=false;root.__painelLoteAtivo=true;root.__painelFecharRodando=true;log('retomado');return true;}
 async function fecharMarcadas(){
   if(lote&&lote.ativo)return;if(root.__painelLoteAtivo){S.aviso='Espere as confirmações de agenda terminarem.';S.fase='lista';pintar();return;}
   var fila=deQuem().filter(function(c){return c.marcada&&c.g!=='r';});if(!fila.length)return;
   lote={ativo:true,parar:false,fila:fila,feitas:0,ok:0,voltou:0,erros:0,atual:'',t0:Date.now(),motivo:''};S.fase='roda';S.aviso='';fila.forEach(function(c){c.res='';});pintar();
   root.__painelLoteAtivo=true;root.__painelFecharRodando=true;log('inicio, '+fila.length+' conversa(s)');
-  var seguidas=0;
+  var seguidas=0,confs=[],T={abrir:0,fechar:0,n:0};
+  var errou=function(c,msg){c.res='erro';lote.erros++;c.motivo='Não fechou: '+msg;c.g='v';c.marcada=false;log('"'+c.id+'" nao fechou: '+msg);};
+  // Confere na Huggy sem segurar a proxima. A primeira e o teste: espera a resposta antes de seguir.
+  var conferir=function(c){return fechou(c.id).then(function(ok){if(ok){c.res='ok';c.g='fim';lote.ok++;}else throw Error('a Huggy ainda mostra como aberta');}).catch(function(e){errou(c,e.message);if(!lote.motivo)lote.motivo=e.message;}).then(function(){lote.feitas++;pintar();});};
   try{
     if(ctxId()&&rascunho())throw Error('tem mensagem digitada na conversa aberta. Envie ou apague e tente de novo');
     // Na ordem em que aparecem na tela: menos rolagem.
-    for(var i=0;i<fila.length&&!lote.parar;i++){
+    for(var i=0;i<fila.length&&!lote.parar&&!lote.motivo;i++){
+      if(lote.pausa&&!await pausado())break;
       var c=fila.find(function(y){return !y.res&&linhas().some(function(r){return pareceNome(r,y);});})||fila.find(function(y){return !y.res;});if(!c)break;
-      lote.atual=c.nome;pintar();var msg='',achou=true;
-      try{
-        if(await reler(c)&&c.g!=='ok'){c.res='voltou';c.marcada=false;}
-        else if(!await abrirConversa(c)){if(lote.parar)break;c.res='erro';msg='não achei na lista da Huggy';achou=false;}
-        else{
-          if(lote.parar)break;
-          // O clique e agora: se ela escreveu enquanto a conversa abria, fica aberta.
-          if(await reler(c)&&c.g!=='ok'){c.res='voltou';c.marcada=false;}
-          else{await finalizarAberta(c);c.res=await fechou(c.id)?'ok':'erro';if(c.res==='erro')msg='a Huggy ainda mostra como aberta';}
-        }
-      }catch(e){if(lote.parar&&/parado/.test(e.message)){break;}c.res='erro';msg=String(e&&e.message||e);}
-      if(c.res==='ok'){lote.ok++;seguidas=0;c.g='fim';}else if(c.res==='voltou')lote.voltou++;else{lote.erros++;if(achou)seguidas++;c.motivo='Não fechou: '+msg;c.g='v';c.marcada=false;log('"'+c.id+'" nao fechou: '+msg);}
+      lote.atual=c.id;c.clicou=false;pintar();var msg='',achou=true,feito='';
+      for(var tent=0;tent<2&&!feito;tent++)try{
+        var t0=Date.now();
+        if(!await abrirConversa(c)){if(lote.parar)break;achou=false;feito=await jaFechada(c.id)?'ja':'erro';msg='não achei na lista da Huggy';break;}
+        if(lote.parar)break;var t1=Date.now();
+        // Se ela escreveu enquanto isso, a conversa fica aberta.
+        feito=await finalizarAberta(c,async function(){return !(await reler(c)&&c.g!=='ok');})?'clicou':'voltou';
+        if(feito==='clicou'){T.abrir+=t1-t0;T.fechar+=Date.now()-t1;T.n++;}
+      }catch(e){if(lote.parar&&/parado/.test(e.message))break;msg=String(e&&e.message||e);if(c.clicou||tent||!/conversa aberta mudou/.test(msg))feito='erro';}
+      if(!feito)break; // parado por voce no meio: esta fica aberta
+      if(feito==='clicou'){c.res='conf';seguidas=0;var cf=conferir(c);confs.push(cf);pintar();if(!lote.ok)await cf;continue;}
+      if(feito==='ja'){c.res='ok';c.g='fim';lote.ok++;}
+      else if(feito==='voltou'){c.res='voltou';c.marcada=false;lote.voltou++;}
+      else{errou(c,msg);if(achou)seguidas++;}
       lote.feitas++;pintar();
       // A primeira que abrir serve de teste. Falhou ao fechar: para antes de mexer nas outras. Nao achar na lista nao mexe em nada, entao segue.
-      if(c.res==='erro'&&achou&&(!lote.ok||seguidas>=3)){lote.motivo=msg;break;}
-      await esperar(300);
+      if(feito==='erro'&&achou&&(!lote.ok||seguidas>=3)){lote.motivo=msg;break;}
     }
   }catch(e){lote.motivo=String(e&&e.message||e);log('parou: '+lote.motivo);}
-  root.__painelLoteAtivo=false;root.__painelFecharRodando=false;lote.ativo=false;lote.atual='';S.itens=S.itens.filter(function(c){return c.g!=='fim';});S.fase='fim';
+  await Promise.all(confs);
+  if(T.n)log('tempo medio por conversa: abrir '+(T.abrir/T.n/1000).toFixed(1)+' s, finalizar '+(T.fechar/T.n/1000).toFixed(1)+' s');
+  if(!lote.parada){root.__painelLoteAtivo=false;root.__painelFecharRodando=false;}lote.pausa=lote.parada=false;lote.ativo=false;lote.atual='';S.itens=S.itens.filter(function(c){return c.g!=='fim';});S.fase='fim';
   log('fim, '+lote.ok+' fechada(s), '+lote.voltou+' ficaram porque a cliente escreveu, '+lote.erros+' com erro'+(lote.parar?' (parado)':''));pintar();
 }
+
+/* ---------- historico: conversas abertas (comecou a atender) e fechadas, por agente e por dia ----------
+   Vem da lista da propria Huggy (attendedAt, closedAt, mainAgent), nao so do que foi fechado pelo lote. Dia encerrado fica guardado. */
+var DIA=24*HORA,H={per:'hoje',lendo:false,erro:'',lidas:0,eu:null,dias:{},hora:0},HK='painelFecharHist';
+try{H.dias=JSON.parse(root.localStorage.getItem(HK)||'{}')||{};H.eu=JSON.parse(root.localStorage.getItem('painelFecharEu')||'null');}catch(_){}
+function inicioDia(t){var d=new Date(t);d.setHours(0,0,0,0);return d.getTime();}
+function menosDias(n){var d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-n);return d.getTime();}
+function chaveDia(t){var d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function diasDe(per){return per==='hoje'?[menosDias(0)]:per==='ontem'?[menosDias(1)]:[0,1,2,3,4,5,6].map(menosDias);}
+function somarDias(convs,dias){ // {dia:{agente:[abertas,fechadas]}}
+  var o={};dias.forEach(function(d){o[chaveDia(d)]={};});
+  convs.forEach(function(x){var a=agenteDe(x);if(!a.id||+a.id<1000)return; // 1 a 4 = Auto, Api, App e Meta AI
+    var p=function(t,i){if(!isFinite(t))return;var k=o[chaveDia(t)];if(k)(k[a.id]=k[a.id]||[0,0])[i]++;};
+    var at=quando(x.attendedAt);p(isFinite(at)?at:quando(x.createdAt),0);p(quando(x.closedAt),1);});
+  return o;}
+// A lista vem da mais mexida para a mais antiga. Le de 4 em 4 paginas, repetindo a ultima, para nada escapar se a lista andar no meio.
+async function lerDesde(ini,vez){
+  var m={},velhas=0;
+  for(var pg=1;pg<1200;pg+=3){
+    var ps=await Promise.all([0,1,2,3].map(function(k){return pedir(lista.base+'?page='+(pg+k)).then(function(d){return acharLista(d,ehConversa)||[];});}));if(vez!==H.vez)return null;
+    var acabou=false;ps.forEach(function(a){if(!a.length){acabou=true;return;}var n=0;a.forEach(function(x){var u=quando(x.updatedAt||x.closedAt||x.createdAt);if(u<ini)return;n++;var v=m[x.id];if(!v||quando(v.updatedAt)<=u)m[x.id]=x;});if(n)velhas=0;else velhas++;});
+    H.lidas=Object.keys(m).length;pintar();if(acabou||velhas>=2)return Object.keys(m).map(function(k){return m[k];});}
+  throw Error('A lista da Huggy é longa demais para este período.');}
+async function quemSou(){
+  var hoje=chaveDia(Date.now());if(H.eu&&H.eu.dia===hoje&&(tituloLista()!==LISTAS.IC||!linhas().length))return H.eu.id;
+  if(!(lote&&lote.ativo)&&!root.__painelLoteAtivo){var id=await meuId(await lerAbertas());if(id){H.eu={id:id,dia:hoje};try{root.localStorage.setItem('painelFecharEu',JSON.stringify(H.eu));}catch(_){}return id;}}
+  return H.eu&&H.eu.dia===hoje?H.eu.id:'';}
+async function histLer(forca){
+  if(H.lendo&&!forca&&H.lendoPer===H.per)return;var vez=H.vez=(H.vez||0)+1,ds=diasDe(H.per),hoje=menosDias(0);H.erro='';
+  // Dia passado ja lido depois de terminar nao muda mais.
+  var falta=ds.filter(function(d){return d===hoje?forca||Date.now()-H.hora>30000||!H.dias[chaveDia(d)]:!(H.dias[chaveDia(d)]||{}).fim;});
+  H.lendo=true;H.lendoPer=H.per;H.lidas=0;pintar();
+  try{
+    if(!lista)await ate(function(){return lista;},4000);if(!lista)throw Error('Ainda não consegui ler a Huggy. Abra as conversas e tente de novo.');
+    if(EQUIPE&&!await quemSou())throw Error('Não consegui ver quem está usando a Huggy. Abra “Suas conversas” com pelo menos uma conversa sua e tente de novo.');
+    if(vez!==H.vez)return;
+    if(falta.length){var t0=Date.now(),ini=Math.min.apply(null,falta),cs=await lerDesde(ini,vez);if(!cs)return;
+      if(cs.some(function(x){return /^Agente \d/.test(agenteDe(x).nome);}))try{guardaAgentes(await pedir(lista.base.replace(/\/chats$/,'/agents')));}catch(_){}
+      var todos=[];for(var n=0;n<8;n++){var d=menosDias(n);if(d>=ini)todos.push(d);}var r=somarDias(cs,todos);
+      todos.forEach(function(d){var k=chaveDia(d);H.dias[k]={a:r[k],fim:d<hoje?1:0,t:t0};});H.hora=Date.now();
+      Object.keys(H.dias).sort().slice(0,-60).forEach(function(k){delete H.dias[k];});try{root.localStorage.setItem(HK,JSON.stringify(H.dias));}catch(_){}
+      log('historico: '+cs.length+' conversa(s) lidas em '+((Date.now()-t0)/1000).toFixed(1)+' s, '+todos.length+' dia(s)');}
+  }catch(e){if(vez!==H.vez)return;H.erro=/HTTP 40[13]/.test(e.message)?'A Huggy pediu login de novo. Entre na Huggy e tente outra vez.':/HTTP|conexão/.test(e.message)?'A Huggy não respondeu agora. Tente de novo em instantes.':e.message;log('historico parou: '+e.message);}
+  H.lendo=false;pintar();}
+function rotDia(d){return d===menosDias(0)?'Hoje':d===menosDias(1)?'Ontem':new Date(d).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'}).replace('.','');}
+function histHtml(){
+  var seg='<div class="seg" role="group" aria-label="Período">'+[['hoje','Hoje'],['ontem','Ontem'],['sete','7 dias']].map(function(x){return '<button data-a="dias" data-id="'+x[0]+'" aria-pressed="'+(H.per===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>';
+  if(H.lendo)return seg+'<div class="vz"><div class="gira"></div>Lendo as conversas da Huggy'+(H.lidas?': '+H.lidas:'')+'</div>';
+  if(H.erro)return seg+'<div class="vz" role="alert">'+esc(H.erro)+'</div>';
+  var ds=diasDe(H.per),nomes=nomesAgentes(),por={},ta=0,tf=0,eu=EQUIPE&&H.eu&&H.eu.id;
+  ds.forEach(function(d){var a=(H.dias[chaveDia(d)]||{}).a||{};Object.keys(a).forEach(function(i){if(EQUIPE&&i!==eu)return;var p=por[i]=por[i]||{a:0,f:0,d:[]};p.a+=a[i][0];p.f+=a[i][1];ta+=a[i][0];tf+=a[i][1];p.d.push([d,a[i][0],a[i][1]]);});});
+  var ids=Object.keys(por).sort(function(x,y){return por[y].f-por[x].f||por[y].a-por[x].a;});
+  var lin=function(n,a,f,cl){return '<div class="hl '+(cl||'')+'"><span>'+esc(n)+'</span><b>'+a+'</b><b>'+f+'</b></div>';};
+  var det=function(p){return p.d.map(function(x){return lin(rotDia(x[0]),x[1],x[2],'sub');}).join('');};
+  var h=seg+'<div class="pil"><div><b>'+ta+'</b><span>Abertas</span></div><div class="ok"><b>'+tf+'</b><span>Fechadas</span></div></div>';
+  if(!ids.length)return h+'<div class="vz">Nenhuma conversa neste período.</div>';
+  h+='<div class="hl cab"><span>'+(EQUIPE?esc(nomes[eu]||'Você'):'Agente')+'</span><b>Abertas</b><b>Fechadas</b></div>';
+  if(EQUIPE)return h+det(por[ids[0]]);
+  return h+ids.map(function(i){var p=por[i],n=nomes[i]||'Agente '+i;return ds.length>1?'<details><summary>'+lin(n,p.a,p.f)+'</summary>'+det(p)+'</details>':lin(n,p.a,p.f);}).join('');}
 
 /* ---------- janelinha (mesmo desenho das Confirmacoes) ---------- */
 var CSS=':host{all:initial}*{box-sizing:border-box}section{width:100%;height:100%;display:flex;flex-direction:column;background:#fff;border:1px solid #DCE4ED;border-radius:14px;box-shadow:0 14px 34px rgba(23,43,70,.22),0 1px 3px rgba(23,43,70,.08);overflow:hidden;font:12.5px/1.35 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#263548}'+
@@ -19942,6 +20025,7 @@ var CSS=':host{all:initial}*{box-sizing:border-box}section{width:100%;height:100
 '.ab{border:1px solid #c6d3e0;background:#fff;color:#315D88;border-radius:8px;padding:5px 10px;font-weight:600;font-size:12px;flex:none}.ab:hover{background:#EAF0F6}.ab.r{background:#B83D46;border-color:#B83D46;color:#fff}.ab.r:hover{background:#9d323a}.lk{border:0;background:none;color:#315D88;padding:2px 0 0;font-size:11.5px;text-decoration:underline;text-underline-offset:2px}'+
 '.st{font-size:11.5px;font-weight:600;white-space:nowrap;border-radius:99px;padding:2px 9px;background:#EAF0F6;color:#315D88}.st.ok{background:#e4f4ef;color:#17604f}.st.voltou{background:#fbf3e2;color:#735208}.st.erro{background:#fbeaeb;color:#8f2f37}'+
 'footer{border-top:1px solid #DCE4ED;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}footer p{margin:0;font-size:12px;color:#445668}footer p b{color:#172B46}footer .av2{color:#8f2f37}.bt{display:flex;gap:8px}.bt button{flex:1;min-height:36px;border-radius:9px;border:1px solid #c6d3e0;background:#fff;color:#315D88;font-weight:600}.bt .p{background:#315D88;border-color:#315D88;color:#fff;flex:2}.bt .p:hover{background:#274c70}.bt .x{background:#B83D46;border-color:#B83D46;color:#fff}.bt button:disabled{background:#e6ecf2;border-color:#e6ecf2;color:#52657a;cursor:default}'+
+'.abas{display:flex;gap:4px;padding:8px 12px 0}.abas button,.seg button{flex:1;min-height:32px;border:0;border-radius:8px;background:transparent;color:#445668;font-weight:600}.abas button[aria-selected=true]{background:#EAF0F6;color:#172B46}.abas button:hover,.seg button:hover{background:#f3f6fa}.seg{display:flex;gap:4px;margin:10px 12px 0;padding:3px;border-radius:10px;background:#EAF0F6}.seg button{min-height:28px}.seg button[aria-pressed=true]{background:#fff;color:#172B46;box-shadow:0 1px 3px rgba(23,43,70,.16)}main .pil{grid-template-columns:1fr 1fr}.hl{display:grid;grid-template-columns:1fr 62px 62px;align-items:center;padding:8px 12px;border-top:1px solid #f0f4f8}.hl span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.hl b{text-align:right;font-size:13.5px;font-variant-numeric:tabular-nums}.hl.cab{background:#f3f6fa;color:#52657a}.hl.cab b,.hl.cab span{font-size:11.5px;font-weight:600}.hl.sub{padding-top:6px;padding-bottom:6px}.hl.sub span{font-weight:400;color:#334659}details .hl.sub{background:#f8fafc;padding-left:24px}summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary:hover{background:#f6f9fc}summary .hl span::before{content:"›";display:inline-block;width:12px;color:#315D88}details[open] summary .hl span::before{transform:rotate(90deg)}'+
 '.vz{padding:34px 22px;text-align:center;color:#445668}.gira{width:26px;height:26px;border-radius:50%;border:3px solid #d3dfeb;border-top-color:#315D88;margin:0 auto 12px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.gira{animation:none}}[hidden]{display:none!important}';
 var NOMES={r:['Dê um retorno antes','ficam fora do lote'],v:['Vale conferir','marque se puder fechar'],ok:['Pode fechar','já vêm marcadas']};
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -19954,7 +20038,7 @@ function colocar(){
 function montar(){
   var host=doc.createElement('div');host.id='painelFecharLote';var sh=host.attachShadow({mode:'open'});
   sh.innerHTML='<style>'+CSS+'</style><section role="dialog" aria-label="Fechar em lote"><header><div><h2>Fechar em lote</h2><button class="ic" data-a="reler" title="Analisar de novo" aria-label="Analisar de novo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button><button class="ic" data-a="mini" title="Encolher" aria-label="Encolher"><svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button class="ic" data-a="x" title="Fechar" aria-label="Fechar a janelinha"><svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p data-p="sub" aria-live="polite"></p><div class="barra" data-p="barra"><i></i></div></header>'+
-    '<div class="pil" data-p="pil"></div><div class="busca" data-p="busca"><label><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52657a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input type="search" placeholder="Procurar cliente" aria-label="Procurar cliente, telefone ou palavra da conversa"></label><select aria-label="Escolher agente"></select></div><label class="todas" data-p="todas"><input type="checkbox" data-t="1"><span></span></label><main data-p="main"></main><footer data-p="pe"></footer></section>';
+    '<div class="abas" role="tablist" data-p="abas"><button role="tab" data-a="aba" data-id="lote">Fechar</button><button role="tab" data-a="aba" data-id="hist">Histórico</button></div><div class="pil" data-p="pil"></div><div class="busca" data-p="busca"><label><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52657a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input type="search" placeholder="Procurar cliente" aria-label="Procurar cliente, telefone ou palavra da conversa"></label><select aria-label="Escolher agente"></select></div><label class="todas" data-p="todas"><input type="checkbox" data-t="1"><span></span></label><main data-p="main"></main><footer data-p="pe"></footer></section>';
   ui={host:host,sh:sh,pos:lerPos(),mini:false,p:{}};Array.prototype.forEach.call(sh.querySelectorAll('[data-p]'),function(e){ui.p[e.getAttribute('data-p')]=e;});
   var inp=sh.querySelector('input'),sel=sh.querySelector('select'),cab=sh.querySelector('header');
   // As teclas digitadas na lupa nao podem virar atalho da Huggy.
@@ -19963,10 +20047,11 @@ function montar(){
   sel.addEventListener('change',function(){S.agente=sel.value;S.fase='lista';pintar();});
   sh.addEventListener('change',function(e){if(e.target.getAttribute('data-t')){var li=e.target.checked;visiveis().forEach(function(c){if(c.g!=='r')c.marcada=li;});S.fase='lista';pintar();return;}var id=e.target.getAttribute('data-m');if(!id)return;var c=item(id);if(c){c.marcada=e.target.checked;S.fase='lista';pintar();}});
   sh.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||!e.isTrusted)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
-    if(a==='x')fechar();else if(a==='mini'){ui.mini=!ui.mini;pintar();colocar();}else if(a==='reler'){if(!(lote&&lote.ativo))analisarTudo();}
+    if(a==='x')fechar();else if(a==='mini'){ui.mini=!ui.mini;pintar();colocar();}else if(a==='reler'){if(S.aba==='hist')histLer(true);else if(!(lote&&lote.ativo))analisarTudo();}
     else if(a==='abrir')abrir(id);else if(a==='liberar'){var c=item(id);if(c){c.g='ok';c.marcada=true;c.liberada=true;c.motivo='Liberada por você';pintar();}}
     else if(a==='filtro'){S.filtro=S.filtro===id?'':id;pintar();}else if(a==='revisar'){S.fase='confirma';pintar();}else if(a==='voltar'){S.fase='lista';pintar();}
-    else if(a==='sim')fecharMarcadas();else if(a==='parar'){if(lote){lote.parar=true;pintar();}}});
+    else if(a==='sim')fecharMarcadas();else if(a==='parar'){if(lote){lote.parar=true;pintar();}}else if(a==='pausa'){if(lote&&lote.ativo){lote.pausa=!lote.pausa;lote.aviso='';pintar();}}
+    else if(a==='aba'){S.aba=id;if(id==='hist')histLer();else if(S.fase==='fechada')analisarTudo();else pintar();}else if(a==='dias'){H.per=id;histLer();}else if(a==='histler')histLer(true);});
   var ar=null;cab.addEventListener('pointerdown',function(e){if(e.button||e.target.closest('button'))return;var r=host.getBoundingClientRect();ar={x:e.clientX-r.left,y:e.clientY-r.top};try{cab.setPointerCapture(e.pointerId);}catch(_){}});
   cab.addEventListener('pointermove',function(e){if(!ar)return;ui.pos={fx:(e.clientX-ar.x)/root.innerWidth,fy:(e.clientY-ar.y)/root.innerHeight};colocar();});
   cab.addEventListener('pointerup',function(){if(!ar)return;ar=null;try{root.localStorage.setItem('__painelFecharPos',JSON.stringify(ui.pos));}catch(_){}});
@@ -19983,9 +20068,13 @@ function pintar(){
   var marc=todas.filter(function(c){return c.marcada&&c.g!=='r';}),nr=conta('r');
   var pct=f==='lendo'?(S.total?S.lidas/S.total*100:0):f==='roda'?lote.feitas/lote.fila.length*100:-1;
   P.barra.hidden=pct<0;P.barra.firstElementChild.style.width=pct+'%';cab.className=f==='fim'&&!lote.motivo&&!lote.erros?'fim':'';
-  P.sub.textContent=f==='lendo'?(S.lidas?'Lendo '+S.lidas+' de '+S.total:'Lendo a lista da Huggy'+(S.total?', '+S.total:'')):f==='roda'?(lote.parar?'Parando depois desta':'Fechando '+Math.min(lote.feitas+1,lote.fila.length)+' de '+lote.fila.length):f==='fim'?(lote.motivo?'Parei antes do fim':lote.parar?'Parado por você':'Terminado'):f==='erro'?'Não consegui analisar':plural(todas.length,'conversa')+' em atendimento, lidas às '+new Date(S.hora).toTimeString().slice(0,5);
-  ['pil','busca','todas','main','pe'].forEach(function(k){P[k].hidden=ui.mini;});
+  P.sub.textContent=f==='lendo'?(S.lidas?'Lendo '+S.lidas+' de '+S.total:'Lendo a lista da Huggy'+(S.total?', '+S.total:'')):f==='roda'?(lote.parar?'Parando depois desta':lote.parada?'Pausado em '+lote.feitas+' de '+lote.fila.length:lote.pausa?'Pausando depois desta':'Fechando '+Math.min(lote.feitas+1,lote.fila.length)+' de '+lote.fila.length):f==='fim'?(lote.motivo?'Parei antes do fim':lote.parar?'Parado por você':'Terminado'):f==='erro'?'Não consegui analisar':plural(todas.length,'conversa')+' em atendimento, lidas às '+new Date(S.hora).toTimeString().slice(0,5);
+  ['abas','pil','busca','todas','main','pe'].forEach(function(k){P[k].hidden=ui.mini;});
   if(ui.mini)return;
+  var hist=S.aba==='hist';Array.prototype.forEach.call(P.abas.children,function(b){b.setAttribute('aria-selected',String((b.getAttribute('data-id')==='hist')===hist));});
+  if(hist){P.pil.hidden=P.busca.hidden=P.todas.hidden=true;if(!(lote&&lote.ativo)){P.barra.hidden=true;cab.className='';P.sub.textContent=EQUIPE?'Suas conversas abertas e fechadas':'Abertas e fechadas por agente';}
+    var ab=Array.prototype.map.call(P.main.querySelectorAll('details'),function(d){return d.open;});html(P.main,histHtml());if(!H.lendo)Array.prototype.forEach.call(P.main.querySelectorAll('details'),function(d,i){if(ab[i])d.open=true;});
+    html(P.pe,'<p>Conta para quem está responsável pela conversa na Huggy.</p><div class="bt"><button data-a="histler"'+(H.lendo?' disabled':'')+'>Atualizar</button></div>');return;}
   P.busca.hidden=!lst;if(!lst)P.todas.hidden=true;P.pil.hidden=!(lst||f==='fim'||f==='roda');
   if(lst)html(P.pil,['r','v','ok'].map(function(g){return '<button class="'+g+'" data-a="filtro" data-id="'+g+'" aria-pressed="'+(S.filtro===g)+'"><b>'+conta(g)+'</b><span>'+{r:'Dar retorno',v:'Conferir',ok:'Pode fechar'}[g]+'</span></button>';}).join(''));
   else if(lote)html(P.pil,'<div class="ok"><b>'+lote.ok+'</b><span>Fechadas</span></div><div class="v"><b>'+lote.voltou+'</b><span>Ela escreveu</span></div><div class="r"><b>'+lote.erros+'</b><span>Não fechou</span></div>');
@@ -20003,14 +20092,15 @@ function pintar(){
   }else if(f==='lendo'){html(P.main,'<div class="vz"><div class="gira"></div>Vendo quem ainda espera o nosso retorno.</div>');html(P.pe,'<p>Nenhuma conversa é aberta nem marcada como lida nesta parte.</p>');}
   else if(f==='erro'){html(P.main,'<div class="vz" role="alert">'+esc(S.erro)+'</div>');html(P.pe,'<div class="bt"><button class="p" data-a="reler">Tentar de novo</button></div>');}
   else{
-    var T={ok:'Fechada',voltou:'Ela escreveu',erro:'Não fechou'};
-    html(P.main,lote.fila.slice().sort(function(a,b){var o=function(c){return lote.ativo&&c.nome===lote.atual&&!c.res?0:c.res?1:2;};return o(a)-o(b);}).map(function(c){var agora=lote.ativo&&!c.res&&c.nome===lote.atual;return '<div class="li"><div class="tx"><b>'+esc(c.nome)+'</b><small>'+esc(c.res==='erro'||c.res==='voltou'?c.motivo:EQUIPE?'':c.agente)+'</small></div><span class="st '+(c.res||'')+'">'+(T[c.res]||(agora?'Fechando…':lote.ativo?'Na fila':'Ficou aberta'))+'</span></div>';}).join(''));
-    if(f==='roda')html(P.pe,'<p>Não mexa na Huggy enquanto eu fecho. Se a cliente escrever, a conversa dela fica aberta.</p><div class="bt"><button class="x" data-a="parar"'+(lote.parar?' disabled':'')+'>'+(lote.parar?'Parando…':'Parar')+'</button></div>');
+    var T={conf:'Conferindo',ok:'Fechada',voltou:'Ela escreveu',erro:'Não fechou'};
+    html(P.main,lote.fila.slice().sort(function(a,b){var o=function(c){return lote.ativo&&c.id===lote.atual&&!c.res?0:c.res?2:1;};return o(a)-o(b);}).map(function(c){var agora=lote.ativo&&!c.res&&c.id===lote.atual;return '<div class="li"><div class="tx"><b>'+esc(c.nome)+'</b><small>'+esc(c.res==='erro'||c.res==='voltou'?c.motivo:EQUIPE?'':c.agente)+'</small></div><span class="st '+(c.res||'')+'">'+(T[c.res]||(agora?'Fechando…':lote.ativo?'Na fila':'Ficou aberta'))+'</span></div>';}).join(''));
+    if(f==='roda')html(P.pe,(lote.aviso?'<p class="av2" role="alert">'+esc(lote.aviso)+'</p>':lote.parada?'<p>Pausado. Pode usar a Huggy. Retomar segue da próxima conversa.</p>':'<p>Não mexa na Huggy enquanto eu fecho. Se a cliente escrever, a conversa dela fica aberta.</p>')+'<div class="bt">'+(lote.parar?'':'<button class="p" data-a="pausa">'+(lote.pausa?'Retomar':'Pausar')+'</button>')+'<button class="x" data-a="parar"'+(lote.parar?' disabled':'')+'>'+(lote.parar?'Parando…':'Parar')+'</button></div>');
     else html(P.pe,(lote.motivo?'<p class="av2" role="alert">Parei para não errar: '+esc(lote.motivo)+'.</p>':'')+'<div class="bt"><button data-a="x">Sair</button><button class="p" data-a="reler">Analisar as que ficaram</button></div>');
   }
 }
 function fechar(){if(lote&&lote.ativo){lote.parar=true;pintar();return;}leitura++;if(vigia)root.clearInterval(vigia);vigia=null;if(ui)ui.host.remove();ui=null;S.fase='fechada';}
-function abrirJanela(){if(ui){ui.mini=false;colocar();pintar();return;}montar();vigia=root.setInterval(vigiar,5000);analisarTudo();}
+function abrirJanela(aba){S.aba=aba==='hist'?'hist':'lote';var nova=!ui;if(nova){montar();vigia=root.setInterval(vigiar,5000);}else{ui.mini=false;colocar();}
+  if(S.aba==='hist')histLer();else if(nova||S.fase==='fechada'){analisarTudo();return;}pintar();}
 root.addEventListener('resize',colocar);
 root.__painelFecharLote={abrir:abrirJanela,fechar:fechar,puro:puro,estado:function(){return {S:S,lote:lote,lista:lista};}};
 })(typeof window==='undefined'?null:window);
@@ -45922,6 +46012,7 @@ $huggyTpl = @'
       '<div style="background:#315d88;color:#fff;padding:9px 12px;font-weight:700">Confirmação de agenda</div>'+
       '<button type="button" data-a="confirmar" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">Confirmar agendamentos<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#52657a">Passa pela Fila de espera e pela lista que está aberta</div></button>'+
       '<button type="button" data-a="lote" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">Fechar em lote<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#52657a">Mostra quem ainda espera retorno antes de fechar</div></button>'+
+      '<button type="button" data-a="hist" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">Histórico<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#52657a">Quantas conversas foram abertas e fechadas</div></button>'+
       '<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer"><input type="checkbox" data-a="envio" style="width:18px;height:18px;accent-color:#1f6b40"><span>Responder sozinho<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Envia “Confirmação” ou “Desmarcou” depois da Zelo</div></span></label></div>';
     document.body.appendChild(fab);
     // 18/12: barrinha lateral "›" quando o botao esta escondido (pedido "quero que isso suma e fique uma barrinha lateral >").
@@ -45940,7 +46031,7 @@ $huggyTpl = @'
     function coloca(){var w=fab.offsetWidth||42,h=fab.offsetHeight||40,x=pos?pos.fx*innerWidth:70,y=pos?pos.fy*innerHeight:innerHeight-h-18;
       x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-h-4,y));fab.style.left=x+'px';fab.style.top=y+'px';
       var emCima=y>innerHeight/2;menu.style.top=emCima?'':'calc(100% + 6px)';menu.style.bottom=emCima?'calc(100% + 6px)':'';var aDir=x>innerWidth/2;menu.style.left=aDir?'':'0';menu.style.right=aDir?'0':'';}
-    function atualiza(){fab.querySelector('[data-a=lote]').style.display=window.__painelFecharLote?'block':'none';chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.style.display=envioLigado()?'':'none';btn.title='Confirmação de agenda'+(envioLigado()?' (Responder sozinho ligado)':'')+'. Arraste para mudar de lugar';}
+    function atualiza(){fab.querySelector('[data-a=lote]').style.display=fab.querySelector('[data-a=hist]').style.display=window.__painelFecharLote?'block':'none';chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.style.display=envioLigado()?'':'none';btn.title='Confirmação de agenda'+(envioLigado()?' (Responder sozinho ligado)':'')+'. Arraste para mudar de lugar';}
     coloca();atualiza();mostraEsconde();window.addEventListener('resize',function(){if(!escondido)coloca();else mostraEsconde();});
     var arr=null;
     btn.addEventListener('pointerdown',function(e){if(e.button!==0)return;var r=fab.getBoundingClientRect();arr={x:e.clientX,y:e.clientY,ox:r.left,oy:r.top,moveu:false};try{btn.setPointerCapture(e.pointerId);}catch(_){}});
@@ -45950,7 +46041,7 @@ $huggyTpl = @'
       if(moveu){try{localStorage.setItem('__painelLoteFabPos',JSON.stringify(pos));}catch(_){}return;}
       atualiza();menu.style.display=menu.style.display==='none'?'block':'none';coloca();});
     menu.addEventListener('click',function(e){if(!e.isTrusted)return;var t=e.target.closest('[data-a]');if(!t)return;var a=t.getAttribute('data-a');
-      if(a==='confirmar'){menu.style.display='none';loteRodar();}else if(a==='lote'){menu.style.display='none';window.__painelFecharLote.abrir();}});
+      if(a==='confirmar'){menu.style.display='none';loteRodar();}else if(a==='lote'){menu.style.display='none';window.__painelFecharLote.abrir();}else if(a==='hist'){menu.style.display='none';window.__painelFecharLote.abrir('hist');}});
     chk.addEventListener('change',function(e){if(!e.isTrusted)return;try{localStorage.setItem('__painelRespostaAuto',chk.checked?'1':'0');}catch(_){}envioMemLigado=chk.checked;atualiza();
       envioLog(chk.checked?'ligada pelo menu':'desligada pelo menu');});
     document.addEventListener('pointerdown',function(e){if(!fab.contains(e.target))menu.style.display='none';},true);
