@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1637'
+$script:painelVersao = '2026.12.24.1656'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -20296,7 +20296,7 @@ function css(){if(doc.getElementById('painelNomesCss'))return;var s=doc.createEl
 '#painelNomes b{font-weight:600}#painelNomes .t{display:flex;align-items:center;gap:9px;font-size:15.5px;font-weight:600}#painelNomes .ok{flex:none;width:24px;height:24px;border-radius:50%;background:#1D7A4B;color:#fff;display:grid;place-items:center;font-size:14px}'+
 '#painelNomes .l{display:flex;align-items:center;flex-wrap:wrap;gap:4px 9px;margin-top:10px}#painelNomes .g{flex:none;padding:2px 8px;border-radius:6px;font-size:12.5px;font-weight:600;background:#E4EEF9;color:#174F8F}#painelNomes .g.zelo{background:#DFF1F0;color:#0F5A56}'+
 '#painelNomes button.x{position:absolute;top:8px;right:8px;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:#4B5F77;font-size:15px}#painelNomes button.x:hover{background:#EAF0F6}#painelNomes .t{padding-right:36px;cursor:move}#painelNomes{cursor:move;touch-action:none;user-select:none}#painelNomes button,#painelNomes input{touch-action:auto}#painelNomes input{cursor:text;user-select:text}'+
-'#painelNomes .g.juntos{background:#ECE7F6;color:#54398A}#painelNomes .sg{margin-left:auto;flex:none;padding:2px 8px;border-radius:6px;background:#E3F3EA;color:#1D6B43;font-size:12px;font-weight:600}#painelNomes .cd{margin-top:8px;padding:9px 12px;border:1px solid #C9D6E3;border-radius:9px;display:flex;align-items:center;gap:8px}#painelNomes .cd small{display:block;color:#4B5F77;font-size:13px}'+
+'#painelNomes .g.juntos{background:#ECE7F6;color:#54398A}#painelNomes .sg{margin-left:auto;flex:none;padding:2px 8px;border-radius:6px;background:#E3F3EA;color:#1D6B43;font-size:12px;font-weight:600}#painelNomes .cd{margin-top:8px;padding:9px 12px;border:1px solid #C9D6E3;border-radius:9px;display:flex;align-items:center;gap:8px}#painelNomes button.cd{width:100%;text-align:left;background:#fff;color:inherit;font:inherit;height:auto;cursor:pointer}#painelNomes button.cd[aria-pressed=true]{border-color:#1D6B43;background:#F6FBF8}#painelNomes .sg.sai{background:#FBE9E7;color:#9B2C1F}#painelNomes .sg.dep{background:#EDF1F5;color:#4B5F77}#painelNomes .cd small{display:block;color:#4B5F77;font-size:13px}'+
 '#painelNomes .s{color:#4B5F77}#painelNomes p{margin:6px 0 0;color:#4B5F77}#painelNomes .b{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:12px}'+
 '#painelNomes button{min-height:36px;padding:0 14px;border:1px solid #9FB3C8;border-radius:9px;background:#fff;color:#234B73;font:600 14px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;cursor:pointer}#painelNomes button.p{background:#315D88;border-color:#315D88;color:#fff}#painelNomes button:disabled{opacity:.6;cursor:default}#painelNomes button:focus-visible{outline:2px solid #315D88;outline-offset:2px}'+
 '#painelNomes button.o{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;margin-top:8px;text-align:left;color:#172B46}#painelNomes button.o[aria-pressed=true]{border:2px solid #315D88;background:#F2F7FC}'+
@@ -20360,11 +20360,17 @@ function resumir(r){var hoje=new Date(),h=hoje.getFullYear()+'-'+String(hoje.get
       if(x.situacao==='feito'&&x.dia<=h){dias[x.dia]=1;if(x.dia>o.ultima)o.ultima=x.dia;}else if(x.situacao==='agendado'&&x.dia>=h)o.marcados++;});o.visitas=Object.keys(dias).length;return o;})
     .sort(function(a,b){return b.visitas-a.visitas||b.marcados-a.marcados||partes(b.nome).length-partes(a.nome).length||(+a.id)-(+b.id);});}
 function cartaoRepetidos(c){
-  var e=cartao('<div class="t">'+c.dup.length+' cadastros com este telefone</div>'+c.dup.slice(0,5).map(function(o,i){return '<div class="cd"><span><b>'+esc(vazio(o.nome)?'Sem nome':o.nome)+'</b><small>'+(o.visitas?o.visitas+(o.visitas>1?' visitas':' visita')+', última em '+o.ultima.split('-').reverse().join('/'):'Nenhuma visita')+(o.marcados?' · '+o.marcados+(o.marcados>1?' horários marcados':' horário marcado'):'')+'</small></span>'+(i?'':'<span class="sg">Manter este</span>')+'</div>';}).join('')+
-    '<p>Abro o Unificar da Zelo. Você confere e confirma lá, porque juntar cadastros pode não ter volta.</p><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Abrir Unificar na Zelo</button></div>','Cadastros repetidos');
+  var l=c.dup.slice(0,5),fica=l[0].id,sai=l[1].id;function o(id){return l.filter(function(x){return x.id===id;})[0];}function nm(x){return vazio(x.nome)?'Sem nome':x.nome;}
+  var e=cartao('<div class="t">'+c.dup.length+' cadastros com este telefone</div><p>Toque no cadastro que deve ficar.</p>'+l.map(function(x,i){return '<button type="button" class="cd" data-c="'+esc(x.id)+'"><span><b>'+esc(nm(x))+'</b><small>'+(x.visitas?x.visitas+(x.visitas>1?' visitas':' visita')+', última em '+x.ultima.split('-').reverse().join('/'):'Nenhuma visita')+(x.marcados?' · '+x.marcados+(x.marcados>1?' horários marcados':' horário marcado'):'')+(i?'':' · sugerido para ficar')+'</small></span><span class="sg"></span></button>';}).join('')+
+    '<p data-r></p><div class="b"><button type="button" data-p>São pessoas diferentes</button><button type="button" class="p" data-s>Preparar na Zelo</button></div>','Cadastros repetidos'),b=e.querySelector('[data-s]');
+  function pinta(){Array.prototype.forEach.call(e.querySelectorAll('[data-c]'),function(x){var id=x.dataset.c,g=x.querySelector('.sg');x.setAttribute('aria-pressed',String(id===fica));g.textContent=id===fica?'Fica':id===sai?'Sai':'Depois';g.className='sg'+(id===fica?'':id===sai?' sai':' dep');});
+    e.querySelector('[data-r]').textContent='Tudo do cadastro que sai passa para o que fica, e o que sai é removido da Zelo. Não tem volta. Eu preencho a janela, e você confere e confirma lá.';}
+  Array.prototype.forEach.call(e.querySelectorAll('[data-c]'),function(x){x.addEventListener('click',function(){fica=x.dataset.c;sai=l.filter(function(y){return y.id!==fica;})[0].id;b.textContent='Preparar na Zelo';pinta();});});pinta();
   e.querySelector('[data-p]').addEventListener('click',function(){mem.vistos[c.tel]={t:Date.now(),r:'separados',d:c.chave};salvar();escolha=null;fechar();botao();});
-  e.querySelector('[data-s]').addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;var b=ev.currentTarget;trava(e,true);b.textContent='Abrindo na Zelo…';
-    try{await ate(zelo({acao:'unificar',id:c.dup[0].id,telefone:c.tel,de:c.dup[0].nome}),25000);b.textContent='Aberto na Zelo';log('unificar: aberto na zelo');}
+  b.addEventListener('click',async function(ev){if(!ev.isTrusted&&!root.__painelNomesTeste)return;trava(e,true);b.textContent='Preparando na Zelo…';var r2=e.querySelector('[data-r]');
+    try{var r=await ate(zelo({acao:'unificar',id:fica,sai:sai,telefone:c.tel,de:o(fica).nome}),60000);log('unificar: '+(r&&r.cheio?'preenchido':'so aberto')+' na zelo');
+      if(r&&r.cheio){b.textContent='Pronto na Zelo';r2.textContent='Confira e confirme na janela da Zelo. Sai: '+nm(o(sai))+'. Fica: '+nm(o(fica))+'.';}
+      else{b.textContent='Aberto na Zelo';r2.textContent='Abri a janela, mas não consegui preencher'+(r&&r.motivo?' ('+r.motivo+')':'')+'. Escolha lá. Cliente fonte, que sai: '+nm(o(sai))+'. Cliente destino, que fica: '+nm(o(fica))+'.';}}
     catch(x){log('unificar: '+String(x&&x.message||x).slice(0,160));b.textContent='Tentar de novo';erro(e,'Não abri o Unificar: '+x.message+'. Nada mudou.');}finally{trava(e,false);}});}
 function abrirEscolha(){var c=escolha;if(c)(c.dup?cartaoRepetidos:c.lado?cartaoIgualar:cartaoEscolher)(c);}
 var some=null;
@@ -20441,7 +20447,7 @@ function temFone(c,tel){tel=dig(tel);if(tel.length<10)return false;var li=0,ok=O
 /* ---------- aprende com um salvar feito na tela ---------- */
 var X=root.XMLHttpRequest&&root.XMLHttpRequest.prototype,meu=false;
 if(X&&!X.__painelNome){X.__painelNome=1;var op=X.open,se=X.send;
-  X.open=function(m,u){this.__pn=null;try{var x=new URL(u,root.location.href),r=/^\/api\/clientes(?:\/(\d+))?\/?$/.exec(x.pathname);if(r&&/^(PUT|POST|PATCH)$/i.test(m)&&!meu)this.__pn={m:String(m).toUpperCase(),id:r[1]||'',q:x.search,mesmo:x.origin===root.location.origin,barra:/\/$/.test(x.pathname)};}catch(_){}return op.apply(this,arguments);};
+  X.open=function(m,u){this.__pn=null;if(/^(PUT|POST|PATCH)$/i.test(m)&&/\/api\/clientes\/[^?]*unific/i.test(String(u)))this.addEventListener('load',function(){log('unificar: a pessoa confirmou, a Zelo respondeu '+this.status);if(this.status<300)try{root.localStorage.removeItem('painelHistCli');}catch(_){}});try{var x=new URL(u,root.location.href),r=/^\/api\/clientes(?:\/(\d+))?\/?$/.exec(x.pathname);if(r&&/^(PUT|POST|PATCH)$/i.test(m)&&!meu)this.__pn={m:String(m).toUpperCase(),id:r[1]||'',q:x.search,mesmo:x.origin===root.location.origin,barra:/\/$/.test(x.pathname)};}catch(_){}return op.apply(this,arguments);};
   X.send=function(b){var a=this.__pn,x=this;if(a&&typeof b==='string')x.addEventListener('load',function(){if(x.status>=200&&x.status<300)visto(a,b);});return se.apply(this,arguments);};}
 async function visto(a,b){try{if(mem())return;var c=JSON.parse(b);if(!c||typeof c!=='object')return;var id=a.id||c.id;
   if(id==null)return log('vi criar uma cliente nova; para aprender preciso de um salvar em cliente que ja existe');
@@ -20463,7 +20469,8 @@ function atualizarGuardados(id,nome){try{var k='painelHistCli',m=JSON.parse(root
 function forma(v){return v==null?'vazio':typeof v==='object'?'objeto':String(v).replace(/\d/g,'#').replace(/\p{L}/gu,'a').slice(0,30);} // formato, nunca o valor
 var fila=Promise.resolve();
 /* Unificar: abre a tela Clientes, busca pelo telefone e clica no botao Unificar que a pessoa mostrou com o F9 (24/12, 12:58).
-   So abre: escolher quem fica e confirmar e na propria Zelo. Anota no registro a estrutura da janela (nunca os dados). */
+   Preenche quem sai (clienteFonte, que a Zelo remove) e quem fica (clienteDestino), confere e PARA: unificar e confirmar
+   e sempre a pessoa, na propria Zelo, porque nao tem volta. Anota no registro a estrutura da janela (nunca os dados). */
 function espera(f,ms){return new Promise(function(ok){var t0=Date.now(),h=setInterval(function(){var r=null;try{r=f();}catch(_){}if(r||Date.now()-t0>ms){clearInterval(h);ok(r||null);}},200);});}
 function aparece(el){var r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
 function ficha(el){return ['ng-click','aria-label','ui-sref','ng-model','placeholder','title'].map(function(k){return el.getAttribute(k)||'';}).join(' ');}
@@ -20471,6 +20478,26 @@ var UNI=/unific|mescl|merge|juntar|duplicad/i;
 function botaoUnificar(){var bs=Array.prototype.filter.call(doc.querySelectorAll('button,a.md-button,a[ng-click]'),aparece),b=bs.filter(function(x){return UNI.test(ficha(x)+' '+x.textContent+' '+(x.querySelector('md-tooltip')||{textContent:''}).textContent);})[0];
   return b||Array.prototype.filter.call(doc.querySelectorAll('md-card-content form > div.layout-align-end-stretch.layout-row > button.md-fab.md-hue-1:nth-of-type(3)'),function(x){return aparece(x)&&!/exclu|delet|remov|apag/i.test(ficha(x)+x.textContent);})[0]||null;}
 function estrutura(raiz){return Array.prototype.filter.call(raiz.querySelectorAll('button,input,md-select,md-autocomplete,md-checkbox,md-radio-button,[ng-click],[ng-repeat]'),function(x){return !x.parentElement.closest('[ng-repeat]');}).slice(0,60).map(function(x){return x.tagName.toLowerCase()+'{'+['ng-click','ng-model','ng-repeat','md-items','md-selected-item','md-search-text','ng-disabled'].map(function(k){var v=x.getAttribute(k);return v?k+'='+v.replace(/\s+/g,' ').slice(0,90):'';}).filter(Boolean).join(' ')+'}';}).join(' ').slice(0,3500);}
+function escopo(jan){var A=root.angular,els=[jan].concat(Array.prototype.slice.call(jan.querySelectorAll('*'),0,400));for(var i=0;i<els.length;i++){var s=null;try{s=A.element(els[i]).scope();}catch(_){}
+    if(s&&typeof s.mostrarPopupUnificacao==='function'&&typeof s.getContasClienteFonte==='function'&&typeof s.getContasClienteDestino==='function'){while(s.$parent&&s.$parent.mostrarPopupUnificacao===s.mostrarPopupUnificacao)s=s.$parent;return s;}}return null;}
+// A cliente do jeito que a busca da propria janela devolve, com os mesmos campos que a Zelo confere antes de unificar.
+async function daBusca(jan,lado,c,inj){var ac=Array.prototype.filter.call(jan.querySelectorAll('md-autocomplete'),function(x){return new RegExp('cliente'+lado+'\\b','i').test(x.getAttribute('md-selected-item')||'');})[0];if(!ac)return null;
+  var m=/^\s*\w+\s+in\s+(.+?)(?:\s+track by .*)?$/.exec(ac.getAttribute('md-items')||''),tx=ac.getAttribute('md-search-text'),s=root.angular.element(ac).scope();if(!m||!tx||!s||!/^[^(]*\([^()]*\)$/.test(m[1])||/unificar|salvar|remov|exclu/i.test(m[1]))return null;
+  inj.get('$parse')(tx).assign(s,c.nome);var r=await Promise.race([Promise.resolve(s.$eval(m[1])),new Promise(function(ok){setTimeout(ok,8000);})]);r=r&&(r.data||r);r=r&&(r.content||r);
+  return Array.isArray(r)&&r.filter(function(x){return x&&String(x.id)===String(c.id);})[0]||null;}
+async function preencher(jan,o,inj){var rs=inj.get('$rootScope'),s=await espera(function(){return escopo(jan);},4000);function dg(){try{if(!rs.$$phase)rs.$digest();}catch(_){}}
+  if(!s)throw Error('não reconheci a janela');if(!/^\d+$/.test(o.id)||!/^\d+$/.test(o.sai)||o.id===o.sai)throw Error('faltou dizer quem fica e quem sai');
+  var fica=await ler(o.id),sai=await ler(o.sai);if(!temFone(fica,o.telefone)||!temFone(sai,o.telefone))throw Error('o telefone dos cadastros não é o da conversa');
+  var pares=[['Fonte',sai],['Destino',fica]],pronto=[];
+  for(var i=0;i<2;i++){var L=pares[i][0],c=pares[i][1],x=null;try{var t=daBusca(jan,L,c,inj);dg();x=await t;}catch(e){log('unificar: busca '+L+' '+String(e&&e.message||e).slice(0,80));}
+    // Sem o dado da cobranca recorrente (Vindi), a Zelo deixaria de avisar sobre as faturas.
+    if(!x&&'vindiCustomerId' in c)x=c;log('unificar: '+L+(x===c?' pela ficha':x?' pela busca da janela':' nao achado')+'; vindi '+(x&&'vindiCustomerId' in x?'sim':'nao'));if(!x)throw Error('não achei o cadastro na busca da janela');pronto.push(x);}
+  function limpar(){try{s.bean.clienteFonte=null;s.bean.clienteDestino=null;dg();}catch(_){}}
+  try{if(!s.bean)s.bean={};s.bean.clienteFonte=pronto[0];s.bean.clienteDestino=pronto[1];s.getContasClienteFonte(pronto[0]);s.getContasClienteDestino(pronto[1]);dg();
+    var cheio=await espera(function(){dg();var b=s.bean;return b.clienteFonte&&b.clienteDestino&&b.clienteFonte.qtdAgendamentos!=null&&b.clienteDestino.qtdAgendamentos!=null;},9000);await new Promise(function(ok){setTimeout(ok,700);});
+    if(!cheio||!s.bean.clienteFonte||!s.bean.clienteDestino||String(s.bean.clienteFonte.id)!==o.sai||String(s.bean.clienteDestino.id)!==o.id)throw Error('a janela não guardou os cadastros');
+  }catch(e){limpar();throw e;}
+  log('unificar: janela preenchida e conferida');}
 async function unificar(o){
   var inj=injector();if(!inj)throw Error('a Zelo ainda não carregou');var st=inj.get('$state'),rs=inj.get('$rootScope');
   await Promise.race([Promise.resolve(st.go('main.clientes')),new Promise(function(ok){setTimeout(ok,6000);})]);try{if(!rs.$$phase)rs.$digest();}catch(_){}
@@ -20482,7 +20509,8 @@ async function unificar(o){
   var antes=st.current&&st.current.name;bt.click();try{if(!rs.$$phase)rs.$digest();}catch(_){}
   var jan=await espera(function(){return Array.prototype.filter.call(doc.querySelectorAll('md-dialog,.md-dialog-container,.modal-dialog'),aparece)[0]||(st.current&&st.current.name!==antes?doc.body:null);},5000);
   codigo(UNI,'Unificar');if(!jan)throw Error('cliquei no botão, mas a janela não abriu');
-  await new Promise(function(ok){setTimeout(ok,800);});log('unificar: tela '+(st.current&&st.current.name)+' estrutura: '+estrutura(jan));return {aberto:true};}
+  await new Promise(function(ok){setTimeout(ok,800);});log('unificar: tela '+(st.current&&st.current.name)+' estrutura: '+estrutura(jan));
+  try{await preencher(jan,o,inj);return {aberto:true,cheio:true};}catch(e){log('unificar: nao preenchi: '+String(e&&e.message||e).slice(0,160));return {aberto:true,cheio:false,motivo:String(e&&e.message||e).slice(0,160)};}}
 /* Trechos do codigo da propria Zelo, para o registro. Uma vez por semana. */
 async function codigo(re0,nome){try{var k=CH+'Codigo2'+nome;if(root.__painelNomeCodigo||!injector()||Date.now()-(+root.localStorage.getItem(k)||0)<7*86400000)return;root.__painelNomeCodigo=1;var n=0,vis={},ult=-1e9;
   for(var i=0;i<doc.scripts.length&&n<14;i++){var s=doc.scripts[i].src;if(!s||vis[s]||new URL(s,root.location.href).origin!==root.location.origin)continue;vis[s]=1;ult=-1e9;var t=await (await root.fetch(s,{credentials:'same-origin'})).text(),re=/unific(?:a|ou|ad)|mesclar/gi,m;
@@ -46641,7 +46669,7 @@ function Invoke-PainelMensagem($we, $ws) {
                     if (-not $script:nomesIguais -or -not ($script:wvHuggy -and [object]::ReferenceEquals($ws, $script:wvHuggy.CoreWebView2))) { return }
                     $zN = Get-PainelZeloAtiva; if (-not ($zN -and $zN.CoreWebView2)) { throw 'a Zelo não está aberta no painel' }
                     $lN = { param($t) $x = ([string]$t) -replace '[\x00-\x1f]',' '; if ($x.Length -gt 200) { $x.Substring(0, 200) } else { $x } }
-                    $argN = @{ pedido = $pedN; acao = $(if ([string]$o.acao -in @('gravar','unificar')) { [string]$o.acao } else { 'ler' }); id = ([string]$o.id -replace '[^0-9]',''); telefone = ([string]$o.telefone -replace '\D',''); de = (& $lN $o.de); para = (& $lN $o.para) } | ConvertTo-Json -Compress
+                    $argN = @{ pedido = $pedN; acao = $(if ([string]$o.acao -in @('gravar','unificar')) { [string]$o.acao } else { 'ler' }); id = ([string]$o.id -replace '[^0-9]',''); sai = ([string]$o.sai -replace '[^0-9]',''); telefone = ([string]$o.telefone -replace '\D',''); de = (& $lN $o.de); para = (& $lN $o.para) } | ConvertTo-Json -Compress
                     if ([string]$o.acao -eq 'unificar') { try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { } }
                     [void]$zN.CoreWebView2.ExecuteScriptAsync($script:nomesZeloJs + "`n;window.__painelNomeZelo&&window.__painelNomeZelo($argN);")
                 } catch {
