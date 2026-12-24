@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1051'
+$script:painelVersao = '2026.12.24.1113'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -19566,6 +19566,403 @@ function Open-FerramentasTab($page) {
     try { [void]$web.EnsureCoreWebView2Async($null) } catch { }
 }
 
+'@
+$script:painelPacote['fechar-lote.js'] = @'
+/* Fechar em lote (24/12/2026): janelinha ao lado da Huggy. Le as conversas em atendimento pela propria Huggy (sem abrir
+   nenhuma), separa quem ainda espera retorno, quem vale conferir e quem ja pode ser fechada, e finaliza as marcadas uma
+   por uma pela tela da Huggy (menu de situacao > Finalizar conversa > tabulacao > Finalizar).
+   Regras locais, sem IA e sem custo. Antes de fechar, rele a conversa; depois, confere na Huggy se fechou mesmo. */
+(function(root){
+'use strict';
+var MIN=60000,HORA=3600000;
+function norm(v){return String(v==null?'':v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function quando(v){if(v==null||v==='')return NaN;if(typeof v==='number')return v<1e12?v*1000:v;var s=String(v);if(/^\d{4}-\d{2}-\d{2} \d/.test(s))s=s.replace(' ','T');return Date.parse(s);}
+function textoDe(v,p){p=p||0;if(v==null)return '';if(typeof v==='string')return v;if(typeof v!=='object'||p>3)return '';
+  if(Array.isArray(v))return v.slice(0,10).map(function(x){return textoDe(x,p+1);}).filter(Boolean).join(' ');
+  var out=[];['text','message','body','content','caption','title'].forEach(function(k){if(typeof v[k]==='string')out.push(v[k]);else if(v[k]&&typeof v[k]==='object'){var t=textoDe(v[k],p+1);if(t)out.push(t);}});return out.join(' ');}
+
+/* ---------- mensagens da Huggy -> {t,r,x,m}: r = c cliente, a agente, l lembrete, b robo; m = audio/foto/arquivo ---------- */
+var ROBO=/somos da equipe de atendimento d|podemos confirmar sua presen|selecione uma das op[cç][oõ]es|digite o n[uú]mero da op|escolha uma das op|mensagem autom[aá]tica|nosso hor[aá]rio de atendimento [eé]/i;
+function converter(arr){
+  return (arr||[]).map(function(x){
+    var tipo=norm(x.type||x.messageType||''),st=norm(x.senderType||x.sender_type||'');
+    if(/event|system|log/.test(tipo)||x.isInternal===true)return null;
+    var corpo=x.text!=null?x.text:x.body!=null?x.body:x.message!=null?x.message:x.content,txt=textoDe(corpo).trim(),r=st==='agent'?'a':/bot|flow|system|robot|auto/.test(st)?'b':st?'c':'';
+    if(!r)return null;
+    if(r==='a'&&(/template/.test(tipo)||ROBO.test(txt)))r='l';
+    // Link de arquivo ou corpo sem texto = audio, foto, figurinha ou documento.
+    var midia=!txt||/^(https?:\/\/\S+|\S+\.(ogg|oga|opus|mp3|m4a|mp4|jpe?g|png|webp|pdf))$/i.test(txt)||/audio|image|video|file|document|sticker/.test(tipo);
+    return {t:quando(x.sentAt||x.sendAt||x.createdAt||x.created_at),r:r,x:midia?'':txt.slice(0,600),m:midia,id:String(x.id==null?'':x.id)};
+  }).filter(function(m){return m&&isFinite(m.t);}).sort(function(a,b){return a.t-b.t;});
+}
+
+/* ---------- analise ---------- */
+// Letras com espaco dos dois lados: comparacao por palavra inteira.
+function limpo(t){return ' '+norm(t).replace(/[^a-z0-9?$]+/g,' ').replace(/\?/g,' ? ').replace(/\s+/g,' ').trim()+' ';}
+var ENCERRA=/^(muito|mto|mt|obrigad[oa]s?|obg|obgd|obrigadinha|brigad[oa]|agradeco|agradecida|grata|valeu|vlw|ok|okay|oki|okey|perfeito|perfeita|certo|certinho|combinado|combinada|ta|esta|bom|boa|bem|beleza|blz|otimo|otima|show|top|maravilha|maravilhoso|excelente|legal|entendi|entendido|sim|isso|isso mesmo|ate|la|logo|mais|amanha|breve|dia|tarde|noite|bjs?|beijos?|amem|deus|te|abencoe|vc|voce|voces|vcs|tambem|tb|tbm|pra|para|por|pela|pelo|a|o|e|eu|de|nada|imagina|querida|querido|amor|flor|linda|lindas|meninas|gente|feliz|natal|ano|novo|fim|final|semana|otimo|uma|um|tudo|igualmente|nao|agora|atencao|ajuda|informacao|retorno|no|na|ai|entao|aguardo|estarei|vou|estou|to|ciente|fechado|joia|ótimo|qualquer|coisa|aviso|chamo|depois|eu|marco|achei|aqui)$/;
+var PEDIDO=/ (quero|queria|quer|gostaria|preciso|precisava|pode|poderia|podem|consegue|conseguem|tem|teria|qual|quais|quanto|quantos|quando|onde|como|que horas|valor|valores|preco|precos|horario|horarios|vaga|vagas|agendar|marcar|remarcar|desmarcar|cancelar|cancela|trocar|mudar|adiar|encaixe|disponivel|disponibilidade|atrasad[oa]|atrasar|endereco|pix|ninguem|cade|alguem|oi|ola) /;
+var PROMESSA=/ (vou (verificar|conferir|consultar|ver|olhar|checar|confirmar|perguntar)|(ja|logo) (te |lhe )?(retorno|respondo|aviso|falo|chamo|confirmo)|(te|lhe) (retorno|aviso|respondo|chamo) (ja|em breve|em instantes|assim que)|retorno em breve|so um (momento|minuto|instante|segundo|minutinho|momentinho)|um (momento|minuto|instante|minutinho|momentinho)|estou (verificando|conferindo|consultando|vendo)|aguarde) /;
+var OFERTA_FIM=/ (algo mais|mais alguma (coisa|duvida)|posso ajudar|ajudar em mais|ajudo em mais|mais alguma) /;
+function fechaAssunto(t){ // so agradecimento/despedida, sem pedido
+  var l=limpo(t);if(!l.trim())return true; // so emoji
+  if(/\?/.test(l)||/ (nao (vou|posso|consigo|deu|poderei|quero)) /.test(l))return false;
+  if(/ (obrigad[oa]|valeu|combinado|agradeco|obg) /.test(l)&&!PEDIDO.test(l)&&l.length<90)return true;
+  return l.trim().split(' ').length<=12&&l.trim().split(' ').every(function(p){return ENCERRA.test(p);});}
+function assunto(t){var l=limpo(t);
+  if(/ (reclama\w*|pessim[oa]|absurdo|decepcionad[oa]|insatisfeit[oa]|reembolso|estorno|ninguem (me )?responde) /.test(l))return 'Fez uma reclamação';
+  if(/ (remarcar|desmarcar|cancelar|cancela|adiar|mudar|trocar|nao (vou|posso|consigo|poderei)) /.test(l))return 'Quer mudar ou cancelar o horário';
+  if(/ (valor|valores|preco|precos|quanto) /.test(l))return 'Perguntou o preço';
+  if(/ (horario|horarios|vaga|vagas|agendar|marcar|encaixe|disponivel|disponibilidade) /.test(l))return 'Pediu horário';
+  if(/ (endereco|onde|localizacao) /.test(l))return 'Perguntou o endereço';
+  if(/\?/.test(l))return 'Fez uma pergunta';
+  return 'Escreveu por último';}
+function idade(ms){var m=Math.max(0,Math.floor(ms/MIN));if(m<1)return 'agora';if(m<60)return m+' min';var h=Math.floor(m/60);if(h<24)return h+' h';var d=Math.floor(h/24);return d+(d===1?' dia':' dias');}
+/* g: r = dar retorno antes, v = vale conferir, ok = pode fechar */
+function analisar(ms,agora){
+  agora=agora||Date.now();
+  var gente=ms.filter(function(m){return m.r==='c'||m.r==='a';}),lemb=ms.filter(function(m){return m.r==='l';}).pop(),ult=gente[gente.length-1];
+  var R=function(g,motivo,t){return {g:g,motivo:motivo,t:t};};
+  if(!ult){if(!lemb)return R('v','Não achei mensagens da cliente. Abra para conferir',NaN);
+    return agora-lemb.t>=12*HORA?R('ok','Lembrete sem resposta há '+idade(agora-lemb.t),lemb.t):R('v','Lembrete enviado, ela ainda pode responder',lemb.t);}
+  var ia=-1;gente.forEach(function(m,i){if(m.r==='a')ia=i;});var ag=ia>=0?gente[ia]:null,cli=gente.slice(ia+1);
+  var prom=!!ag&&!ag.m&&PROMESSA.test(limpo(ag.x));
+  if(cli.length){
+    var bt=norm(cli[cli.length-1].x).replace(/[.!]+$/,'');
+    if(/^falar com (a )?equipe$/.test(bt))return R('r','Tocou em “Falar com equipe”',ult.t);
+    if(bt==='nao poderei ir')return R('r','Avisou que não poderá ir',ult.t);
+    if(bt==='confirmar presenca')return R('r','Confirmou presença e não recebeu resposta',ult.t);
+    var aberto=cli.filter(function(m){return !m.m&&!fechaAssunto(m.x);}).pop();
+    if(aberto)return R('r',assunto(aberto.x)+' e está sem resposta',aberto.t);
+    if(cli.some(function(m){return m.m;}))return R('v','Mandou áudio, foto ou arquivo. Veja antes de fechar',ult.t);
+    if(prom)return R('r','Ficamos de verificar e não voltamos',ag.t);
+    var resp=limpo(cli.map(function(m){return m.x;}).join(' '));
+    if(ag&&!ag.m&&/\?/.test(ag.x)&&!OFERTA_FIM.test(limpo(ag.x))&&!/ (obrigad[oa]|obg|valeu|nao) /.test(resp))return R('r','Respondeu à nossa pergunta e está sem retorno',ult.t);
+    if(!ag)return R('v','Só cumprimentou, ninguém respondeu ainda',ult.t);
+    return R('ok','Encerrou o assunto',ult.t);
+  }
+  if(prom)return R('r','Ficamos de verificar e não voltamos',ult.t);
+  if(lemb&&lemb.t>ult.t&&agora-lemb.t<12*HORA)return R('v','Lembrete enviado, ela ainda pode responder',lemb.t);
+  var fora=agora-ult.t;
+  if(!ult.m&&/\?/.test(ult.x)&&!OFERTA_FIM.test(limpo(ult.x)))return fora>=12*HORA?R('ok','Não respondeu à nossa pergunta há '+idade(fora),ult.t):R('v','Perguntamos e ela ainda pode responder',ult.t);
+  if(fora<10*MIN)return R('v','Acabamos de responder, ela ainda pode escrever',ult.t);
+  return R('ok','Respondemos e ela não escreveu mais',ult.t);
+}
+var puro={norm:norm,converter:converter,analisar:analisar,fechaAssunto:fechaAssunto,idade:idade,textoDe:textoDe};
+if(typeof module!=='undefined'&&module.exports)module.exports=puro;
+if(!root||!root.document)return;
+try{if(root.top!==root)return;}catch(_){return;}
+if(root.__painelFecharLote)return;
+var doc=root.document,EQUIPE=!!root.__painelEdicaoEquipe;
+function log(m){try{root.chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Fechar em lote: '+m}));}catch(_){}}
+function esperar(ms){return new Promise(function(r){root.setTimeout(r,ms);});}
+
+/* ---------- leitura pela Huggy: aprende o pedido da lista que a propria tela faz ---------- */
+var lista=null,agentes={};
+try{agentes=JSON.parse(root.localStorage.getItem('painelFecharAgentes')||'{}')||{};}catch(_){}
+function nomesAgentes(){var o={};try{o=JSON.parse(root.localStorage.getItem('painelPlacarAgentes')||'{}')||{};}catch(_){}return Object.assign({},o,agentes);}
+function guardaAgentes(d){var a=acharLista(d,function(x){return x&&typeof x.name==='string'&&x.id!=null&&('email' in x)&&!('situation' in x)&&!('phones' in x)&&!('phone' in x)&&!('mobile' in x);});if(!a)return;a.forEach(function(x){if(x&&x.id!=null&&x.name)agentes[String(x.id)]=String(x.name);});try{root.localStorage.setItem('painelFecharAgentes',JSON.stringify(agentes));}catch(_){}}
+function acharLista(d,teste){var r=null;(function andar(o,p){if(r||!o||typeof o!=='object'||p>4)return;if(Array.isArray(o)){if(o.length&&o.slice(0,20).some(teste))r=o;return;}Object.keys(o).slice(0,40).forEach(function(k){andar(o[k],p+1);});})(d,0);return r;}
+function ehLista(u){return /\/companies\/\d+\/chats\/?$/i.test(u.pathname);}
+function ehAgentes(u){return /\/agents\/?$/i.test(u.pathname);}
+function urlHuggy(v){try{var u=new URL(v,root.location.href);return /huggy/i.test(u.hostname)?u:null;}catch(_){return null;}}
+function visto(u,h){if(u&&ehLista(u))lista={base:u.origin+u.pathname.replace(/\/$/,''),h:h||{}};}
+(function espiar(){try{
+  var X=root.XMLHttpRequest&&root.XMLHttpRequest.prototype;
+  if(X&&!X.__painelFechar){X.__painelFechar=1;var op=X.open,sh=X.setRequestHeader,se=X.send;
+    X.open=function(m,u){this.__flU=String(m||'GET').toUpperCase()==='GET'?urlHuggy(u):null;this.__flH={};return op.apply(this,arguments);};
+    X.setRequestHeader=function(k,v){try{if(this.__flU&&/^(authorization|x-|accept$)/i.test(k))this.__flH[k]=v;}catch(_){}return sh.apply(this,arguments);};
+    X.send=function(){var x=this,u=x.__flU;if(u&&(ehLista(u)||ehAgentes(u)))x.addEventListener('load',function(){try{if(x.status<200||x.status>=300)return;visto(u,x.__flH);if(ehAgentes(u))guardaAgentes(x.responseType==='json'?x.response:JSON.parse(x.responseText));}catch(_){}});return se.apply(this,arguments);};}
+  var f=root.fetch;if(f&&!f.__painelFechar){var nf=function(i,o){var p=f.apply(this,arguments);try{var u=urlHuggy(typeof i==='string'?i:i&&(i.url||String(i))),m=String(o&&o.method||i&&i.method||'GET').toUpperCase();
+      if(u&&m==='GET'&&(ehLista(u)||ehAgentes(u))&&!(o&&o.__fl)){var h={};new root.Headers(o&&o.headers||i&&i.headers||{}).forEach(function(v,k){if(/^(authorization|x-|accept$)/i.test(k))h[k]=v;});
+        p.then(function(r){if(!r||!r.ok)return;visto(u,h);if(ehAgentes(u))r.clone().json().then(guardaAgentes,function(){});},function(){});}}catch(_){}return p;};
+    nf.__painelFechar=1;if(f.__painelPlacar)nf.__painelPlacar=1;root.fetch=nf;}
+}catch(e){log('leitura não preparada: '+(e&&e.message));}})();
+async function pedir(url){
+  for(var t=0;;t++){var r=null,erro='';
+    try{r=await root.fetch(url,{method:'GET',headers:lista.h,credentials:'include',__fl:1});}catch(e){erro='sem conexão com a Huggy';}
+    if(r&&r.ok)return r.json();
+    if(r){erro='HTTP '+r.status;if(r.status!==429&&r.status<500)throw Error(erro);}
+    if(t>=2)throw Error(erro);await esperar(r&&r.status===429?4000:1200);}}
+function ehConversa(x){return !!x&&typeof x==='object'&&x.id!=null&&'situation' in x;}
+function ehMsg(x){return !!x&&typeof x==='object'&&'senderType' in x;}
+function abertaApi(x){return norm(x.situation)==='in_chat'&&!x.closedAt;}
+async function lerAbertas(aviso){
+  var v={},out=[];
+  for(var pg=0;pg<60;pg++){var a=acharLista(await pedir(lista.base+'?situation=in_chat&page='+pg),ehConversa)||[],novas=0;
+    a.forEach(function(x){var id=String(x.id);if(v[id])return;v[id]=1;novas++;if(abertaApi(x))out.push(x);});
+    if(aviso)aviso(out.length);
+    if(!a.length||!novas&&pg>1)break; // a pagina 0 e a 1 podem ser a mesma
+  }return out;}
+async function lerMensagens(id){
+  var base=lista.base+'/'+encodeURIComponent(id)+'/messages',v={},todas=[];
+  var pega=async function(u){var a=acharLista(await pedir(u),ehMsg)||[],n=0;a.forEach(function(x){var k=String(x.id==null?x.sentAt:x.id);if(!v[k]){v[k]=1;n++;todas.push(x);}});return {n:a.length,novas:n};};
+  var p=await pega(base);
+  // Uma pagina traz as 20 mais novas. So busca mais se nela nao houver a cliente e a equipe, ou se vier em ordem crescente.
+  for(var i=1;i<8&&p.n>=20;i++){var ms=converter(todas),asc=todas.length>1&&quando(todas[0].sentAt)<quando(todas[todas.length-1].sentAt);
+    if(!asc&&ms.some(function(m){return m.r==='c';})&&ms.some(function(m){return m.r==='a';}))break;var q=await pega(base+'?page='+i);if(!q.novas&&i>1)break;}
+  return converter(todas);}
+function foneDe(x){var c=x.customer||x.contact||{},r='';(function andar(o,p,ok){if(r||o==null||p>3)return;if(typeof o==='object'){Object.keys(o).forEach(function(k){if(!/(^|_)id$|Id$|uuid|date|At$|_at$/.test(k))andar(o[k],p+1,ok||/phone|mobile|cel|whats|tele|fone/i.test(k));});return;}
+  if(!ok)return;var d=String(o).split('@')[0].replace(/\D/g,'');if(d.length>11&&d.indexOf('55')===0)d=d.slice(2);if(d.length===10||d.length===11)r=d;})(c,0,false);return r;}
+function agenteDe(x){var a=x.mainAgent,id=a&&typeof a==='object'?a.id:a,n=a&&typeof a==='object'&&(a.name||a.nome)||'';if(id!=null&&id!==''&&!n)n=nomesAgentes()[String(id)]||'Agente '+id;return {id:id==null?'':String(id),nome:n||'Sem agente'};}
+
+/* ---------- tela da Huggy ---------- */
+function visivel(el){return !!el&&el.isConnected&&el.getClientRects().length>0&&root.getComputedStyle(el).visibility!=='hidden';}
+function ativo(el){return visivel(el)&&!el.disabled&&el.getAttribute('aria-disabled')!=='true';}
+// Para fechar, o numero tem de vir do topo da conversa aberta; se vier so da linha selecionada, o nome tambem tem de estar no topo.
+function certa(c){try{var x=root.__painelHuggyContext()||{};if(String(x.id||'').replace(/\D/g,'')!==c.id)return false;if(x.fonte==='cabecalho')return true;var p=doc.querySelector('#chatPanel');return x.fonte==='lista'&&!!p&&c.nome!=='Sem nome'&&norm(p.textContent).indexOf(norm(c.nome))>=0;}catch(_){return false;}}
+function ctxId(){try{return String((root.__painelHuggyContext()||{}).id||'').replace(/\D/g,'');}catch(_){return '';}}
+function modelo(row){try{return root.__painelPendencias.rowModel(row)||{};}catch(_){return {};}}
+function linhas(){return Array.prototype.filter.call(doc.querySelectorAll('[data-test="chats-list"] [data-test="chatitem"],#inboxPanel [data-test="chatitem"]'),visivel);}
+function idLinha(row){var m=modelo(row),v=String(m.id||m.chatId||row.getAttribute('data-chat-id')||'').replace(/\D/g,'');if(v)return v;var t=/ID-(\d{4,})/.exec(row.textContent||'');return t?t[1]:'';}
+function rolagem(){try{return root.__painelPendencias.listScroll();}catch(_){return null;}}
+function clicar(el){el.click();}
+function clicarForte(el){var r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,composed:true,view:root,button:0,clientX:r.left+r.width/2,clientY:r.top+r.height/2};
+  ['pointerdown','mousedown','pointerup','mouseup','click'].forEach(function(t){var C=/^pointer/.test(t)&&root.PointerEvent||root.MouseEvent;el.dispatchEvent(new C(t,o));});}
+async function ate(fn,ms){var t0=Date.now();for(;;){var r=fn();if(r)return r;if(Date.now()-t0>ms)return null;await esperar(100);}}
+function tituloLista(){var ib=doc.querySelector('#inboxPanel');if(!ib)return '';var e=Array.prototype.find.call(ib.querySelectorAll('span,h1,h2,h3'),function(el){return visivel(el)&&/^(suas conversas|todas as conversas|fila de espera)$/.test(norm(el.textContent))&&!el.closest('[id^="fixedFilter"],[data-test="chats-list"]');});return e?norm(e.textContent):'';}
+async function abrirLista(){
+  var quer=EQUIPE?'suas conversas':'todas as conversas';if(tituloLista()===quer)return true;
+  var cod=EQUIPE?'IC':'AL',b=doc.querySelector('[data-test="filter-'+cod+'-button"]')||doc.querySelector('#fixedFilter'+cod+' button,#fixedFilter'+cod+' [role=button]')||doc.querySelector('#fixedFilter'+cod);
+  if(!b)return false;clicar(b);await ate(function(){return tituloLista()===quer;},5000);await esperar(700);return tituloLista()===quer;}
+async function acharLinha(id){
+  var ver=function(){return linhas().find(function(r){return idLinha(r)===id;});},y=ver();if(y)return y;
+  var h=rolagem();if(!h)return null;h.scrollTop=0;await esperar(350);var fim=0,alt=-1,t0=Date.now();
+  while(Date.now()-t0<40000&&!(lote&&lote.parar)){y=ver();if(y)return y;
+    var fundo=h.scrollTop+h.clientHeight>=h.scrollHeight-5;if(fundo&&alt===h.scrollHeight){if(++fim>=4)return null;}else fim=0;alt=h.scrollHeight;
+    h.scrollTop+=Math.max(120,h.clientHeight*0.75);await esperar(fundo?350:200);}
+  return null;}
+async function abrirConversa(id){
+  if(ctxId()===id)return true;
+  for(var t=0;t<2;t++){var r=await acharLinha(id);if(!r)return false;
+    r.scrollIntoView({block:'nearest'});clicar(r.querySelector('[data-test="contact-name"]')||r);
+    if(await ate(function(){return ctxId()===id;},5000))return true;}
+  return false;}
+
+/* ---------- finalizar UMA conversa ja aberta (capturas F9 de 24/12) ---------- */
+function rotulos(el){return [el.textContent,el.getAttribute('aria-label'),el.getAttribute('title')].map(norm);}
+var TAB=/atendimento ao cliente|agendamento, inform/;
+function dialogo(){ // o quadro que fala de tabulacao e tem o botao Finalizar
+  var tab=function(el){return /tabulacao/.test(norm(el.textContent))||TAB.test(norm(el.textContent));};
+  var bot=function(el){return Array.prototype.find.call(el.querySelectorAll('button,[role="button"]'),function(b){return visivel(b)&&norm(b.textContent)==='finalizar';});};
+  var sem=Array.prototype.filter.call(doc.querySelectorAll('[role="dialog"],[aria-modal="true"],dialog[open],[data-modal="backdrop"]'),function(e){return visivel(e)&&tab(e)&&bot(e);});
+  if(sem.length){var m=sem.find(function(e){return !sem.some(function(f){return f!==e&&e.contains(f);});});return {el:m,botao:bot(m)};}
+  var bs=Array.prototype.filter.call(doc.querySelectorAll('button,[role="button"]'),function(b){return visivel(b)&&norm(b.textContent)==='finalizar';});
+  for(var i=0;i<bs.length;i++)for(var el=bs[i].parentElement,n=0;el&&el!==doc.body&&n<9;el=el.parentElement,n++){if(el.querySelector('[data-test="chats-list"],#chatPanelMessagesList'))break;if(tab(el))return {el:el,botao:bs[i]};}
+  return null;}
+var VAZIO=/^(escolha|selecione|selecionar)( uma?)?( (tabulacao|opcao))?( \*)?[.…]*$/;
+function campoTab(el){
+  var livre=function(e){return visivel(e)&&!/^(finalizar|cancelar|fechar|voltar|x)?$/.test(norm(e.textContent||e.getAttribute('placeholder')))||e.tagName==='SELECT'&&visivel(e);};
+  var acha=function(q){return Array.prototype.filter.call(el.querySelectorAll(q),livre);};
+  var alvo='[tabindex],[role="combobox"],[aria-haspopup],select,button,[role="button"]',c=acha(alvo);
+  var y=c.find(function(e){return rotulos(e).some(function(t){return VAZIO.test(t);});})||c.find(function(e){return TAB.test(norm(e.textContent))&&norm(e.textContent).length<140;});if(y)return y;
+  // Outra tabulacao ja escolhida, ou campo sem marcacao: pelo tipo do campo e depois pelo texto.
+  y=acha('[class*="0DYcrIg"],select,[role="combobox"],[aria-haspopup="listbox"]')[0];if(y)return y;
+  y=Array.prototype.find.call(el.querySelectorAll('span,div,input'),function(e){return visivel(e)&&!e.children.length&&VAZIO.test(norm(e.textContent||e.getAttribute('placeholder')));});
+  return y?(y.closest(alvo)&&el.contains(y.closest(alvo))?y.closest(alvo):y):null;}
+function valorTab(f){return norm(f.tagName==='SELECT'?(f.selectedOptions[0]||{}).textContent:f.tagName==='INPUT'?f.value:f.textContent);}
+function opcaoTab(campo){
+  // Texto da opcao, e nao as classes: a Huggy troca o meio da classe a cada versao (MS41LjI0... virou MS41LjI1...).
+  var item='[class*="0AFdXI"],[role="option"],[role="menuitem"],[role="menuitemradio"],li';
+  var c=Array.prototype.filter.call(doc.querySelectorAll(item+',span,div'),function(e){if(!visivel(e)||campo.contains(e)||e.contains(campo)||e.closest('[data-test="chats-list"],#chatPanelMessagesList'))return false;var t=norm(e.textContent);return t.length<140&&/^atendimento ao cliente/.test(t)&&/agendamento/.test(t);});
+  return c.find(function(e){return e.matches(item);})||c[c.length-1]||null;}
+function rascunho(){var p=doc.querySelector('#chatPanel');return !!p&&Array.prototype.some.call(p.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"]'),function(e){return visivel(e)&&String(e.value!=null?e.value:e.innerText||e.textContent||'').trim();});}
+function fecharDialogo(){var d=dialogo();if(!d)return;var b=Array.prototype.find.call(d.el.querySelectorAll('button,[role="button"]'),function(e){return visivel(e)&&/^(cancelar|fechar|voltar)$/.test(norm(e.textContent));});if(b)clicar(b);}
+async function finalizarAberta(c){
+  var mesma=function(){if(!certa(c))throw Error('a conversa aberta mudou');};
+  if(!await ate(function(){return certa(c);},3000))throw Error('não consegui conferir o número da conversa no topo');
+  if(rascunho())throw Error('tem mensagem digitada e não enviada');
+  if(dialogo())throw Error('já havia uma janela de finalizar aberta');
+  var tr=await ate(function(){var e=doc.querySelector('[data-test="situation-trigger"]');return visivel(e)?e:null;},3000);if(!tr)throw Error('não achei o menu de situação');
+  var item=function(){var e=doc.querySelector('[data-test="situation-finish"]');return visivel(e)?e:null;};
+  if(!item()){clicar(tr);if(!await ate(item,1500))clicarForte(tr);}
+  var fin=await ate(item,2500);if(!fin)throw Error('o menu de situação não abriu');
+  mesma();clicar(fin);var d=await ate(dialogo,2000);if(!d&&item()){clicarForte(item());}d=d||await ate(dialogo,3000);if(!d)throw Error('a janela de finalizar não abriu');
+  try{
+    var campo=await ate(function(){var x=dialogo();return x&&campoTab(x.el);},2500);
+    if(!campo)throw Error('não achei o campo de tabulação');
+    // Conversa que ja tem outra tabulacao escolhida: nao mexe na escolha.
+    if(!valorTab(campo)||VAZIO.test(valorTab(campo))){
+      if(campo.tagName==='SELECT'){var op=Array.prototype.find.call(campo.options,function(o){return /^atendimento ao cliente/.test(norm(o.textContent));});if(!op)throw Error('não achei a tabulação Atendimento ao Cliente');campo.value=op.value;campo.dispatchEvent(new root.Event('change',{bubbles:true}));}
+      else{
+        clicar(campo);var o=await ate(function(){return opcaoTab(campo);},1500);if(!o){clicarForte(campo);o=await ate(function(){return opcaoTab(campo);},2500);}
+        if(!o)throw Error('não achei a tabulação Atendimento ao Cliente');
+        mesma();var ficou=function(){var x=dialogo(),f=x&&(campo.isConnected?campo:campoTab(x.el));return !!f&&TAB.test(valorTab(f));};
+        clicar(o);if(!await ate(ficou,1500)){var o2=opcaoTab(campo);if(o2)clicarForte(o2);if(!await ate(ficou,2000))throw Error('a tabulação não foi escolhida');}
+      }}
+    var pronto=await ate(function(){var x=dialogo();return x&&ativo(x.botao)?x.botao:null;},2500);if(!pronto)throw Error('o botão Finalizar não liberou');
+    mesma();if(lote&&lote.parar)throw Error('parado por você');
+    clicar(pronto);
+    if(!await ate(function(){return !dialogo();},5000))throw Error('a janela de finalizar não fechou');
+  }catch(e){fecharDialogo();throw e;}
+}
+// Confere na propria Huggy se a conversa saiu do atendimento.
+async function fechou(id){
+  var erro=null;
+  for(var i=0;i<5;i++){await esperar(i?1200:500);erro=null;
+    if(i<2)try{var d=await pedir(lista.base+'/'+encodeURIComponent(id)),x=[d,d&&d.data,d&&d.chat].find(ehConversa);if(x&&String(x.id)===id){if(!abertaApi(x))return true;continue;}}catch(_){}
+    try{if(!(await lerAbertas()).some(function(y){return String(y.id)===id;}))return true;}catch(e){erro=e;}}
+  if(erro)throw Error('cliquei em Finalizar, mas não consegui conferir na Huggy');
+  return false;}
+
+/* ---------- estado ---------- */
+var S={fase:'fechada',itens:[],agente:'',busca:'',filtro:'',erro:'',lidas:0,total:0,hora:0,eu:''},lote=null,leitura=0,vigia=null,ui=null;
+function item(id){return S.itens.find(function(c){return c.id===id;});}
+function classificar(c,ms){var a=analisar(ms),antes=c.g;c.ms=ms;c.g=a.g;c.motivo=a.motivo;c.t=isFinite(a.t)?a.t:c.t;c.sig=ms.length?ms[ms.length-1].id+'|'+ms.length:'';c.txt=norm(ms.map(function(m){return m.x;}).join(' '));if(c.g!==antes)c.marcada=c.g==='ok';return c;}
+function deQuem(){return S.itens.filter(function(c){return !S.agente||c.agId===S.agente;});}
+async function meuId(ab){ // equipe: quem e a dona das conversas de "Suas conversas"
+  if(!await abrirLista())return '';await esperar(400);var n={};linhas().forEach(function(r){var x=ab.find(function(y){return String(y.id)===idLinha(r);});if(x){var k=agenteDe(x).id;if(k)n[k]=(n[k]||0)+1;}});
+  var ks=Object.keys(n).sort(function(a,b){return n[b]-n[a];});return ks[0]||'';}
+async function analisarTudo(){
+  if(lote&&lote.ativo)return;var vez=++leitura;S.fase='lendo';S.erro='';S.lidas=0;S.total=0;S.agente=EQUIPE?S.agente:'';S.busca='';S.filtro='';pintar();
+  try{
+    if(!lista){await abrirLista();var b=doc.querySelector('[data-test="filter-IC-button"]');if(!lista&&b){clicar(b);await esperar(1200);await abrirLista();}await ate(function(){return lista;},4000);}
+    if(!lista)throw Error('Ainda não consegui ler a lista. Abra as conversas na Huggy e tente de novo.');
+    var ab=await lerAbertas(function(n){if(vez===leitura){S.total=n;pintar();}});if(vez!==leitura)return;
+    if(ab.length&&ab.some(function(x){return /^Agente \d/.test(agenteDe(x).nome);})){try{guardaAgentes(await pedir(lista.base.replace(/\/chats$/,'/agents')));}catch(_){}}
+    if(EQUIPE&&ab.length){S.eu=await meuId(ab);if(!S.eu){if(linhas().length)throw Error('Não consegui ver quais conversas são suas. Abra “Suas conversas” na Huggy e tente de novo.');ab=[];}else ab=ab.filter(function(x){return agenteDe(x).id===S.eu;});}
+    // Sem agente ainda e fila de espera, nao atendimento.
+    ab=ab.filter(function(x){return agenteDe(x).id;});
+    var antes={};S.itens.forEach(function(c){antes[c.id]=c;});S.total=ab.length;var itens=[],i=0,falhas=0;
+    await Promise.all([1,2,3,4].map(async function(){while(i<ab.length&&vez===leitura){var x=ab[i++],ag=agenteDe(x),cu=x.customer||x.contact||{},c={id:String(x.id),nome:String(cu.name||cu.nome||'').trim()||'Sem nome',fone:foneDe(x),agId:ag.id,agente:ag.nome,t:quando(x.updatedAt),marcada:false,g:''};
+      try{classificar(c,await lerMensagens(c.id));}catch(e){falhas++;c.g='v';c.motivo='Não consegui ler esta conversa. Abra para conferir';c.txt='';c.ms=[];c.sig='';}
+      var a=antes[c.id];if(a&&a.liberada&&a.sig===c.sig&&c.sig){c.g='ok';c.motivo='Liberada por você';c.liberada=true;c.marcada=a.marcada;}
+      itens.push(c);S.lidas++;if(vez===leitura)pintar();}}));
+    if(vez!==leitura)return;
+    itens.sort(function(a,b){return a.t-b.t;});S.itens=itens;S.hora=Date.now();S.fase='lista';
+    if(S.agente&&!itens.some(function(c){return c.agId===S.agente;}))S.agente='';
+    log(itens.length+' em atendimento, '+conta('r')+' esperando retorno, '+conta('v')+' para conferir, '+conta('ok')+' podem fechar'+(falhas?', '+falhas+' nao lidas':''));
+  }catch(e){if(vez!==leitura)return;S.fase='erro';S.erro=/HTTP 40[13]/.test(e.message)?'A Huggy pediu login de novo. Entre na Huggy e tente outra vez.':/HTTP/.test(e.message)?'A Huggy não respondeu agora. Tente de novo em instantes.':e.message;log('leitura parou: '+e.message);}
+  pintar();
+}
+function conta(g){return deQuem().filter(function(c){return c.g===g;}).length;}
+async function reler(c){var ms=await lerMensagens(c.id);var mudou=(ms.length?ms[ms.length-1].id+'|'+ms.length:'')!==c.sig;if(mudou){c.liberada=false;classificar(c,ms);}return mudou;}
+async function abrir(id){
+  var c=item(id);if(!c||lote&&lote.ativo||root.__painelLoteAtivo)return;S.abrindo=id;S.aviso='';pintar();
+  await abrirLista();var ok=await abrirConversa(id);S.abrindo='';S.aberta=ok?id:'';S.aviso=ok?'':'Não achei '+c.nome+' na lista da Huggy.';pintar();
+}
+// A conversa que voce abriu por aqui e relida enquanto a janelinha estiver aberta: respondeu, ela sai do vermelho sozinha.
+async function vigiar(){
+  if(S.fase!=='lista'||!ui||doc.hidden||vigiar.on)return;var id=ctxId(),c=item(id);if(!c)return;vigiar.on=true;
+  try{var g=c.g;if(await reler(c)){if(g==='r'&&c.g!=='r'){c.g='v';c.marcada=false;c.motivo='Retorno enviado. Marque quando puder fechar';}if(S.fase==='lista')pintar();}}catch(_){}
+  vigiar.on=false;}
+
+/* ---------- lote ---------- */
+async function fecharMarcadas(){
+  if(lote&&lote.ativo)return;if(root.__painelLoteAtivo){S.aviso='Espere as confirmações de agenda terminarem.';S.fase='lista';pintar();return;}
+  var fila=deQuem().filter(function(c){return c.marcada&&c.g!=='r';});if(!fila.length)return;
+  lote={ativo:true,parar:false,fila:fila,feitas:0,ok:0,voltou:0,erros:0,atual:'',t0:Date.now(),motivo:''};S.fase='roda';S.aviso='';fila.forEach(function(c){c.res='';});pintar();
+  root.__painelLoteAtivo=true;root.__painelFecharRodando=true;log('inicio, '+fila.length+' conversa(s)');
+  var seguidas=0;
+  try{
+    if(!await abrirLista())throw Error('não consegui abrir a lista de conversas da Huggy');
+    if(ctxId()&&rascunho())throw Error('tem mensagem digitada na conversa aberta. Envie ou apague e tente de novo');
+    // Na ordem em que aparecem na tela: menos rolagem.
+    for(var i=0;i<fila.length&&!lote.parar;i++){
+      var c=fila.find(function(y){return !y.res&&linhas().some(function(r){return idLinha(r)===y.id;});})||fila.find(function(y){return !y.res;});if(!c)break;
+      lote.atual=c.nome;pintar();var msg='';
+      try{
+        if(await reler(c)&&c.g!=='ok'){c.res='voltou';c.marcada=false;}
+        else if(!await abrirConversa(c.id)){if(lote.parar)break;throw Error('não achei na lista da Huggy');}
+        else{
+          if(lote.parar)break;
+          // O clique e agora: se ela escreveu enquanto a conversa abria, fica aberta.
+          if(await reler(c)&&c.g!=='ok'){c.res='voltou';c.marcada=false;}
+          else{await finalizarAberta(c);c.res=await fechou(c.id)?'ok':'erro';if(c.res==='erro')msg='a Huggy ainda mostra como aberta';}
+        }
+      }catch(e){if(lote.parar&&/parado/.test(e.message)){break;}c.res='erro';msg=String(e&&e.message||e);}
+      if(c.res==='ok'){lote.ok++;seguidas=0;c.g='fim';}else if(c.res==='voltou')lote.voltou++;else{lote.erros++;seguidas++;c.motivo='Não fechou: '+msg;c.g='v';c.marcada=false;log('"'+c.id+'" nao fechou: '+msg);}
+      lote.feitas++;pintar();
+      // A primeira serve de teste. Falhou: para antes de mexer nas outras.
+      if(c.res==='erro'&&(!lote.ok&&lote.erros===1||seguidas>=3)){lote.motivo=msg;break;}
+      await esperar(300);
+    }
+  }catch(e){lote.motivo=String(e&&e.message||e);log('parou: '+lote.motivo);}
+  root.__painelLoteAtivo=false;root.__painelFecharRodando=false;lote.ativo=false;lote.atual='';S.itens=S.itens.filter(function(c){return c.g!=='fim';});S.fase='fim';
+  log('fim, '+lote.ok+' fechada(s), '+lote.voltou+' ficaram porque a cliente escreveu, '+lote.erros+' com erro'+(lote.parar?' (parado)':''));pintar();
+}
+
+/* ---------- janelinha (mesmo desenho das Confirmacoes) ---------- */
+var CSS=':host{all:initial}*{box-sizing:border-box}section{width:100%;height:100%;display:flex;flex-direction:column;background:#fff;border:1px solid #DCE4ED;border-radius:14px;box-shadow:0 14px 34px rgba(23,43,70,.22),0 1px 3px rgba(23,43,70,.08);overflow:hidden;font:12.5px/1.35 "Segoe UI Variable Text","Segoe UI",Arial,sans-serif;color:#263548}'+
+'header{background:linear-gradient(135deg,#172B46,#315D88);color:#fff;padding:11px 8px 12px 14px;cursor:grab;user-select:none;touch-action:none}header.fim{background:linear-gradient(135deg,#1d5c50,#24806c)}header>div{display:flex;align-items:center;gap:2px}h2{margin:0;font-size:14px;font-weight:600;flex:1}header p{margin:1px 0 0;font-size:11.5px;color:#d5e0ec}'+
+'button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #3B86C9;outline-offset:1px}.ic{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:#fff;display:grid;place-items:center}.ic:hover{background:rgba(255,255,255,.16)}'+
+'.barra{height:5px;border-radius:9px;background:rgba(255,255,255,.2);margin:9px 6px 0 0;overflow:hidden}.barra i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#2B9B83,#55c7a9);transition:width .2s}'+
+'.pil{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px 8px}.pil button,.pil div{border:1px solid transparent;border-radius:10px;padding:5px 2px;background:#f3f6fa;text-align:center}.pil b{display:block;font-size:17px;line-height:1.2}.pil span{font-size:11px;color:#52657a}.pil [aria-pressed=true]{border-color:#315D88;background:#EAF0F6}.r b{color:#B83D46}.v b{color:#8a6412}.ok b{color:#1f7a66}'+
+'.busca{display:flex;gap:6px;padding:0 12px 9px}.busca label{position:relative;flex:1;min-width:0}.busca svg{position:absolute;left:9px;top:9px}.busca input{width:100%;height:33px;border:1px solid #c6d3e0;border-radius:9px;padding:0 8px 0 30px;background:#fff}.busca select{height:33px;max-width:142px;border:1px solid #c6d3e0;border-radius:9px;background:#fff;padding:0 4px}'+
+'main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid #eef2f6}h3{margin:0;position:sticky;top:0;z-index:1;display:flex;justify-content:space-between;gap:8px;padding:6px 12px;font-size:12px;font-weight:600}h3 span{font-weight:400}h3.r{background:#fbeaeb;color:#8f2f37}h3.v{background:#fbf3e2;color:#735208}h3.ok{background:#e4f4ef;color:#17604f}'+
+'.li{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid #f0f4f8}.li.on{background:#EAF0F6}.li input{width:17px;height:17px;margin:0;accent-color:#315D88;flex:none;cursor:pointer}.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:10.5px;font-weight:600;color:#fff;flex:none;background:#B83D46}.tx{flex:1;min-width:0}.tx b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tx small{display:block;font-size:11.5px;color:#52657a}.tx small.m{color:#334659}'+
+'.ab{border:1px solid #c6d3e0;background:#fff;color:#315D88;border-radius:8px;padding:5px 10px;font-weight:600;font-size:12px;flex:none}.ab:hover{background:#EAF0F6}.ab.r{background:#B83D46;border-color:#B83D46;color:#fff}.ab.r:hover{background:#9d323a}.lk{border:0;background:none;color:#315D88;padding:2px 0 0;font-size:11.5px;text-decoration:underline;text-underline-offset:2px}'+
+'.st{font-size:11.5px;font-weight:600;white-space:nowrap;border-radius:99px;padding:2px 9px;background:#EAF0F6;color:#315D88}.st.ok{background:#e4f4ef;color:#17604f}.st.voltou{background:#fbf3e2;color:#735208}.st.erro{background:#fbeaeb;color:#8f2f37}'+
+'footer{border-top:1px solid #DCE4ED;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#fff}footer p{margin:0;font-size:12px;color:#445668}footer p b{color:#172B46}footer .av2{color:#8f2f37}.bt{display:flex;gap:8px}.bt button{flex:1;min-height:36px;border-radius:9px;border:1px solid #c6d3e0;background:#fff;color:#315D88;font-weight:600}.bt .p{background:#315D88;border-color:#315D88;color:#fff;flex:2}.bt .p:hover{background:#274c70}.bt .x{background:#B83D46;border-color:#B83D46;color:#fff}.bt button:disabled{background:#e6ecf2;border-color:#e6ecf2;color:#52657a;cursor:default}'+
+'.vz{padding:34px 22px;text-align:center;color:#445668}.gira{width:26px;height:26px;border-radius:50%;border:3px solid #d3dfeb;border-top-color:#315D88;margin:0 auto 12px;animation:g .8s linear infinite}@keyframes g{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.gira{animation:none}}[hidden]{display:none!important}';
+var NOMES={r:['Dê um retorno antes','ficam fora do lote'],v:['Vale conferir','marque se puder fechar'],ok:['Pode fechar','já vêm marcadas']};
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function plural(n,s){return n+' '+(n===1?s:s+'s');}
+function lerPos(){try{return JSON.parse(root.localStorage.getItem('__painelFecharPos')||'null');}catch(_){return null;}}
+function colocar(){
+  if(!ui)return;var h=ui.host,W=root.innerWidth,H=root.innerHeight,p=ui.pos,w=Math.min(348,W-16),a=Math.min(660,H-24),x=p?p.fx*W:12,y=p?p.fy*H:Math.max(12,(H-a)/2);
+  if(ui.mini){a=0;}
+  x=Math.max(8,Math.min(W-w-8,x));y=Math.max(8,Math.min(H-(ui.mini?60:a)-8,y));h.style.cssText='position:fixed;z-index:2147483645;left:'+x+'px;top:'+y+'px;width:'+w+'px;height:'+(ui.mini?'auto':a+'px');}
+function montar(){
+  var host=doc.createElement('div');host.id='painelFecharLote';var sh=host.attachShadow({mode:'open'});
+  sh.innerHTML='<style>'+CSS+'</style><section role="dialog" aria-label="Fechar em lote"><header><div><h2>Fechar em lote</h2><button class="ic" data-a="reler" title="Analisar de novo" aria-label="Analisar de novo"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></button><button class="ic" data-a="mini" title="Encolher" aria-label="Encolher"><svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg></button><button class="ic" data-a="x" title="Fechar" aria-label="Fechar a janelinha"><svg width="15" height="15" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><p data-p="sub" aria-live="polite"></p><div class="barra" data-p="barra"><i></i></div></header>'+
+    '<div class="pil" data-p="pil"></div><div class="busca" data-p="busca"><label><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#52657a" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></svg><input type="search" placeholder="Procurar cliente" aria-label="Procurar cliente, telefone ou palavra da conversa"></label><select aria-label="Escolher agente"></select></div><main data-p="main"></main><footer data-p="pe"></footer></section>';
+  ui={host:host,sh:sh,pos:lerPos(),mini:false,p:{}};Array.prototype.forEach.call(sh.querySelectorAll('[data-p]'),function(e){ui.p[e.getAttribute('data-p')]=e;});
+  var inp=sh.querySelector('input'),sel=sh.querySelector('select'),cab=sh.querySelector('header');
+  // As teclas digitadas na lupa nao podem virar atalho da Huggy.
+  ['keydown','keyup','keypress'].forEach(function(t){sh.addEventListener(t,function(e){e.stopPropagation();});});
+  inp.addEventListener('input',function(){S.busca=inp.value;S.fase=S.fase==='confirma'?'lista':S.fase;pintar();});
+  sel.addEventListener('change',function(){S.agente=sel.value;S.fase='lista';pintar();});
+  sh.addEventListener('change',function(e){var id=e.target.getAttribute&&e.target.getAttribute('data-m');if(!id)return;var c=item(id);if(c){c.marcada=e.target.checked;S.fase='lista';pintar();}});
+  sh.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||!e.isTrusted)return;var a=b.getAttribute('data-a'),id=b.getAttribute('data-id');
+    if(a==='x')fechar();else if(a==='mini'){ui.mini=!ui.mini;pintar();colocar();}else if(a==='reler'){if(!(lote&&lote.ativo))analisarTudo();}
+    else if(a==='abrir')abrir(id);else if(a==='liberar'){var c=item(id);if(c){c.g='ok';c.marcada=true;c.liberada=true;c.motivo='Liberada por você';pintar();}}
+    else if(a==='filtro'){S.filtro=S.filtro===id?'':id;pintar();}else if(a==='revisar'){S.fase='confirma';pintar();}else if(a==='voltar'){S.fase='lista';pintar();}
+    else if(a==='sim')fecharMarcadas();else if(a==='parar'){if(lote){lote.parar=true;pintar();}}});
+  var ar=null;cab.addEventListener('pointerdown',function(e){if(e.button||e.target.closest('button'))return;var r=host.getBoundingClientRect();ar={x:e.clientX-r.left,y:e.clientY-r.top};try{cab.setPointerCapture(e.pointerId);}catch(_){}});
+  cab.addEventListener('pointermove',function(e){if(!ar)return;ui.pos={fx:(e.clientX-ar.x)/root.innerWidth,fy:(e.clientY-ar.y)/root.innerHeight};colocar();});
+  cab.addEventListener('pointerup',function(){if(!ar)return;ar=null;try{root.localStorage.setItem('__painelFecharPos',JSON.stringify(ui.pos));}catch(_){}});
+  doc.body.appendChild(host);colocar();
+}
+function html(el,h){if(el.__h!==h){el.__h=h;el.innerHTML=h;}}
+function ini(n){var p=String(n).replace(/[^\p{L}\s]/gu,'').trim().split(/\s+/);return ((p[0]||'?').charAt(0)+((p[1]||'').charAt(0))).toUpperCase()||'?';}
+function linhaHtml(c){
+  var esq=c.g==='r'?'<span class="av" aria-hidden="true">'+esc(ini(c.nome))+'</span>':'<input type="checkbox" data-m="'+esc(c.id)+'"'+(c.marcada?' checked':'')+' aria-label="Fechar '+esc(c.nome)+'">';
+  return '<div class="li'+(S.aberta===c.id?' on':'')+'">'+esq+'<div class="tx"><b title="'+esc(c.nome)+'">'+esc(c.nome)+'</b><small class="m">'+esc(c.motivo)+'</small><small>'+(EQUIPE?'':esc(c.agente.split(' ').slice(0,2).join(' '))+' · ')+(isFinite(c.t)?(idade(Date.now()-c.t)==='agora'?'agora':'há '+idade(Date.now()-c.t)):'')+'</small>'+(c.g==='r'?'<button class="lk" data-a="liberar" data-id="'+esc(c.id)+'">Já resolvi, pode fechar</button>':'')+'</div><button class="ab'+(c.g==='r'?' r':'')+'" data-a="abrir" data-id="'+esc(c.id)+'">'+(S.abrindo===c.id?'Abrindo…':c.g==='r'?'Responder':'Abrir')+'</button></div>';}
+function pintar(){
+  if(!ui)return;var P=ui.p,f=S.fase,todas=deQuem(),lst=f==='lista'||f==='confirma',cab=ui.sh.querySelector('header');
+  var marc=todas.filter(function(c){return c.marcada&&c.g!=='r';}),nr=conta('r');
+  var pct=f==='lendo'?(S.total?S.lidas/S.total*100:0):f==='roda'?lote.feitas/lote.fila.length*100:-1;
+  P.barra.hidden=pct<0;P.barra.firstElementChild.style.width=pct+'%';cab.className=f==='fim'&&!lote.motivo&&!lote.erros?'fim':'';
+  P.sub.textContent=f==='lendo'?(S.lidas?'Lendo '+S.lidas+' de '+S.total:'Lendo a lista da Huggy'+(S.total?', '+S.total:'')):f==='roda'?(lote.parar?'Parando depois desta':'Fechando '+Math.min(lote.feitas+1,lote.fila.length)+' de '+lote.fila.length):f==='fim'?(lote.motivo?'Parei antes do fim':lote.parar?'Parado por você':'Terminado'):f==='erro'?'Não consegui analisar':plural(todas.length,'conversa')+' em atendimento, lidas às '+new Date(S.hora).toTimeString().slice(0,5);
+  ['pil','busca','main','pe'].forEach(function(k){P[k].hidden=ui.mini;});
+  if(ui.mini)return;
+  P.busca.hidden=!lst;P.pil.hidden=!(lst||f==='fim'||f==='roda');
+  if(lst)html(P.pil,['r','v','ok'].map(function(g){return '<button class="'+g+'" data-a="filtro" data-id="'+g+'" aria-pressed="'+(S.filtro===g)+'"><b>'+conta(g)+'</b><span>'+{r:'Dar retorno',v:'Conferir',ok:'Pode fechar'}[g]+'</span></button>';}).join(''));
+  else if(lote)html(P.pil,'<div class="ok"><b>'+lote.ok+'</b><span>Fechadas</span></div><div class="v"><b>'+lote.voltou+'</b><span>Ela escreveu</span></div><div class="r"><b>'+lote.erros+'</b><span>Não fechou</span></div>');
+  if(lst){
+    var sel=ui.sh.querySelector('select'),ags={};S.itens.forEach(function(c){(ags[c.agId]=ags[c.agId]||{n:0,nome:c.agente}).n++;});
+    html(sel,'<option value="">Todos</option>'+Object.keys(ags).sort(function(a,b){return ags[a].nome.localeCompare(ags[b].nome,'pt-BR');}).map(function(k){return '<option value="'+esc(k)+'">'+esc(ags[k].nome.split(' ').slice(0,2).join(' '))+' ('+ags[k].n+')</option>';}).join(''));sel.value=S.agente;sel.hidden=EQUIPE;
+    var inp=ui.sh.querySelector('input[type=search]');if(inp.value!==S.busca)inp.value=S.busca;
+    var q=norm(S.busca),nq=q.replace(/\D/g,''),vis=todas.filter(function(c){return (!S.filtro||c.g===S.filtro)&&(!q||norm(c.nome).indexOf(q)>=0||c.txt&&c.txt.indexOf(q)>=0||nq.length>3&&c.fone.indexOf(nq)>=0);});
+    html(P.main,['r','v','ok'].map(function(g){var l=vis.filter(function(c){return c.g===g;});return l.length?'<h3 class="'+g+'">'+NOMES[g][0]+' ('+l.length+')<span>'+NOMES[g][1]+'</span></h3>'+l.map(linhaHtml).join(''):'';}).join('')||'<div class="vz">'+(S.itens.length?'Nenhuma conversa com essa busca.':'Nenhuma conversa em atendimento agora.')+'</div>');
+    var av=S.aviso?'<p class="av2" role="alert">'+esc(S.aviso)+'</p>':'';
+    if(f==='confirma'){var por={};marc.forEach(function(c){por[c.agente]=(por[c.agente]||0)+1;});
+      html(P.pe,'<p><b>Fechar '+plural(marc.length,'conversa')+'?</b>'+(EQUIPE?'':' '+Object.keys(por).map(function(n){return esc(n.split(' ')[0])+' '+por[n];}).join(', ')+'.')+'</p><p>Tabulação: Atendimento ao Cliente.</p>'+(nr?'<p class="av2">'+nr+(nr===1?' cliente ainda espera':' clientes ainda esperam')+' o nosso retorno e '+(nr===1?'fica aberta':'ficam abertas')+'.</p>':'')+'<div class="bt"><button data-a="voltar">Voltar</button><button class="p" data-a="sim">Sim, fechar</button></div>');}
+    else html(P.pe,av+'<div class="bt"><button class="p" data-a="revisar"'+(marc.length?'':' disabled')+'>'+(marc.length?'Fechar '+plural(marc.length,'conversa'):'Nenhuma marcada')+'</button></div>');
+  }else if(f==='lendo'){html(P.main,'<div class="vz"><div class="gira"></div>Vendo quem ainda espera o nosso retorno.</div>');html(P.pe,'<p>Nenhuma conversa é aberta nem marcada como lida nesta parte.</p>');}
+  else if(f==='erro'){html(P.main,'<div class="vz" role="alert">'+esc(S.erro)+'</div>');html(P.pe,'<div class="bt"><button class="p" data-a="reler">Tentar de novo</button></div>');}
+  else{
+    var T={ok:'Fechada',voltou:'Ela escreveu',erro:'Não fechou'};
+    html(P.main,lote.fila.slice().sort(function(a,b){var o=function(c){return lote.ativo&&c.nome===lote.atual&&!c.res?0:c.res?1:2;};return o(a)-o(b);}).map(function(c){var agora=lote.ativo&&!c.res&&c.nome===lote.atual;return '<div class="li"><div class="tx"><b>'+esc(c.nome)+'</b><small>'+esc(c.res==='erro'||c.res==='voltou'?c.motivo:EQUIPE?'':c.agente)+'</small></div><span class="st '+(c.res||'')+'">'+(T[c.res]||(agora?'Fechando…':lote.ativo?'Na fila':'Ficou aberta'))+'</span></div>';}).join(''));
+    if(f==='roda')html(P.pe,'<p>Não mexa na Huggy enquanto eu fecho. Se a cliente escrever, a conversa dela fica aberta.</p><div class="bt"><button class="x" data-a="parar"'+(lote.parar?' disabled':'')+'>'+(lote.parar?'Parando…':'Parar')+'</button></div>');
+    else html(P.pe,(lote.motivo?'<p class="av2" role="alert">Parei para não errar: '+esc(lote.motivo)+'.</p>':'')+'<div class="bt"><button data-a="x">Sair</button><button class="p" data-a="reler">Analisar as que ficaram</button></div>');
+  }
+}
+function fechar(){if(lote&&lote.ativo){lote.parar=true;pintar();return;}leitura++;if(vigia)root.clearInterval(vigia);vigia=null;if(ui)ui.host.remove();ui=null;S.fase='fechada';}
+function abrirJanela(){if(ui){ui.mini=false;colocar();pintar();return;}montar();vigia=root.setInterval(vigiar,5000);analisarTudo();}
+root.addEventListener('resize',colocar);
+root.__painelFecharLote={abrir:abrirJanela,fechar:fechar,puro:puro,estado:function(){return {S:S,lote:lote,lista:lista};}};
+})(typeof window==='undefined'?null:window);
 '@
 $script:painelPacote['finalizar-huggy.js'] = @'
 /* Finalização pela interface da Huggy. O lote usa somente IDs revisados na lista filtrada. */
@@ -41056,7 +41453,7 @@ $huggyTpl = @'
   function scanMsg(){
     if(!PONTE || !window.chrome || !chrome.webview || !window.__painelSummary)return;
     var c=window.__painelHuggyContext(),snapshot=null;
-    if(lote&&lote.ativo)return;
+    if(lote&&lote.ativo||window.__painelFecharRodando)return;
     if(c&&c.id){try{if(checkPresence(c))return;}catch(e){}}
     snapshot=c&&window.__painelSummary.collect(c);
     if(!c||!c.id||!snapshot)return;
@@ -41202,7 +41599,7 @@ $huggyTpl = @'
     }
     el.innerHTML='<style>@keyframes painelGira{to{transform:rotate(360deg)}}#painelLote button:hover{filter:brightness(1.06)}</style>'+html;
     var fecha=function(){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else{el.remove();lote=null;}};
-    Array.prototype.forEach.call(el.querySelectorAll('[data-a]'),function(b){var a=b.getAttribute('data-a');if(a==='completa')return;b.addEventListener('click',function(){if(a==='tudo'){lote.verTudo=!lote.verTudo;loteDesenha();}else if(a==='pausa'){if(lote&&lote.ativo){lote.pausaUser=!lote.pausaUser;loteDesenha();}}else if(a==='continuar'){if(lote&&!lote.ativo)loteRodar(lote.soFila,true);}else if(a==='x'){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else fecha();}else fecha();});});}
+    Array.prototype.forEach.call(el.querySelectorAll('[data-a]'),function(b){var a=b.getAttribute('data-a');if(a==='completa')return;b.addEventListener('click',function(){if(a==='tudo'){lote.verTudo=!lote.verTudo;loteDesenha();}else if(a==='pausa'){if(lote&&lote.ativo){lote.pausaUser=!lote.pausaUser;loteDesenha();}}else if(a==='continuar'){if(lote&&!lote.ativo)loteRodar(true);}else if(a==='x'){if(lote&&lote.ativo){lote.parar=true;lote.atual='parando…';loteDesenha();}else fecha();}else fecha();});});}
   // 17/12: o lote agora espera a Zelo responder cada cliente (resultado vem do PowerShell) antes de abrir a proxima.
   window.__painelLoteConfirmado=function(){};
   var loteEsperas={},loteSeq=0;
@@ -41263,36 +41660,56 @@ $huggyTpl = @'
     return r;
   }
   /* 22/12 tarde: marca window.__painelLoteAtivo enquanto o lote roda (o Historico nao faz leitura antecipada nesse tempo). */
-  async function loteRodar(soFila,cont){
-    if(lote&&lote.ativo)return;
+  async function loteRodar(cont){
+    if(lote&&lote.ativo||window.__painelFecharRodando)return;
     window.__painelLoteAtivo=true;
-    try{await loteRodar0(soFila,cont);}
+    try{await loteRodar0(cont);}
     catch(e){try{chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: erro '+String(e&&e.message||e).slice(0,80)}));}catch(_){}}
     finally{window.__painelLoteAtivo=false;if(lote&&lote.ativo){lote.ativo=false;lote.atual='';loteDesenha();}}
   }
-  async function loteRodar0(soFila,cont){
+  /* 24/12 (pedido "troque so por um"): uma opcao so. Passa pela Fila de espera e depois volta para a lista que estava aberta.
+     Lista que o painel nao sabe reabrir (filtro proprio) vai primeiro, antes de trocar de tela. */
+  var LOTE_LISTAS={IC:'suas conversas',AL:'todas as conversas'};
+  function loteListaAberta(){var ib=document.querySelector('#inboxPanel');if(!ib)return '';var ts=Array.from(ib.querySelectorAll('span,h1,h2,h3')).filter(function(el){return el.getBoundingClientRect().width>0&&!el.closest('[id^="fixedFilter"],[data-test="chats-list"]');}).map(function(el){return norm(el.textContent);});return Object.keys(LOTE_LISTAS).find(function(k){return ts.indexOf(LOTE_LISTAS[k])>=0;})||'';}
+  async function loteAbrirLista(k){if(loteListaAberta()===k)return true;var b=document.querySelector('[data-test="filter-'+k+'-button"]')||document.querySelector('#fixedFilter'+k+' button,#fixedFilter'+k+' a,#fixedFilter'+k+' [role=button]')||document.querySelector('#fixedFilter'+k);if(!b)return false;b.click();for(var i=0;i<20;i++){await loteEspera(300);if(loteListaAberta()===k)break;}await loteEspera(800);return loteListaAberta()===k;}
+  function loteFases(){if(loteFilaAberta())return ['fila'];var k=loteListaAberta();return k?['fila',k]:document.querySelector('#fixedFilterWC')?['tela','fila']:['tela'];}
+  function loteId(x){var m=listaModelo(x.row)||{};return digits(String(m.id||m.chatId||x.row.getAttribute('data-chat-id')||''));}
+  async function loteRodar0(cont){
     /* 23/12: Pausar/Retomar e "Continuar de onde parou" (pedido do Blendo). Continuar reaproveita o lote: nao reabre quem ja foi visto. */
     if(cont&&lote&&lote.vistos){lote.ativo=true;lote.parar=false;lote.pausaUser=false;lote.atual='';lote.segunda=false;var reab=lote.reabrir||[];lote.reabrir=[];lote.naoAbriu=[];lote.feitos-=reab.length;lote.total-=reab.length;reab.forEach(function(z){lote.vistos.delete(z.chave);});chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: continuando de onde parou ('+lote.feitos+' ja olhadas, '+reab.length+' para tentar de novo)'}));loteDesenha();}
-    else lote={soFila:!!soFila,naoAbriu:[],ativo:true,parar:false,total:0,feitos:0,atual:'',confirmados:[],jaConfirmados:[],cancelados:[],mantidos:[],pausados:[],falhas:[],semLembrete:0,vistos:new Set(),fones:new Set(),pausaNaoVai:''};if(!cont)loteDesenha();
-    if(!cont)chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: iniciado'+(soFila?' (Fila de espera)':'')}));
-    if(soFila){lote.atual='abrindo a Fila de espera…';loteDesenha();if(!(await loteAbrirFila())){lote.falhas.push('Fila de espera: não consegui abrir');lote.ativo=false;loteDesenha();return;}}
+    else lote={fases:loteFases(),fase:0,ids:new Set(),naoAbriu:[],ativo:true,parar:false,total:0,feitos:0,atual:'',confirmados:[],jaConfirmados:[],cancelados:[],mantidos:[],pausados:[],falhas:[],semLembrete:0,vistos:new Set(),fones:new Set(),pausaNaoVai:''};if(!cont)loteDesenha();
+    if(!cont)chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: iniciado ('+lote.fases.join(' + ')+')'}));
+    for(;lote.fase<lote.fases.length;lote.fase++){
+      await loteFaseRodar(lote.fases[lote.fase]);
+      if(lote.parar)break; // Continuar volta nesta mesma lista
+      if(lote.fase<lote.fases.length-1){lote.vistos=new Set();lote.segunda=false;lote.reabrir=[];}
+    }
+    if(lote.fase>=lote.fases.length)lote.fase=lote.fases.length-1;
+    lote.ativo=false;lote.atual='';lote.pausaNaoVai='';lote.pausaUser=false;loteDesenha();
+    chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: fim; '+lote.feitos+' conversa(s) olhadas, '+lote.confirmados.length+' confirmados, '+lote.jaConfirmados.length+' ja estavam, '+lote.cancelados.length+' cancelados, '+lote.mantidos.length+' mantidos, '+lote.pausados.length+' equipe, '+lote.semLembrete+' sem lembrete, '+lote.falhas.length+' falha(s)'+(lote.parar?' (parado)':'')}));
+  }
+  async function loteFaseRodar(fase){
+    if(fase!=='tela'){lote.atual=fase==='fila'?'Abrindo a Fila de espera…':'Abrindo '+(fase==='IC'?'Suas conversas':'Todas as conversas')+'…';loteDesenha();
+      if(!(fase==='fila'?await loteAbrirFila():await loteAbrirLista(fase))){if(!lote.parar)lote.falhas.push((fase==='fila'?'Fila de espera':'Lista de conversas')+' (não consegui abrir)');lote.atual='';loteDesenha();return;}}
     var host=loteHost();if(host)host.scrollTop=0;await loteEspera(500);
     var semNovos=0,log=function(m){chrome.webview.postMessage(JSON.stringify({type:'log',msg:'Confirmar todos: '+m}));};
     for(var pagina=0;pagina<40&&!lote.parar;pagina++){
-      var linhas=loteLinhas().filter(function(x){return !lote.vistos.has(x.chave);});
+      /* a conversa que ja passou pela Fila de espera nao abre de novo na segunda lista */
+      var linhas=loteLinhas().filter(function(x){if(lote.vistos.has(x.chave))return false;var id=loteId(x);if(id&&lote.ids.has(id+'|'+(lote.fase-1))){lote.vistos.add(x.chave);lote.ids.add(id+'|'+lote.fase);return false;}return true;});
       if(!linhas.length){semNovos++;}else semNovos=0;
       lote.total+=linhas.length;loteDesenha();
       for(var i=0;i<linhas.length&&!lote.parar;i++){
         if(lote.pausaUser){log('pausado por voce');lote.esperaPausa=true;lote.atual='';loteDesenha();while(lote.pausaUser&&!lote.parar)await loteEspera(250);lote.esperaPausa=false;if(lote.parar)break;log('retomado');}
-        var x=linhas[i];lote.vistos.add(x.chave);lote.atual='Abrindo '+x.nome+'…';loteDesenha();
+        var x=linhas[i],xid=loteId(x);lote.vistos.add(x.chave);lote.atual='Abrindo '+x.nome+'…';loteDesenha();
         try{
           var a=await loteAbre(x);if(lote.parar)break;
           if(a.sumiu){log('"'+String(x.nome).slice(0,30)+'" saiu da lista');lote.feitos++;loteDesenha();continue;}
           if(!a.nomeOk){lote.naoAbriu.push({chave:x.chave,nome:x.nome});log('"'+String(x.nome).slice(0,30)+'" nao abriu (tento de novo no fim) topo="'+String(a.topoVisto||'').slice(0,30)+'"');lote.feitos++;loteDesenha();continue;}
+          if(xid)lote.ids.add(xid+'|'+lote.fase);
           var p=a.p,nomeC=a.topo||x.nome;
           var ap=p&&p.found?window.__painelConfirmarZelo.reference([{text:p.text}]):{};
           if(!p||!p.found||p.side!=='cliente'||!(p.today||loteDataOk(ap.date))){lote.semLembrete++;lote.feitos++;loteDesenha();continue;}
-          if(p.modo==='falar-equipe'){lote.pausados.push(nomeC);log('falar com equipe -> '+String(nomeC).slice(0,30)+' (pausado)');lote.feitos++;loteDesenha();continue;}
+          if(p.modo==='falar-equipe'){if(lote.pausados.indexOf(nomeC)<0)lote.pausados.push(nomeC);log('falar com equipe -> '+String(nomeC).slice(0,30)+' (pausado)');lote.feitos++;loteDesenha();continue;}
           if(!validNum(a.num)){lote.falhas.push(nomeC+' (sem telefone)');log('"'+String(nomeC).slice(0,30)+'" sem telefone conferido');lote.feitos++;loteDesenha();continue;}
           var chaveLote=a.num+'|'+(ap.date||'')+'|'+p.modo;
           if(lote.fones.has(chaveLote)){lote.feitos++;loteDesenha();continue;}
@@ -41330,8 +41747,6 @@ $huggyTpl = @'
     }
     if(host)host.scrollTop=0;
     (lote.naoAbriu||[]).forEach(function(z){lote.falhas.push(z.nome+' (a conversa não abriu)');});lote.reabrir=lote.naoAbriu||[];lote.naoAbriu=[];
-    lote.ativo=false;lote.atual='';lote.pausaNaoVai='';lote.pausaUser=false;loteDesenha();
-    log('fim; '+lote.feitos+' conversa(s) olhadas, '+lote.confirmados.length+' confirmados, '+lote.jaConfirmados.length+' ja estavam, '+lote.cancelados.length+' cancelados, '+lote.mantidos.length+' mantidos, '+lote.pausados.length+' equipe, '+lote.semLembrete+' sem lembrete, '+lote.falhas.length+' falha(s)'+(lote.parar?' (parado)':''));
   }
   // 17/12 v2 (pedido "um unico botao com opcoes e que de para mover"): botao "⚡ Confirmações" arrastavel com menu.
   function loteBotao(){
@@ -41343,16 +41758,16 @@ $huggyTpl = @'
     if(document.getElementById('painelLoteFab'))return;
     var fab=document.createElement('div');fab.id='painelLoteFab';
     fab.style.cssText='position:fixed;z-index:2147483645;font:600 13.5px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;user-select:none;touch-action:none';
-    fab.innerHTML='<button type="button" data-a="menu" title="Confirmações do lembrete (arraste para mudar de lugar)" style="display:flex;align-items:center;gap:6px;background:#315d88;color:#fff;border:0;border-radius:999px;padding:9px 15px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><span>⚡</span><span>Confirmações</span><span data-a="selo" style="font-size:11px;background:#f3d9a4;color:#315d88;border-radius:999px;padding:1px 7px"></span></button>'+
+    fab.innerHTML='<button type="button" data-a="menu" title="Confirmação de agenda e fechar em lote (arraste para mudar de lugar)" style="display:flex;align-items:center;gap:6px;background:#315d88;color:#fff;border:0;border-radius:999px;padding:9px 15px;font:inherit;box-shadow:0 4px 14px rgba(0,0,0,.28);cursor:grab;white-space:nowrap"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18M8.5 15.5l2.4 2.4 4.6-4.6"/></svg><span>Confirmação de agenda</span><span data-a="selo" style="font-size:11px;background:#f3d9a4;color:#315d88;border-radius:999px;padding:1px 7px"></span></button>'+
       '<button type="button" data-a="esconder" title="Esconder (fica uma barrinha › na lateral)" style="position:absolute;right:-8px;top:-8px;width:20px;height:20px;border-radius:50%;border:1px solid #adc0d3;background:#fff;color:#315d88;font:700 12px Segoe UI Variable Text,Segoe UI;line-height:16px;padding:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,.2)">‹</button>'+
       '<div data-a="lista" style="display:none;position:absolute;width:290px;background:#fff;border:1px solid #adc0d3;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.25);overflow:hidden;color:#16202a">'+
-      '<div style="background:#315d88;color:#fff;padding:9px 12px;font-weight:700">Confirmações do lembrete</div>'+
-      '<button type="button" data-a="fila" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">⚡ Confirmar a Fila de espera<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Abre a fila e passa conversa por conversa</div></button>'+
-      '<button type="button" data-a="todos" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">⚡ Confirmar a lista da tela<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Usa a lista de conversas que está aberta</div></button>'+
+      '<div style="background:#315d88;color:#fff;padding:9px 12px;font-weight:700">Confirmação de agenda</div>'+
+      '<button type="button" data-a="confirmar" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">Confirmar agendamentos<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#52657a">Passa pela Fila de espera e pela lista que está aberta</div></button>'+
+      '<button type="button" data-a="lote" style="display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #dfe8f0;background:#fff;padding:11px 12px;font:inherit;color:#16202a;cursor:pointer">Fechar em lote<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#52657a">Mostra quem ainda espera retorno antes de fechar</div></button>'+
       '<label style="display:flex;align-items:center;gap:10px;padding:11px 12px;cursor:pointer"><input type="checkbox" data-a="envio" style="width:18px;height:18px;accent-color:#1f6b40"><span>Responder sozinho<div style="font:400 12px Segoe UI Variable Text,Segoe UI;color:#647688">Envia “Confirmação” ou “Desmarcou” depois da Zelo</div></span></label></div>';
     document.body.appendChild(fab);
     // 18/12: barrinha lateral "›" quando o botao esta escondido (pedido "quero que isso suma e fique uma barrinha lateral >").
-    var aba=document.createElement('button');aba.type='button';aba.id='painelLoteAba';aba.title='Mostrar Confirmações';aba.textContent='›';
+    var aba=document.createElement('button');aba.type='button';aba.id='painelLoteAba';aba.title='Mostrar Confirmação de agenda';aba.textContent='›';
     aba.style.cssText='position:fixed;left:0;z-index:2147483645;width:14px;height:44px;padding:0;border:0;border-radius:0 8px 8px 0;background:#315d88;color:#fff;font:700 14px Segoe UI Variable Text,Segoe UI,Arial,sans-serif;line-height:44px;cursor:pointer;opacity:.75;box-shadow:2px 0 8px rgba(0,0,0,.25);display:none';
     aba.onmouseenter=function(){aba.style.opacity='1';aba.style.width='18px';};aba.onmouseleave=function(){aba.style.opacity='.75';aba.style.width='14px';};
     document.body.appendChild(aba);
@@ -41367,7 +41782,7 @@ $huggyTpl = @'
     function coloca(){var w=fab.offsetWidth||170,h=fab.offsetHeight||40,x=pos?pos.fx*innerWidth:70,y=pos?pos.fy*innerHeight:innerHeight-h-18;
       x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-h-4,y));fab.style.left=x+'px';fab.style.top=y+'px';
       var emCima=y>innerHeight/2;menu.style.top=emCima?'':'calc(100% + 6px)';menu.style.bottom=emCima?'calc(100% + 6px)':'';var aDir=x>innerWidth/2;menu.style.left=aDir?'':'0';menu.style.right=aDir?'0':'';}
-    function atualiza(){chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.textContent=envioLigado()?'✉ auto':'';sel.style.display=envioLigado()?'':'none';}
+    function atualiza(){fab.querySelector('[data-a=lote]').style.display=window.__painelFecharLote?'block':'none';chk.checked=envioLigado();var sel=fab.querySelector('[data-a=selo]');sel.textContent=envioLigado()?'✉ auto':'';sel.style.display=envioLigado()?'':'none';}
     coloca();atualiza();mostraEsconde();window.addEventListener('resize',function(){if(!escondido)coloca();else mostraEsconde();});
     var arr=null;
     btn.addEventListener('pointerdown',function(e){if(e.button!==0)return;var r=fab.getBoundingClientRect();arr={x:e.clientX,y:e.clientY,ox:r.left,oy:r.top,moveu:false};try{btn.setPointerCapture(e.pointerId);}catch(_){}});
@@ -41377,7 +41792,7 @@ $huggyTpl = @'
       if(moveu){try{localStorage.setItem('__painelLoteFabPos',JSON.stringify(pos));}catch(_){}return;}
       atualiza();menu.style.display=menu.style.display==='none'?'block':'none';coloca();});
     menu.addEventListener('click',function(e){if(!e.isTrusted)return;var t=e.target.closest('[data-a]');if(!t)return;var a=t.getAttribute('data-a');
-      if(a==='todos'||a==='fila'){menu.style.display='none';loteRodar(a==='fila');}});
+      if(a==='confirmar'){menu.style.display='none';loteRodar();}else if(a==='lote'){menu.style.display='none';window.__painelFecharLote.abrir();}});
     chk.addEventListener('change',function(e){if(!e.isTrusted)return;try{localStorage.setItem('__painelRespostaAuto',chk.checked?'1':'0');}catch(_){}envioMemLigado=chk.checked;atualiza();
       envioLog(chk.checked?'ligada pelo menu':'desligada pelo menu');});
     document.addEventListener('pointerdown',function(e){if(!fab.contains(e.target))menu.style.display='none';},true);
@@ -41410,6 +41825,7 @@ $huggyTpl = @'
     o=o||{};var nome=String(o.nome||'').trim(),modo=o.modo==='cancelado'?'cancelado':'confirmar',quer=modo==='cancelado'?'nao-vai':'confirmar';
     if(!envioLigado()){envioLog('desligada ('+nome.slice(0,30)+')');return false;}
     if(!nome||!o.texto){envioLog('sem nome ou sem texto');return false;}
+    if(window.__painelFecharRodando){envioLog(nome.slice(0,30)+': fechamento em lote rodando, nao enviei');envioAviso('Não enviei "'+(o.acao||'')+'" para '+nome+': o fechamento em lote estava rodando.','#b07a00');return false;}
     var feitos=envioFeitos(),chave=nomeSimples(nome)+'|'+modo;if(feitos.k.indexOf(chave)>=0){envioLog('ja enviada hoje para '+nome.slice(0,30));return false;}
     var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'';
     /* 22/12 tarde: topo so com o tempo ("42m"): vale a conversa que o painel acabou de abrir, se o telefone do topo nao mudou. */
@@ -42138,6 +42554,10 @@ function Update-HuggySuggestions {
 $script:voiceJs = [IO.File]::ReadAllText((Get-PainelArquivo 'voz-painel.js'),[Text.Encoding]::UTF8)
 $script:summaryJs = "window.__painelHuggyReaderOnly=true;" + [IO.File]::ReadAllText((Get-PainelArquivo 'resumo-huggy.js'),[Text.Encoding]::UTF8) + "`n" + $script:voiceJs + "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'pendencias-huggy.js'),[Text.Encoding]::UTF8)
 $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'finalizar-huggy.js'),[Text.Encoding]::UTF8)
+# Fechar em lote (24/12/2026): janelinha que analisa as conversas e finaliza as marcadas. FECHAR_LOTE=nao tira a opcao do menu.
+if ((Cfg 'FECHAR_LOTE' 'sim') -match '^(?i)s') {
+    try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelEdicaoEquipe=true;`n" }) + [IO.File]::ReadAllText((Get-PainelArquivo 'fechar-lote.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Fechar em lote: nao carregou ' + $_.Exception.Message) } catch { } }
+}
 $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapida-huggy.js'),[Text.Encoding]::UTF8)
 # Assistente da conversa (16/12/2026): robozinho no canto da Huggy que le a conversa aberta e o que
 # esta sendo digitado e mostra humor, assunto, cuidados e sugestoes (regras locais, nada sai do PC).
