@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1750'
+$script:painelVersao = '2026.12.26.1803'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -39535,6 +39535,7 @@ $script:painelPacote['topo-segmentado.ps1'] = @'
 #  - 23/12, segundo pedido: azul profundo de antes; sairam tambem o modo escuro da Huggy/Zelo (abre sempre claro)
 #    e o som de cliente esperando (fica mudo). tema.txt e som-alerta.txt nao sao alterados.
 # Carregado por ultimo (depois do tema-premium.ps1). O codigo antigo continua no painel.
+#  - 26/12: luz que segue o mouse na barra e vira o contorno da aba aberta (combinacao A, mais sutil). TOPO_LUZ=nao desliga.
 # Desligar: TOPO_SEGMENTADO=nao no config.txt (volta tudo como antes). Erros: registros\topo-erro.txt.
 # =====================================================================================
 $script:tsCabecalhoAnterior=${function:Update-Painel2Header}
@@ -39636,16 +39637,142 @@ function Measure-Painel2Tabs {
     return ($x+2)
 }
 
+# ---------- luz da barra (26/12, combinacao A "Luz que vira contorno", em versao sutil) ----------
+# Duas partes: um brilho fraco que segue o mouse e o contorno fino da aba aberta (menta) e da divisao em uso (azul).
+# Ao trocar, o contorno desliza ate a nova, a luz da uma volta so e descansa. Parado, o relogio desliga e nada redesenha.
+$script:tsLuzLigada=(([string](Cfg 'TOPO_LUZ' 'sim')).Trim() -notmatch '^(?i)(nao|não|0|false|desligado)$')
+$script:tsLuz=@{X=0.0;AlvoX=0.0;A=0.0;AlvoA=0.0}
+$script:tsAneis=@{}
+$script:tsCronometro=[Diagnostics.Stopwatch]::StartNew()
+$script:tsTempo=@{Desliza=480.0;Espera=220.0;Volta=1700.0;Acende=500.0}
+$script:tsTempo.Total=$script:tsTempo.Espera+$script:tsTempo.Volta+$script:tsTempo.Acende
+$script:tsLuzCor=@{
+    vidro=[Drawing.Color]::FromArgb(64,8,18,34);    aberta=[Drawing.Color]::FromArgb(120,8,20,36)
+    mouse=[Drawing.Color]::FromArgb(201,255,241);   borda=[Drawing.Color]::FromArgb(190,246,232)
+    menta=[Drawing.Color]::FromArgb(123,232,210);   azul=[Drawing.Color]::FromArgb(126,188,255)
+}
+function Start-TsLuz {
+    if(!$script:tsLuzLigada){ return }
+    if(!$script:tsLuzTimer){
+        $script:tsLuzTimer=New-Object Windows.Forms.Timer; $script:tsLuzTimer.Interval=33
+        $script:tsLuzTimer.add_Tick({ try{ Step-TsLuz }catch{ Stop-TsLuz $_ } })
+        $form.add_FormClosed({ try{ $script:tsLuzTimer.Stop(); $script:tsLuzTimer.Dispose() }catch{} })
+    }
+    if(!$script:tsLuzTimer.Enabled){ $script:tsLuzTimer.Start() }
+}
+# Falhou: anota uma vez e a barra volta as pilulas de antes.
+function Stop-TsLuz($err){
+    $script:tsLuzLigada=$false
+    if($script:tsLuzTimer){ $script:tsLuzTimer.Stop() }
+    Write-TsErro 'luz' $err
+    $script:headerTabs.Invalidate()
+}
+function Step-TsLuz {
+    $l=$script:tsLuz
+    if(!$script:tsLigado -or $form.WindowState -eq 'Minimized'){ $l.A=0.0; $l.AlvoA=0.0; $script:tsLuzTimer.Stop(); return }
+    $mexeu=$false
+    if($l.A -ne $l.AlvoA){ $l.A=if($l.A -lt $l.AlvoA){[Math]::Min($l.AlvoA,$l.A+0.07)}else{[Math]::Max($l.AlvoA,$l.A-0.07)}; $mexeu=$true }
+    if($l.A -gt 0 -and $l.X -ne $l.AlvoX){ $d=$l.AlvoX-$l.X; $l.X=if([Math]::Abs($d) -lt 1){$l.AlvoX}else{$l.X+$d*0.24}; $mexeu=$true }
+    $agora=$script:tsCronometro.ElapsedMilliseconds
+    foreach($a in $script:tsAneis.Values){ if($a.Anda){ $mexeu=$true; if(($agora-$a.T0) -ge $script:tsTempo.Total){ $a.Anda=$false } } }
+    if($mexeu){ $script:headerTabs.Invalidate() }else{ $script:tsLuzTimer.Stop() }
+}
+function Set-TsLuzMouse([bool]$dentro,[int]$x){
+    if(!$script:tsLuzLigada){ return }
+    $l=$script:tsLuz
+    if($dentro){ $l.AlvoX=[double]$x; if($l.A -le 0){ $l.X=[double]$x }; $l.AlvoA=1.0 }else{ $l.AlvoA=0.0 }
+    if($l.A -ne $l.AlvoA -or $l.X -ne $l.AlvoX){ Start-TsLuz }
+}
+function Get-TsSuave([double]$t){ $t=[Math]::Max(0.0,[Math]::Min(1.0,$t)); return ($t*$t*(3-2*$t)) }
+# Lugar do contorno agora: a ponta da frente sai antes e a de tras alcanca, por isso ele estica no caminho.
+function Get-TsAnelLugar($a,[double]$ms){
+    $t=[Math]::Max(0.0,[Math]::Min(1.0,$ms/$script:tsTempo.Desliza))
+    if(!$a.Anda -or $t -ge 1){ return @{X0=[double]$a.X0;X1=[double]$a.X1} }
+    $frente=1-[Math]::Pow(1-$t,3); $tras=Get-TsSuave $t
+    $dir=($a.X0 -ge $a.De0)
+    $k0=if($dir){$tras}else{$frente}; $k1=if($dir){$frente}else{$tras}
+    return @{X0=($a.De0+($a.X0-$a.De0)*$k0);X1=($a.De1+($a.X1-$a.De1)*$k1)}
+}
+function Update-TsAnel([string]$grupo,$it,[double]$agora){
+    if(!$it){ $script:tsAneis.Remove($grupo); return }
+    $chave=$it.Chave+'|'+$it.Text; $x0=[double]$it.Rect.X; $x1=[double]($it.Rect.Right-1); $a=$script:tsAneis[$grupo]
+    if(!$a){ $script:tsAneis[$grupo]=@{Chave=$chave;X0=$x0;X1=$x1;De0=$x0;De1=$x1;T0=$agora;Anda=$false;Y=$it.Rect.Y;H=($it.Rect.Height-1)}; return }
+    if($a.Chave -ne $chave){
+        $l=Get-TsAnelLugar $a ($agora-$a.T0)
+        $a.De0=$l.X0; $a.De1=$l.X1; $a.Chave=$chave; $a.T0=$agora; $a.Anda=$true; Start-TsLuz
+    }
+    $a.X0=$x0; $a.X1=$x1
+}
+function Draw-TsAnel($g,$a,[Drawing.Color]$cor,[double]$agora){
+    $ms=$agora-$a.T0; $l=Get-TsAnelLugar $a $ms; $tp=$script:tsTempo
+    $w=[int][Math]::Round($l.X1-$l.X0); $h=[int]$a.H
+    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new([int][Math]::Round($l.X0),[int]$a.Y,$w,$h)) 9
+    $b=New-Object Drawing.SolidBrush($script:tsLuzCor.aberta)
+    try{
+        $g.FillPath($b,$p)
+        # Contorno de descanso: apaga um pouco enquanto a luz da a volta e acende quando ela termina.
+        $forca=if($a.Anda){ 40+75*(Get-TsSuave (($ms-$tp.Espera-$tp.Volta*0.7)/($tp.Volta*0.3+$tp.Acende))) }else{ 115 }
+        $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb([int]$forca,$cor),[single]1.2); try{ $g.DrawPath($pen,$p) }finally{ $pen.Dispose() }
+        $v=($ms-$tp.Espera)/$tp.Volta
+        if($a.Anda -and $v -gt 0 -and $v -lt 1){
+            # A cauda sao tracos sobrepostos que acabam na mesma ponta; nas pontas do tempo a luz entra e sai devagar.
+            $volta=2.0*($w+$h)-72+18*[Math]::PI
+            $brilho=[Math]::Min(1.0,[Math]::Min($v/0.15,(1-$v)/0.25)); $ponta=$volta*(Get-TsSuave $v)
+            foreach($c in 0.26,0.20,0.145,0.095,0.05){
+                $tam=$volta*$c
+                $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb([int](44*$brilho),(Get-ElMistura $cor ([Drawing.Color]::White) 0.35)),[single]1)   # largura 1: traco e deslocamento na mesma medida
+                try{ $pen.DashPattern=[single[]]@($tam,($volta-$tam)); $pen.DashOffset=[single](($volta-$ponta+$tam)%$volta); $g.DrawPath($pen,$p) }finally{ $pen.Dispose() }
+            }
+        }
+    }finally{ $b.Dispose(); $p.Dispose() }
+}
+function Draw-TsLuzBarra($g){
+    $larg=[int]$script:tsTrilhoFim-1; $l=$script:tsLuz; $k=Get-TsSuave $l.A
+    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,$larg,35)) 11
+    $b=New-Object Drawing.SolidBrush($script:tsLuzCor.vidro); $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(30,255,255,255))
+    try{
+        $g.FillPath($b,$p)
+        if($k -gt 0.01){
+            $o=New-Object Drawing.Drawing2D.GraphicsPath; $luz=$null
+            try{
+                $o.AddEllipse([single]($l.X-95),[single](-28),[single]190,[single]92)
+                $luz=[Drawing.Drawing2D.PathGradientBrush]::new($o)
+                $luz.CenterColor=[Drawing.Color]::FromArgb([int](38*$k),$script:tsLuzCor.mouse); $luz.SurroundColors=[Drawing.Color[]]@([Drawing.Color]::FromArgb(0,$script:tsLuzCor.mouse))
+                $g.FillPath($luz,$p)
+            }finally{ if($luz){ $luz.Dispose() }; $o.Dispose() }
+        }
+        $g.DrawPath($pen,$p)
+        if($k -gt 0.01){
+            # So o pedaco da borda perto do mouse acende.
+            $ini=-120; $tot=[double]($larg+240); $x=[Math]::Max(0.0,[Math]::Min([double]$larg,$l.X))
+            $nada=[Drawing.Color]::FromArgb(0,$script:tsLuzCor.borda); $cb=New-Object Drawing.Drawing2D.ColorBlend
+            $cb.Colors=[Drawing.Color[]]@($nada,$nada,[Drawing.Color]::FromArgb([int](105*$k),$script:tsLuzCor.borda),$nada,$nada)
+            $cb.Positions=[single[]]@(0.0,(($x-85-$ini)/$tot),(($x-$ini)/$tot),(($x+85-$ini)/$tot),1.0)
+            $lb=[Drawing.Drawing2D.LinearGradientBrush]::new([Drawing.Rectangle]::new($ini,-1,[int]$tot,38),$nada,$nada,[single]0); $pb=$null
+            try{ $lb.InterpolationColors=$cb; $pb=[Drawing.Pen]::new([Drawing.Brush]$lb,[single]1); $g.DrawPath($pb,$p) }finally{ if($pb){ $pb.Dispose() }; $lb.Dispose() }
+        }
+    }finally{ $pen.Dispose(); $b.Dispose(); $p.Dispose() }
+    $agora=[double]$script:tsCronometro.ElapsedMilliseconds; $aba=$null; $div=$null; $sel=$script:painelTabs.SelectedTab
+    foreach($it in @($script:headerTabItems)){ if(Test-TsSel $it $sel){ if($it.Tela){ $div=$it }else{ $aba=$it } } }
+    Update-TsAnel 'aba' $aba $agora; Update-TsAnel 'div' $div $agora
+    if($aba){ Draw-TsAnel $g $script:tsAneis.aba $script:tsLuzCor.menta $agora }
+    if($div){ Draw-TsAnel $g $script:tsAneis.div $script:tsLuzCor.azul $agora }
+}
+
 # ---------- desenho das abas ----------
 function Draw-MinimalAbasTrilho($g){
     if(!$script:tsLigado){ & $script:tsTrilhoAnterior $g; return }
-    $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,([int]$script:tsTrilhoFim-1),35)) 11
-    $b=New-Object Drawing.SolidBrush($script:tsCor.trilho)
-    try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+    if($script:tsLuzLigada){ try{ Draw-TsLuzBarra $g }catch{ Stop-TsLuz $_ } }
+    if(!$script:tsLuzLigada){
+        $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,([int]$script:tsTrilhoFim-1),35)) 11
+        $b=New-Object Drawing.SolidBrush($script:tsCor.trilho)
+        try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
+    }
     if($script:tsRiscoX){ $pen=New-Object Drawing.Pen([Drawing.Color]::FromArgb(70,255,255,255)); try{ $g.DrawLine($pen,[single]$script:tsRiscoX,[single]10,[single]$script:tsRiscoX,[single]26) }finally{ $pen.Dispose() } }
 }
 function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
     if(!$script:tsLigado -or !$it.Seg){ & $script:tsPilulaAnterior $g $it $h $sk $selected; return }
+    if($script:tsLuzLigada -and $selected){ return }   # o contorno ja veio com a barra
     $r=[Drawing.Rectangle]::new($it.Rect.X,$it.Rect.Y,($it.Rect.Width-1),($it.Rect.Height-1))
     if($selected){
         foreach($s in @(@(2,10),@(1,20))){
@@ -39657,14 +39784,15 @@ function Draw-MinimalAbaPilula($g,$it,[double]$h,[double]$sk,[bool]$selected){
         $cor=if($it.Tela){$script:tsCor.modoSel}else{[Drawing.Color]::White}
     } else {
         if($h -le 0.01){ return }
-        $cor=if($it.Grupo -eq 'grade'){[Drawing.Color]::FromArgb([int](255*$h),$script:tsCor.passar)}else{[Drawing.Color]::FromArgb([int](30*$h),255,255,255)}
+        $cor=if($it.Grupo -eq 'grade'){[Drawing.Color]::FromArgb([int](255*$h),$script:tsCor.passar)}else{[Drawing.Color]::FromArgb([int]($(if($script:tsLuzLigada){16}else{30})*$h),255,255,255)}
     }
     $p=New-Painel2RoundPath $r 9; $b=New-Object Drawing.SolidBrush($cor)
     try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
 }
 function Draw-TsItem($g,$it,[double]$h,[bool]$selected){
     $r=$it.Rect; $cy=$r.Y+[int]($r.Height/2)
-    $tinta=if($selected){if($it.Tela){[Drawing.Color]::White}else{$script:tsCor.tinta}}else{Get-ElMistura $script:tsCor.suave ([Drawing.Color]::White) $h}
+    $claro=($it.Tela -or $script:tsLuzLigada)   # escolhida sobre fundo escuro: letra branca
+    $tinta=if($selected){if($claro){[Drawing.Color]::White}else{$script:tsCor.tinta}}else{Get-ElMistura $script:tsCor.suave ([Drawing.Color]::White) $h}
     if($it.Grupo -eq 'grade'){
         $cx=$r.X+[int]($r.Width/2); $pen=New-Object Drawing.Pen($tinta,[single]1.5)
         try{ foreach($dx in -7,1){ foreach($dy in -7,1){ $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(($cx+$dx),($cy+$dy),5,5)) 1; try{ $g.DrawPath($pen,$p) }finally{ $p.Dispose() } } } }finally{ $pen.Dispose() }
@@ -39687,10 +39815,10 @@ function Draw-TsItem($g,$it,[double]$h,[bool]$selected){
     }
     # WhatsApp e Instagram so avisam "tem mensagem nova" (a pagina nao da o numero): bolinha.
     if(($it.Grupo -eq 'whatsapp' -or $it.Grupo -eq 'instagram') -and $script:socialUnread -and $script:socialUnread[$it.Grupo]){
-        $b=New-Object Drawing.SolidBrush($(if($selected){$script:tsCor.novaSel}else{$script:tsCor.nova})); try{ $g.FillEllipse($b,[single]($x+2),[single]($cy-4),[single]8,[single]8) }finally{ $b.Dispose() }
+        $b=New-Object Drawing.SolidBrush($(if($selected -and !$claro){$script:tsCor.novaSel}else{$script:tsCor.nova})); try{ $g.FillEllipse($b,[single]($x+2),[single]($cy-4),[single]8,[single]8) }finally{ $b.Dispose() }
     }
     if($it.Close){
-        $cx=$it.CloseRect.X+12; $pen=New-Object Drawing.Pen($(if($selected){$script:tsCor.fecharSel}else{$script:tsCor.suave}),[single]1.4); $pen.StartCap='Round'; $pen.EndCap='Round'
+        $cx=$it.CloseRect.X+12; $pen=New-Object Drawing.Pen($(if($selected -and !$claro){$script:tsCor.fecharSel}else{$script:tsCor.suave}),[single]1.4); $pen.StartCap='Round'; $pen.EndCap='Round'
         try{ $g.DrawLine($pen,[single]($cx-3.5),[single]($cy-3.5),[single]($cx+3.5),[single]($cy+3.5)); $g.DrawLine($pen,[single]($cx+3.5),[single]($cy-3.5),[single]($cx-3.5),[single]($cy+3.5)) }finally{ $pen.Dispose() }
     }
 }
@@ -39952,10 +40080,12 @@ function Initialize-TopoSegmentado {
     $script:headerTabs.add_MouseMove({param($s,$e)
         try{
             if(!$script:tsLigado){ return }
+            Set-TsLuzMouse $true $e.X
             $t=''; foreach($it in @($script:headerTabItems)){ if($it.Seg -and $it.Rect.Contains($e.Location)){ $t=Get-TsDica $it; break } }
             if($t -ne $script:tsTipTexto){ $script:tsTipTexto=$t; $script:tsTip.SetToolTip($s,$t) }
         }catch{}
     })
+    $script:headerTabs.add_MouseLeave({ try{ Set-TsLuzMouse $false 0 }catch{} })
     try{ Set-TsMarca }catch{ Write-TsErro 'marca' $_; try{ Undo-TsMarca }catch{} }   # sem a marca nova, fica a antiga
     Set-TpCabecalho
     Update-Painel2Header
