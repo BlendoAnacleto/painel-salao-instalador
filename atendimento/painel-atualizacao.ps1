@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1543'
+$script:painelVersao = '2026.12.26.1550'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -41520,7 +41520,8 @@ function Initialize-MolduraInstagram {
 $script:painelPacote['vidro-total.ps1'] = @'
 # =====================================================================================
 # Tudo transparente (26/12/2026, previa 3 escolhida por ele): o papel de parede da area de trabalho, desfocado,
-# aparece no topo, na divisoria, nas acoes rapidas e no fundo da Huggy e da Zelo.
+# aparece no topo, na divisoria, nas acoes rapidas e no fundo da Huggy.
+#  - a pagina da Zelo NAO muda: com o fundo por baixo a agenda ficou apagada e ele pediu as cores originais (26/12, 18:49Z)
 #  - o fundo e pintado pelo painel (PainelVidro, no visual-vidro.ps1), nao pelo acrilico do Windows: nao some sem foco
 #    nem na bateria. Mostra sempre a area de trabalho, nunca as outras janelas.
 #  - nas paginas entra so CSS (vidro-paginas.js); baloes, horarios, menus e quadros continuam cheios, para ler bem
@@ -41572,14 +41573,14 @@ function Send-VtPagina($wv,[string]$nome){
     if($js){ [void]$wv.CoreWebView2.ExecuteScriptAsync($js) }
 }
 function Send-VtPaginas {
-    Send-VtPagina $script:wvHuggy 'huggy'; Send-VtPagina $script:wvZelo 'zelo'
+    Send-VtPagina $script:wvHuggy 'huggy'
     foreach($j in @($script:flutJanelas)){ try{ Send-VtFlutuante $j }catch{} }   # fechando: a pagina ja pode ter saido
 }
-# ---------- janela avulsa (26/12, pedido dele): mesma moldura e, na Zelo e na Huggy, o mesmo fundo da pagina ----------
-# So o fundo muda: topo, menu e calendario da Zelo continuam todos a vista. Outros sites abertos nela ficam como sao.
+# ---------- janela avulsa (26/12, pedido dele): mesma moldura; na Huggy, tambem o fundo da pagina ----------
+# A Zelo e os outros sites abertos nela ficam com as cores deles.
 function Send-VtFlutuante($j){
     if(!$j -or !$j.VtNome -or $j.Form.IsDisposed -or !$j.Web.CoreWebView2){ return }
-    if([string]$j.Web.CoreWebView2.Source -match '^https://([\w-]+\.)*(zelo\.tec\.br|huggy\.app)(/|$)'){ Send-VtPagina $j.Web $j.VtNome }
+    if([string]$j.Web.CoreWebView2.Source -match '^https://([\w-]+\.)*huggy\.app(/|$)'){ Send-VtPagina $j.Web $j.VtNome }
 }
 function Connect-VtFlutuante($j){
     if(![PainelVidro]::Ligado){ return }
@@ -41594,7 +41595,7 @@ function Connect-VtFlutuante($j){
     $f.add_Resize({param($s,$e) try{ $s.Invalidate() }catch{} })
     $f.add_ResizeEnd({param($s,$e) try{ Send-VtFlutuante $s.Tag }catch{ Write-VtErro 'avulsa mover' $_ } })
     $f.add_FormClosed({param($s,$e) [PainelVidro]::Esquecer($s); [PainelVidro]::Esquecer($s.Tag.VtFaixa); if(!$s.Tag.VtNome){ return }; $script:vtEnviado.Remove($s.Tag.VtNome); $script:vtLugares.Remove($s.Tag.VtNome) })
-    if($j.Perfil -in @('wv-zelo','wv-huggy')){
+    if($j.Perfil -eq 'wv-huggy'){
         $script:vtFlutN=[int]$script:vtFlutN+1; $j.VtNome='avulsa'+$script:vtFlutN
         Connect-VtPagina $j.Web $j.VtNome
     }
@@ -41616,8 +41617,7 @@ function Connect-VtPagina($wv,[string]$nome){
     if($wv.CoreWebView2){ & $ligar $wv }else{ $script:vtLigarPagina=$ligar; $wv.add_CoreWebView2InitializationCompleted({param($s,$e) if($e.IsSuccess){ & $script:vtLigarPagina $s } }) }
     # Pagina nova comeca sem o fundo: manda de novo.
     if($nome -like 'avulsa*'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado[$s.Tag.VtNome]=$false; Send-VtFlutuante $s.Tag }catch{ Write-VtErro 'avulsa' $_ } }) }
-    elseif($nome -eq 'huggy'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado['huggy']=$false; Send-VtPagina $s 'huggy' }catch{ Write-VtErro 'huggy' $_ } }) }
-    else{ $wv.add_NavigationCompleted({param($s,$e) try{ if([object]::ReferenceEquals($s,$script:wvZelo)){ $script:vtEnviado['zelo']=$false; Send-VtPagina $s 'zelo' } }catch{ Write-VtErro 'zelo' $_ } }) }
+    else{ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado['huggy']=$false; Send-VtPagina $s 'huggy' }catch{ Write-VtErro 'huggy' $_ } }) }
 }
 function Set-VtCores {
     $branco=[Drawing.Color]::White
@@ -41648,7 +41648,7 @@ function Initialize-VidroTotal {
     Update-VtFundo -Forcar
     Set-Painel2AcoesK ([double]$script:acoesK) -Force
     if($script:tsHaloQuadros){ Reset-TsHalo }
-    Connect-VtPagina $script:wvHuggy 'huggy'; Connect-VtPagina $script:wvZelo 'zelo'
+    Connect-VtPagina $script:wvHuggy 'huggy'
     # O tema claro e reaplicado no fim da abertura e devolve as cores antigas das letras: poe de novo.
     $form.add_Shown({ try{ Set-VtCores; Set-Painel2AcoesK ([double]$script:acoesK) -Force; Set-VtLegenda; Update-VtFundo }catch{ Write-VtErro 'abrir' $_ } })
     $script:vtTimer=New-Object Windows.Forms.Timer; $script:vtTimer.Interval=1000
@@ -41668,10 +41668,11 @@ function Switch-VidroTotal {
 $script:painelPacote['vidro-paginas.js'] = @'
 (function(){
 'use strict';
-// Fundo transparente da Huggy e da Zelo (26/12/2026). So muda cores de fundo por CSS: nao clica, nao le nem grava nada.
+// Fundo transparente da Huggy (26/12/2026). A Zelo fica com as cores dela (pedido dele: a agenda ficou apagada). So muda cores de fundo por CSS: nao clica, nao le nem grava nada.
 // window.__painelVidro.fundo(imagem) e .lugar(x,y,l,a) vem do painel; sem eles a pagina fica como sempre foi.
 var W=window,D=document;
 if(W.__painelVidro)return;
+if(!/(^|\.)huggy\.app$/.test(W.location.hostname))return;
 var topo=false;try{topo=W.top===W;}catch(_){}
 if(!topo)return;
 var img='',lug=[0,0,0,0],est=null,agendado=0,cliqueEm=0,contagem=-1,desl=false;
@@ -41682,9 +41683,7 @@ function css(){
   var t='@media screen{html{'+fundo+'background-color:#dfe7f0!important}body{background:transparent!important}'+
     // "linha" = item de lista clicavel: com o mouse em cima volta a cor do site. "mede" = so durante a conferencia.
     '[data-pvidro]{transition:none!important}[data-pvidro="1"],[data-pvidro="linha"]:not(:hover){background-color:transparent!important;background-image:none!important}'+
-    '[data-pvbranco]{background:#fff!important}'+
-    // A agenda da Zelo e um desenho (canvas) com fundo branco: multiplicar deixa o branco transparente e mantem as cores.
-    '#divCanvas{'+fundo+'}#divCanvas canvas{mix-blend-mode:multiply}}';
+    '[data-pvbranco]{background:#fff!important}}';
   if(!est||!est.isConnected){est=D.createElement('style');est.id='painel-vidro-css';(D.head||D.documentElement).appendChild(est);}
   if(est.textContent!==t)est.textContent=t;
 }
@@ -41708,17 +41707,15 @@ function claro(c){
 // a mais proxima do campo que tem borda; sem borda, a maior em volta dele que ainda e so a caixa.
 function caixaMensagem(){
   var nova=null;
-  if(/(^|\.)huggy\.app$/.test(W.location.hostname)){
-    var c=D.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]'),alt=W.innerHeight;
-    for(var i=c.length-1;i>=0&&!nova;i--){
-      var r=c[i].getBoundingClientRect();
-      if(r.width<W.innerWidth*0.2||r.height<8||r.bottom<alt*0.5||r.top>alt||nossa(c[i])||c[i].closest('[role="dialog"],[aria-modal="true"],[id^="painel"],[id^="__painel"]'))continue;
-      var limite=Math.min(alt*0.6,r.height+170);nova=c[i];
-      for(var e=c[i].parentElement,n=0;e&&e!==D.body&&n<9;e=e.parentElement,n++){
-        var q=e.getBoundingClientRect();if(q.height>limite||q.width>r.width*1.6+80)break;
-        nova=e;var s=W.getComputedStyle(e);
-        if(parseFloat(s.borderTopWidth)>0&&parseFloat(s.borderBottomWidth)>0&&q.height>r.height+20)break;
-      }
+  var c=D.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]'),alt=W.innerHeight;
+  for(var i=c.length-1;i>=0&&!nova;i--){
+    var r=c[i].getBoundingClientRect();
+    if(r.width<W.innerWidth*0.2||r.height<8||r.bottom<alt*0.5||r.top>alt||nossa(c[i])||c[i].closest('[role="dialog"],[aria-modal="true"],[id^="painel"],[id^="__painel"]'))continue;
+    var limite=Math.min(alt*0.6,r.height+170);nova=c[i];
+    for(var e=c[i].parentElement,n=0;e&&e!==D.body&&n<9;e=e.parentElement,n++){
+      var q=e.getBoundingClientRect();if(q.height>limite||q.width>r.width*1.6+80)break;
+      nova=e;var s=W.getComputedStyle(e);
+      if(parseFloat(s.borderTopWidth)>0&&parseFloat(s.borderBottomWidth)>0&&q.height>r.height+20)break;
     }
   }
   var ant=D.querySelectorAll('[data-pvbranco]');
