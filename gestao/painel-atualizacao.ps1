@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1951'
+$script:painelVersao = '2026.12.26.1957'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -46420,6 +46420,8 @@ h1{font-size:26px;line-height:1.1;font-weight:800;color:var(--o)}h1 span{font-fa
 .lei{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:13px;color:var(--s)}
 .prog{height:3px;background:var(--l);margin-top:-1px}.prog i{display:block;height:100%;background:var(--o);transition:width .4s}
 .erro{border-left:3px solid #d9805e;background:#231510;border-radius:6px;padding:11px 14px;margin-top:16px}
+.per{margin-top:18px;padding:14px 18px;border:1px solid #6b563a;border-radius:14px;display:grid;gap:12px}.per1,.chips,.per2{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}.per1 b{font-size:16px;color:var(--o)}.per1 label{display:flex;gap:8px;align-items:center}.chips{gap:8px}.chips button{min-height:34px;padding:0 14px;border-radius:17px;border:1px solid #4c3f2e;background:none;font-size:13px;font-weight:600;text-transform:capitalize}.chips button:first-child{text-transform:none}.chips button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#17110a}.per2{font-size:13px;color:var(--s);border-top:1px solid var(--l);padding-top:12px;justify-content:space-between}.per+.vaz{margin-top:18px}
+.campos select{color:var(--t);font-size:14px;width:100%}
 .hero{position:relative;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:36px;align-items:center;margin:20px 0 26px;padding:26px 30px;border-radius:16px;background:radial-gradient(620px 340px at 0 0,#3d2c18 0,transparent 72%),var(--c)}
 .hero>div{position:relative}.po{position:absolute!important;inset:0;pointer-events:none}.po i{position:absolute;top:-14px;background:var(--o);border-radius:1px;opacity:0;animation:cai linear infinite}
 .num{font-size:84px;line-height:.95;font-weight:800;color:var(--o)}.big{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:6px 0 16px;font-size:17px}
@@ -46445,7 +46447,7 @@ input,select{min-height:38px;background:var(--c);border:1px solid #4c3f2e;border
 .toast{position:fixed;right:28px;bottom:84px;z-index:9;display:flex;gap:16px;align-items:center;background:var(--t);color:#17130e;border-radius:12px;padding:10px 12px 10px 18px;box-shadow:0 12px 40px #000a;animation:entra .25s}.toast button{border:0;border-radius:8px;background:#17130e;color:var(--t);min-height:34px;padding:0 14px;font-weight:600}
 .vaz{padding:30px;border-radius:12px;background:var(--c);color:var(--s)}
 .bloco{margin-top:26px}.bloco>.s{margin:4px 0 14px;max-width:70em}.rol{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{padding:7px 6px;border-bottom:1px solid var(--l);text-align:left}th{font-size:13px;color:var(--s);font-weight:600}td.n,th.n{text-align:right}td input{width:100%;min-width:84px}td input.v{text-align:right}td:first-child input{min-width:180px}
-.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;max-width:760px}.campos label{display:grid;gap:5px;font-size:13px;color:var(--s)}.campos input{color:var(--t);font-size:15px;width:100%}
+.campos{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;max-width:860px}.campos label{display:grid;gap:5px;font-size:13px;color:var(--s)}.campos input{color:var(--t);font-size:15px;width:100%}
 .gl{max-width:1060px;display:grid;grid-template-columns:minmax(180px,1.4fr) 230px 110px 110px;gap:12px;align-items:center;min-height:48px;padding:4px 10px;border-bottom:1px solid var(--l)}.gl.t{min-height:36px;font-size:13px;color:var(--s)}.gl label,.pr label{display:flex;gap:9px;align-items:center;cursor:pointer}.gl.of>span{color:#a3978a}input[type=checkbox]{min-height:0;width:19px;height:19px;accent-color:var(--o);margin:0}
 .pr{max-width:1060px;display:grid;grid-template-columns:minmax(0,1fr) 170px 110px;gap:12px;align-items:center;min-height:42px;padding:3px 10px;border-bottom:1px solid var(--l)}.pr.of{color:#a3978a;text-decoration:line-through}
 .salva{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--f);border-top:1px solid var(--l);padding:14px 0;margin-top:26px}
@@ -46460,10 +46462,13 @@ var R=(function(){
 var ORD=['cab','man','gel','sob','cil','pod','dep'];
 function meses(de,ate){var r=[],a=+de.slice(0,4),m=+de.slice(5,7),n=0;while(n++<24){var k=a+'-'+String(m).padStart(2,'0');if(k>ate)break;r.push(k);if(++m>12){m=1;a++;}}return r;}
 function linha(n,d){var m={};['2026-08','2026-09','2026-10','2026-11'].forEach(function(k){m[k]=n;});m['2026-12']=d;return m;}
-function padrao(){return {v:1,de:'2026-08',ate:'2026-12',sorteio:'2027-01-11',chServ:3000,chProd:1000,excluir:['Jacklayne','Joias','Gourmet','Lanchonete'],pessoas:{},tira:{},prodFora:{},prod:linha(1000,1000),setores:[
+function padrao(){return {v:1,de:'2026-08',qi:1,ate:'2026-12',qf:2,sorteio:'2027-01-11',chServ:3000,chProd:1000,excluir:['Jacklayne','Joias','Gourmet','Lanchonete'],pessoas:{},tira:{},prodFora:{},prod:linha(1000,1000),setores:[
  {id:'cab',n:'Cabeleireiros',m:linha(3500,4500)},{id:'man',n:'Manicures',m:linha(2300,3000)},{id:'gel',n:'Designer de gel',m:linha(2500,3500)},{id:'sob',n:'Sobrancelhas',m:linha(3300,4500)},{id:'cil',n:'Cílios',m:linha(2500,3500)},{id:'pod',n:'Podologia',m:linha(2900,3800)},{id:'dep',n:'Depilação e estética',m:linha(2300,3300)}]};}
-function qs(c){var r=[];meses(c.de,c.ate).forEach(function(m){var u=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();r.push({k:m+'-1',m:m,de:m+'-01',ate:m+'-15',d:15},{k:m+'-2',m:m,de:m+'-16',ate:m+'-'+u,d:u-15});});return r;}
-function total(c,m){return meses(c.de,c.ate).reduce(function(a,k){return a+2*(+m[k]||0);},0);}
+function qs(c){var r=[];meses(c.de,c.ate).forEach(function(m){var u=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();r.push({k:m+'-1',m:m,de:m+'-01',ate:m+'-15',d:15},{k:m+'-2',m:m,de:m+'-16',ate:m+'-'+u,d:u-15});});if(+c.qi===2)r.shift();if(+c.qf===1)r.pop();return r;}
+function total(c,m){return qs(c).reduce(function(a,q){return a+(+m[q.m]||0);},0);}
+// Troca o período ('2026-08-1' a '2026-12-2'); mês sem meta usa a do mês mais próximo que tem.
+function periodo(c,a,b){var n=JSON.parse(JSON.stringify(c));if(a>b){var t=a;a=b;b=t;}n.de=a.slice(0,7);n.qi=+a.slice(8);n.ate=b.slice(0,7);n.qf=+b.slice(8);n.setores.map(function(s){return s.m;}).concat([n.prod]).forEach(function(m){var ks=Object.keys(m).sort();if(ks.length)meses(n.de,n.ate).forEach(function(k){if(m[k]==null){var x=ks.filter(function(y){return y<k;}).pop()||ks[0];m[k]=m[x];}});});return n;}
+function ini(c){return c.de+'-'+(+c.qi||1);}function fim(c){return c.ate+'-'+(+c.qf||2);}
 // Quem participa: escolha da pessoa vale primeiro; sem escolha, inativa na Zelo fica de fora.
 function participa(c,g,modo){var t=c.tira[g[0]];return t!=null?t.indexOf(modo)<0:!g[3];}
 var MIN={da:1,de:1,do:1,das:1,dos:1,e:1};
@@ -46486,11 +46491,11 @@ function conta(c,d,modo,hoje){
     gente.push({id:g[0],n:nome(g[1]),s:sid,sn:st?st.n:'Sem setor',T:T,S:soma,f:Math.max(0,T-soma),pct:T?soma/T*100:0,esp:T?Math.min(100,esp/T*100):0,proj:proj,sit:sit,v:v,hits:hits});});
   gente.sort(function(a,b){return b.pct-a.pct||(a.n<b.n?-1:1);});return {gente:gente,Q:Q,acabou:acabou,falta:falta,passou:passou,fora:fora};}
 function numero(t){t=String(t||'').replace(/[^\d,.]/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');t=+t;return isFinite(t)&&t>=0?Math.round(t*100)/100:0;}
-function arruma(c){var p=padrao();if(!c||!Array.isArray(c.setores))return p;Object.keys(p).forEach(function(k){if(c[k]==null)c[k]=p[k];});if(!/^\d{4}-\d{2}$/.test(c.de)||!/^\d{4}-\d{2}$/.test(c.ate)||c.ate<c.de){c.de=p.de;c.ate=p.ate;}Object.keys(c.pessoas).forEach(function(k){if(c.pessoas[k]==='fora'){delete c.pessoas[k];c.tira[k]='sp';}});return c;}
-return {meses:meses,padrao:padrao,qs:qs,total:total,setorDe:setorDe,participa:participa,nome:nome,conta:conta,numero:numero,arruma:arruma,dias:dias};})();
+function arruma(c){var p=padrao();if(!c||!Array.isArray(c.setores))return p;Object.keys(p).forEach(function(k){if(c[k]==null)c[k]=p[k];});if(!/^\d{4}-\d{2}$/.test(c.de)||!/^\d{4}-\d{2}$/.test(c.ate)||c.ate<c.de){c.de=p.de;c.ate=p.ate;}if(ini(c)>fim(c)){c.qi=1;c.qf=2;}Object.keys(c.pessoas).forEach(function(k){if(c.pessoas[k]==='fora'){delete c.pessoas[k];c.tira[k]='sp';}});return c;}
+return {meses:meses,padrao:padrao,qs:qs,total:total,periodo:periodo,ini:ini,fim:fim,setorDe:setorDe,participa:participa,nome:nome,conta:conta,numero:numero,arruma:arruma,dias:dias};})();
 /*FIM-REGRAS*/
 if(typeof document!=='undefined'&&document.getElementById('app'))(function(){
-var W=window.chrome&&window.chrome.webview,D=null,C=R.padrao(),E=null,tela='s',sub='v',filtro='',aberto='',busca='',buscaE='',longe=false,ch=0,lei=null,erro='',salvN=0,mudou=false,pend={},tsT=0,app=document.getElementById('app'),ts=document.getElementById('ts');
+var W=window.chrome&&window.chrome.webview,D=null,C=R.padrao(),V=null,E=null,tela='s',sub='v',filtro='',aberto='',busca='',buscaE='',longe=false,ch=0,lei=null,erro='',salvN=0,mudou=false,pend={},tsT=0,app=document.getElementById('app'),ts=document.getElementById('ts');
 var MES=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'],SIT={ritmo:'no ritmo',perto:'falta pouco',longe:'longe da meta',nao:'não bateu'};
 function hoje(){if(window.__hoje)return window.__hoje;var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
 function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
@@ -46500,38 +46505,47 @@ function pc(n){return Math.floor(n+1e-9)+'%';}
 function br(d){return d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);}
 function mesN(m){return MES[+m.slice(5,7)-1]+(C.de.slice(0,4)!==C.ate.slice(0,4)?' '+m.slice(0,4):'');}
 function lim(s){return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
+function vista(){return V?R.periodo(C,V[0],V[1]):C;}
+function uDia(m){return new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();}
+function qNome(k){var m=k.slice(0,7);return (k.slice(8)==='1'?'1 a 15':'16 a '+uDia(m))+' de '+MES[+m.slice(5,7)-1]+' de '+m.slice(0,4);}
+function mais(m,n){var t=+m.slice(0,4)*12+ +m.slice(5,7)-1+n;return Math.floor(t/12)+'-'+String(t%12+1).padStart(2,'0');}
+function selQ(d,k,c){return '<select '+d+' aria-label="'+(/de"$/.test(d)?'Começa na quinzena':'Termina na quinzena')+'">'+R.qs({de:mais(c.de,-6),ate:mais(c.ate,6),qi:1,qf:2}).map(function(q){return '<option value="'+q.k+'"'+(q.k===k?' selected':'')+'>'+qNome(q.k)+'</option>';}).join('')+'</select>';}
+function perio(){var v=vista(),a=R.ini(v),b=R.fim(v),M=R.meses(C.de,C.ate),n=R.qs(v).length;
+  function ch(x,y,t){return '<button data-per="'+x+'|'+y+'" aria-pressed="'+(a===x&&b===y)+'">'+t+'</button>';}
+  return '<section class="per" aria-label="Período do cálculo"><div class="per1"><b>Período do cálculo</b><label>De '+selQ('data-v="de"',a,C)+'</label><label>até '+selQ('data-v="ate"',b,C)+'</label><span class="s">'+pl(n,'quinzena','quinzenas')+'</span></div><div class="chips">'+ch(R.ini(C),R.fim(C),'Campanha inteira')+(M.length<=6?M.map(function(m){return ch(m+'-1',m+'-2',MES[+m.slice(5,7)-1]);}).join(''):'')+'</div>'+
+   (V?'<div class="per2"><span>Você está vendo só este período. Para o sorteio, vale a campanha: '+qNome(R.ini(C))+' até '+qNome(R.fim(C))+'.</span><button class="bt" data-a="campanha">Usar este período no sorteio</button></div>':'')+'</section>';}
 function pl(n,a,b){return n+' '+(n===1?a:b);}
 function copia(o){return JSON.parse(JSON.stringify(o));}
 function post(o){o.type='metas';if(W)W.postMessage(JSON.stringify(o));}
 function ids(v){return Object.keys(C.prodFora).filter(function(k){return C.prodFora[k]===v;});}
-function ler(f){erro='';post({acao:'ler',de:C.de,ate:C.ate,excluir:C.excluir,tirar:ids(1),manter:ids(0),forcar:!!f});}
+function ler(f){var v=vista();erro='';post({acao:'ler',de:v.de<C.de?v.de:C.de,ate:v.ate>C.ate?v.ate:C.ate,excluir:C.excluir,tirar:ids(1),manter:ids(0),forcar:!!f});}
 function salvar(novo,msg,volta){var n=++salvN;pend[n]={novo:novo,msg:msg,volta:volta};post({acao:'salvar',n:n,json:JSON.stringify(novo)});}
 function toast(t,volta){clearTimeout(tsT);ts.innerHTML='<div class="toast"><span>'+esc(t)+'</span>'+(volta?'<button>Desfazer</button>':'')+'</div>';if(volta)ts.querySelector('button').onclick=function(){ts.innerHTML='';volta();};tsT=setTimeout(function(){ts.innerHTML='';},volta?9000:4000);}
 function topo(){return '<header><h1>METAS <span>'+(tela==='e'?'ajustes':tela==='p'?'produtos':'serviços')+'</span></h1><div class="seg" role="group" aria-label="Tela">'+[['s','Serviços'],['p','Produtos'],['e','Definir metas']].map(function(x){return '<button data-tela="'+x[0]+'" aria-pressed="'+(tela===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>'+
   '<div class="lei"><span role="status">'+(lei?esc(lei.texto)+(lei.total?' ('+Math.min(lei.feitos+1,lei.total)+' de '+lei.total+')':''):D?'Zelo lida em '+new Date(D.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'Sem leitura da Zelo')+'</span><button class="bt" data-a="ler"'+(lei?' disabled':'')+'>Atualizar</button></div></header>'+(lei&&lei.total?'<div class="prog"><i style="width:'+Math.round(lei.feitos/lei.total*100)+'%"></i></div>':'')+(erro?'<div class="erro" role="alert">'+esc(erro)+'</div>':'');}
 function detalhe(p){var mx=Math.max.apply(null,p.v.map(function(x){return Math.max(x.v||0,x.m);}))*1.06||1;
-  return '<div class="det"><div class="s m">Meta da quinzena batida '+pl(p.hits,'vez','vezes')+' em '+p.v.filter(function(x){return x.v!=null;}).length+'. A linha tracejada é a meta de cada quinzena. Para o sorteio, vale o total.</div><div class="meses">'+R.meses(C.de,C.ate).map(function(m){var par=p.v.filter(function(x){return x.k.slice(0,7)===m;}),u=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();
-    return '<div class="mes"><div class="par">'+par.map(function(x){return '<div class="nu">'+(x.v==null?'&nbsp;':rs(x.v))+'<div class="h'+(x.v!=null&&x.v>=x.m?' k':'')+'"><i style="height:'+((x.v||0)/mx*100)+'%"></i><u style="bottom:'+(x.m/mx*100)+'%"></u></div></div>';}).join('')+'</div><div class="dd"><span>1 a 15</span><span>16 a '+u+'</span></div><b>'+mesN(m)+'</b><div class="s m" style="text-align:center">meta '+rs(par[0].m)+'</div></div>';}).join('')+'</div></div>';}
+  return '<div class="det"><div class="s m">Meta da quinzena batida '+pl(p.hits,'vez','vezes')+' em '+p.v.filter(function(x){return x.v!=null;}).length+'. A linha tracejada é a meta de cada quinzena. '+(V?'':' Para o sorteio, vale o total.')+'</div><div class="meses">'+R.meses(vista().de,vista().ate).map(function(m){var par=p.v.filter(function(x){return x.k.slice(0,7)===m;});
+    return '<div class="mes"><div class="par">'+par.map(function(x){return '<div class="nu">'+(x.v==null?'&nbsp;':rs(x.v))+'<div class="h'+(x.v!=null&&x.v>=x.m?' k':'')+'"><i style="height:'+((x.v||0)/mx*100)+'%"></i><u style="bottom:'+(x.m/mx*100)+'%"></u></div></div>';}).join('')+'</div><div class="dd">'+par.map(function(x){return '<span>'+(x.k.slice(8)==='1'?'1 a 15':'16 a '+uDia(m))+'</span>';}).join('')+'</div><b>'+mesN(m)+'</b><div class="s m" style="text-align:center">meta '+rs(par[0].m)+'</div></div>';}).join('')+'</div></div>';}
 function linha(x,i,ac){var ok=x.sit==='bateu',ab=aberto===x.id;return '<div class="li"><button class="pes'+(ok?' ok':'')+'" data-p="'+esc(x.id)+'" aria-expanded="'+ab+'"><span class="r nu">'+(i+1)+'</span><span class="no" title="'+esc(x.n)+'">'+esc(x.n)+(filtro?'':'<small>'+esc(x.sn)+'</small>')+'</span><span class="bar"><i style="width:'+Math.min(100,x.pct)+'%"></i>'+(ac||ok?'':'<u style="left:calc('+x.esp+'% - 1px)"></u>')+'</span><span class="pc nu">'+pc(x.pct)+'</span><span class="d nu"><b>'+rs(x.S)+'</b><small>'+(ok?'passou '+rs(x.S-x.T):(ac?'faltaram ':'faltam ')+rc(x.f))+'</small></span></button><button class="x" data-tira="'+esc(x.id)+'" title="Tirar das metas" aria-label="Tirar '+esc(x.n)+' das metas">Tirar</button></div>'+(ab?detalhe(x):'');}
 function lista(X){
   var b=lim(busca),L=X.gente.filter(function(x){return (!filtro||x.s===filtro)&&(!b||lim(x.n).indexOf(b)>=0);}),B=L.filter(function(x){return x.sit==='bateu';}),N=L.filter(function(x){return x.sit==='ritmo'||x.sit==='perto';}),O=L.filter(function(x){return x.sit==='longe'||x.sit==='nao';}),h='',tudo=longe||b||O.length<=6||O.some(function(x){return x.id===aberto;});
   function li(l,de){return l.map(function(x,i){return linha(x,i+de,X.acabou);}).join('');}
   if(!L.length)return '<p class="vaz">'+(b?'Nenhum nome encontrado.':'Ninguém deste setor nas metas.')+'</p>';
-  h+='<h3 class="o">✓ Bateram a meta <span>'+pl(B.length,'pessoa concorre','pessoas concorrem')+' ao cheque</span></h3>'+(B.length?li(B,0):'<p class="s" style="padding:12px 10px">Ninguém ainda.</p>');
+  h+='<h3 class="o">✓ Bateram a meta <span>'+(V?pl(B.length,'pessoa','pessoas')+' neste período':pl(B.length,'pessoa concorre','pessoas concorrem')+' ao cheque')+'</span></h3>'+(B.length?li(B,0):'<p class="s" style="padding:12px 10px">Ninguém ainda.</p>');
   if(N.length)h+='<h3>Perto de bater <span>'+pl(N.length,'pessoa','pessoas')+'. O traço branco é onde deveriam estar hoje.</span></h3>'+li(N,B.length);
   if(O.length)h+='<h3>'+(X.acabou?'Não bateram':'Longe da meta')+' <span>'+pl(O.length,'pessoa','pessoas')+'</span></h3>'+(tudo?li(O,B.length+N.length):'<button class="bt mais" data-a="longe">Mostrar '+O.length+' nomes</button>');
   if(tudo&&!b&&longe&&O.length>6)h+='<button class="bt mais" data-a="longe">Esconder quem está longe</button>';return h;}
 function painel(){
-  var X=R.conta(C,D,tela,hoje()),G=X.gente,B=G.filter(function(p){return p.sit==='bateu';}),val=tela==='p'?C.chProd:C.chServ,h='',fim=X.Q[X.Q.length-1].ate;
-  if(!D||!G.length)return '<div class="vaz" style="margin-top:22px">'+(lei?'Lendo a Zelo. Os nomes aparecem aqui assim que a primeira quinzena chegar.':'Ainda não há valores para mostrar. Entre na sua conta da Zelo e clique em Atualizar.')+'</div>';
+  var CV=vista(),X=R.conta(CV,D,tela,hoje()),G=X.gente,B=G.filter(function(p){return p.sit==='bateu';}),val=tela==='p'?C.chProd:C.chServ,h=perio(),fim=X.Q[X.Q.length-1].ate;
+  if(!D||!G.length)return h+'<div class="vaz">'+(lei?'Lendo a Zelo. Os nomes aparecem aqui assim que a primeira quinzena chegar.':'Ainda não há valores para mostrar. Se o período já começou, entre na sua conta da Zelo e clique em Atualizar.')+'</div>';
   if(ch>=B.length)ch=0;var n={ritmo:0,perto:0,longe:0,nao:0};G.forEach(function(p){if(p.sit!=='bateu')n[p.sit]++;});var p=B[ch]||G[0],q=R.dias(hoje(),C.sorteio);
-  h+='<section class="hero"><div class="po" aria-hidden="true">'+po+'</div><div><div class="s">'+(tela==='p'?'Venderam a meta total de produtos':'Bateram a meta total do setor')+'</div><div class="big"><span class="num nu">'+B.length+'</span><span>de '+pl(G.length,'profissional','profissionais')+'</span></div><div class="st nu">'+(X.acabou?'<div><b>'+n.nao+'</b>não bateram</div>':'<div><b>'+(n.ritmo+n.perto)+'</b>perto de bater</div><div><b>'+n.longe+'</b>longe da meta</div>')+'<div><b>'+br(fim).slice(0,5)+'</b>fechamento</div><div><b>'+br(C.sorteio).slice(0,5)+'</b>sorteio'+(q>0?', em '+pl(q,'dia','dias'):q===0?', hoje':'')+'</div></div></div>'+
-   '<div><div class="chq"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><b style="color:#8a5f22">'+(B.length?'META BATIDA':'MAIS PERTO DA META')+'</b><b style="font-size:22px">'+rs(val)+'</b></div><div class="nm" aria-live="polite">'+esc(p.n)+'</div><div class="m">'+esc(p.sn)+' · fez <b>'+rs(p.S)+'</b> de '+rs(p.T)+'</div></div><div class="nav"><button class="bt" data-a="ant"'+(B.length>1?'':' disabled')+'>Anterior</button><span class="s m">'+(B.length?(ch+1)+' de '+B.length+' no sorteio de 1 cheque':'')+'</span><button class="bt" data-a="prox"'+(B.length>1?'':' disabled')+'>Próxima</button></div></div></section>';
+  h+='<section class="hero"><div class="po" aria-hidden="true">'+po+'</div><div><div class="s">'+(V?'Bateram a meta do período':tela==='p'?'Venderam a meta total de produtos':'Bateram a meta total do setor')+'</div><div class="big"><span class="num nu">'+B.length+'</span><span>de '+pl(G.length,'profissional','profissionais')+'</span></div><div class="st nu">'+(X.acabou?'<div><b>'+n.nao+'</b>não bateram</div>':'<div><b>'+(n.ritmo+n.perto)+'</b>perto de bater</div><div><b>'+n.longe+'</b>longe da meta</div>')+'<div><b>'+br(fim).slice(0,5)+'</b>fechamento</div><div><b>'+br(C.sorteio).slice(0,5)+'</b>sorteio'+(q>0?', em '+pl(q,'dia','dias'):q===0?', hoje':'')+'</div></div></div>'+
+   '<div><div class="chq"><div style="display:flex;justify-content:space-between;gap:12px;align-items:baseline"><b style="color:#8a5f22">'+(B.length?'META BATIDA':'MAIS PERTO DA META')+'</b><b style="font-size:22px">'+(V?pc(p.pct):rs(val))+'</b></div><div class="nm" aria-live="polite">'+esc(p.n)+'</div><div class="m">'+esc(p.sn)+' · fez <b>'+rs(p.S)+'</b> de '+rs(p.T)+'</div></div><div class="nav"><button class="bt" data-a="ant"'+(B.length>1?'':' disabled')+'>Anterior</button><span class="s m">'+(B.length?(ch+1)+' de '+B.length+(V?' neste período':' no sorteio de 1 cheque'):'')+'</span><button class="bt" data-a="prox"'+(B.length>1?'':' disabled')+'>Próxima</button></div></div></section>';
   if(X.falta)h+='<div class="erro" style="margin:0 0 20px">'+(X.falta===1?'Falta ler 1 quinzena':'Faltam ler '+X.falta+' quinzenas')+' na Zelo. Os totais ainda podem subir.</div>';
-  var S=C.setores.concat([{id:'sem',n:'Sem setor'}]).filter(function(s){return G.some(function(x){return x.s===s.id;});});if(filtro&&!S.some(function(s){return s.id===filtro;}))filtro='';
+  var S=CV.setores.concat([{id:'sem',n:'Sem setor'}]).filter(function(s){return G.some(function(x){return x.s===s.id;});});if(filtro&&!S.some(function(s){return s.id===filtro;}))filtro='';
   function bt(id,nm,l){var k=l.filter(function(x){return x.sit==='bateu';}).length;return '<button data-f="'+esc(id)+'" aria-pressed="'+(filtro===id)+'"><b>'+esc(nm)+'</b><span class="s nu">'+k+' de '+l.length+'</span><span class="b"><i style="width:'+(l.length?k/l.length*100:0)+'%"></i></span></button>';}
-  var st=S.filter(function(s){return s.id===filtro;})[0],mt=tela==='p'?C.prod:st&&st.m;
-  h+='<div class="corpo"><nav class="lado" aria-label="Setor">'+bt('','Todos os setores',G)+S.map(function(s){return bt(s.id,s.n,G.filter(function(x){return x.s===s.id;}));}).join('')+'</nav><section id="graf"><div class="cab"><div><h2>'+esc(st?st.n:'Todos os setores')+'</h2><div class="s m">'+(mt?'Meta total '+rs(R.total(C,mt))+'. ':'Cada setor tem a sua meta. ')+'Quinzenas: dia 1 a 15 e dia 16 ao fim do mês.</div></div><input type="search" id="busca" placeholder="Procurar profissional" aria-label="Procurar profissional" value="'+esc(busca)+'"></div><div id="lista">'+lista(X)+'</div>';
+  var st=S.filter(function(s){return s.id===filtro;})[0],mt=tela==='p'?CV.prod:st&&st.m;
+  h+='<div class="corpo"><nav class="lado" aria-label="Setor">'+bt('','Todos os setores',G)+S.map(function(s){return bt(s.id,s.n,G.filter(function(x){return x.s===s.id;}));}).join('')+'</nav><section id="graf"><div class="cab"><div><h2>'+esc(st?st.n:'Todos os setores')+'</h2><div class="s m">'+(mt?(V?'Meta do período ':'Meta total ')+rs(R.total(CV,mt))+'. ':'Cada setor tem a sua meta. ')+'Quinzenas: dia 1 a 15 e dia 16 ao fim do mês.</div></div><input type="search" id="busca" placeholder="Procurar profissional" aria-label="Procurar profissional" value="'+esc(busca)+'"></div><div id="lista">'+lista(X)+'</div>';
   var av=[tela==='p'?'Venda de produtos por profissional, do indicador da Zelo.'+(D.fora&&D.fora.n?' '+D.fora.n+' produtos não contam.':' Nenhum produto foi descontado ainda: marque os da Jacklayne Jóias e do Espaço Gourmet.'):'Comissão dos serviços realizados, do indicador da Zelo.'];if(X.fora.fora)av.push(pl(X.fora.fora,'pessoa está','pessoas estão')+' fora das metas (tiradas por você ou inativas na Zelo).');if(X.fora.sem&&tela==='s')av.push(pl(X.fora.sem,'pessoa sem setor não entra','pessoas sem setor não entram')+' na conta.');
   return h+'<div class="pe">'+av.join(' ')+' <button class="bt" data-ir="'+(tela==='p'?'p':'g')+'" style="margin-left:6px">'+(tela==='p'?'Escolher produtos':'Ver quem está fora')+'</button></div></section></div>';}
 function valores(){var M=R.meses(E.de,E.ate);
@@ -46546,15 +46560,17 @@ function prods(){var b=lim(buscaE),L=(D&&D.fora&&D.fora.lp||[]).filter(function(
 function editor(){
   var c=sub==='v'?valores():sub==='g'?'<div class="bloco"><div class="cab"><div><h2>Quem participa e em qual setor</h2><p class="s">Desmarque para tirar a pessoa das metas. O setor automático vem do que ela mais atende.</p></div><input type="search" id="buscaE" placeholder="Procurar profissional" aria-label="Procurar profissional" value="'+esc(buscaE)+'"></div><div id="listaE">'+gente()+'</div></div>'
    :sub==='p'?'<div class="bloco"><div class="cab"><div><h2>Produtos que contam na meta</h2><p class="s">Desmarque os da Jacklayne Jóias e do Espaço Gourmet. A venda deles sai da conta de todo mundo.</p></div><input type="search" id="buscaE" placeholder="Procurar produto" aria-label="Procurar produto" value="'+esc(buscaE)+'"></div><div id="listaE">'+prods()+'</div><label class="s m" style="display:grid;gap:5px;margin-top:22px">Tirar sozinho todo produto com estas palavras no nome, estoque, fornecedor, marca ou categoria<input data-c="excluir" value="'+esc(E.excluir.join(', '))+'"></label></div>'
-   :'<div class="bloco"><h2>Período e prêmios</h2><p class="s">O período começa no dia 1 do primeiro mês e fecha no último dia do último mês.</p><div class="campos"><label>Primeiro mês<input type="month" data-c="de" value="'+E.de+'"></label><label>Último mês<input type="month" data-c="ate" value="'+E.ate+'"></label><label>Data do sorteio<input type="date" data-c="sorteio" value="'+E.sorteio+'"></label><label>Cheque dos serviços<input inputmode="decimal" data-c="chServ" value="'+E.chServ.toLocaleString('pt-BR')+'"></label><label>Cheque dos produtos<input inputmode="decimal" data-c="chProd" value="'+E.chProd.toLocaleString('pt-BR')+'"></label></div></div>';
+   :'<div class="bloco"><h2>Período e prêmios</h2><p class="s">Escolha a primeira e a última quinzena que entram na conta do sorteio. Hoje são '+pl(R.qs(E).length,'quinzena','quinzenas')+'.</p><div class="campos"><label>Começa em'+selQ('data-c="de"',R.ini(E),C)+'</label><label>Termina em'+selQ('data-c="ate"',R.fim(E),C)+'</label><label>Data do sorteio<input type="date" data-c="sorteio" value="'+E.sorteio+'"></label><label>Cheque dos serviços<input inputmode="decimal" data-c="chServ" value="'+E.chServ.toLocaleString('pt-BR')+'"></label><label>Cheque dos produtos<input inputmode="decimal" data-c="chProd" value="'+E.chProd.toLocaleString('pt-BR')+'"></label></div></div>';
   return '<div class="seg" role="group" aria-label="Ajustes" style="margin-top:20px;flex-wrap:wrap">'+[['v','Valores'],['g','Profissionais'],['p','Produtos que contam'],['d','Período e prêmios']].map(function(x){return '<button data-sub="'+x[0]+'" aria-pressed="'+(sub===x[0])+'">'+x[1]+'</button>';}).join('')+'</div>'+c+'<div class="salva"><button class="bt ch" data-a="salvar">Salvar</button><button class="bt" data-a="desfaz">Desfazer mudanças</button>'+(sub==='v'?'<button class="bt" data-a="padrao">Voltar aos valores dos cartazes</button>':'')+'<span class="s" id="nota" role="status">'+(mudou?'Há mudanças não salvas.':'')+'</span></div>';}
-function pinta(quieto){var y=scrollY,f=document.activeElement,sel='';if(f&&f!==document.body){if(f.id)sel='#'+f.id;else if(f.dataset)['tela','sub','a','p','tira','f','m','n','c','g','pt','pd'].some(function(k){if(f.dataset[k]!=null){sel=(f.classList[0]?'.'+f.classList[0]:'')+'[data-'+k+'="'+String(f.dataset[k]).replace(/["\\]/g,'\\$&')+'"]';return true;}});}
+function pinta(quieto){var y=scrollY,f=document.activeElement,sel='';if(f&&f!==document.body){if(f.id)sel='#'+f.id;else if(f.dataset)['tela','sub','a','p','tira','per','v','f','m','n','c','g','pt','pd'].some(function(k){if(f.dataset[k]!=null){sel=(f.classList[0]?'.'+f.classList[0]:'')+'[data-'+k+'="'+String(f.dataset[k]).replace(/["\\]/g,'\\$&')+'"]';return true;}});}
   app.className='p'+(quieto?' quieto':'');app.innerHTML=topo()+(tela==='e'?editor():painel());scrollTo(0,y);if(sel){f=app.querySelector(sel);if(f)f.focus({preventScroll:true});}}
 function sujo(){mudou=true;var n=document.getElementById('nota');if(n)n.textContent='Há mudanças não salvas.';}
 function abreE(s){if(!mudou)E=copia(C);tela='e';sub=s;buscaE='';}
 function tirar(id){var g=(D.gente.filter(function(x){return x[0]===id;})[0]||['','']),antes=C.tira[id],n=copia(C);n.tira[id]='sp';salvar(n,R.nome(g[1])+' saiu das metas.',function(){var v=copia(C);if(antes==null)delete v.tira[id];else v.tira[id]=antes;salvar(v,R.nome(g[1])+' voltou para as metas.');});}
 app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var d=b.dataset;
   if(d.tela){if(d.tela==='e')abreE(sub);else tela=d.tela;aberto='';ch=0;pinta();scrollTo(0,0);return;}
+  if(d.per){var pp=d.per.split('|');muda(pp[0],pp[1]);return;}
+  if(d.a==='campanha'&&V){var ant=copia(C),nv=R.periodo(C,V[0],V[1]);V=null;salvar(nv,'Período do sorteio alterado.',function(){salvar(ant,'O período voltou ao que era.');});return;}
   if(d.ir){abreE(d.ir);pinta();scrollTo(0,0);return;}
   if(d.sub){sub=d.sub;buscaE='';pinta(true);scrollTo(0,0);return;}
   if(d.tira){tirar(d.tira);return;}
@@ -46562,14 +46578,14 @@ app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)
   if(d.f!=null){filtro=d.f;aberto='';longe=false;pinta(true);return;}
   if(d.x!=null){var id=E.setores[+d.x].id;E.setores.splice(+d.x,1);Object.keys(E.pessoas).forEach(function(k){if(E.pessoas[k]===id)delete E.pessoas[k];});sujo();pinta(true);return;}
   if(d.a==='ler')ler(true);if(d.a==='longe'){longe=!longe;pinta(true);}
-  if(d.a==='ant'||d.a==='prox'){var n=R.conta(C,D,tela,hoje()).gente.filter(function(p){return p.sit==='bateu';}).length;ch=(ch+(d.a==='ant'?n-1:1))%n;pinta(true);}
+  if(d.a==='ant'||d.a==='prox'){var n=R.conta(vista(),D,tela,hoje()).gente.filter(function(p){return p.sit==='bateu';}).length;ch=(ch+(d.a==='ant'?n-1:1))%n;pinta(true);}
   if(d.a==='mais'){E.setores.push({id:'s'+Date.now().toString(36),n:'Novo setor',m:{}});sujo();pinta(true);}
   if(d.a==='desfaz'){E=copia(C);mudou=false;pinta(true);}
-  if(d.a==='padrao'){var p=R.padrao();E.setores=p.setores;E.prod=p.prod;E.de=p.de;E.ate=p.ate;sujo();pinta(true);}
+  if(d.a==='padrao'){var p=R.padrao();E.setores=p.setores;E.prod=p.prod;E.de=p.de;E.ate=p.ate;E.qi=p.qi;E.qf=p.qf;sujo();pinta(true);}
   if(d.a==='salvar'){if(!E.setores.length){toast('Deixe pelo menos um setor.');return;}E.setores.forEach(function(s){s.n=s.n.trim()||'Setor';});salvar(copia(E),'Metas salvas.');}
 });
 app.addEventListener('input',function(e){var i=e.target,d=i.dataset,k;
-  if(i.id==='busca'){busca=i.value;document.getElementById('lista').innerHTML=lista(R.conta(C,D,tela,hoje()));return;}
+  if(i.id==='busca'){busca=i.value;document.getElementById('lista').innerHTML=lista(R.conta(vista(),D,tela,hoje()));return;}
   if(!E)return;if(i.id==='buscaE'){buscaE=i.value;document.getElementById('listaE').innerHTML=sub==='g'?gente():prods();return;}
   if(d.m){k=d.m.split('|');var m=k[0]==='p'?E.prod:E.setores[+k[0]].m;m[k[1]]=R.numero(i.value);app.querySelector('[data-t="'+k[0]+'"]').textContent=rs(R.total(E,m));sujo();}
   else if(d.n!=null){E.setores[+d.n].n=i.value.slice(0,40);sujo();}
@@ -46578,10 +46594,11 @@ app.addEventListener('input',function(e){var i=e.target,d=i.dataset,k;
   else if(d.pd){E.prodFora[d.pd]=i.checked?0:1;sujo();i.closest('.pr').classList.toggle('of',!i.checked);}
   else if(d.c==='excluir'){E.excluir=i.value.split(',').map(function(t){return t.trim();}).filter(Boolean).slice(0,20);sujo();}
   else if(d.c==='chServ'||d.c==='chProd'){E[d.c]=R.numero(i.value);sujo();}});
-app.addEventListener('change',function(e){var i=e.target,c=i.dataset.c;if(c!=='de'&&c!=='ate'&&c!=='sorteio')return;if(!i.value)return;
-  var a=copia(E);a[c]=i.value;if(a.de>a.ate){if(c==='de')a.ate=a.de;else a.de=a.ate;}if(R.meses(a.de,a.ate).pop()!==a.ate){toast('O período vai até 24 meses.');pinta(true);return;}
-  // mês novo começa com a meta do mês anterior
-  a.setores.map(function(s){return s.m;}).concat([a.prod]).forEach(function(m){var u=0;R.meses(a.de,a.ate).forEach(function(k){if(m[k]==null)m[k]=u;else u=m[k];});});E=a;sujo();pinta(true);});
+function muda(a,b){V=a===R.ini(C)&&b===R.fim(C)?null:a>b?[b,a]:[a,b];aberto='';ch=0;longe=false;var falta=R.qs(vista()).some(function(q){return q.de<=hoje()&&!(D&&D.q&&D.q[q.k]);});pinta(true);if(falta)ler(false);}
+app.addEventListener('change',function(e){var i=e.target,c=i.dataset.c,v=i.dataset.v;
+  if(v){var x=vista(),a=R.ini(x),b=R.fim(x);if(v==='de'){a=i.value;if(a>b)b=a;}else{b=i.value;if(b<a)a=b;}muda(a,b);return;}
+  if(c==='sorteio'){if(i.value){E.sorteio=i.value;sujo();}return;}
+  if(c==='de'||c==='ate'){var p=R.ini(E),q=R.fim(E);if(c==='de'){p=i.value;if(p>q)q=p;}else{q=i.value;if(q<p)p=q;}E=R.periodo(E,p,q);sujo();pinta(true);}});
 function leitura(c){return [c.de,c.ate,c.excluir.join(),JSON.stringify(c.prodFora)].join('|');}
 function recebe(o){
   if(o.tipo==='dados'){if(o.cfg){try{C=R.arruma(JSON.parse(o.cfg));}catch(_){}}if(o.json)try{D=JSON.parse(o.json);}catch(_){}if(!E)E=copia(C);if(o.inicio||tela!=='e'||!app.contains(document.activeElement))pinta(!o.inicio);if(o.inicio)ler(false);}
@@ -46793,10 +46810,12 @@ async function manda(g,qs,fim){
   var s=setores(l,dias);
   post({type:'metas-dados',json:JSON.stringify({v:1,em:Date.now(),fim:!!fim,q:q,gente:l.map(function(p){var i=false;try{i=!!(A&&A.ehInativa&&A.ehInativa({id:p[0],name:p[1]}));}catch(_){}return [p[0],p[1],s[p[0]],i?1:0];}),fora:g.fora?{n:g.fora.ids.length,achou:g.fora.achou,ruim:!!g.fora.ruim,lp:g.fora.lp||[]}:null})});}
 /* o={de:'2026-08',ate:'2026-12',excluir:['jacklayne',...],forcar} */
+var fila=null; // pedido feito durante uma leitura (ex.: trocou o período)
 async function ler(o){
-  if(rodando)return;rodando=true;var g=await guarda(),erro='',agora=Date.now(),hoje=iso(new Date()),termos=(o.excluir||[]).map(norm).filter(function(t){return t.length>2;}),tirar=(o.tirar||[]).map(String),manter=(o.manter||[]).map(String),ass=[termos.join('|'),tirar.join(),manter.join()].join('#'),qs=quinzenas(o.de,o.ate).filter(function(q){return q.de<=hoje;});
+  if(rodando){fila=o;return;}rodando=true;var g=await guarda(),erro='',agora=Date.now(),hoje=iso(new Date()),termos=(o.excluir||[]).map(norm).filter(function(t){return t.length>2;}),tirar=(o.tirar||[]).map(String),manter=(o.manter||[]).map(String),ass=[termos.join('|'),tirar.join(),manter.join()].join('#'),qs=quinzenas(o.de,o.ate).filter(function(q){return q.de<=hoje;});
   try{
     if(!injector()||/bemvindo|login/i.test(root.location.pathname+root.location.hash))throw {status:'sem Zelo'};
+    var per=o.de+'|'+o.ate;if(g.per!==per){g.per=per;g.fora=null;}
     if(g.ass!==ass){g.ass=ass;g.fora=null;Object.keys(g.q).forEach(function(k){delete g.q[k].p;delete g.q[k].tp;});}
     var velha=function(q,t){if(o.forcar||!t)return true;var fechou=hoje>q.ate;return agora-t>(fechou?DIA:600000);};
     var fs=qs.filter(function(q){var a=g.q[q.k];return velha(q,a&&a.t);}).reverse(),fp=qs.filter(function(q){var a=g.q[q.k];return velha(q,a&&a.tp);}).reverse(),n=fs.length+fp.length,f=0,i,q,r;
@@ -46811,7 +46830,7 @@ async function ler(o){
       }catch(e){if(e&&(e.status===401||e.status==='sem Zelo'||e.status==='desligado'))throw e;log('produtos pararam ('+(e&&e.status||e&&e.message||e)+')');erro=e&&e.status===403?'Sua conta da Zelo não tem permissão para ver o indicador de produtos.':'Os serviços foram lidos, mas a Zelo não entregou toda a venda de produtos. Tente de novo em alguns minutos.';}}
     await manda(g,qs,true);
   }catch(e){var st=e&&e.status;erro=st==='sem Zelo'||st===401?'Entre na sua conta da Zelo para ler as comissões.':st===403?'Sua conta da Zelo não tem permissão para ver os Indicadores de desempenho.':st==='desligado'?'As consultas do painel à Zelo estão desligadas.':st==='formato'?'A Zelo respondeu em um formato diferente do esperado. O detalhe ficou no registro do painel.':'A Zelo não respondeu agora. O que já foi lido ficou guardado.';log('parou ('+(st||e&&e.message||e)+')');}
-  finally{rodando=false;post({type:'metas-leitura',json:JSON.stringify({ativa:false,erro:erro})});}
+  finally{rodando=false;post({type:'metas-leitura',json:JSON.stringify({ativa:false,erro:erro})});if(fila){var f0=fila;fila=null;ler(f0);}}
 }
 root.__painelMetas={ler:ler};
 })(typeof window==='undefined'?null:window);
