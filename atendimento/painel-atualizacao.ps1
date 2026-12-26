@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1804'
+$script:painelVersao = '2026.12.26.1834'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -40740,16 +40740,32 @@ function Initialize-PainelRede {
 }
 '@
 $script:painelPacote['barra-huggy.js'] = @'
-/* BARRA DO TELEFONE (22/12/2026): visual unico da etiqueta #painelFone e avisos dentro dos botoes.
-   Ordem: telefone, Agenda (principal), Historico, Espera e o menu "⋯" (Travar e ✓ Zelo, criado no makeBar do corpo).
-   Os avisos usam so o que o painel ja leu, sem consulta nova a Zelo: Agenda e Historico vem do historico que
-   historico-huggy.js guarda; Espera vem da Lista de Espera deste computador (espera-painel.ps1).
-   Sem o dado, o botao mostra so o nome. No Instagram vale so o visual (la nao ha telefone). */
+/* BARRA DO TELEFONE (22/12/2026; luz e so os nomes em 26/12/2026): visual unico da etiqueta #painelFone.
+   Ordem: telefone, Agenda, Historico, Espera e o menu "⋯" (Travar e ✓ Zelo, criado no makeBar do corpo).
+   Os botoes mostram so o nome. Proximo horario, ultima visita e pedido da Espera aparecem ao parar o mouse no botao;
+   vaga aberta deixa o nome Espera verde. Sao dados que o painel ja leu, sem consulta nova a Zelo: o historico que
+   historico-huggy.js guarda e a Lista de Espera deste computador (espera-painel.ps1).
+   Luz igual a da barra do topo (topo-segmentado.ps1): brilho fraco segue o mouse, o contorno desliza ate o botao
+   clicado, da uma volta so e para. Parada, nada anima. So na Huggy (classe pbLuz); no Instagram fica o visual claro. */
 (function(root){
 'use strict';
 if(root.__painelBarra)return;
 var doc=root.document,VALE=1200000; // historico com mais de 20 min nao vira aviso
-var F='"Segoe UI Variable Text","Segoe UI",Arial,sans-serif',AVISO='[data-painel-aviso]';
+var F='"Segoe UI Variable Text","Segoe UI",Arial,sans-serif',L='#painelFone.pbLuz',BOTAO=L+' button:not([role=menuitem]):not([data-painel-nome])';
+// Cores e forcas iguais as da barra do topo.
+var LUZ=
+L+'{isolation:isolate;border-color:#1d3553;background:linear-gradient(90deg,#172b46,#23466a);color:#e6eef7;box-shadow:0 1px 5px rgba(23,43,70,.25)}'+
+L+'>button,'+L+'>span,'+L+' .pfMais>button{position:relative;z-index:2}'+L+' .pfMais{z-index:4}'+
+BOTAO+','+BOTAO+':hover{border-color:transparent;background:none;color:#d5e1ed;transition:color .2s}'+
+BOTAO+':hover,'+BOTAO+'.pbAceso{color:#fff}'+BOTAO+':focus-visible{outline:1.5px solid #fff;outline-offset:-1px}'+
+BOTAO+'.vaga{color:#7be8d2}'+L+' [data-painel-nome-aviso]{color:#7be8d2}'+
+L+'::before,'+L+'::after{content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;opacity:var(--pb-luz,0);transition:opacity .45s}'+
+L+'::before{z-index:0;background:radial-gradient(85px 42px at var(--pb-x,50%) 50%,rgba(201,255,241,.15),transparent)}'+
+L+'::after{z-index:3;padding:1px;background:radial-gradient(80px 60px at var(--pb-x,50%) 50%,rgba(190,246,232,.41),transparent);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude}'+
+L+' .pbAnel{position:absolute;z-index:1;top:3px;height:26px;border-radius:7px;background:rgba(8,20,36,.47);pointer-events:none}'+
+L+' .pbAnel svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}'+
+L+' .pbAnel rect{x:.5px;y:.5px;width:calc(100% - 1px);height:calc(100% - 1px);rx:6.5px;fill:none;stroke:#7be8d2;stroke-width:1}'+
+L+' .pbAnel .pbFio{opacity:.45}'+L+' .pbAnel g{opacity:0}'+L+' .pbAnel g rect{stroke:#a9f0e2;opacity:.2}';
 function css(){if(doc.getElementById('painelBarraCss'))return;var s=doc.createElement('style');s.id='painelBarraCss';s.textContent=
 '#painelFone{gap:4px;padding:3px 4px 3px 10px;border:1px solid #c3d2e1;border-radius:10px;background:#f5f8fb;box-shadow:0 1px 4px rgba(23,43,70,.12);color:#263548;font:600 12px/1 '+F+';white-space:nowrap;touch-action:none;user-select:none}'+
 '#painelFone [data-phone-text]{order:0;margin-right:5px;font:600 12.5px/1 '+F+';font-variant-numeric:tabular-nums}'+
@@ -40757,12 +40773,10 @@ function css(){if(doc.getElementById('painelBarraCss'))return;var s=doc.createEl
 '#painelFone button:hover{background:#eaf0f6;border-color:#315d88}#painelFone button:focus-visible{outline:2px solid #315d88;outline-offset:1px}'+
 '#painelFone [data-painel-prever]{order:1;background:#315d88;border-color:#315d88;color:#fff}#painelFone [data-painel-prever]:hover{background:#172b46;border-color:#172b46}'+
 '#painelFone [data-painel-historico]{order:2}#painelFone [data-painel-espera]{order:3}'+
-'#painelFone '+AVISO+'{font-weight:400}#painelFone [data-painel-espera].vaga{background:#e6f4f0;border-color:#2b9b83;color:#1b6f5d}'+
-'#painelFone.semAvisos1 [data-painel-historico] '+AVISO+',#painelFone.semAvisos2 [data-painel-espera] '+AVISO+',#painelFone.semAvisos3 '+AVISO+'{display:none}'+
 '#painelFone .pfMais{order:4;position:relative;display:flex}#painelFone .pfMais>button{width:28px;padding:0;font-size:15px}'+
 '#painelFone [role=menu]{position:absolute;right:0;top:calc(100% + 7px);display:flex;flex-direction:column;gap:2px;min-width:132px;padding:4px;border:1px solid #c3d2e1;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(23,43,70,.2);cursor:default}'+
 '#painelFone [role=menu][hidden]{display:none}#painelFone [role=menu].cima{top:auto;bottom:calc(100% + 7px)}'+
-'#painelFone [role=menu] button{height:30px;border-color:transparent;text-align:left}#painelFone [role=menu] button:hover{border-color:transparent}';
+'#painelFone [role=menu] button{height:30px;border-color:transparent;text-align:left}#painelFone [role=menu] button:hover{border-color:transparent}'+LUZ;
 (doc.head||doc.documentElement).appendChild(s);}
 
 function dois(n){return (n<10?'0':'')+n;}
@@ -40790,26 +40804,50 @@ function pedirEspera(tel){
   if(fila.r||fila.n>=3||Date.now()-fila.em<8000)return;fila.em=Date.now();fila.n++;
   try{root.chrome.webview.postMessage(JSON.stringify({type:'espera-resumo',t:tel}));}catch(_){}}
 function espera(o){if(!o||o.t!==fila.tel)return;fila.r=o;var b=doc.getElementById('painelFone');if(b)pintar(b,ultimoTel);}
-function por(bar,sel,texto){var b=bar.querySelector(sel);if(!b)return null;var a=b.querySelector(AVISO),t=texto?' · '+texto:'';
-  if(!t){if(a)a.remove();return b;}
-  if(!a){a=doc.createElement('span');a.setAttribute('data-painel-aviso','');b.appendChild(a);}
-  if(a.textContent!==t)a.textContent=t;return b;}
-function pintar(bar,tel){ultimoTel=tel;
+// O nome do botao nao muda; o dado entra na dica que aparece ao parar o mouse.
+function dica(bar,sel,texto){var b=bar.querySelector(sel);if(!b)return;if(b.__pbTitulo==null)b.__pbTitulo=b.title;
+  var t=texto?texto+'. '+b.__pbTitulo:b.__pbTitulo;if(b.title!==t)b.title=t;}
+function pintar(bar,tel){ultimoTel=tel;try{acender(bar,tel);}catch(_){}
   if(!ouvindo&&root.__painelHistorico&&root.__painelHistorico.ouvir){ouvindo=true;root.__painelHistorico.ouvir(function(){var b=doc.getElementById('painelFone');if(b&&ultimoTel)pintar(b,ultimoTel);});}
-  var o=resumo(historico(tel),new Date());por(bar,'[data-painel-prever]',o.agenda);por(bar,'[data-painel-historico]',o.historico);
-  if(!bar.querySelector('[data-painel-espera]'))return;
-  pedirEspera(tel);var e=fila.r,n=e&&e.n||0,vaga=!!(n&&e.vaga);
-  var b=por(bar,'[data-painel-espera]',vaga?'vaga aberta':n?n+(n>1?' pedidos':' pedido'):'');b.classList.toggle('vaga',vaga);
-  var tt=n?'Ver o pedido desta cliente na Lista de Espera':'Colocar esta cliente na Lista de Espera';if(b.title!==tt)b.title=tt;}
-// Pouco espaco: some primeiro o aviso do Historico, depois o da Espera (o verde da vaga fica) e por ultimo o da Agenda. Os nomes dos botoes ficam sempre.
-function caber(bar,max){var k=Math.round(max)+'|'+bar.textContent;if(bar.__cabe===k)return;bar.__cabe=k;
-  bar.classList.remove('semAvisos1','semAvisos2','semAvisos3');
-  for(var i=1;i<4&&bar.offsetWidth>max;i++)bar.classList.add('semAvisos'+i);}
-root.__painelBarra={css:css,pintar:pintar,caber:caber,espera:espera,resumo:resumo,
+  var o=resumo(historico(tel),new Date());dica(bar,'[data-painel-prever]',o.agenda&&'Próximo horário: '+o.agenda);dica(bar,'[data-painel-historico]',o.historico&&o.historico.charAt(0).toUpperCase()+o.historico.slice(1));
+  var b=bar.querySelector('[data-painel-espera]');if(!b)return;
+  pedirEspera(tel);var e=fila.r,n=e&&e.n||0,vaga=!!(n&&e.vaga);b.classList.toggle('vaga',vaga);
+  var tt=(vaga?'Vaga aberta. ':n>1?n+' pedidos. ':'')+(n?'Ver o pedido desta cliente na Lista de Espera':'Colocar esta cliente na Lista de Espera');if(b.title!==tt)b.title=tt;}
+
+// ---------- luz ----------
+var quieto=root.matchMedia?root.matchMedia('(prefers-reduced-motion:reduce)'):{matches:false},SVG='http://www.w3.org/2000/svg',CAUDA=[26,20,14.5,9.5,5];
+function acender(bar,tel){var z=bar.__pbLuz;
+  if(!z){z=bar.__pbLuz={tel:tel,sel:'[data-painel-prever]',anima:[],x:null,alvo:0,anda:false};
+    var a=z.anel=doc.createElement('div'),v=doc.createElementNS(SVG,'svg'),g=doc.createElementNS(SVG,'g'),f=doc.createElementNS(SVG,'rect');
+    a.className='pbAnel';v.setAttribute('aria-hidden','true');f.setAttribute('class','pbFio');z.fio=f;z.volta=g;
+    CAUDA.forEach(function(c){var r=doc.createElementNS(SVG,'rect');r.setAttribute('pathLength','100');r.style.strokeDasharray=c+' '+(100-c);g.appendChild(r);});
+    v.appendChild(f);v.appendChild(g);a.appendChild(v);bar.appendChild(a);bar.classList.add('pbLuz');
+    bar.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('button');if(!b||b.getAttribute('role')==='menuitem')return;
+      var q=['[data-painel-prever]','[data-painel-historico]','[data-painel-espera]','.pfMais>button'].filter(function(x){return b.matches('#painelFone '+x);})[0];
+      if(q&&q!==z.sel){z.sel=q;contornar(bar,z,true);}},true);
+    bar.addEventListener('pointermove',function(e){seguir(bar,z,e.clientX-bar.getBoundingClientRect().left);});
+    bar.addEventListener('pointerleave',function(){bar.style.setProperty('--pb-luz','0');});
+    if(root.ResizeObserver)new root.ResizeObserver(function(){contornar(bar,z,false);}).observe(bar);}
+  // Outra conversa: o contorno volta a descansar na Agenda.
+  if(z.tel!==tel){z.tel=tel;z.sel='[data-painel-prever]';}
+  if(z.sel!==z.feito||!z.botao||!z.botao.isConnected)contornar(bar,z,false);}
+function contornar(bar,z,anima){var b=bar.querySelector(z.sel),a=z.anel;a.style.display=b?'':'none';if(!b||!bar.offsetWidth)return;
+  var l0=a.offsetLeft,r0=bar.clientWidth-l0-a.offsetWidth,c=b.parentNode===bar?b:b.parentNode,l=c.offsetLeft,r=bar.clientWidth-l-c.offsetWidth;
+  if(z.botao!==b){if(z.botao)z.botao.classList.remove('pbAceso');b.classList.add('pbAceso');z.botao=b;}
+  z.feito=z.sel;a.style.left=l+'px';a.style.right=r+'px';if(!anima||quieto.matches||!a.animate)return;
+  z.anima.forEach(function(x){x.cancel();});
+  var frente='cubic-bezier(.2,.7,.3,1)',tras='cubic-bezier(.4,0,.6,1)',dir=l>=l0; // a ponta da frente sai antes e a de tras alcanca
+  z.anima=[a.animate({left:[l0+'px',l+'px']},{duration:480,easing:dir?tras:frente}),a.animate({right:[r0+'px',r+'px']},{duration:480,easing:dir?frente:tras}),
+    z.volta.animate([{opacity:0},{opacity:1,offset:.15},{opacity:1,offset:.75},{opacity:0}],{duration:1700,delay:220}),
+    z.fio.animate([{opacity:.16},{opacity:.16,offset:.58},{opacity:.45}],2420)].concat(CAUDA.map(function(c,i){
+    return z.volta.childNodes[i].animate({strokeDashoffset:[c+'px',c-100+'px']},{duration:1700,delay:220,easing:tras});}));}
+function seguir(bar,z,x){bar.style.setProperty('--pb-luz','1');z.alvo=x;if(z.x==null)z.x=x;if(z.anda)return;z.anda=true;
+  root.requestAnimationFrame(function passo(){var d=z.alvo-z.x;z.x=quieto.matches||Math.abs(d)<.5?z.alvo:z.x+d*.16;bar.style.setProperty('--pb-x',z.x+'px');
+    if(z.x===z.alvo)z.anda=false;else root.requestAnimationFrame(passo);});}
+root.__painelBarra={css:css,pintar:pintar,caber:function(){}/* so com os nomes a barra sempre cabe */,espera:espera,resumo:resumo,
   pedidoEspera:function(tel){return fila.tel===tel&&fila.r&&fila.r.n?String(fila.r.id||''):'';}};
 if(doc.head||doc.documentElement)css();else doc.addEventListener('DOMContentLoaded',css);
 })(window);
-
 '@
 $script:painelPacote['audios-paginas.js'] = @'
 /* AUDIOS DE RECLAMACAO (24/12/2026): botoes "Como responder?" e "Baixar áudio" embaixo dos audios recebidos,
