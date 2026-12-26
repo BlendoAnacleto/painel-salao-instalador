@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1144'
+$script:painelVersao = '2026.12.26.1352'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -40456,7 +40456,7 @@ function solta(m){try{m.pause();}catch(_){}try{m.currentTime=0;}catch(_){}try{if
 function srcDe(a){if(!a)return '';var s=a.currentSrc||a.src||'';if(!s){var q=a.querySelector&&a.querySelector('source[src]');if(q)s=q.src;}return s;}
 
 var CSS='.pAudBar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:5px 0 3px;font:600 13px "Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
-'.pAudBt{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #8CA3BA;background:#fff;color:#1C2A3A;border-radius:99px;padding:5px 13px;line-height:18px}.pAudBt:hover{background:#E8EEF5}'+
+'.pAudBt{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #8CA3BA;background:#fff;color:#1C2A3A;border-radius:99px;padding:5px 13px;line-height:18px;white-space:nowrap}.pAudBt:hover{background:#E8EEF5}'+
 '.pAudBt.p{background:#1F4E7A;border-color:#1F4E7A;color:#fff}.pAudBt.p:hover{background:#173C5F}.pAudBt:focus-visible{outline:3px solid #E39A3B;outline-offset:2px}.pAudBt[disabled]{opacity:.6;cursor:default}'+
 '.pAudMsg{font-weight:400;color:#33475B;background:#fff;border-radius:8px;padding:3px 9px;max-width:330px}.pAudMsg:empty{display:none}'+
 '#pAudAviso{position:fixed;z-index:2147483600;left:50%;bottom:96px;transform:translateX(-50%);max-width:min(460px,90vw);background:#172B46;color:#fff;border-radius:12px;padding:11px 18px;font:15px/1.4 "Segoe UI",Arial,sans-serif;box-shadow:0 8px 28px #0004}';
@@ -40501,6 +40501,15 @@ function lerArquivo(src){
   return root.fetch(src,{credentials:/^(blob|data):/.test(src)?'same-origin':'include'}).then(function(r){if(!r.ok)throw 0;var t=r.headers.get('content-type')||'';return r.arrayBuffer().then(function(x){return {u8:new Uint8Array(x),mime:t};});})
   .catch(function(){if(/^https:/i.test(src))return {url:src};throw new Error('Não consegui ler este áudio.');});
 }
+// A Huggy poe o player numa linha (flex) com o tempo e o botao da setinha: a barra sai dessa linha e vai para baixo.
+function foraDaLinha(e){
+  for(var n=0;n<5;n++){
+    var p=e.parentElement;if(!p||p===document.body||p.id==='chatPanelMessagesList'||p.querySelectorAll('audio').length>1)break;
+    var s=getComputedStyle(p);if(!(/flex/.test(s.display)&&s.flexDirection.indexOf('row')===0))break;
+    e=p;
+  }
+  return e;
+}
 function barra(depois,dentro,pegar){
   css();var b=el('div','pAudBar'),r=el('button','pAudBt p','Como responder?'),d=el('button','pAudBt','Baixar áudio'),m=el('span','pAudMsg');
   r.type=d.type='button';m.setAttribute('role','status');b.appendChild(r);b.appendChild(d);b.appendChild(m);
@@ -40517,7 +40526,15 @@ function barra(depois,dentro,pegar){
   ['click','mousedown','pointerdown'].forEach(function(t){b.addEventListener(t,function(e){e.stopPropagation();});});
   r.addEventListener('click',function(e){e.preventDefault();if(!r.hasAttribute('disabled'))vai('responder');});
   d.addEventListener('click',function(e){e.preventDefault();if(!d.hasAttribute('disabled'))vai('baixar');});
-  if(dentro)dentro.appendChild(b);else depois.insertAdjacentElement('afterend',b);
+  if(dentro)dentro.appendChild(b);else{
+    var e=foraDaLinha(depois);e.insertAdjacentElement('afterend',b);
+    // ainda ficou ao lado do player (outro tipo de coluna): sobe mais um nivel
+    for(var n=0;n<4;n++){
+      var q=e.parentElement,x=b.getBoundingClientRect(),y=depois.getBoundingClientRect();
+      if(!x.height||!y.height||x.top>=y.bottom-6||!q||q===document.body||q.id==='chatPanelMessagesList'||q.querySelectorAll('audio').length>1)break;
+      e=q;e.insertAdjacentElement('afterend',b);
+    }
+  }
 }
 function varrer(){
   if(!doc.body)return;
@@ -40617,6 +40634,15 @@ function pedido(i){
 function wav16(f){const n=f.length,b=new ArrayBuffer(44+n*2),v=new DataView(b);const s=(o,x)=>[...x].forEach((c,k)=>v.setUint8(o+k,c.charCodeAt(0)));
   s(0,'RIFF');v.setUint32(4,36+n*2,true);s(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);s(36,'data');v.setUint32(40,n*2,true);
   for(let i=0;i<n;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true);}return new Uint8Array(b);}
+// Audio gravado baixinho: sobe o volume (no maximo 8x) antes de transcrever.
+function volume(f){let m=0;for(let i=0;i<f.length;i++){const a=Math.abs(f[i]);if(a>m)m=a;}
+  if(m>0.002&&m<0.5){const g=Math.min(8,0.9/m);for(let i=0;i<f.length;i++)f[i]*=g;}return f;}
+// Audio longo: pontos (em amostras) para dividir em pedacos de 12 a 20 s, sempre no trecho mais silencioso.
+function cortes(f){const R=16000,c=[];let a=0;
+  while(f.length-a>22*R){let me=Infinity,mp=0;
+    for(let p=a+12*R;p<=Math.min(a+20*R,f.length-R);p+=800){let e=0;for(let k=p-1600;k<p+1600;k+=4)e+=Math.abs(f[k]);if(e<me){me=e;mp=p;}}
+    c.push(mp);a=mp;}
+  return c;}
 function b64(u){let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s);}
 async function transcrever(i){
   i.erro='';i.est='Preparando o áudio…';i.pct=null;ver(i);
@@ -40625,7 +40651,7 @@ async function transcrever(i){
     try{ab=await cx.decodeAudioData(i.u8.slice().buffer);}catch(_){throw Error('Este arquivo não abriu como áudio.');}
     if(ab.duration>900)throw Error('O áudio tem mais de 15 minutos.');
     const of=new OfflineAudioContext(1,Math.max(1,Math.ceil(ab.duration*16000)),16000),s=of.createBufferSource();s.buffer=ab;s.connect(of.destination);s.start();
-    const r=await of.startRendering();i.est='Transcrevendo neste computador…';ver(i);W.postMessage('WAV|'+i.id+'|'+b64(wav16(r.getChannelData(0))));
+    const r=await of.startRendering();i.est='Transcrevendo neste computador…';ver(i);const d=volume(r.getChannelData(0));W.postMessage('WAV|'+[i.id].concat(cortes(d)).join(';')+'|'+b64(wav16(d)));
   }catch(e){i.est='';i.erro=e.message;ver(i);}
 }
 function novo(id,nome,origem,u8){
@@ -40676,14 +40702,16 @@ window.__teste={limpar,pedido,itens};post({acao:'iniciar'});
 </script></body></html>
 '@
 $script:painelPacote['audios-painel.ps1'] = @'
-# Aba Audios (24/12/2026): recebe o audio do WhatsApp, da Huggy ou solto na aba, transcreve neste PC (Whisper, pelo
-# transcrever-huggy.ps1) e leva o pedido ao ChatGPT sem login. O painel so preenche o campo do ChatGPT: quem envia
+# Aba Audios (24/12/2026): recebe o audio do WhatsApp, da Huggy ou solto na aba, transcreve neste PC (motor rapido
+# ou Whisper, pelo transcrever-huggy.ps1) e leva o pedido ao ChatGPT sem login. O painel so preenche o campo do ChatGPT: quem envia
 # e quem usa. O texto do audio e o audio nao ficam gravados. AUDIOS_RECLAMACAO=nao desliga.
 $script:audNome='Áudios'; $script:audPage=$null; $script:audWeb=$null; $script:audPronta=$false
 $script:audFila=New-Object System.Collections.ArrayList   # mensagens esperando a tela abrir
 $script:audOrig=@{}      # id -> pagina de onde veio (core), nome, conversa
 $script:audDown=New-Object System.Collections.ArrayList
 $script:audChat=$null; $script:audTimer=$null; $script:audSeq=0
+$script:audRapDir=Join-Path $env:LOCALAPPDATA 'PainelDoSalao\fala-rapida'   # motor rapido (audios-rapido.ps1)
+$script:audRapFila=New-Object System.Collections.ArrayList; $script:audRapAtual=$null; $script:audRapTimer=$null; $script:audRapErros=0
 
 function Write-AudLog([string]$t){ try{ PLog ('Audios: '+$t) }catch{} }
 function Send-Aud($o){
@@ -40785,17 +40813,101 @@ function Step-Aud {
 # Respostas do Whisper para ids "aud..." (desviadas em transcrever-huggy.ps1).
 function Receive-AudTexto([string]$id,[string]$texto,[string]$erro){ Send-Aud @{ tipo='texto'; id=$id.Substring(3); texto=$texto; erro=$erro } }
 function Receive-AudProgresso([string]$id,[string]$msg,$pct){ Send-Aud @{ tipo='progresso'; id=$id.Substring(3); msg=($msg -replace '^[^\p{L}]+',''); pct=$pct } }
+# Transcricao rapida (26/12/2026): Parakeet neste PC, no lugar do Whisper. Baixa uma vez, em segundo plano, so em PC
+# com 7 GB de memoria e 3 GB livres no disco. Sem ele, ou se ele falhar, o audio vai para o Whisper como antes.
+function Get-AudMemoria { Add-Type -AssemblyName Microsoft.VisualBasic; $c=New-Object Microsoft.VisualBasic.Devices.ComputerInfo; return @{ Total=[double]$c.TotalPhysicalMemory; Livre=[double]$c.AvailablePhysicalMemory } }
+function Test-AudRapido {
+    if($script:audRapErros -ge 2 -or !(Test-Path -LiteralPath (Join-Path $script:audRapDir 'pronto.txt'))){ return $false }
+    try{ return ((Get-AudMemoria).Livre -ge 1.6GB) }catch{ return $false }
+}
+function Start-AudRapidoPreparo {
+    try{
+        if($script:audRapPreparo -or (Test-Path -LiteralPath (Join-Path $script:audRapDir 'pronto.txt'))){ return }
+        $script:audRapPreparo=$true
+        if(![Environment]::Is64BitOperatingSystem -or (Get-AudMemoria).Total -lt 7GB){ Write-AudLog 'motor rapido: este PC tem pouca memoria, segue no Whisper'; return }
+        if((New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($script:audRapDir))).AvailableFreeSpace -lt 3GB){ Write-AudLog 'motor rapido: pouco espaco no disco, segue no Whisper'; return }
+        if(!(Test-Path -LiteralPath $script:audRapDir)){ [void](New-Item -ItemType Directory -Path $script:audRapDir -Force) }
+        # deu erro ha menos de 6 horas: nao insiste a cada abertura do painel
+        $st=Join-Path $script:audRapDir 'status.txt'
+        if(Test-Path -LiteralPath $st){ $tx=[IO.File]::ReadAllText($st); if($tx -like 'erro*'){ Write-AudLog ('motor rapido, ultima tentativa: '+$tx); if(((Get-Date)-(Get-Item -LiteralPath $st).LastWriteTime).TotalHours -lt 6){ return } } }
+        $sc=Join-Path $script:audRapDir 'preparar.ps1'; [IO.File]::WriteAllText($sc,(Get-PainelTexto 'audios-rapido.ps1'),(New-Object Text.UTF8Encoding $true))
+        $ps=Join-Path $PSHOME 'powershell.exe'; if(!(Test-Path -LiteralPath $ps)){ $ps='powershell.exe' }
+        [void](Start-Process -FilePath $ps -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"'+$sc+'"'),('"'+$script:audRapDir+'"')) -WindowStyle Hidden -PassThru)
+        Write-AudLog 'motor rapido: baixando em segundo plano'
+    }catch{ Write-AudLog ('motor rapido: '+$_.Exception.Message) }
+}
+function Send-AudWhisper($f){ [void]$script:trFila.Add(@{ id=$f.id; wav=$f.wav; base=$f.base }); Start-TrTimer; Step-Transcrever }
+# Divide o WAV (16 kHz, mono, cabecalho de 44 bytes) nos pontos de silencio que a tela mandou.
+function Split-AudWav([string]$wav,[string]$base,[long[]]$cortes){
+    $b=[IO.File]::ReadAllBytes($wav); $n=[long](($b.Length-44)/2); $lim=@(0)+@($cortes | Where-Object { $_ -gt 0 -and $_ -lt $n } | Sort-Object -Unique)+@($n); $r=@()
+    for($i=0;$i -lt $lim.Count-1;$i++){
+        $t=[int](($lim[$i+1]-$lim[$i])*2); $o=New-Object byte[] (44+$t); [Buffer]::BlockCopy($b,0,$o,0,44); [Buffer]::BlockCopy($b,[int](44+$lim[$i]*2),$o,44,$t)
+        [Buffer]::BlockCopy([BitConverter]::GetBytes([int](36+$t)),0,$o,4,4); [Buffer]::BlockCopy([BitConverter]::GetBytes($t),0,$o,40,4)
+        $a=$base+'-p'+$i+'.wav'; [IO.File]::WriteAllBytes($a,$o); $r+=$a
+    }
+    return ,$r
+}
+function Remove-AudRapPartes($f){ foreach($x in @($f.partes)){ if($x){ try{ Remove-Item -LiteralPath $x -Force -ErrorAction SilentlyContinue }catch{} } } }
+function Start-AudRapGrupo($f){
+    # 3 pedacos por vez, para nao passar de ~1,5 GB de memoria
+    $g=@($f.partes | Select-Object -Skip $f.feitas -First 3)
+    $si=New-Object Diagnostics.ProcessStartInfo; $si.FileName=Join-Path $script:audRapDir 'sherpa-onnx-offline.exe'; $si.WorkingDirectory=$script:audRapDir; $si.UseShellExecute=$false; $si.CreateNoWindow=$true
+    $si.RedirectStandardOutput=$true; $si.RedirectStandardError=$true; $si.StandardOutputEncoding=[Text.Encoding]::UTF8
+    $th=[Math]::Max(2,[Math]::Min(6,[Environment]::ProcessorCount-1))
+    # caminhos relativos: o nome do usuario do Windows pode ter acento
+    $rel=($g | ForEach-Object { '"../whisper/tmp/'+[IO.Path]::GetFileName($_)+'"' }) -join ' '
+    $si.Arguments='--encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer --num-threads='+$th+' --provider=cpu:ort.config '+$rel
+    $f.grupo=$g.Count; $f.proc=[Diagnostics.Process]::Start($si); $f.saida=$f.proc.StandardOutput.ReadToEndAsync(); $f.erro=$f.proc.StandardError.ReadToEndAsync()
+}
+function Step-AudRapido {
+    $f=$script:audRapAtual
+    if($f){
+        $seg=((Get-Date)-$f.ini).TotalSeconds; $falha=''
+        if($f.proc.HasExited){
+            if(!$f.saida.IsCompleted -or !$f.erro.IsCompleted){ return }
+            $tx=@([regex]::Matches([string]$f.saida.Result,'(?m)^\{.*\}\s*$') | ForEach-Object { try{ [string](($_.Value|ConvertFrom-Json).text) }catch{} })
+            if($f.proc.ExitCode -ne 0 -or $tx.Count -ne $f.grupo){ $falha='saiu com '+$f.proc.ExitCode+' ('+(@(([string]$f.erro.Result) -split "`n" | Where-Object { $_.Trim() -and $_ -notlike 'OfflineRecognizerConfig*' } | Select-Object -Last 2) -join ' ').Trim()+')' }
+            else{
+                $f.texto+=$tx; $f.feitas+=$f.grupo; $f.proc.Dispose()
+                if($f.feitas -lt $f.partes.Count){ Receive-AudProgresso $f.id 'Transcrevendo neste computador…' ([int](100*$f.feitas/$f.partes.Count)); try{ Start-AudRapGrupo $f; return }catch{ $falha=$_.Exception.Message } }
+            }
+        }elseif($seg -gt 180){ try{ $f.proc.Kill() }catch{}; $falha='demorou demais' }
+        else{ return }
+        $script:audRapAtual=$null; Remove-AudRapPartes $f
+        if($falha){ $script:audRapErros++; Write-AudLog ('motor rapido '+$falha+', foi para o Whisper'); Send-AudWhisper $f }
+        else{
+            $script:audRapErros=0; try{ Remove-Item -LiteralPath $f.wav -Force -ErrorAction SilentlyContinue }catch{}
+            Receive-AudTexto $f.id ((($f.texto -join ' ') -replace '\s+',' ').Trim()) ''
+            Write-AudLog ('motor rapido: ok em '+$seg.ToString('0.0',[Globalization.CultureInfo]::InvariantCulture)+' s')
+        }
+    }
+    if(!$script:audRapAtual -and $script:audRapFila.Count){
+        $f=$script:audRapFila[0]; $script:audRapFila.RemoveAt(0); $f.ini=Get-Date; $f.feitas=0; $f.texto=@(); $f.partes=@()
+        try{ $f.partes=Split-AudWav $f.wav $f.base $f.cortes; Start-AudRapGrupo $f; $script:audRapAtual=$f }
+        catch{ $script:audRapErros++; Write-AudLog ('motor rapido nao abriu: '+$_.Exception.Message); Remove-AudRapPartes $f; Send-AudWhisper $f }
+    }
+    if(!$script:audRapAtual -and !$script:audRapFila.Count -and $script:audRapTimer){ $script:audRapTimer.Stop() }
+}
+function Add-AudRapido($f){
+    [void]$script:audRapFila.Add($f)
+    if(!$script:audRapTimer){
+        $script:audRapTimer=New-Object Windows.Forms.Timer; $script:audRapTimer.Interval=150
+        $script:audRapTimer.add_Tick({ try{ Step-AudRapido }catch{ Write-AudLog ('motor rapido, passo: '+$_.Exception.Message) } })
+    }
+    $script:audRapTimer.Start(); Step-AudRapido
+}
 function Get-AudRegrasArq { return (Join-Path (Join-Path $env:LOCALAPPDATA 'PainelDoSalao') 'audios-regras.txt') }
 
 function Invoke-AudMensagem([string]$raw){
     if(!$raw -or $raw.Length -gt 45MB){ return }
     try{
         if($raw.StartsWith('WAV|')){
-            $p=$raw.Split([char[]]@('|'),3); if($p.Count -ne 3 -or $p[1] -notmatch '^[iv]\d{1,6}$'){ return }
-            $id='aud'+$p[1]; $tmp=Join-Path $script:trDir 'tmp'
+            $p=$raw.Split([char[]]@('|'),3); if($p.Count -ne 3 -or $p[1] -notmatch '^([iv]\d{1,6})((?:;\d{1,9}){0,200})$'){ return }
+            $id='aud'+$Matches[1]; $co=[long[]]@($Matches[2].Split([char[]]@(';'),[StringSplitOptions]::RemoveEmptyEntries)); $tmp=Join-Path $script:trDir 'tmp'
             if(!(Test-Path -LiteralPath $tmp)){ [void](New-Item -ItemType Directory -Path $tmp -Force) }
             $wav=Join-Path $tmp ($id+'.wav'); [IO.File]::WriteAllBytes($wav,[Convert]::FromBase64String($p[2]))
-            [void]$script:trFila.Add(@{ id=$id; wav=$wav; base=(Join-Path $tmp $id) }); Start-TrTimer; Step-Transcrever
+            $f=@{ id=$id; wav=$wav; base=(Join-Path $tmp $id); cortes=$co }
+            if(Test-AudRapido){ Add-AudRapido $f }else{ Send-AudWhisper $f; Start-AudRapidoPreparo }
             return
         }
         if($raw.Length -gt 60000){ return }
@@ -40825,7 +40937,7 @@ function Invoke-AudMensagem([string]$raw){
                 [void]$x.Core.ExecuteScriptAsync('window.__painelAudios&&window.__painelAudios.colocar('+$j+')')
             }
         }
-    }catch{ Write-AudLog ('tela: '+$_.Exception.Message); if($raw.StartsWith('WAV|')){ Send-Aud @{ tipo='texto'; id=$raw.Split([char[]]@('|'),3)[1]; texto=''; erro='Não consegui preparar a transcrição.' } } }
+    }catch{ Write-AudLog ('tela: '+$_.Exception.Message); if($raw.StartsWith('WAV|')){ Send-Aud @{ tipo='texto'; id=$raw.Split([char[]]@('|'),3)[1].Split([char[]]@(';'))[0]; texto=''; erro='Não consegui preparar a transcrição.' } } }
 }
 # Liga a leitura dos audios em cada WhatsApp do painel (a Huggy recebe o mesmo script pelo summaryJs).
 function Connect-AudWhats($web){
@@ -40869,7 +40981,133 @@ function Initialize-PainelAudios {
     if($script:tabCanon -and ($script:tabCanon -notcontains $script:audNome)){ $script:tabCanon=@($script:tabCanon)+$script:audNome }
     if($script:painelTabs.IsHandleCreated){ Add-AudAba }else{ $form.add_Shown({ Add-AudAba }) }
     $script:painelTabs.add_SelectedIndexChanged({ try{ if($script:audPage -and [object]::ReferenceEquals($script:painelTabs.SelectedTab,$script:audPage)){ Open-AudTab } }catch{ Write-AudLog ('abrir a aba: '+$_.Exception.Message) } })
+    # PC que ja transcreveu audio: baixa o motor rapido 2 minutos depois de abrir, sem atrapalhar a abertura
+    if((Test-Path -LiteralPath (Join-Path $script:trDir 'bin\whisper-cli.exe')) -and !(Test-Path -LiteralPath (Join-Path $script:audRapDir 'pronto.txt'))){
+        $script:audRapEspera=New-Object Windows.Forms.Timer; $script:audRapEspera.Interval=120000
+        $script:audRapEspera.add_Tick({ $script:audRapEspera.Stop(); Start-AudRapidoPreparo }); $script:audRapEspera.Start()
+    }
 }
+'@
+$script:painelPacote['audios-rapido.ps1'] = @'
+# Transcricao rapida da aba Audios (26/12/2026). Roda escondido e em prioridade baixa, uma vez por computador:
+#   sherpa-onnx 1.13.8 (Apache-2.0, pypi.org) + modelo Parakeet TDT 0.6B v3 int8 da NVIDIA (CC BY 4.0, 25 idiomas,
+#   release do k2-fsa/sherpa-onnx no GitHub). ~490 MB para baixar, ~680 MB no disco. Tudo conferido por SHA-256.
+# So escreve pronto.txt depois de transcrever um audio de teste. Enquanto isso (e se falhar) a aba usa o Whisper.
+param([string]$dir)
+$ErrorActionPreference='Stop'
+[Net.ServicePointManager]::SecurityProtocol=[Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+$mx=New-Object Threading.Mutex($false,'Local\PainelFalaRapida'); if(!$mx.WaitOne(0)){ exit 0 }
+try{ [Diagnostics.Process]::GetCurrentProcess().PriorityClass='BelowNormal' }catch{}
+function Anotar([string]$t){ try{ [IO.File]::WriteAllText((Join-Path $dir 'status.txt'),$t,(New-Object Text.UTF8Encoding $false)) }catch{} }
+function Get-Sha([string]$f){ $h=[Security.Cryptography.SHA256]::Create(); $s=[IO.File]::OpenRead($f); try{ return ([BitConverter]::ToString($h.ComputeHash($s)) -replace '-','').ToLower() }finally{ $s.Close(); $h.Dispose() } }
+function Baixar([string]$url,[string]$dest,[string]$sha){
+    if((Test-Path -LiteralPath $dest) -and (Get-Sha $dest) -eq $sha){ return }
+    for($n=1;$n -le 3;$n++){
+        try{
+            $r=[Net.HttpWebRequest]::Create($url); $r.UserAgent='PainelDoSalao'; $r.Timeout=60000; $r.ReadWriteTimeout=60000
+            $resp=$r.GetResponse(); $in=$resp.GetResponseStream(); $out=[IO.File]::Create($dest)
+            try{ $in.CopyTo($out,1048576) }finally{ $out.Close(); $in.Close(); $resp.Close() }
+            if((Get-Sha $dest) -eq $sha){ return }; throw 'arquivo diferente do esperado'
+        }catch{ if($n -eq 3){ throw }; Start-Sleep -Seconds (10*$n) }
+    }
+}
+$cs=@'
+using System;using System.IO;using System.Collections.Generic;
+// Le .tar.bz2 (o tar do Windows nem sempre abre bz2) e grava so os arquivos pedidos, sem usar as pastas do pacote.
+public class PainelBz2:Stream{
+    Stream s;byte[] ib=new byte[1<<16];int ip,il;ulong bb;int bn;int[] tt;int max;int pos,rle,prev,run;bool fim,aberto;uint tp;
+    public PainelBz2(Stream x){s=x;}
+    int B(){if(ip==il){il=s.Read(ib,0,ib.Length);ip=0;if(il<=0){il=0;throw new EndOfStreamException("bz2 incompleto");}}return ib[ip++];}
+    int Bits(int n){while(bn<n){bb=(bb<<8)|(uint)B();bn+=8;}bn-=n;return (int)((bb>>bn)&((1UL<<n)-1));}
+    void Bloco(){
+        if(!aberto){if(Bits(8)!='B'||Bits(8)!='Z'||Bits(8)!='h')throw new InvalidDataException("nao e bz2");int k=Bits(8)-'0';if(k<1||k>9)throw new InvalidDataException("bz2");max=k*100000;tt=new int[max];aberto=true;}
+        long m=((long)Bits(24)<<24)|(uint)Bits(24);
+        if(m==0x177245385090L){Bits(16);Bits(16);fim=true;return;}
+        if(m!=0x314159265359L)throw new InvalidDataException("bloco bz2");
+        Bits(16);Bits(16);if(Bits(1)!=0)throw new InvalidDataException("bz2 antigo");int orig=Bits(24);
+        int us=Bits(16);byte[] sym=new byte[256];int ns=0;for(int i=0;i<16;i++)if((us&(0x8000>>i))!=0){int w=Bits(16);for(int j=0;j<16;j++)if((w&(0x8000>>j))!=0)sym[ns++]=(byte)(i*16+j);}
+        int al=ns+2,ng=Bits(3),nsel=Bits(15);if(ns==0||ng<2||ng>6||nsel<1)throw new InvalidDataException("tabelas bz2");
+        byte[] sel=new byte[nsel];int[] mt=new int[ng];for(int i=0;i<ng;i++)mt[i]=i;
+        for(int i=0;i<nsel;i++){int j=0;while(Bits(1)==1){if(++j>=ng)throw new InvalidDataException("seletor bz2");}int v=mt[j];for(;j>0;j--)mt[j]=mt[j-1];mt[0]=v;sel[i]=(byte)v;}
+        int[][] lim=new int[ng][],bas=new int[ng][],per=new int[ng][];int[] mn=new int[ng];
+        for(int g=0;g<ng;g++){
+            int[] len=new int[al];int c=Bits(5);for(int i=0;i<al;i++){while(true){if(c<1||c>20)throw new InvalidDataException("codigo bz2");if(Bits(1)==0)break;c+=Bits(1)==0?1:-1;}len[i]=c;}
+            int[] cnt=new int[22];int lo=20;for(int i=0;i<al;i++){cnt[len[i]]++;if(len[i]<lo)lo=len[i];}
+            per[g]=new int[al];int q=0;for(int l=1;l<=20;l++)for(int i=0;i<al;i++)if(len[i]==l)per[g][q++]=i;
+            lim[g]=new int[22];bas[g]=new int[22];int code=0,tot=0;for(int l=1;l<=20;l++){bas[g][l]=tot-code;code+=cnt[l];lim[g][l]=code-1;tot+=cnt[l];if(cnt[l]==0)lim[g][l]=code-1;code<<=1;}mn[g]=lo;
+        }
+        byte[] mtf=new byte[256];for(int i=0;i<ns;i++)mtf[i]=sym[i];
+        int[] ct=new int[256];int n=0,gi=-1,gp=0,g0=0,rl=0,rs=1;
+        while(true){
+            if(gp==0){if(++gi>=nsel)throw new InvalidDataException("dados bz2");g0=sel[gi];gp=50;}gp--;
+            int ln=mn[g0],cd=Bits(ln);int[] L=lim[g0];while(cd>L[ln]){if(++ln>20)throw new InvalidDataException("huffman bz2");cd=(cd<<1)|Bits(1);}
+            int sy=per[g0][cd+bas[g0][ln]];
+            if(sy<=1){rl+=rs<<sy;rs<<=1;if(rl>max)throw new InvalidDataException("repeticao bz2");continue;}
+            if(rl>0){byte ch=mtf[0];if(n+rl>max)throw new InvalidDataException("bloco grande");ct[ch]+=rl;while(rl-->0)tt[n++]=ch;rl=0;rs=1;}
+            if(sy==al-1)break;
+            int z=sy-1;byte x=mtf[z];Buffer.BlockCopy(mtf,0,mtf,1,z);mtf[0]=x;ct[x]++;if(n>=max)throw new InvalidDataException("bloco grande");tt[n++]=x;
+        }
+        if(orig>=n)throw new InvalidDataException("origem bz2");
+        int sm=0;for(int i=0;i<256;i++){int t=ct[i];ct[i]=sm;sm+=t;}
+        for(int i=0;i<n;i++){int c=tt[i]&255;tt[ct[c]++]|=i<<8;}
+        tp=(uint)tt[orig]>>8;pos=n;prev=-1;run=0;rle=0;
+    }
+    public override int Read(byte[] b,int o,int c){
+        int k=0;
+        while(k<c){
+            if(rle>0){int q=Math.Min(rle,c-k);for(int i=0;i<q;i++)b[o+k++]=(byte)prev;rle-=q;continue;}
+            if(pos==0){if(fim)break;Bloco();if(fim)break;continue;}
+            int e=tt[tp];int ch=e&255;tp=(uint)e>>8;pos--;
+            if(run==4){rle=ch;run=0;continue;}
+            if(ch==prev)run++;else{run=1;prev=ch;}
+            b[o+k++]=(byte)ch;
+        }
+        return k;
+    }
+    void Cheio(byte[] b,int n){int k=0;while(k<n){int r=Read(b,k,n-k);if(r<=0)throw new EndOfStreamException("tar incompleto");k+=r;}}
+    public static int Extrair(string arq,string dest,string[] quero){
+        HashSet<string> q=new HashSet<string>(quero);int feitos=0;byte[] h=new byte[512],buf=new byte[1<<20];
+        using(FileStream f=File.OpenRead(arq)){PainelBz2 z=new PainelBz2(f);
+            while(feitos<q.Count){z.Cheio(h,512);if(h[0]==0)break;
+                string nome=System.Text.Encoding.ASCII.GetString(h,0,100).TrimEnd('\0');nome=nome.Substring(nome.LastIndexOf('/')+1);
+                long t=0;for(int i=124;i<136;i++)if(h[i]>=48&&h[i]<=55)t=t*8+(h[i]-48);long resto=(512-t%512)%512;
+                FileStream o=(h[156]==48||h[156]==0)&&q.Contains(nome)?File.Create(Path.Combine(dest,nome)):null;
+                try{long r=t;while(r>0){int n=(int)Math.Min(r,buf.Length);z.Cheio(buf,n);if(o!=null)o.Write(buf,0,n);r-=n;}}finally{if(o!=null){o.Close();feitos++;}}
+                z.Cheio(buf,(int)resto);
+            }}
+        return feitos;
+    }
+    public override bool CanRead{get{return true;}}public override bool CanSeek{get{return false;}}public override bool CanWrite{get{return false;}}public override long Length{get{throw new NotSupportedException();}}public override long Position{get{throw new NotSupportedException();}set{throw new NotSupportedException();}}
+    public override void Flush(){}public override long Seek(long a,SeekOrigin b){throw new NotSupportedException();}public override void SetLength(long a){throw new NotSupportedException();}public override void Write(byte[] a,int b,int c){throw new NotSupportedException();}
+}
+#PAINEL#'@
+try{
+    if(!(Test-Path -LiteralPath $dir)){ [void](New-Item -ItemType Directory -Path $dir -Force) }
+    Anotar 'baixando'
+    $whl=Join-Path $dir 'motor.zip'; $tar=Join-Path $dir 'modelo.tar.bz2'
+    Baixar 'https://files.pythonhosted.org/packages/38/b9/ad8cd468f0adb37f2701c5067d5b19b141bf815c6434a8749b02d688f3b9/sherpa_onnx_bin-1.13.8-py3-none-win_amd64.whl' $whl '9549d3c1a9ec325fb7315006407ffde5bdeee99f3625c03d0b7967009e869a9a'
+    Baixar 'https://files.pythonhosted.org/packages/94/38/64356ad97f68fffcf01fe7545407ad18a2ea86c1ffae5b0950f7fac73638/sherpa_onnx_core-1.13.8-py3-none-win_amd64.whl' (Join-Path $dir 'nucleo.zip') '5579e80196d516e6dae23c8f629292ce3142ab8869925d32b94612fd86f93733'
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    foreach($p in @(@($whl,'sherpa-onnx-offline.exe'),@((Join-Path $dir 'nucleo.zip'),'onnxruntime.dll'))){
+        $z=[IO.Compression.ZipFile]::OpenRead($p[0])
+        try{ $e=@($z.Entries | Where-Object { $_.Name -eq $p[1] })[0]; if(!$e){ throw ('faltou '+$p[1]) }; [IO.Compression.ZipFileExtensions]::ExtractToFile($e,(Join-Path $dir $p[1]),$true) }finally{ $z.Dispose() }
+    }
+    Baixar 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2' $tar '45894326b0394a80b928be7f80dad937e94275acd0ebbd8de356c95f4d539f9d'
+    Anotar 'abrindo o pacote'
+    Add-Type -TypeDefinition $cs
+    $q=@('encoder.int8.onnx','encoder.int8.weights','decoder.int8.onnx','joiner.int8.onnx','tokens.txt','ort.config','es.wav')
+    if([PainelBz2]::Extrair($tar,$dir,$q) -ne $q.Count){ throw 'faltou arquivo do modelo' }
+    Anotar 'testando'
+    $si=New-Object Diagnostics.ProcessStartInfo; $si.FileName=Join-Path $dir 'sherpa-onnx-offline.exe'; $si.WorkingDirectory=$dir; $si.UseShellExecute=$false; $si.CreateNoWindow=$true
+    $si.RedirectStandardOutput=$true; $si.RedirectStandardError=$true; $si.StandardOutputEncoding=[Text.Encoding]::UTF8
+    $si.Arguments='--encoder=encoder.int8.onnx --decoder=decoder.int8.onnx --joiner=joiner.int8.onnx --tokens=tokens.txt --model-type=nemo_transducer --num-threads=2 --provider=cpu:ort.config es.wav'
+    $t0=Get-Date; $pr=[Diagnostics.Process]::Start($si); $er=$pr.StandardError.ReadToEndAsync(); $so=$pr.StandardOutput.ReadToEndAsync()
+    if(!$pr.WaitForExit(120000)){ $pr.Kill(); throw 'o teste demorou demais' }
+    if($pr.ExitCode -ne 0 -or $so.Result -notmatch '"text": "[^"]{8,}'){ throw ('o teste falhou (codigo '+$pr.ExitCode+')') }
+    foreach($f in $whl,$tar,(Join-Path $dir 'nucleo.zip'),(Join-Path $dir 'es.wav')){ Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
+    [IO.File]::WriteAllText((Join-Path $dir 'pronto.txt'),'1.13.8 parakeet-v3')
+    Anotar ('pronto, teste em '+[int]((Get-Date)-$t0).TotalSeconds+' s')
+}catch{ Anotar ('erro: '+$_.Exception.Message) }finally{ try{ $mx.ReleaseMutex() }catch{} }
 '@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
