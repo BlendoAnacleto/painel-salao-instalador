@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1554'
+$script:painelVersao = '2026.12.26.1635'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -37629,6 +37629,7 @@ function Draw-TsDivIcone($g,[string]$modo,[int]$x,[int]$y,$cor){
 function Set-TpCabecalho {
     & $script:tsCoresAnterior
     if(!$script:tsLigado){ return }
+    if($script:btnDescanso){ $b=$script:btnDescanso; $b.SobreEscuro=$true; $b.RestBorder=$false; $b.GlyphColor=[Drawing.Color]::Empty; $b.BackColor=[Drawing.Color]::Transparent; $b.ForeColor=$script:tpCor.claro; $b.Invalidate() }
     if($script:btnEquipe -and [string]$script:btnEquipe.Text){ $script:btnEquipe.ForeColor=[Drawing.Color]::FromArgb(240,200,119) }   # mensagem nova no chat
 }
 # O modo escuro saiu do menu: Huggy e Zelo ficam sempre claras, tambem para quem tinha deixado escuro.
@@ -37733,10 +37734,12 @@ function Update-Painel2Header {
         $temAtu=[bool]($script:btnAtualizar -and $script:atuDisponivel); if($script:btnAtualizar){ $script:btnAtualizar.Visible=$temAtu }
         $temQuadro=[bool]($script:btnQuadro -and $script:quadroAberto); if($script:btnQuadro){ $script:btnQuadro.Visible=$temQuadro }
         $script:dqMenuBtn.Visible=$true
-        foreach($c in @($script:dqMenuBtn,$script:btnEquipe,$(if($temQuadro){$script:btnQuadro}),$(if($temAtu){$script:btnAtualizar}))){
+        if($script:btnDescanso){ $script:btnDescanso.Visible=$true }
+        foreach($c in @($script:dqMenuBtn,$script:btnDescanso,$script:btnEquipe,$(if($temQuadro){$script:btnQuadro}),$(if($temAtu){$script:btnAtualizar}))){
             if(!$c){ continue }
             $cw=40
             if($c -eq $script:btnEquipe){ $cw=Measure-EqBotao }
+            elseif($c -eq $script:btnDescanso){ $t=if($W -ge 1700){'Descanso'}else{''}; if([string]$c.Text -ne $t){ $c.Text=$t }; if($t){ $cw=[Windows.Forms.TextRenderer]::MeasureText($t,$c.Font).Width+48 } }
             elseif($c -eq $script:btnAtualizar){ $cw=[Windows.Forms.TextRenderer]::MeasureText([string]$c.Text,$c.Font).Width+28 }
             elseif($c -eq $script:btnQuadro -and [string]$c.Text){ $cw=[Windows.Forms.TextRenderer]::MeasureText([string]$c.Text,$c.Font).Width+48 }
             $c.SetBounds(($right-$cw),$topo,$cw,$alto); $c.BringToFront(); $right=$c.Left-4
@@ -37765,6 +37768,7 @@ function Update-Painel2Header {
 # Qualquer falha na arrumacao volta o topo anterior inteiro, sem deixar botao sumido.
 function Undo-Topo {
     $script:tsLigado=$false; $script:alertRowHidden=$false
+    if($script:btnDescanso){ $script:btnDescanso.Visible=$false }
     try{ Undo-TsMarca }catch{}
     if($null -ne $script:tsSomAntes){ $script:alertSom=$script:tsSomAntes }
     foreach($c in @($script:telaSeletor,$btnTheme,$script:arqBotaoTopo,$script:btnNovaAba,$script:btnAtualizar,$script:btnQuadro)){ if($c){ $c.Visible=$true } }
@@ -41773,6 +41777,187 @@ W.addEventListener('resize',function(){css();logo(200);},{passive:true});   // o
 W.setInterval(passo,2500);
 })();
 '@
+$script:painelPacote['tela-descanso.ps1'] = @'
+# =====================================================================================
+# Tela de descanso (26/12/2026), modelo 5 das previas (Traco de luz): cobre a tela onde o painel esta.
+#  - liga depois de TELA_DESCANSO_MIN minutos (3) sem mouse nem teclado, com o painel na frente, ou pelo botao da lua no topo.
+#  - sai ao mexer o mouse, clicar ou apertar uma tecla. Essa tecla nao chega na Huggy nem na Zelo.
+#  - Gestao: logo AB + "Blendo Anacleto". Equipe: so a logo.
+#  - o aviso do Instagram e o numero de clientes esperando aparecem por cima.
+# A janela e do tipo "ferramenta" de proposito: o navegador nao considera a Huggy tapada e ela continua trabalhando.
+# O navegador da tela so existe enquanto ela esta aberta. Desligar: TELA_DESCANSO=nao. Erros: ponte-log, "Descanso:".
+# =====================================================================================
+function Write-DsLog([string]$t){ try{ PLog ('Descanso: '+$t) }catch{} }
+Add-PainelTipoRapido -Tipo 'PainelDescanso' -Refs @('System.Windows.Forms','System.Drawing') -Codigo @"
+using System;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+public class PainelDescanso : Form {
+    [StructLayout(LayoutKind.Sequential)] struct UE { public uint cb; public uint t; }
+    [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref UE u);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+    public static uint UltimoUso() { var u = new UE(); u.cb = (uint)Marshal.SizeOf(u); return GetLastInputInfo(ref u) ? u.t : 0; }
+    protected override CreateParams CreateParams { get { var c = base.CreateParams; c.ExStyle |= 0x80; return c; } }
+}
+"@
+
+# O aviso do Instagram mora na janela do painel; com a tela aberta ele muda para ela, e volta depois.
+function Move-DsAvisos($dono){
+    if(!$script:miRotulo){ return }
+    foreach($c in @($script:miBarras)+@($script:miRotulo)){ if($c.Parent -ne $dono){ [void]$dono.Controls.Add($c) }; $c.BringToFront() }
+    Set-MiLugar
+}
+function Test-DsSomTocando {
+    # Alguem ouvindo audio ou vendo video no painel nao esta "parado".
+    try{
+        foreach($w in [PainelAcharWv]::Achar($form,'Microsoft.Web.WebView2.WinForms.WebView2')){ if($w.CoreWebView2 -and $w.CoreWebView2.IsDocumentPlayingAudio){ return $true } }
+    }catch{}
+    return $false
+}
+function Test-DsMemoria { try{ Add-Type -AssemblyName Microsoft.VisualBasic; return ((New-Object Microsoft.VisualBasic.Devices.ComputerInfo).AvailablePhysicalMemory -ge 250MB) }catch{ return $true } }
+function Test-DsHora {
+    if($script:dsFalhas -ge 2 -or !$form.Visible -or $form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized){ return $false }
+    if([PainelOcioso]::IdleMs() -lt $script:dsMin*60000 -or ![PainelOcioso]::ForegroundIsMine()){ return $false }
+    if($script:dsDepois -and [datetime]::UtcNow -lt $script:dsDepois){ return $false }
+    if((Test-DsSomTocando) -or !(Test-DsMemoria)){ $script:dsDepois=[datetime]::UtcNow.AddSeconds(20); return $false }
+    return $true
+}
+function Open-Descanso([switch]$Botao){
+    if($script:dsForm){ return }
+    $script:dsAntes=[PainelDescanso]::GetForegroundWindow()
+    $f=New-Object PainelDescanso
+    $f.FormBorderStyle=[Windows.Forms.FormBorderStyle]::None; $f.ShowInTaskbar=$false; $f.StartPosition=[Windows.Forms.FormStartPosition]::Manual
+    $f.BackColor=[Drawing.Color]::FromArgb(6,13,26); $f.Bounds=[Windows.Forms.Screen]::FromControl($form).Bounds; $f.TopMost=$true; $f.KeyPreview=$true; $f.Text='Tela de descanso'; $f.AccessibleDescription='Mexa o mouse ou aperte uma tecla para voltar ao painel.'
+    $script:dsForm=$f; $script:dsSair=$false; $script:dsPronta=$false; $script:dsBotao=[bool]$Botao; $script:dsEspera=-1; $script:dsRelogio=[Diagnostics.Stopwatch]::StartNew()
+    # Fechar por fora (Alt+F4) passa pelo mesmo caminho, para o aviso do Instagram voltar ao painel antes.
+    $f.add_FormClosing({param($s,$e) if($e.CloseReason -eq [Windows.Forms.CloseReason]::UserClosing){ $e.Cancel=$true; $script:dsSair=$true } })
+    $f.add_KeyDown({param($s,$e) $e.Handled=$true; $e.SuppressKeyPress=$true; $script:dsSair=$true })
+    $f.add_MouseDown({ $script:dsSair=$true })
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'; try{ $wv.DefaultBackgroundColor=$f.BackColor }catch{}
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp; $script:dsWeb=$wv
+    $wv.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ Write-DsLog 'o navegador da tela nao abriu'; $script:dsFalhas++; $script:dsSair=$true; return }
+        try{
+            $c=$s.CoreWebView2
+            try{ $c.Settings.AreDevToolsEnabled=$false; $c.Settings.IsStatusBarEnabled=$false; $c.Settings.AreDefaultContextMenusEnabled=$false; $c.Settings.IsZoomControlEnabled=$false; $c.Settings.AreBrowserAcceleratorKeysEnabled=$false }catch{}
+            $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
+            $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
+            # Nunca fechar daqui de dentro: quem fecha e o relogio (Step-Descanso).
+            $c.add_WebMessageReceived({ param($s2,$e2) $m=''; try{ $m=$e2.TryGetWebMessageAsString() }catch{}; if($m -eq 'pronto'){ $script:dsPronta=$true; $script:dsFalhas=0 }elseif($m -eq 'sair'){ $script:dsSair=$true } })
+            $c.NavigateToString((Get-PainelTexto 'tela-descanso.html').Replace('/*NOME*/',$(if($script:painelAtendimento){''}else{'Blendo Anacleto'})))
+        }catch{ Write-DsLog ('iniciar: '+$_.Exception.Message); $script:dsFalhas++; $script:dsSair=$true }
+    })
+    $f.Controls.Add($wv)
+    $script:dsUso=[PainelDescanso]::UltimoUso(); $script:dsPonto=[Windows.Forms.Cursor]::Position
+    $f.Show($form); $f.Activate(); Move-DsAvisos $f
+    [void]$wv.EnsureCoreWebView2Async($null)
+    $script:dsTimer.Interval=100
+}
+function Close-Descanso {
+    $f=$script:dsForm; if(!$f){ return }
+    $script:dsTimer.Interval=1000
+    try{ Move-DsAvisos $form }catch{ Write-DsLog ('avisos: '+$_.Exception.Message) }
+    $script:dsForm=$null; try{ Set-MiLugar }catch{}
+    try{ $f.Hide(); if($script:dsBotao){ $form.ActiveControl=$null }; if($script:dsAntes -ne [IntPtr]::Zero){ [void][PainelDescanso]::SetForegroundWindow($script:dsAntes) } }catch{}
+    try{ $script:dsWeb.Dispose() }catch{}; $script:dsWeb=$null
+    try{ $f.Dispose() }catch{}
+}
+function Step-Descanso {
+    if(!$script:dsForm){ if(Test-DsHora){ Open-Descanso }; return }
+    $ms=$script:dsRelogio.ElapsedMilliseconds
+    # Pelo botao: a mao ainda esta no mouse. Da um tempo antes de valer o movimento.
+    if($script:dsBotao -and $ms -lt 1200){ $script:dsSair=$false; $script:dsUso=[PainelDescanso]::UltimoUso(); $script:dsPonto=[Windows.Forms.Cursor]::Position; return }
+    if(!$script:dsPronta -and $ms -gt 12000){ Write-DsLog 'a tela demorou demais para abrir'; $script:dsFalhas++; $script:dsSair=$true }
+    $uso=[PainelDescanso]::UltimoUso()
+    if($uso -ne $script:dsUso){
+        $script:dsUso=$uso; $p=[Windows.Forms.Cursor]::Position
+        $d=[Math]::Max([Math]::Abs($p.X-$script:dsPonto.X),[Math]::Abs($p.Y-$script:dsPonto.Y))
+        if($d -eq 0 -or $d -gt 8){ $script:dsSair=$true }   # tremidinha de ate 8 px (mesa encostada) nao acorda
+    }
+    if($script:dsSair){ Close-Descanso; return }
+    if($script:dsPronta){
+        $n=[int]$script:alertWaitCount
+        if($n -ne $script:dsEspera){ $script:dsEspera=$n; try{ $script:dsWeb.CoreWebView2.PostWebMessageAsString([string]$n) }catch{} }
+    }
+    # Ninguem na frente do computador: o nome no aviso do Instagram espera a pessoa voltar.
+    if($script:miRotulo -and $script:miRotulo.Visible -and $script:miPasso -gt 20){ $script:miPasso=20 }
+}
+function Initialize-TelaDescanso {
+    $script:dsForm=$null; $script:dsWeb=$null; $script:dsFalhas=0; $script:dsDepois=$null
+    $script:dsMin=[double](CfgNum 'TELA_DESCANSO_MIN' 3); if($script:dsMin -le 0){ $script:dsMin=3 }
+    if($script:miRotulo){
+        $script:dsMiLugar=${function:Set-MiLugar}
+        function script:Set-MiLugar { $form=if($script:dsForm){$script:dsForm}else{$script:form}; & $script:dsMiLugar }
+    }
+    $b=New-BarBtn '' ($bar.Width-240) 40 'Top,Left'; $b.Glyph=[string][char]0xE708; $b.Font=New-Object Drawing.Font('Segoe UI Semibold',10); $b.AccessibleName='Tela de descanso'
+    if($tipBar){ $tipBar.SetToolTip($b,'Tela de descanso') }
+    $b.add_Click({ try{ Open-Descanso -Botao }catch{ Write-DsLog ('botao: '+$_.Exception.Message); Close-Descanso } })
+    $script:btnDescanso=$b
+    if($script:tsLigado){ try{ Set-TpCabecalho; Update-Painel2Header }catch{} }else{ $b.Visible=$false }
+    $script:dsTimer=New-Object Windows.Forms.Timer; $script:dsTimer.Interval=1000
+    $script:dsTimer.add_Tick({ try{ Step-Descanso }catch{ Write-DsLog ('passo: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage); $script:dsFalhas++; try{ Close-Descanso }catch{} } })
+    $form.add_Shown({ try{ $script:dsTimer.Start() }catch{} })
+    $form.add_FormClosed({ try{ $script:dsTimer.Stop() }catch{} })
+}
+'@
+$script:painelPacote['tela-descanso.html'] = @'
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>Descanso</title><style>
+@font-face{font-family:Assinatura;src:url(data:font/ttf;base64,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)}
+html,body{margin:0;height:100%;overflow:hidden;background:#060d1a;cursor:none;user-select:none}canvas{display:block;width:100vw;height:100vh}
+</style></head><body><canvas id="k"></canvas><script>{
+// Tela de descanso (modelo 5, Traco de luz). Tudo pronto em imagens; cada quadro so cola, a 30 quadros por segundo.
+const NOME='/*NOME*/',CICLO=20,K=document.getElementById('k'),TAU=Math.PI*2,PAD=.62;
+const diz=t=>{try{chrome.webview.postMessage(t)}catch(_){}};
+for(const e of ['keydown','pointerdown','wheel'])addEventListener(e,v=>{v.preventDefault();diz('sair')},{passive:false,capture:true});
+addEventListener('contextmenu',e=>e.preventDefault());
+const parts=["M3 129H58.5L53 141H3Z M80.5 129H108V141H76Z","M97 43H119L167 184H152.5L107 54L62.5 184H47.5Z","M138 3H190C218 3 233 17 233 39C233 53 225 63 211 68C229 72 239 83 239 100C239 126 222 141 191 141H138Z M151 14.5V63H190C210 63 220 54 220 38C220 22 210 14.5 190 14.5Z M151 75V129H191C215 129 226 119 226 101C226 84 214 75 191 75Z"].map(d=>new Path2D(d));
+const cv=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c};
+const ease=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)},breath=(t,p)=>.5-.5*Math.cos(t/p*TAU);
+const blur=(src,r,cor,n)=>{const o=cv(src.width,src.height),c=o.getContext('2d'),far=src.width+50;c.shadowColor=cor;c.shadowBlur=r;c.shadowOffsetX=far;for(let i=0;i<n;i++)c.drawImage(src,-far,0);return o};
+const spark=(()=>{const f=cor=>{const o=cv(128,128),q=o.getContext('2d'),g=q.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'#fff');g.addColorStop(.12,`rgba(${cor},.85)`);g.addColorStop(.4,`rgba(${cor},.18)`);g.addColorStop(1,`rgba(${cor},0)`);q.fillStyle=g;q.fillRect(0,0,128,128);return o};return{azul:f('150,200,255'),claro:f('255,255,255')}})();
+const linhas=["M0 135H112","M55 186L108 42L160 186","M144.5 145V8H192C216 8 226.5 20 226.5 38.5C226.5 57 214 69 190 69H150H192C219 69 232.5 82 232.5 100.5C232.5 123 218 135 191 135H144"].map(d=>{const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',d);return{d:new Path2D(d),p,n:p.getTotalLength()}});
+let c,w,h,u,fundo,W,m,glow,wide,traco,nm,ng,np,espera=0,pill=null,pillN=-1;
+const montar=()=>{
+  const r=Math.min(devicePixelRatio||1,1920/innerWidth);w=K.width=Math.round(innerWidth*r);h=K.height=Math.round(innerHeight*r);u=Math.min(w/1600,h/900);c=K.getContext('2d',{alpha:false});
+  fundo=cv(w,h);let x=fundo.getContext('2d'),g=x.createRadialGradient(w/2,h*.43,0,w/2,h*.43,Math.max(w,h)*.68);g.addColorStop(0,'#132a49');g.addColorStop(1,'#060d1a');x.fillStyle=g;x.fillRect(0,0,w,h);
+  W=520*u;m=cv(W*(1+2*PAD),W*(186/242+2*PAD));x=m.getContext('2d');x.translate(W*PAD,W*PAD);x.scale(W/242,W/242);x.fillStyle='#fff';x.fill(parts[0]);x.fill(parts[1]);x.fill(parts[2],'evenodd');
+  glow=cv(m.width,m.height);x=glow.getContext('2d');x.globalCompositeOperation='lighter';x.globalAlpha=.8;x.drawImage(blur(m,W*.36,'#bcd8ff',2),0,0);wide=cv(m.width,m.height);wide.getContext('2d').drawImage(glow,0,0);
+  x.globalAlpha=.5;x.drawImage(blur(m,W*.12,'#bcd8ff',1),0,0);x.globalAlpha=.6;x.drawImage(blur(m,W*.03,'#fff',1),0,0);traco=cv(m.width,m.height);
+  nm=null;if(NOME){const z=98*u,F=`${z}px Assinatura`,q=cv(9,9).getContext('2d');q.font=F;np=z*1.1;nm=cv(q.measureText(NOME).width+np*2,z*1.5+np*2);x=nm.getContext('2d');x.font=F;x.textBaseline='middle';x.fillStyle='#fff';x.fillText(NOME,np,nm.height/2);
+    ng=cv(nm.width,nm.height);x=ng.getContext('2d');x.globalCompositeOperation='lighter';x.globalAlpha=.9;x.drawImage(blur(nm,z*.9,'#bcd8ff',2),0,0);x.drawImage(blur(nm,z*.25,'#bcd8ff',1),0,0)}
+  pillN=-1};
+const put=(i,x,y,a,k=1)=>{if(a<=0)return;c.globalAlpha=Math.min(1,a);const A=i.width*k,B=i.height*k;c.drawImage(i,x-A/2,y-B/2,A,B);c.globalAlpha=1};
+const luz=(s,x,y,r,a=1)=>{c.globalAlpha=a;c.drawImage(s,x-r,y-r,r*2,r*2);c.globalAlpha=1};
+const quadro=T=>{
+  const t=T%CICLO,x=w/2,y=h*(nm?.39:.47),k=ease(t/4.2),out=1-ease((t-CICLO+1.4)/1.3),fl=t>4.1?Math.exp(-(t-4.1)*1.3):0;
+  c.globalCompositeOperation='source-over';c.globalAlpha=1;c.drawImage(fundo,0,0);
+  const o=traco.getContext('2d'),f=W/242,ox=x-m.width/2,oy=y-m.height/2,pontas=[];
+  let letras=m;
+  if(k<1){letras=traco;o.setTransform(1,0,0,1,0,0);o.globalCompositeOperation='source-over';o.clearRect(0,0,traco.width,traco.height);
+    o.save();o.translate(W*PAD,W*PAD);o.scale(f,f);o.lineWidth=20;o.strokeStyle='#fff';
+    linhas.forEach((e,i)=>{const q=Math.min(1,Math.max(0,k*1.5-i*.25));if(q>0){o.setLineDash([e.n*q,9999]);o.stroke(e.d);if(q<1)pontas.push(e.p.getPointAtLength(e.n*q))}});o.restore();
+    o.globalCompositeOperation='source-in';o.drawImage(m,0,0)}
+  const a=(t>4.1?k*(.75+.45*breath(t-4.2,4))+fl*.8:Math.pow(k,6)*.75)*out,z=1+fl*.06;
+  c.globalCompositeOperation='lighter';put(glow,x,y,a,z);if(a>.7)put(wide,x,y,(a-.7)*.9,z*1.04);c.globalCompositeOperation='source-over';
+  c.globalAlpha=out;c.drawImage(letras,ox,oy);c.globalAlpha=1;
+  c.globalCompositeOperation='lighter';for(const p of pontas){const X=ox+W*PAD+p.x*f,Y=oy+W*PAD+p.y*f;luz(spark.azul,X,Y,110*u);luz(spark.claro,X,Y,45*u)}
+  if(nm){const r=ease((t-4.4)/3.2),Y=h*.82;if(r>0){const lx=x-nm.width/2,X=lx+np*.6+(nm.width-np*1.2)*r;c.save();c.beginPath();c.rect(lx,0,r<1?X-lx:nm.width,h);c.clip();put(ng,x,Y,(.6+.3*breath(t-7,4))*out);c.globalCompositeOperation='source-over';put(nm,x,Y,out);c.restore();if(r<1){c.globalCompositeOperation='lighter';luz(spark.azul,X,Y+Math.sin(t*9)*20*u,60*u)}}}
+  c.globalCompositeOperation='source-over';
+  if(espera>0){if(pillN!==espera){pillN=espera;const s=espera===1?'1 cliente esperando':espera+' clientes esperando',F=`600 ${26*u}px "Segoe UI",sans-serif`,q=cv(9,9).getContext('2d');q.font=F;pill=cv(q.measureText(s).width+86*u,58*u);const p=pill.getContext('2d');p.fillStyle='#244169';p.beginPath();p.roundRect(0,0,pill.width,pill.height,pill.height/2);p.fill();p.fillStyle='#ffb0b5';p.beginPath();p.arc(32*u,29*u,7*u,0,TAU);p.fill();p.fillStyle='#fff';p.font=F;p.textBaseline='middle';p.fillText(s,54*u,30*u)}
+    put(pill,x,h*.075,1)}
+};
+let t0=0,last=0;
+const laco=n=>{requestAnimationFrame(laco);if(n-last<31)return;last=n;quadro((n-t0)/1000)};
+try{chrome.webview.addEventListener('message',e=>{const n=parseInt(e.data,10);if(n>=0)espera=Math.min(n,999)})}catch(_){}
+addEventListener('resize',montar);
+self.testar=(T,n)=>{espera=n||0;quadro(T);return K.toDataURL('image/jpeg',.9)};
+const comecar=()=>{montar();t0=performance.now();quadro(0);diz('pronto');requestAnimationFrame(laco)};
+(NOME?document.fonts.load('40px Assinatura',NOME):Promise.resolve()).then(comecar,comecar);
+}</script></body></html>
+'@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -45593,6 +45778,9 @@ Add-MarcaAbertura 'aviso-instagram'
 # 23/12: chat da equipe, nas duas versoes.
 if ($script:eqLigado) { try { . (Get-PainelArquivo 'equipe-painel.ps1'); Initialize-PainelEquipe } catch { PLog ('Chat da equipe nao carregou: ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) } }
 Add-MarcaAbertura 'equipe'
+# 26/12: tela de descanso (tela-descanso.ps1), nas duas versoes. TELA_DESCANSO=nao desliga; TELA_DESCANSO_MIN muda os 3 minutos.
+if ((Cfg 'TELA_DESCANSO' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'tela-descanso.ps1'); Initialize-TelaDescanso } catch { PLog ('Tela de descanso nao carregou: ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) } }
+Add-MarcaAbertura 'descanso'
 # 22/12: Saude do Sistema (saude-tela.ps1). So na Gestao, e so com o medidor ligado. SAUDE_TELA=nao tira a aba.
 if ($script:medirDesempenho -and -not $script:painelAtendimento -and (Cfg 'SAUDE_TELA' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'saude-tela.ps1'); Initialize-SaudeTela } catch { PLog ('Saude do Sistema nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'saude'
