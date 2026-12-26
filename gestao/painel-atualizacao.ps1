@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1453'
+$script:painelVersao = '2026.12.26.1536'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -4812,7 +4812,7 @@ function New-NavBarIcon([string]$glyph,[string]$dica,$bar){
     Set-NavBarDoubleBuffer $b
     $b.add_Paint({param($s,$pe)
         $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $c=Get-NavBarCores
-        $g.Clear((Get-NavBarFundo $s.Tag.Bar))
+        Clear-PainelFundo $g $s (Get-NavBarFundo $s.Tag.Bar)
         if($s.Tag.Hover -and $s.Tag.On){ $hb=New-Object Drawing.SolidBrush($c.Hover); try{ $g.FillEllipse($hb,1,1,($s.Width-3),($s.Height-3)) }finally{ $hb.Dispose() } }
         $col=if($s.Tag.On){$c.Ink}else{[Drawing.Color]::FromArgb(110,$c.Soft)}
         $fl=[Windows.Forms.TextFormatFlags]'HorizontalCenter,VerticalCenter,NoPrefix,SingleLine'
@@ -4842,7 +4842,7 @@ function Add-NavBarConta($bar,$ct){
     Set-NavBarContaTamanho $l
     Set-NavBarDoubleBuffer $l
     $l.add_Paint({param($s,$pe)
-        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $c=Get-NavBarCores; $g.Clear($c.Bar)
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $c=Get-NavBarCores; Clear-PainelFundo $g $s $c.Bar
         $d=$s.Tag
         $r=New-Object Drawing.RectangleF(1,2,($s.Width-3),($s.Height-5))
         $p=New-NavBarRound $r 15
@@ -4898,7 +4898,7 @@ function New-NavBar($page,[string]$tipo,$contas){
     Set-NavBarDoubleBuffer $panel
     $panel.Tag=$bar
     $panel.add_Paint({param($s,$pe)
-        $c=Get-NavBarCores; $pe.Graphics.Clear((Get-NavBarFundo $s.Tag))
+        $c=Get-NavBarCores; Clear-PainelFundo $pe.Graphics $s (Get-NavBarFundo $s.Tag)
         $pen=New-Object Drawing.Pen($c.Line); try{ $pe.Graphics.DrawLine($pen,0,($s.Height-1),$s.Width,($s.Height-1)) }finally{ $pen.Dispose() }
     })
     $bar.Panel=$panel
@@ -4926,7 +4926,7 @@ function New-NavBar($page,[string]$tipo,$contas){
     $box.BackColor=$cores.Bar; $box.Tag=$bar; $box.Height=36
     Set-NavBarDoubleBuffer $box
     $box.add_Paint({param($s,$pe)
-        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $c=Get-NavBarCores; $g.Clear((Get-NavBarFundo $s.Tag))
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'; $c=Get-NavBarCores; Clear-PainelFundo $g $s (Get-NavBarFundo $s.Tag)
         $bd=$s.Tag
         $r=New-Object Drawing.RectangleF(0.5,0.5,($s.Width-1.5),($s.Height-1.5))
         $p=New-NavBarRound $r ([single][Math]::Min(17,($s.Height-1.5)/2))
@@ -17634,6 +17634,7 @@ function Initialize-EleganceAcoes {
     $bottom.add_Paint({param($s,$e)
         try{
             $g=$e.Graphics
+            if([PainelVidro]::Pintar($g,$s)){ return }   # 26/12: vidro azul, sem a faixa branca
             $g.Clear($s.Parent.BackColor)
             $r=$script:acoesPill
             if(!$r -or $r.Width -lt 10){ return }
@@ -23571,6 +23572,13 @@ function Initialize-MinimalCartoes {
         $pane.add_Paint({param($s,$e)
             try{
                 $g=$e.Graphics
+                if([PainelVidro]::Pintar($g,$s)){
+                    # 26/12: cartao de vidro claro com cantos redondos, sobre o vidro dos vaos.
+                    $pv=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.ClientSize.Width-1),($s.ClientSize.Height-1))) $script:elTokens.raio.cartao
+                    $antes=$g.Save()
+                    try{ [PainelVidro]::PintarTom($g,$s,0); $g.SetClip($pv,[Drawing.Drawing2D.CombineMode]::Intersect); [void][PainelVidro]::Pintar($g,$s) }finally{ $g.Restore($antes); $pv.Dispose() }
+                    return
+                }
                 $g.Clear([PainelTheme]::Surface)
                 $g.SmoothingMode='AntiAlias'
                 $rc=[Drawing.Rectangle]::new(0,0,($s.ClientSize.Width-1),($s.ClientSize.Height-1))
@@ -34809,7 +34817,7 @@ function New-Painel2ZrFaixa($web,[bool]$principal){
     $panel.add_Paint({param($s,$e)
         $g=$e.Graphics;$g.SmoothingMode='AntiAlias'
         $dark=[PainelTheme]::Dark
-        $g.Clear($(if($dark){[Drawing.Color]::FromArgb(36,31,42)}else{[Drawing.Color]::White}))
+        Clear-PainelFundo $g $s $(if($dark){[Drawing.Color]::FromArgb(36,31,42)}else{[Drawing.Color]::White})
         $edgePen=New-Object Drawing.Pen([PainelTheme]::Edge)
         try{$g.DrawLine($edgePen,0,($s.Height-1),$s.Width,($s.Height-1))}finally{$edgePen.Dispose()}
         $st=$s.Tag; $r=$st.Resumo;if(!$r){return}
@@ -35362,7 +35370,7 @@ function Initialize-Painel2Visual {
     $bottom.Tag='action-pill'
     $bottom.add_Paint({param($s,$e)
         $g=$e.Graphics
-        $g.Clear($s.Parent.BackColor)
+        Clear-PainelFundo $g $s $s.Parent.BackColor
         $r=$script:acoesPill
         if(!$r -or $r.Width -lt 10){ return }
         $g.SmoothingMode='AntiAlias'
@@ -35518,6 +35526,149 @@ public static class PainelTheme {
     }
     static void Added(object sender,ControlEventArgs e){if(Dark)Apply(e.Control);}
 }
+// Vidro (26/12/2026): o papel de parede desfocado vira o fundo do painel. Tudo e pintado aqui (sem o acrilico do
+// Windows), entao vale tambem sem foco, na bateria e no Windows 10, e as letras do painel continuam nitidas.
+// Tons: 0 = vaos e divisoria, 1 = barras azuis, 2 = fundo claro da Huggy e da Zelo.
+// As abas do Windows deixam uma moldura lisa de alguns pixels em volta da pagina; assim a pagina ocupa tudo.
+public class PainelAbasSemMoldura : NativeWindow {
+    public PainelAbasSemMoldura(Control c){
+        if(c.IsHandleCreated)AssignHandle(c.Handle);
+        c.HandleCreated+=delegate{ReleaseHandle();AssignHandle(c.Handle);};
+        c.HandleDestroyed+=delegate{ReleaseHandle();};
+    }
+    protected override void WndProc(ref Message m){
+        if(m.Msg==0x1328&&m.WParam==IntPtr.Zero){m.Result=(IntPtr)1;return;}   // TCM_ADJUSTRECT: nao desconta nada
+        base.WndProc(ref m);
+    }
+}
+public static class PainelVidro {
+    public static bool Ligado;
+    static Bitmap[] tons;
+    static readonly Color[] medias=new Color[3];
+    static Rectangle tela;
+    static Color legenda=Color.FromArgb(23,43,70);
+    static readonly System.Collections.Generic.Dictionary<Control,int> raizes=new System.Collections.Generic.Dictionary<Control,int>();
+    public static void Registrar(Control c,int tom){ if(c!=null)raizes[c]=tom; }
+    public static Rectangle Tela { get { return tela; } }
+    public static Color Legenda { get { return legenda; } }
+    public static void Atualizar(){ foreach(Control c in raizes.Keys)if(!c.IsDisposed)c.Invalidate(true); }
+    // Pinta no controle o pedaco do papel de parede que esta atras dele. false = sem vidro aqui, pinte como antes.
+    public static bool Pintar(Graphics g,Control c){
+        if(!Ligado||tons==null||c==null||!c.IsHandleCreated)return false;
+        int tom=-1;
+        for(Control p=c;p!=null;p=p.Parent){int t;if(raizes.TryGetValue(p,out t)){tom=t;break;}}
+        // Os vaos (0) valem so para a area registrada: o que estiver dentro deles continua com a cor propria.
+        if(tom<0||(tom==0&&!raizes.ContainsKey(c)))return false;
+        PintarTom(g,c,tom);return true;
+    }
+    public static void PintarTom(Graphics g,Control c,int tom){
+        Point o=c.PointToScreen(Point.Empty);
+        Bitmap b=tons[tom];
+        int x=o.X-tela.X,y=o.Y-tela.Y,w=c.ClientSize.Width,h=c.ClientSize.Height;
+        GraphicsState antes=g.Save();
+        try{
+            // Sem suavizar: a borda da imagem misturada com o fundo deixava um risco claro em volta de cada botao.
+            g.SmoothingMode=SmoothingMode.None;g.PixelOffsetMode=PixelOffsetMode.None;g.InterpolationMode=InterpolationMode.NearestNeighbor;
+            // Imagem ja do tamanho da tela: so copia o pedaco. O que passa da borda da tela leva a cor media.
+            Rectangle dentro=Rectangle.Intersect(new Rectangle(x,y,w,h),new Rectangle(0,0,b.Width,b.Height));
+            if(dentro.Width!=w||dentro.Height!=h)using(var f=new SolidBrush(medias[tom]))g.FillRectangle(f,0,0,w,h);
+            if(dentro.Width>0&&dentro.Height>0){
+                g.CompositingMode=CompositingMode.SourceCopy;
+                g.DrawImage(b,new Rectangle(dentro.X-x,dentro.Y-y,dentro.Width,dentro.Height),dentro.X,dentro.Y,dentro.Width,dentro.Height,GraphicsUnit.Pixel);
+            }
+        }finally{g.Restore(antes);}
+    }
+    static double Luz(double r,double gg,double b){return 0.2126*Lin(r)+0.7152*Lin(gg)+0.0722*Lin(b);}
+    static double Lin(double v){v/=255.0;return v<=0.03928?v/12.92:Math.Pow((v+0.055)/1.055,2.4);}
+    static Bitmap Novo(int w,int h){return new Bitmap(w,h,System.Drawing.Imaging.PixelFormat.Format24bppRgb);}
+    static void Escalar(Image de,RectangleF parte,Bitmap para){
+        using(Graphics g=Graphics.FromImage(para))using(var ia=new System.Drawing.Imaging.ImageAttributes()){
+            g.InterpolationMode=InterpolationMode.HighQualityBicubic;g.PixelOffsetMode=PixelOffsetMode.HighQuality;ia.SetWrapMode(WrapMode.TileFlipXY);
+            g.DrawImage(de,new Rectangle(0,0,para.Width,para.Height),parte.X,parte.Y,parte.Width,parte.Height,GraphicsUnit.Pixel,ia);
+        }
+    }
+    // Tres medias de 3x3 na imagem de 64x36: cada ponto vale uns 20 px de tela, entao o desfoque fica largo e liso.
+    static void Desfocar(Bitmap b){
+        for(int volta=0;volta<3;volta++)using(Bitmap de=new Bitmap(b))
+            for(int y=0;y<b.Height;y++)for(int x=0;x<b.Width;x++){
+                int r=0,g=0,az=0;
+                for(int dy=-1;dy<=1;dy++)for(int dx=-1;dx<=1;dx++){Color c=de.GetPixel(Math.Max(0,Math.Min(b.Width-1,x+dx)),Math.Max(0,Math.Min(b.Height-1,y+dy)));r+=c.R;g+=c.G;az+=c.B;}
+                b.SetPixel(x,y,Color.FromArgb(r/9,g/9,az/9));
+            }
+    }
+    static Bitmap Tingir(Bitmap b,Color cor,double a){
+        Bitmap s=new Bitmap(b);
+        using(Graphics g=Graphics.FromImage(s))using(var p=new SolidBrush(Color.FromArgb((int)Math.Round(255*a),cor)))g.FillRectangle(p,0,0,s.Width,s.Height);
+        return s;
+    }
+    // PArgb e o formato que o GDI+ copia mais rapido.
+    static Bitmap NaTela(Bitmap b,Rectangle area){
+        Bitmap s=new Bitmap(area.Width,area.Height,System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+        using(b)using(Graphics g=Graphics.FromImage(s))using(var ia=new System.Drawing.Imaging.ImageAttributes()){
+            g.InterpolationMode=InterpolationMode.Bilinear;g.PixelOffsetMode=PixelOffsetMode.Half;g.CompositingMode=CompositingMode.SourceCopy;ia.SetWrapMode(WrapMode.TileFlipXY);
+            g.DrawImage(b,new Rectangle(0,0,s.Width,s.Height),0f,0f,(float)b.Width,(float)b.Height,GraphicsUnit.Pixel,ia);
+        }
+        return s;
+    }
+    // Le a imagem, corta como o Windows mostra (preencher a tela), desfoca e prepara os tres tons.
+    // A forca da tinta sobe sozinha ate o texto ficar legivel (contraste 4,5) em qualquer papel de parede.
+    public static void Carregar(string arquivo,Color solida,Rectangle area){
+        Bitmap mini=Novo(64,36);
+        bool ok=false;
+        if(!String.IsNullOrEmpty(arquivo)&&System.IO.File.Exists(arquivo)){
+            byte[] dados;
+            using(var fs=new System.IO.FileStream(arquivo,System.IO.FileMode.Open,System.IO.FileAccess.Read,System.IO.FileShare.ReadWrite|System.IO.FileShare.Delete)){dados=new byte[fs.Length];int n=0;while(n<dados.Length){int k=fs.Read(dados,n,dados.Length-n);if(k<=0)break;n+=k;}}
+            using(var ms=new System.IO.MemoryStream(dados))using(Image im=Image.FromStream(ms)){
+                float ra=(float)area.Width/area.Height,ri=(float)im.Width/im.Height;
+                RectangleF parte=ri>ra?new RectangleF((im.Width-im.Height*ra)/2f,0,im.Height*ra,im.Height):new RectangleF(0,(im.Height-im.Width/ra)/2f,im.Width,im.Width/ra);
+                // Em dois passos: reduzir de uma vez deixaria manchas.
+                using(Bitmap meio=Novo(512,288)){Escalar(im,parte,meio);Escalar(meio,new RectangleF(0,0,512,288),mini);}
+                ok=true;
+            }
+        }
+        if(!ok)using(Graphics g=Graphics.FromImage(mini))g.Clear(solida);
+        Desfocar(mini);
+        double max=0,min=1,r=0,gg=0,b=0;
+        Color navy=Color.FromArgb(23,43,70);
+        double aEscuro=0.58,aClaro=0.60;
+        for(int volta=0;volta<30;volta++){
+            max=0;min=1;
+            for(int y=0;y<36;y++)for(int x=0;x<64;x++){Color c=mini.GetPixel(x,y);
+                max=Math.Max(max,Luz(c.R*(1-aEscuro)+navy.R*aEscuro,c.G*(1-aEscuro)+navy.G*aEscuro,c.B*(1-aEscuro)+navy.B*aEscuro));
+                min=Math.Min(min,Luz(c.R*(1-aClaro)+255*aClaro,c.G*(1-aClaro)+255*aClaro,c.B*(1-aClaro)+255*aClaro));}
+            bool e=1.05/(max+0.05)>=5.0,l=(min+0.05)/(Luz(59,76,97)+0.05)>=4.5;
+            if(e&&l)break;
+            if(!e)aEscuro=Math.Min(0.95,aEscuro+0.02);
+            if(!l)aClaro=Math.Min(0.92,aClaro+0.02);
+        }
+        for(int x=0;x<64;x++){Color c=mini.GetPixel(x,0);r+=c.R;gg+=c.G;b+=c.B;}
+        r/=64;gg/=64;b/=64;
+        Bitmap fundo=Novo(480,270);
+        // Borda repetida em volta: sem ela a ampliacao escurece as beiradas.
+        using(Bitmap folga=Novo(68,40)){
+            for(int y=0;y<40;y++)for(int x=0;x<68;x++)folga.SetPixel(x,y,mini.GetPixel(Math.Max(0,Math.Min(63,x-2)),Math.Max(0,Math.Min(35,y-2))));
+            Escalar(folga,new RectangleF(2,2,64,36),fundo);
+        }
+        mini.Dispose();
+        Bitmap[] novos=new Bitmap[]{NaTela(Tingir(fundo,navy,0.26),area),NaTela(Tingir(fundo,navy,aEscuro),area),NaTela(Tingir(fundo,Color.White,aClaro),area)};
+        fundo.Dispose();
+        for(int k=0;k<3;k++)using(Bitmap um=Novo(1,1)){Escalar(novos[k],new RectangleF(0,0,area.Width,area.Height),um);medias[k]=um.GetPixel(0,0);}
+        Bitmap[] velhos=tons;
+        tela=area;tons=novos;
+        legenda=Color.FromArgb((int)(r*(1-aEscuro)+navy.R*aEscuro),(int)(gg*(1-aEscuro)+navy.G*aEscuro),(int)(b*(1-aEscuro)+navy.B*aEscuro));
+        if(velhos!=null)foreach(Bitmap v in velhos)v.Dispose();
+    }
+    // O fundo claro em JPEG pequeno, para as paginas da Huggy e da Zelo.
+    public static string ParaPagina(){
+        if(tons==null)return "";
+        System.Drawing.Imaging.ImageCodecInfo jpg=null;
+        foreach(var c in System.Drawing.Imaging.ImageCodecInfo.GetImageEncoders())if(c.MimeType=="image/jpeg")jpg=c;
+        using(Bitmap b=new Bitmap(tons[2],240,135))using(var ms=new System.IO.MemoryStream())using(var ps=new System.Drawing.Imaging.EncoderParameters(1)){
+            ps.Param[0]=new System.Drawing.Imaging.EncoderParameter(System.Drawing.Imaging.Encoder.Quality,90L);
+            b.Save(ms,jpg,ps);return "data:image/jpeg;base64,"+Convert.ToBase64String(ms.ToArray());
+        }
+    }
+}
 public class PainelGlassButton : Button {
     bool hover,down;
     // Elegance: o realce do mouse entra/sai em ~120 ms (k vai de 0 a 1). Um unico relogio para todos os
@@ -35594,7 +35745,8 @@ public class PainelGlassButton : Button {
         Graphics g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
         Color surf=PainelTheme.Surface;
         for(Control pp=Parent;pp!=null;pp=pp.Parent){if(pp.BackColor.A!=0){surf=pp.BackColor;break;}}
-        if(MinimalChrome&&!FlatRest){base.OnPaintBackground(e);}else{g.Clear(surf);}
+        bool vidro=false;
+        if(MinimalChrome&&!FlatRest){base.OnPaintBackground(e);}else{vidro=PainelVidro.Pintar(g,this);if(!vidro)g.Clear(surf);}
         Rectangle r=new Rectangle(1,1,Width-3,Height-3);
         // h = nivel do realce do mouse: 0 ou 1 no visual antigo; no Elegance anima entre os dois.
         float h=PainelTheme.Elegance?k:(hover?1f:0f);
@@ -35604,7 +35756,7 @@ public class PainelGlassButton : Button {
             Color fill;
             if(FlatRest){
                 // Botao utilitario: sem caixa em repouso, realce suave no hover.
-                fill=down?Blend(surf,PainelTheme.Accent,.18f):hv?Blend(surf,PainelTheme.Accent,.10f*h):surf;
+                fill=down?Blend(surf,PainelTheme.Accent,.18f):hv?Blend(surf,PainelTheme.Accent,.10f*h):vidro?Color.Transparent:surf;
             }else if(MinimalChrome){
                 Color baseColor=BackColor;
                 int alpha=down?112:Mix(RestBorder?225:30,82,h);if(RestAlpha>0)alpha=Math.Max(alpha,Math.Min(255,RestAlpha+(down?20:Mix(0,12,h))));
@@ -35772,10 +35924,13 @@ public sealed class PainelWeatherMotion : Panel {
 public static class PainelBackdrop {
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd,int attr,ref int value,int size);
     public static void Apply(IntPtr hwnd){try{int backdrop=3,rounded=2;DwmSetWindowAttribute(hwnd,38,ref backdrop,4);DwmSetWindowAttribute(hwnd,33,ref rounded,4);}catch{}}
+    public static void Legenda(IntPtr hwnd,Color c){try{int fundo=c.R|(c.G<<8)|(c.B<<16),letra=0xFFFFFF;DwmSetWindowAttribute(hwnd,35,ref fundo,4);DwmSetWindowAttribute(hwnd,36,ref letra,4);}catch{}}
     public static void Theme(IntPtr hwnd,bool dark){try{int value=dark?1:0;DwmSetWindowAttribute(hwnd,20,ref value,4);}catch{}}
 }
 #PAINEL#'@
 }
+# Fundo de uma area: vidro, se estiver ligado ali; senao a cor de sempre.
+function Clear-PainelFundo($g,$c,$cor){ if(![PainelVidro]::Pintar($g,$c)){ $g.Clear($cor) } }
 function Add-FrostedSurface($control) {
     $control.BackColor=[Drawing.Color]::FromArgb(235,247,247,246)
     # Buffer duplo: pinta fora da tela e so entao mostra, acabando com a cintilacao ao reativar/redimensionar a janela.
@@ -39346,12 +39501,12 @@ function Undo-AcoesIcones {
 }
 # Setinha nas cores da barra. Roda depois do desenho antigo dela (visual-2.ps1) e cobre tudo.
 function Draw-AiSeta($s,$g){
-    $g.SmoothingMode='AntiAlias'; $g.Clear([Drawing.Color]::White)
+    $g.SmoothingMode='AntiAlias'; Clear-PainelFundo $g $s ([Drawing.Color]::White)
     $f=$script:acoesToggleFonts; $cor=$script:aiCor.icone
     $fl=[Windows.Forms.TextFormatFlags]'VerticalCenter,NoPrefix,SingleLine'; $meio=$fl -bor [Windows.Forms.TextFormatFlags]::HorizontalCenter
     if($s.Tag.Hover){
         $p=New-Painel2RoundPath ([Drawing.Rectangle]::new(0,0,($s.Width-1),($s.Height-1))) 9
-        $b=New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(227,239,253))
+        $b=New-Object Drawing.SolidBrush($(if([PainelVidro]::Ligado){[Drawing.Color]::FromArgb(46,255,255,255)}else{[Drawing.Color]::FromArgb(227,239,253)}))
         try{ $g.FillPath($b,$p) }finally{ $b.Dispose(); $p.Dispose() }
     }
     if(!$script:acoesOcultas){ [Windows.Forms.TextRenderer]::DrawText($g,[string][char]0xE70D,$f.G,[Drawing.Rectangle]::new(0,0,$s.Width,$s.Height),$cor,$meio); return }
@@ -39603,6 +39758,7 @@ function Show-DqMenu {
     if(Test-DqPlacar){ Add-TsOpcao $m 'Placar das agentes (Ctrl+Shift+P)' { Open-DqPlacar } }
     if(Get-Command Show-RedeJanela -ErrorAction SilentlyContinue){ Add-TsOpcao $m 'Ligar os computadores do salão' { try{ Show-RedeJanela $form }catch{ Write-TsErro 'computadores' $_ } } }
     if($script:miLigado){ Add-TsOpcao $m 'Testar o aviso do Instagram' { try{ Show-MiTeste }catch{ Write-TsErro 'aviso do Instagram' $_ } } }
+    if($script:vtCarregado){ Add-TsOpcao $m $(if([PainelVidro]::Ligado){'Desligar o fundo transparente'}else{'Ligar o fundo transparente'}) { try{ Switch-VidroTotal }catch{ Write-TsErro 'fundo transparente' $_ } } }
     if($script:btnAtualizar){ Add-TsOpcao $m 'Atualizar o painel' { try{ Show-AtuJanela $form }catch{ Write-TsErro 'atualizar' $_ } } }
     # O item de idioma saiu; quem estiver em ingles precisa de um jeito de voltar.
     if($script:panelLanguage -eq 'en'){ Add-TsOpcao $m 'Idioma: Português' { try{ Set-PainelLanguage 'pt' }catch{ Write-TsErro 'idioma' $_ } } }
@@ -39654,7 +39810,7 @@ function New-TsHaloQuadros([int]$n=20){
             $forca=0.55+0.45*(1-[Math]::Cos([Math]::PI*$i/($n-1)))/2
             $q=New-Object Drawing.Bitmap(64,54); $g=[Drawing.Graphics]::FromImage($q); $ia=New-Object Drawing.Imaging.ImageAttributes
             try{
-                $g.Clear($script:tsCor.tinta); $g.InterpolationMode='HighQualityBicubic'; $g.PixelOffsetMode='HighQuality'
+                $g.Clear($(if([PainelVidro]::Ligado){[Drawing.Color]::Transparent}else{$script:tsCor.tinta})); $g.InterpolationMode='HighQualityBicubic'; $g.PixelOffsetMode='HighQuality'
                 $m=New-Object Drawing.Imaging.ColorMatrix; $m.Matrix33=[single]$forca; $ia.SetColorMatrix($m)
                 $g.DrawImage($halo,[Drawing.Rectangle]::new(0,0,64,54),0,0,$halo.Width,$halo.Height,[Drawing.GraphicsUnit]::Pixel,$ia)
                 $g.DrawImage($logo,[Drawing.Rectangle]::new(10,10,44,34),0,0,$logo.Width,$logo.Height,[Drawing.GraphicsUnit]::Pixel)
@@ -39663,6 +39819,13 @@ function New-TsHaloQuadros([int]$n=20){
         }
     }finally{ $logo.Dispose(); $halo.Dispose() }
     return ,$lista
+}
+# O vidro liga depois do halo: refaz os quadros sem o fundo azul cheio.
+function Reset-TsHalo {
+    $velhos=$script:tsHaloQuadros; $script:tsHaloQuadros=New-TsHaloQuadros; $script:tsHaloPasso=0
+    $script:brandImages['prata'].Image=$script:tsHaloQuadros[0]
+    foreach($q in $velhos){ $q.Dispose() }
+    $brandLogo.Invalidate()
 }
 function Step-TsHalo {
     if(!$script:tsHaloQuadros -or !$brandLogo.Visible -or $form.WindowState -eq 'Minimized'){ return }
@@ -39922,7 +40085,7 @@ function Set-TpCabecalho {
 }
 function Initialize-TpPintura {
     # Roda depois do desenho antigo do cabecalho e cobre tudo com o azul profundo.
-    $bar.add_Paint({param($s,$e) if($script:tpLigado){ $e.Graphics.Clear($script:tpCor.profundo) } })
+    $bar.add_Paint({param($s,$e) if($script:tpLigado){ Clear-PainelFundo $e.Graphics $s $script:tpCor.profundo } })
     if($script:alertRow){
         $script:alertRow.add_Paint({param($s,$e)
             if(!$script:tpLigado){ return }
@@ -45010,6 +45173,210 @@ function Initialize-MolduraInstagram {
     $form.add_FormClosed({ try{ $script:miFundo.Stop(); $script:miTimer.Stop() }catch{} })
 }
 '@
+$script:painelPacote['vidro-total.ps1'] = @'
+# =====================================================================================
+# Tudo transparente (26/12/2026, previa 3 escolhida por ele): o papel de parede da area de trabalho, desfocado,
+# aparece no topo, na divisoria, nas acoes rapidas e no fundo da Huggy e da Zelo.
+#  - o fundo e pintado pelo painel (PainelVidro, no visual-vidro.ps1), nao pelo acrilico do Windows: nao some sem foco
+#    nem na bateria. Mostra sempre a area de trabalho, nunca as outras janelas.
+#  - nas paginas entra so CSS (vidro-paginas.js); baloes, horarios, menus e quadros continuam cheios, para ler bem
+#  - um relogio de 1 s confere se a janela mudou de lugar; o papel de parede novo e percebido em ate 1 minuto
+# Desligar: "..." > Desligar o fundo transparente, ou VIDRO_TOTAL=nao no config.txt. Erros: registros\vidro-erro.txt.
+# =====================================================================================
+$script:vtArquivo=Join-Path $dataDir 'vidro.txt'
+function Write-VtErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'vidro-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+function Test-VtLigado {
+    if(([string](Cfg 'VIDRO_TOTAL' 'sim')).Trim() -match '^(?i)(nao|não|0|false|desligado)$'){ return $false }
+    try{ if((Test-Path -LiteralPath $script:vtArquivo) -and [IO.File]::ReadAllText($script:vtArquivo).Trim() -eq 'nao'){ return $false } }catch{}
+    return $true
+}
+# A copia que o proprio Windows guarda (ja em JPEG, tambem com Destaque do Windows); senao, o caminho do registro.
+function Get-VtPapel {
+    $a=Join-Path $env:APPDATA 'Microsoft\Windows\Themes\TranscodedWallpaper'
+    $w=''; try{ $w=[string](Get-ItemProperty -LiteralPath 'HKCU:\Control Panel\Desktop' -Name WallPaper -ErrorAction Stop).WallPaper }catch{}
+    if(!$w){ return '' }   # cor lisa na area de trabalho
+    if(Test-Path -LiteralPath $a){ return $a }
+    if(Test-Path -LiteralPath $w){ return $w }
+    return ''
+}
+function Get-VtAssinatura {
+    $p=Get-VtPapel; $m=''; if($p){ try{ $m=[string](Get-Item -LiteralPath $p -Force).LastWriteTimeUtc.Ticks }catch{} }
+    $b=[Windows.Forms.Screen]::FromControl($form).Bounds
+    return ($p+'|'+$m+'|'+$b.ToString()+'|'+[Drawing.SystemColors]::Desktop.ToArgb())
+}
+function Update-VtFundo([switch]$Forcar){
+    $s=Get-VtAssinatura; if(!$Forcar -and $s -eq $script:vtSig){ return }
+    $b=[Windows.Forms.Screen]::FromControl($form).Bounds
+    try{ [PainelVidro]::Carregar((Get-VtPapel),[Drawing.SystemColors]::Desktop,$b) }
+    catch{ Write-VtErro 'papel de parede' $_; [PainelVidro]::Carregar('',[Drawing.Color]::FromArgb(86,128,182),$b) }
+    $script:vtSig=$s; $script:vtImagem=[PainelVidro]::ParaPagina(); $script:vtLugares=@{}; $script:vtEnviado=@{}
+    [PainelVidro]::Ligado=$true
+    Set-VtLegenda
+    [PainelVidro]::Atualizar(); $form.Invalidate($true)
+}
+# Barra de titulo do Windows 11 na mesma cor do topo (no Windows 10 nao muda nada).
+function Set-VtLegenda { try{ if($form.IsHandleCreated){ [PainelBackdrop]::Legenda($form.Handle,[PainelVidro]::Legenda) } }catch{ Write-VtErro 'titulo' $_ } }
+function Send-VtPagina($wv,[string]$nome){
+    if(!$wv -or $wv.IsDisposed -or !$wv.CoreWebView2 -or !$wv.IsHandleCreated -or !$wv.Visible){ return }
+    $o=$wv.PointToScreen([Drawing.Point]::Empty); $t=[PainelVidro]::Tela
+    $lugar=[string]::Join(',',@(($o.X-$t.X),($o.Y-$t.Y),$t.Width,$t.Height))
+    $js=''
+    if(!$script:vtEnviado[$nome]){ $script:vtEnviado[$nome]=$true; $script:vtLugares[$nome]=''; $js="window.__painelVidro&&window.__painelVidro.fundo('"+$script:vtImagem+"');" }
+    if($script:vtLugares[$nome] -ne $lugar){ $script:vtLugares[$nome]=$lugar; $js+="window.__painelVidro&&window.__painelVidro.lugar($lugar);" }
+    if($js){ [void]$wv.CoreWebView2.ExecuteScriptAsync($js) }
+}
+function Send-VtPaginas { Send-VtPagina $script:wvHuggy 'huggy'; Send-VtPagina $script:wvZelo 'zelo' }
+function Step-Vt {
+    if($form.WindowState -eq 'Minimized' -or !$form.Visible){ return }
+    $script:vtPassos=[int]$script:vtPassos+1
+    if($script:vtPassos%45 -eq 0){ Update-VtFundo }
+    $o=$form.PointToScreen([Drawing.Point]::Empty); $l=[string]$o.X+','+$o.Y+','+$form.ClientSize.Width+','+$form.ClientSize.Height
+    if($l -ne $script:vtJanela){
+        $antes=$script:vtJanela; $script:vtJanela=$l
+        if(![PainelVidro]::Tela.Equals([Windows.Forms.Screen]::FromControl($form).Bounds)){ Update-VtFundo }elseif($antes){ [PainelVidro]::Atualizar() }
+    }
+    Send-VtPaginas
+}
+function Connect-VtPagina($wv,[string]$nome){
+    if(!$wv){ return }
+    $ligar={ param($s) try{ [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:vtJs); [void]$s.CoreWebView2.ExecuteScriptAsync($script:vtJs) }catch{ Write-VtErro 'pagina' $_ } }
+    if($wv.CoreWebView2){ & $ligar $wv }else{ $script:vtLigarPagina=$ligar; $wv.add_CoreWebView2InitializationCompleted({param($s,$e) if($e.IsSuccess){ & $script:vtLigarPagina $s } }) }
+    # Pagina nova comeca sem o fundo: manda de novo.
+    if($nome -eq 'huggy'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado['huggy']=$false; Send-VtPagina $s 'huggy' }catch{ Write-VtErro 'huggy' $_ } }) }
+    else{ $wv.add_NavigationCompleted({param($s,$e) try{ if([object]::ReferenceEquals($s,$script:wvZelo)){ $script:vtEnviado['zelo']=$false; Send-VtPagina $s 'zelo' } }catch{ Write-VtErro 'zelo' $_ } }) }
+}
+function Set-VtCores {
+    $branco=[Drawing.Color]::White
+    $script:tsCor.trilho=[Drawing.Color]::FromArgb(34,$branco); $script:tsCor.passar=[Drawing.Color]::FromArgb(46,$branco)
+    $script:tsCor.modoSel=[Drawing.Color]::FromArgb(210,58,112,168); $script:tsCor.suave=[Drawing.Color]::FromArgb(238,243,249)
+    if($script:aiCor){ $script:aiCor.icone=$branco; $script:aiCor.texto=$branco }
+    if($btnEditAcoes){ $btnEditAcoes.SobreEscuro=$true }   # sem o quadradinho cinza atras do lapis
+    if($script:brandAssinatura){ $script:brandAssinatura.ForeColor=[Drawing.Color]::FromArgb(238,243,249) }
+}
+function Initialize-VidroTotal {
+    if(!$form -or !$bar -or !$split -or !$bottom){ return }
+    $script:vtJs=[IO.File]::ReadAllText((Get-PainelArquivo 'vidro-paginas.js'),[Text.Encoding]::UTF8)
+    [PainelVidro]::Registrar($bar,1); [PainelVidro]::Registrar($bottom,1)
+    # A aba que aparece e a que tem a divisoria ($pageAtendimento do inicio fica fora da tela).
+    $pagina=$split.Parent
+    [PainelVidro]::Registrar($pagina,0); [PainelVidro]::Registrar($split,0)
+    foreach($p in @($split.Panel1,$split.Panel2)){
+        [PainelVidro]::Registrar($p,2)
+    }
+    $pagina.add_Paint({param($s,$e) [void][PainelVidro]::Pintar($e.Graphics,$s) })
+    Set-Painel2DoubleBuffer $pagina; Set-Painel2DoubleBuffer $split
+    try{
+        # A area da pagina fica guardada no controle: mudar o tamanho faz ele medir de novo.
+        $script:vtAbas=New-Object PainelAbasSemMoldura($script:painelTabs)
+        $script:painelTabs.Dock='None'; $script:painelTabs.Height+=1; $script:painelTabs.Dock='Fill'
+    }catch{ Write-VtErro 'moldura' $_ }
+    Set-VtCores
+    Update-VtFundo -Forcar
+    Set-Painel2AcoesK ([double]$script:acoesK) -Force
+    if($script:tsHaloQuadros){ Reset-TsHalo }
+    Connect-VtPagina $script:wvHuggy 'huggy'; Connect-VtPagina $script:wvZelo 'zelo'
+    # O tema claro e reaplicado no fim da abertura e devolve as cores antigas das letras: poe de novo.
+    $form.add_Shown({ try{ Set-VtCores; Set-Painel2AcoesK ([double]$script:acoesK) -Force; Set-VtLegenda; Update-VtFundo }catch{ Write-VtErro 'abrir' $_ } })
+    $script:vtTimer=New-Object Windows.Forms.Timer; $script:vtTimer.Interval=1000
+    $script:vtTimer.add_Tick({ try{ Step-Vt }catch{ $script:vtFalhas=[int]$script:vtFalhas+1; Write-VtErro 'relogio' $_; if($script:vtFalhas -ge 5){ $script:vtTimer.Stop() } } })
+    $form.add_FormClosed({ try{ $script:vtTimer.Stop(); $script:vtTimer.Dispose() }catch{} })
+    $script:vtTimer.Start()
+}
+# Qualquer falha ao ligar volta o visual cheio de antes.
+function Undo-VidroTotal { try{ [PainelVidro]::Ligado=$false; $form.Invalidate($true) }catch{} }
+function Switch-VidroTotal {
+    $ligar=-not [PainelVidro]::Ligado
+    [IO.File]::WriteAllText($script:vtArquivo,$(if($ligar){'sim'}else{'nao'}))
+    $msg=if($ligar){'O fundo transparente liga quando você abrir o painel de novo.'}else{'O fundo transparente sai quando você abrir o painel de novo.'}
+    [void][Windows.Forms.MessageBox]::Show($form,$msg,'Fundo transparente','OK','Information')
+}
+'@
+$script:painelPacote['vidro-paginas.js'] = @'
+(function(){
+'use strict';
+// Fundo transparente da Huggy e da Zelo (26/12/2026). So muda cores de fundo por CSS: nao clica, nao le nem grava nada.
+// window.__painelVidro.fundo(imagem) e .lugar(x,y,l,a) vem do painel; sem eles a pagina fica como sempre foi.
+var W=window,D=document;
+if(W.__painelVidro)return;
+var topo=false;try{topo=W.top===W;}catch(_){}
+if(!topo)return;
+var img='',lug=[0,0,0,0],est=null,agendado=0,cliqueEm=0,contagem=-1,desl=false;
+function css(){
+  if(!img||!lug[2])return;
+  var k=W.devicePixelRatio||1,f=function(n){return (n/k).toFixed(2)+'px';};
+  var fundo='background-image:url("'+img+'")!important;background-repeat:no-repeat!important;background-attachment:fixed!important;background-position:'+f(-lug[0])+' '+f(-lug[1])+'!important;background-size:'+f(lug[2])+' '+f(lug[3])+'!important;';
+  var t='@media screen{html{'+fundo+'background-color:#dfe7f0!important}body{background:transparent!important}'+
+    // "linha" = item de lista clicavel: com o mouse em cima volta a cor do site. "mede" = so durante a conferencia.
+    '[data-pvidro]{transition:none!important}[data-pvidro="1"],[data-pvidro="linha"]:not(:hover){background-color:transparent!important;background-image:none!important}'+
+    // A agenda da Zelo e um desenho (canvas) com fundo branco: multiplicar deixa o branco transparente e mantem as cores.
+    '#divCanvas{'+fundo+'}#divCanvas canvas{mix-blend-mode:multiply}}';
+  if(!est||!est.isConnected){est=D.createElement('style');est.id='painel-vidro-css';(D.head||D.documentElement).appendChild(est);}
+  if(est.textContent!==t)est.textContent=t;
+}
+var PULA=/^(SCRIPT|STYLE|SVG|CANVAS|IMG|VIDEO|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|OPTION|TEMPLATE)$/i;
+function nossa(e){return /^_*painel/i.test(e.id||'');}
+// Quadros por cima da pagina (avisos, menus, formularios que abrem) continuam brancos, senao o texto de baixo aparece.
+function porCima(e,s,area,total){
+  if(e.getAttribute('role')==='dialog'||e.getAttribute('aria-modal')==='true')return true;
+  if(s.position==='sticky')return true;
+  if(s.position!=='fixed'&&s.position!=='absolute')return false;
+  if(/modal|dialog|dropdown|popover|popup|tooltip|swal|toast|overlay/i.test(e.getAttribute('class')||''))return true;
+  var z=parseInt(s.zIndex,10);
+  return z>=10&&area<total*0.85;
+}
+function claro(c){
+  var m=/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(c);if(!m)return false;
+  if(m[4]!==undefined&&+m[4]<0.2)return false;
+  var a=Math.max(+m[1],+m[2],+m[3]),b=Math.min(+m[1],+m[2],+m[3]);return b>=232&&a-b<=16;
+}
+function varre(){
+  if(!img||desl||!D.body||D.hidden)return;
+  css();
+  var total=W.innerWidth*W.innerHeight,fila=[D.body],vistos=0,marcar=[];
+  // A conversa escolhida ganha cor pelo site: confere as que ja estavam transparentes e devolve a cor de quem mudou.
+  var ja=D.querySelectorAll('[data-pvidro]'),era=[],i;
+  for(i=0;i<ja.length;i++){era.push(ja[i].getAttribute('data-pvidro'));ja[i].setAttribute('data-pvidro','mede');}
+  for(i=0;i<ja.length;i++){var sj=W.getComputedStyle(ja[i]);if(!(claro(sj.backgroundColor)&&sj.backgroundImage==='none'))era[i]='';}
+  for(i=0;i<ja.length;i++){if(era[i])ja[i].setAttribute('data-pvidro',era[i]);else ja[i].removeAttribute('data-pvidro');}
+  while(fila.length&&vistos<500){
+    var filhos=fila.shift().children;
+    for(i=0;i<filhos.length&&vistos<500;i++){
+      var e=filhos[i];if(PULA.test(e.tagName)||e.isContentEditable||nossa(e))continue;
+      vistos++;
+      var r=e.getBoundingClientRect(),area=r.width*r.height;
+      if(area<total*0.015){if(e.firstElementChild&&(r.height<2||r.width<2))fila.push(e);continue;}
+      var s=W.getComputedStyle(e);
+      if(s.display==='none'||s.visibility==='hidden')continue;
+      if(porCima(e,s,area,total))continue;
+      if(!e.hasAttribute('data-pvidro')&&claro(s.backgroundColor)&&s.backgroundImage==='none'){
+        // Cartoes e baloes de mensagem (cantos redondos, pequenos) ficam brancos: e o que da a leitura.
+        if(!(parseFloat(s.borderTopLeftRadius)>=6&&area<total*0.25))marcar.push([e,s.cursor==='pointer'&&area<total*0.15?'linha':'1']);
+      }
+      fila.push(e);
+    }
+  }
+  for(var j=0;j<marcar.length;j++)marcar[j][0].setAttribute('data-pvidro',marcar[j][1]);
+}
+function logo(ms){W.setTimeout(function(){if(agendado)return;agendado=1;var f=function(){agendado=0;try{varre();}catch(_){}};if(W.requestIdleCallback)W.requestIdleCallback(f,{timeout:600});else f();},ms);}
+function passo(){
+  if(!img||desl||D.hidden)return;
+  // So varre de novo quando a pagina mudou de verdade: contar elementos e barato.
+  var n=D.getElementsByTagName('*').length;
+  if(Math.abs(n-contagem)>12||Date.now()-cliqueEm<3500){contagem=n;logo(0);}
+}
+W.__painelVidro={
+  fundo:function(i){img=String(i||'');css();logo(0);logo(700);logo(2200);},
+  lugar:function(x,y,l,a){lug=[+x||0,+y||0,+l||0,+a||0];css();},
+  desligar:function(){desl=true;if(est)est.remove();var l=D.querySelectorAll('[data-pvidro]');for(var i=0;i<l.length;i++)l[i].removeAttribute('data-pvidro');},
+  varre:varre
+};
+D.addEventListener('click',function(){cliqueEm=Date.now();logo(60);logo(400);logo(1200);},{capture:true,passive:true});
+W.addEventListener('resize',css,{passive:true});   // o zoom muda o devicePixelRatio
+W.setInterval(passo,2500);
+})();
+'@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -45984,7 +46351,8 @@ $split.add_Paint({
     $divider = $sender.SplitterRectangle
     $x = $divider.Left + [int]($divider.Width / 2)
     $y = $divider.Top + [int]($divider.Height / 2)
-    $brush = New-Object Drawing.SolidBrush([PainelTheme]::Accent)
+    $vidro = [PainelVidro]::Pintar($event.Graphics,$sender)
+    $brush = New-Object Drawing.SolidBrush($(if($vidro){[Drawing.Color]::White}else{[PainelTheme]::Accent}))
     try {
         foreach ($offset in @(-6, 0, 6)) {
             $event.Graphics.FillEllipse($brush, ($x - 1), ($y + $offset - 1), 3, 3)
@@ -46042,6 +46410,7 @@ $brandLogo.add_Paint({
     $variant=if($script:painelDark -or $script:tpCabEscuro){'prata'}else{'preto'}
     $asset=$script:brandImages[$variant]
     if(!$asset){return}
+    [void][PainelVidro]::Pintar($event.Graphics,$sender)
     $event.Graphics.InterpolationMode='HighQualityBicubic'
     $event.Graphics.DrawImage($asset.Image,$sender.ClientRectangle,$asset.Bounds,[Drawing.GraphicsUnit]::Pixel)
 })
@@ -48982,6 +49351,10 @@ Add-MarcaAbertura 'equipe'
 # 22/12: Saude do Sistema (saude-tela.ps1). So na Gestao, e so com o medidor ligado. SAUDE_TELA=nao tira a aba.
 if ($script:medirDesempenho -and -not $script:painelAtendimento -and (Cfg 'SAUDE_TELA' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'saude-tela.ps1'); Initialize-SaudeTela } catch { PLog ('Saude do Sistema nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'saude'
+# 26/12: tudo transparente (vidro-total.ps1), nas duas versoes. VIDRO_TOTAL=nao desliga.
+$script:vtCarregado = $false
+if ($script:tsLigado -and $script:tpLigado) { try { . (Get-PainelArquivo 'vidro-total.ps1'); $script:vtCarregado = $true; if (Test-VtLigado) { Initialize-VidroTotal } } catch { try { Undo-VidroTotal } catch { }; PLog ('Fundo transparente nao carregou: ' + $_.Exception.Message + ' ' + $_.InvocationInfo.PositionMessage) } }
+Add-MarcaAbertura 'vidro'
 [void](Open-PainelDestino 'Atendimento')
 Set-PainelLanguage $script:panelLanguage $false
 if(Get-Command Open-PinnedFavorites -ErrorAction SilentlyContinue){ Open-PinnedFavorites }
