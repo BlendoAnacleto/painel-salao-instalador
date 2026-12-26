@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1536'
+$script:painelVersao = '2026.12.26.1543'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -22698,6 +22698,7 @@ function Open-JanelaFlutuante([string]$url,$webOrigem=$null,[switch]$DigitarEnde
         Set-NavBarDoubleBuffer $barra
         $barra.add_Paint({param($s,$pe)
             $r=$s.ClientRectangle; if($r.Width -lt 2){ return }
+            if([PainelVidro]::Pintar($pe.Graphics,$s)){ return }   # 26/12: papel de parede desfocado (vidro-total.ps1)
             if($s.Tag.Campo){ $pe.Graphics.Clear($script:campoAzul); return }
             $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(32,60,89),[Drawing.Color]::FromArgb(44,84,123),0.0)
             try{ $pe.Graphics.FillRectangle($lg,$r) }finally{ $lg.Dispose() }
@@ -22818,6 +22819,7 @@ function Open-JanelaFlutuante([string]$url,$webOrigem=$null,[switch]$DigitarEnde
         # com o campo, a faixa branca some da tela, mas continua lendo a agenda (contagem e listas)
         if($j.Campo){ try{ $fx=Get-CampoFaixa $j; if($fx){ $fx.Panel.Visible=$false } }catch{ Write-FlutErro 'faixa-esconder' $_ } }
 
+        if($script:vtCarregado){ try{ Connect-VtFlutuante $j }catch{ Write-FlutErro 'fundo-transparente' $_ } }
         # moldura: redimensionar pelas bordas
         $f.add_MouseMove({param($s,$ev)
             $a=Get-FlutAlvoBorda $s $ev.X $ev.Y
@@ -33898,6 +33900,7 @@ public static class PainelVidro {
     static Color legenda=Color.FromArgb(23,43,70);
     static readonly System.Collections.Generic.Dictionary<Control,int> raizes=new System.Collections.Generic.Dictionary<Control,int>();
     public static void Registrar(Control c,int tom){ if(c!=null)raizes[c]=tom; }
+    public static void Esquecer(Control c){ if(c!=null)raizes.Remove(c); }
     public static Rectangle Tela { get { return tela; } }
     public static Color Legenda { get { return legenda; } }
     public static void Atualizar(){ foreach(Control c in raizes.Keys)if(!c.IsDisposed)c.Invalidate(true); }
@@ -41568,7 +41571,34 @@ function Send-VtPagina($wv,[string]$nome){
     if($script:vtLugares[$nome] -ne $lugar){ $script:vtLugares[$nome]=$lugar; $js+="window.__painelVidro&&window.__painelVidro.lugar($lugar);" }
     if($js){ [void]$wv.CoreWebView2.ExecuteScriptAsync($js) }
 }
-function Send-VtPaginas { Send-VtPagina $script:wvHuggy 'huggy'; Send-VtPagina $script:wvZelo 'zelo' }
+function Send-VtPaginas {
+    Send-VtPagina $script:wvHuggy 'huggy'; Send-VtPagina $script:wvZelo 'zelo'
+    foreach($j in @($script:flutJanelas)){ try{ Send-VtFlutuante $j }catch{} }   # fechando: a pagina ja pode ter saido
+}
+# ---------- janela avulsa (26/12, pedido dele): mesma moldura e, na Zelo e na Huggy, o mesmo fundo da pagina ----------
+# So o fundo muda: topo, menu e calendario da Zelo continuam todos a vista. Outros sites abertos nela ficam como sao.
+function Send-VtFlutuante($j){
+    if(!$j -or !$j.VtNome -or $j.Form.IsDisposed -or !$j.Web.CoreWebView2){ return }
+    if([string]$j.Web.CoreWebView2.Source -match '^https://([\w-]+\.)*(zelo\.tec\.br|huggy\.app)(/|$)'){ Send-VtPagina $j.Web $j.VtNome }
+}
+function Connect-VtFlutuante($j){
+    if(![PainelVidro]::Ligado){ return }
+    $f=$j.Form
+    [PainelVidro]::Registrar($f,1)
+    if(Get-Command Get-CampoFaixa -ErrorAction SilentlyContinue){ $fx=Get-CampoFaixa $j; if($fx -and $fx.Panel){ [PainelVidro]::Registrar($fx.Panel,2); $j.VtFaixa=$fx.Panel } }
+    foreach($c in @($j.CampoRotulo,$j.CampoCaixa)){ if($c){ $c.BackColor=[Drawing.Color]::Transparent } }
+    Set-Painel2DoubleBuffer $f
+    $f.add_Paint({param($s,$e) [void][PainelVidro]::Pintar($e.Graphics,$s) })
+    # Arrastando, a barra acompanha na hora; a pagina acerta ao soltar (e a cada segundo, pelo relogio).
+    $f.add_Move({param($s,$e) try{ $s.Invalidate(); $s.Tag.Barra.Invalidate($true) }catch{} })
+    $f.add_Resize({param($s,$e) try{ $s.Invalidate() }catch{} })
+    $f.add_ResizeEnd({param($s,$e) try{ Send-VtFlutuante $s.Tag }catch{ Write-VtErro 'avulsa mover' $_ } })
+    $f.add_FormClosed({param($s,$e) [PainelVidro]::Esquecer($s); [PainelVidro]::Esquecer($s.Tag.VtFaixa); if(!$s.Tag.VtNome){ return }; $script:vtEnviado.Remove($s.Tag.VtNome); $script:vtLugares.Remove($s.Tag.VtNome) })
+    if($j.Perfil -in @('wv-zelo','wv-huggy')){
+        $script:vtFlutN=[int]$script:vtFlutN+1; $j.VtNome='avulsa'+$script:vtFlutN
+        Connect-VtPagina $j.Web $j.VtNome
+    }
+}
 function Step-Vt {
     if($form.WindowState -eq 'Minimized' -or !$form.Visible){ return }
     $script:vtPassos=[int]$script:vtPassos+1
@@ -41585,7 +41615,8 @@ function Connect-VtPagina($wv,[string]$nome){
     $ligar={ param($s) try{ [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:vtJs); [void]$s.CoreWebView2.ExecuteScriptAsync($script:vtJs) }catch{ Write-VtErro 'pagina' $_ } }
     if($wv.CoreWebView2){ & $ligar $wv }else{ $script:vtLigarPagina=$ligar; $wv.add_CoreWebView2InitializationCompleted({param($s,$e) if($e.IsSuccess){ & $script:vtLigarPagina $s } }) }
     # Pagina nova comeca sem o fundo: manda de novo.
-    if($nome -eq 'huggy'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado['huggy']=$false; Send-VtPagina $s 'huggy' }catch{ Write-VtErro 'huggy' $_ } }) }
+    if($nome -like 'avulsa*'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado[$s.Tag.VtNome]=$false; Send-VtFlutuante $s.Tag }catch{ Write-VtErro 'avulsa' $_ } }) }
+    elseif($nome -eq 'huggy'){ $wv.add_NavigationCompleted({param($s,$e) try{ $script:vtEnviado['huggy']=$false; Send-VtPagina $s 'huggy' }catch{ Write-VtErro 'huggy' $_ } }) }
     else{ $wv.add_NavigationCompleted({param($s,$e) try{ if([object]::ReferenceEquals($s,$script:wvZelo)){ $script:vtEnviado['zelo']=$false; Send-VtPagina $s 'zelo' } }catch{ Write-VtErro 'zelo' $_ } }) }
 }
 function Set-VtCores {
@@ -41651,6 +41682,7 @@ function css(){
   var t='@media screen{html{'+fundo+'background-color:#dfe7f0!important}body{background:transparent!important}'+
     // "linha" = item de lista clicavel: com o mouse em cima volta a cor do site. "mede" = so durante a conferencia.
     '[data-pvidro]{transition:none!important}[data-pvidro="1"],[data-pvidro="linha"]:not(:hover){background-color:transparent!important;background-image:none!important}'+
+    '[data-pvbranco]{background:#fff!important}'+
     // A agenda da Zelo e um desenho (canvas) com fundo branco: multiplicar deixa o branco transparente e mantem as cores.
     '#divCanvas{'+fundo+'}#divCanvas canvas{mix-blend-mode:multiply}}';
   if(!est||!est.isConnected){est=D.createElement('style');est.id='painel-vidro-css';(D.head||D.documentElement).appendChild(est);}
@@ -41672,9 +41704,30 @@ function claro(c){
   if(m[4]!==undefined&&+m[4]<0.2)return false;
   var a=Math.max(+m[1],+m[2],+m[3]),b=Math.min(+m[1],+m[2],+m[3]);return b>=232&&a-b<=16;
 }
+// 26/12 (pedido dele): a caixa "Enviar uma mensagem" da Huggy fica branca. Vale a caixa inteira (texto + botoes):
+// a mais proxima do campo que tem borda; sem borda, a maior em volta dele que ainda e so a caixa.
+function caixaMensagem(){
+  var nova=null;
+  if(/(^|\.)huggy\.app$/.test(W.location.hostname)){
+    var c=D.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]'),alt=W.innerHeight;
+    for(var i=c.length-1;i>=0&&!nova;i--){
+      var r=c[i].getBoundingClientRect();
+      if(r.width<W.innerWidth*0.2||r.height<8||r.bottom<alt*0.5||r.top>alt||nossa(c[i])||c[i].closest('[role="dialog"],[aria-modal="true"],[id^="painel"],[id^="__painel"]'))continue;
+      var limite=Math.min(alt*0.6,r.height+170);nova=c[i];
+      for(var e=c[i].parentElement,n=0;e&&e!==D.body&&n<9;e=e.parentElement,n++){
+        var q=e.getBoundingClientRect();if(q.height>limite||q.width>r.width*1.6+80)break;
+        nova=e;var s=W.getComputedStyle(e);
+        if(parseFloat(s.borderTopWidth)>0&&parseFloat(s.borderBottomWidth)>0&&q.height>r.height+20)break;
+      }
+    }
+  }
+  var ant=D.querySelectorAll('[data-pvbranco]');
+  for(var j=0;j<ant.length;j++)if(ant[j]!==nova)ant[j].removeAttribute('data-pvbranco');
+  if(nova){nova.removeAttribute('data-pvidro');if(!nova.hasAttribute('data-pvbranco'))nova.setAttribute('data-pvbranco','');}
+}
 function varre(){
   if(!img||desl||!D.body||D.hidden)return;
-  css();
+  css();caixaMensagem();
   var total=W.innerWidth*W.innerHeight,fila=[D.body],vistos=0,marcar=[];
   // A conversa escolhida ganha cor pelo site: confere as que ja estavam transparentes e devolve a cor de quem mudou.
   var ja=D.querySelectorAll('[data-pvidro]'),era=[],i;
@@ -41684,7 +41737,7 @@ function varre(){
   while(fila.length&&vistos<500){
     var filhos=fila.shift().children;
     for(i=0;i<filhos.length&&vistos<500;i++){
-      var e=filhos[i];if(PULA.test(e.tagName)||e.isContentEditable||nossa(e))continue;
+      var e=filhos[i];if(PULA.test(e.tagName)||e.isContentEditable||nossa(e)||e.hasAttribute('data-pvbranco'))continue;
       vistos++;
       var r=e.getBoundingClientRect(),area=r.width*r.height;
       if(area<total*0.015){if(e.firstElementChild&&(r.height<2||r.width<2))fila.push(e);continue;}
@@ -41710,7 +41763,7 @@ function passo(){
 W.__painelVidro={
   fundo:function(i){img=String(i||'');css();logo(0);logo(700);logo(2200);},
   lugar:function(x,y,l,a){lug=[+x||0,+y||0,+l||0,+a||0];css();},
-  desligar:function(){desl=true;if(est)est.remove();var l=D.querySelectorAll('[data-pvidro]');for(var i=0;i<l.length;i++)l[i].removeAttribute('data-pvidro');},
+  desligar:function(){desl=true;if(est)est.remove();var l=D.querySelectorAll('[data-pvidro]');for(var i=0;i<l.length;i++)l[i].removeAttribute('data-pvidro');l=D.querySelectorAll('[data-pvbranco]');for(i=0;i<l.length;i++)l[i].removeAttribute('data-pvbranco');},
   varre:varre
 };
 D.addEventListener('click',function(){cliqueEm=Date.now();logo(60);logo(400);logo(1200);},{capture:true,passive:true});
