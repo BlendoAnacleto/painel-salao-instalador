@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1550'
+$script:painelVersao = '2026.12.26.1554'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -33988,10 +33988,10 @@ public static class PainelVidro {
             for(int y=0;y<36;y++)for(int x=0;x<64;x++){Color c=mini.GetPixel(x,y);
                 max=Math.Max(max,Luz(c.R*(1-aEscuro)+navy.R*aEscuro,c.G*(1-aEscuro)+navy.G*aEscuro,c.B*(1-aEscuro)+navy.B*aEscuro));
                 min=Math.Min(min,Luz(c.R*(1-aClaro)+255*aClaro,c.G*(1-aClaro)+255*aClaro,c.B*(1-aClaro)+255*aClaro));}
-            bool e=1.05/(max+0.05)>=5.0,l=(min+0.05)/(Luz(59,76,97)+0.05)>=4.5;
+            bool e=1.05/(max+0.05)>=5.0,l=(min+0.05)/(Luz(92,96,102)+0.05)>=4.5;
             if(e&&l)break;
             if(!e)aEscuro=Math.Min(0.95,aEscuro+0.02);
-            if(!l)aClaro=Math.Min(0.92,aClaro+0.02);
+            if(!l)aClaro=Math.Min(0.94,aClaro+0.02);
         }
         for(int x=0;x<64;x++){Color c=mini.GetPixel(x,0);r+=c.R;gg+=c.G;b+=c.B;}
         r/=64;gg/=64;b/=64;
@@ -41668,7 +41668,9 @@ function Switch-VidroTotal {
 $script:painelPacote['vidro-paginas.js'] = @'
 (function(){
 'use strict';
-// Fundo transparente da Huggy (26/12/2026). A Zelo fica com as cores dela (pedido dele: a agenda ficou apagada). So muda cores de fundo por CSS: nao clica, nao le nem grava nada.
+// Fundo transparente da conversa aberta na Huggy (26/12/2026). So muda cores de fundo por CSS: nao clica, nao le nem grava nada.
+// SO a area das mensagens muda. Icones, listas (fila, conversas, encerradas), cabecalho e caixa de mensagem ficam como a
+// Huggy desenha: com o fundo por baixo, a lista ficou manchada e dificil de ler (pedido dele). A Zelo tambem nao muda.
 // window.__painelVidro.fundo(imagem) e .lugar(x,y,l,a) vem do painel; sem eles a pagina fica como sempre foi.
 var W=window,D=document;
 if(W.__painelVidro)return;
@@ -41679,76 +41681,79 @@ var img='',lug=[0,0,0,0],est=null,agendado=0,cliqueEm=0,contagem=-1,desl=false;
 function css(){
   if(!img||!lug[2])return;
   var k=W.devicePixelRatio||1,f=function(n){return (n/k).toFixed(2)+'px';};
-  var fundo='background-image:url("'+img+'")!important;background-repeat:no-repeat!important;background-attachment:fixed!important;background-position:'+f(-lug[0])+' '+f(-lug[1])+'!important;background-size:'+f(lug[2])+' '+f(lug[3])+'!important;';
-  var t='@media screen{html{'+fundo+'background-color:#dfe7f0!important}body{background:transparent!important}'+
-    // "linha" = item de lista clicavel: com o mouse em cima volta a cor do site. "mede" = so durante a conferencia.
-    '[data-pvidro]{transition:none!important}[data-pvidro="1"],[data-pvidro="linha"]:not(:hover){background-color:transparent!important;background-image:none!important}'+
+  var t='@media screen{[data-pvidro]{transition:none!important}[data-pvidro="1"]{background-color:transparent!important}'+
+    '[data-pvconversa]{background-color:#dfe7f0!important;background-image:url("'+img+'")!important;background-repeat:no-repeat!important;background-attachment:fixed!important;background-position:'+f(-lug[0])+' '+f(-lug[1])+'!important;background-size:'+f(lug[2])+' '+f(lug[3])+'!important}'+
     '[data-pvbranco]{background:#fff!important}}';
   if(!est||!est.isConnected){est=D.createElement('style');est.id='painel-vidro-css';(D.head||D.documentElement).appendChild(est);}
   if(est.textContent!==t)est.textContent=t;
 }
-var PULA=/^(SCRIPT|STYLE|SVG|CANVAS|IMG|VIDEO|IFRAME|INPUT|TEXTAREA|SELECT|BUTTON|OPTION|TEMPLATE)$/i;
 function nossa(e){return /^_*painel/i.test(e.id||'');}
-// Quadros por cima da pagina (avisos, menus, formularios que abrem) continuam brancos, senao o texto de baixo aparece.
-function porCima(e,s,area,total){
-  if(e.getAttribute('role')==='dialog'||e.getAttribute('aria-modal')==='true')return true;
-  if(s.position==='sticky')return true;
-  if(s.position!=='fixed'&&s.position!=='absolute')return false;
-  if(/modal|dialog|dropdown|popover|popup|tooltip|swal|toast|overlay/i.test(e.getAttribute('class')||''))return true;
-  var z=parseInt(s.zIndex,10);
-  return z>=10&&area<total*0.85;
-}
-function claro(c){
-  var m=/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(c);if(!m)return false;
+function claro(s){
+  var m=/^rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?\)$/.exec(s.backgroundColor);if(!m||s.backgroundImage!=='none')return false;
   if(m[4]!==undefined&&+m[4]<0.2)return false;
   var a=Math.max(+m[1],+m[2],+m[3]),b=Math.min(+m[1],+m[2],+m[3]);return b>=232&&a-b<=16;
 }
-// 26/12 (pedido dele): a caixa "Enviar uma mensagem" da Huggy fica branca. Vale a caixa inteira (texto + botoes):
-// a mais proxima do campo que tem borda; sem borda, a maior em volta dele que ainda e so a caixa.
-function caixaMensagem(){
-  var nova=null;
+// O campo de escrever: e por ele que se acha a conversa aberta (os nomes de classe da Huggy mudam).
+function campo(){
   var c=D.querySelectorAll('textarea,[contenteditable="true"],[contenteditable=""],[contenteditable="plaintext-only"]'),alt=W.innerHeight;
-  for(var i=c.length-1;i>=0&&!nova;i--){
+  for(var i=c.length-1;i>=0;i--){
     var r=c[i].getBoundingClientRect();
     if(r.width<W.innerWidth*0.2||r.height<8||r.bottom<alt*0.5||r.top>alt||nossa(c[i])||c[i].closest('[role="dialog"],[aria-modal="true"],[id^="painel"],[id^="__painel"]'))continue;
-    var limite=Math.min(alt*0.6,r.height+170);nova=c[i];
-    for(var e=c[i].parentElement,n=0;e&&e!==D.body&&n<9;e=e.parentElement,n++){
-      var q=e.getBoundingClientRect();if(q.height>limite||q.width>r.width*1.6+80)break;
-      nova=e;var s=W.getComputedStyle(e);
-      if(parseFloat(s.borderTopWidth)>0&&parseFloat(s.borderBottomWidth)>0&&q.height>r.height+20)break;
-    }
+    return c[i];
   }
-  var ant=D.querySelectorAll('[data-pvbranco]');
-  for(var j=0;j<ant.length;j++)if(ant[j]!==nova)ant[j].removeAttribute('data-pvbranco');
-  if(nova){nova.removeAttribute('data-pvidro');if(!nova.hasAttribute('data-pvbranco'))nova.setAttribute('data-pvbranco','');}
+  return null;
+}
+// A caixa inteira (texto + botoes) fica branca: a mais proxima do campo que tem borda; sem borda, a maior que ainda e so a caixa.
+function caixaMensagem(c){
+  var r=c.getBoundingClientRect(),limite=Math.min(W.innerHeight*0.6,r.height+170),nova=c;
+  for(var e=c.parentElement,n=0;e&&e!==D.body&&n<9;e=e.parentElement,n++){
+    var q=e.getBoundingClientRect();if(q.height>limite||q.width>r.width*1.6+80)break;
+    nova=e;var s=W.getComputedStyle(e);
+    if(parseFloat(s.borderTopWidth)>0&&parseFloat(s.borderBottomWidth)>0&&q.height>r.height+20)break;
+  }
+  return nova;
+}
+// A coluna da conversa: o primeiro bloco alto em volta da caixa que nao passa para o lado da lista nem para a ficha.
+function coluna(cx){
+  var r=cx.getBoundingClientRect();
+  for(var e=cx.parentElement;e&&e!==D.body;e=e.parentElement){
+    var q=e.getBoundingClientRect();
+    if(q.left<r.left-90||q.right>r.right+90)return null;
+    if(q.height>=W.innerHeight*0.55&&q.height>=r.height*2.5)return e;
+  }
+  return null;
+}
+function so(nome,novo){
+  var l=D.querySelectorAll('['+nome+']');for(var i=0;i<l.length;i++)if(l[i]!==novo)l[i].removeAttribute(nome);
+  if(novo&&!novo.hasAttribute(nome))novo.setAttribute(nome,'');
 }
 function varre(){
   if(!img||desl||!D.body||D.hidden)return;
-  css();caixaMensagem();
-  var total=W.innerWidth*W.innerHeight,fila=[D.body],vistos=0,marcar=[];
-  // A conversa escolhida ganha cor pelo site: confere as que ja estavam transparentes e devolve a cor de quem mudou.
-  var ja=D.querySelectorAll('[data-pvidro]'),era=[],i;
-  for(i=0;i<ja.length;i++){era.push(ja[i].getAttribute('data-pvidro'));ja[i].setAttribute('data-pvidro','mede');}
-  for(i=0;i<ja.length;i++){var sj=W.getComputedStyle(ja[i]);if(!(claro(sj.backgroundColor)&&sj.backgroundImage==='none'))era[i]='';}
-  for(i=0;i<ja.length;i++){if(era[i])ja[i].setAttribute('data-pvidro',era[i]);else ja[i].removeAttribute('data-pvidro');}
-  while(fila.length&&vistos<500){
+  css();
+  var c=campo(),cx=c&&caixaMensagem(c),col=cx&&coluna(cx),i;
+  so('data-pvconversa',col||null);so('data-pvbranco',col?cx:null);
+  // Confere as que ja estavam transparentes: saiu da conversa ou mudou de cor, volta ao que o site desenha.
+  var ja=D.querySelectorAll('[data-pvidro]'),fica=[];
+  for(i=0;i<ja.length;i++)ja[i].setAttribute('data-pvidro','mede');
+  for(i=0;i<ja.length;i++)fica.push(!!col&&col.contains(ja[i])&&claro(W.getComputedStyle(ja[i])));
+  for(i=0;i<ja.length;i++){if(fica[i])ja[i].setAttribute('data-pvidro','1');else ja[i].removeAttribute('data-pvidro');}
+  if(!col)return;
+  // So as camadas grandes, atras das mensagens. Cabecalho, etiquetas, baloes e avisos continuam cheios.
+  var qc=col.getBoundingClientRect(),minimo=qc.width*qc.height*0.35,fila=[col],vistos=0,marcar=[];
+  while(fila.length&&vistos<400){
     var filhos=fila.shift().children;
-    for(i=0;i<filhos.length&&vistos<500;i++){
-      var e=filhos[i];if(PULA.test(e.tagName)||e.isContentEditable||nossa(e)||e.hasAttribute('data-pvbranco'))continue;
-      vistos++;
-      var r=e.getBoundingClientRect(),area=r.width*r.height;
-      if(area<total*0.015){if(e.firstElementChild&&(r.height<2||r.width<2))fila.push(e);continue;}
-      var s=W.getComputedStyle(e);
-      if(s.display==='none'||s.visibility==='hidden')continue;
-      if(porCima(e,s,area,total))continue;
-      if(!e.hasAttribute('data-pvidro')&&claro(s.backgroundColor)&&s.backgroundImage==='none'){
-        // Cartoes e baloes de mensagem (cantos redondos, pequenos) ficam brancos: e o que da a leitura.
-        if(!(parseFloat(s.borderTopLeftRadius)>=6&&area<total*0.25))marcar.push([e,s.cursor==='pointer'&&area<total*0.15?'linha':'1']);
-      }
+    for(i=0;i<filhos.length&&vistos<400;i++){
+      var e=filhos[i];vistos++;
+      if(nossa(e)||e===cx||/^(SCRIPT|STYLE|IFRAME|VIDEO|IMG|CANVAS)$/i.test(e.tagName))continue;
+      var r=e.getBoundingClientRect();if(r.width*r.height<minimo||r.width<qc.width*0.7)continue;
+      if(e.getAttribute('role')==='dialog'||e.getAttribute('aria-modal')==='true')continue;
+      var s=W.getComputedStyle(e);if(s.display==='none'||s.visibility==='hidden')continue;
+      if((s.position==='fixed'||s.position==='absolute')&&(parseInt(s.zIndex,10)>=10||/modal|dialog|overlay|popup/i.test(e.getAttribute('class')||'')))continue;
+      if(!e.hasAttribute('data-pvidro')&&claro(s))marcar.push(e);
       fila.push(e);
     }
   }
-  for(var j=0;j<marcar.length;j++)marcar[j][0].setAttribute('data-pvidro',marcar[j][1]);
+  for(i=0;i<marcar.length;i++)marcar[i].setAttribute('data-pvidro','1');
 }
 function logo(ms){W.setTimeout(function(){if(agendado)return;agendado=1;var f=function(){agendado=0;try{varre();}catch(_){}};if(W.requestIdleCallback)W.requestIdleCallback(f,{timeout:600});else f();},ms);}
 function passo(){
@@ -41760,11 +41765,11 @@ function passo(){
 W.__painelVidro={
   fundo:function(i){img=String(i||'');css();logo(0);logo(700);logo(2200);},
   lugar:function(x,y,l,a){lug=[+x||0,+y||0,+l||0,+a||0];css();},
-  desligar:function(){desl=true;if(est)est.remove();var l=D.querySelectorAll('[data-pvidro]');for(var i=0;i<l.length;i++)l[i].removeAttribute('data-pvidro');l=D.querySelectorAll('[data-pvbranco]');for(i=0;i<l.length;i++)l[i].removeAttribute('data-pvbranco');},
+  desligar:function(){desl=true;if(est)est.remove();so('data-pvidro',null);so('data-pvbranco',null);so('data-pvconversa',null);},
   varre:varre
 };
 D.addEventListener('click',function(){cliqueEm=Date.now();logo(60);logo(400);logo(1200);},{capture:true,passive:true});
-W.addEventListener('resize',css,{passive:true});   // o zoom muda o devicePixelRatio
+W.addEventListener('resize',function(){css();logo(200);},{passive:true});   // o zoom muda o devicePixelRatio
 W.setInterval(passo,2500);
 })();
 '@
