@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.24.1807'
+$script:painelVersao = '2026.12.26.0955'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -278,7 +278,7 @@ function Refresh-GoogleFavorites {
 # Aba "Minhas tarefas": app local (tarefas-painel.html) com as tarefas salvas FORA do
 # perfil (tarefas-painel.json), injetadas na pagina; mudancas voltam por postMessage.
 function Get-TarefasHtml {
-    $html=[IO.File]::ReadAllText((Get-PainelArquivo 'tarefas-painel.html'),[Text.Encoding]::UTF8)
+    $html=(Get-PainelTexto 'tarefas-painel.html')
     $tarefas='[]'; $anot='""'
     $path=Join-Path $dataDir 'tarefas-painel.json'
     if(Test-Path -LiteralPath $path){
@@ -3110,7 +3110,7 @@ function New-ArqBotaoTopo {
 function Open-ArquivosTab($page){
     if(!$page -or $page.Tag -eq 'loaded'){ return }
     $page.Tag='loaded'
-    $html=[IO.File]::ReadAllText((Get-PainelArquivo 'arquivos-painel.html'),[Text.Encoding]::UTF8)
+    $html=(Get-PainelTexto 'arquivos-painel.html')
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $wv.Dock='Fill'
     $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
@@ -8665,7 +8665,7 @@ function Invoke-CatMensagem([string]$raw){
 function Open-CatalogoTab($page){
     if(!$page -or $page.Tag -eq 'loaded'){ return }
     $page.Tag='loaded'
-    $script:catHtml=[IO.File]::ReadAllText((Get-PainelArquivo 'catalogo-painel.html'),[Text.Encoding]::UTF8)
+    $script:catHtml=(Get-PainelTexto 'catalogo-painel.html')
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $wv.Dock='Fill'
     $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
@@ -12332,7 +12332,7 @@ function Invoke-CenMensagem([string]$raw){
 function Open-CentralTab($page){
     if(!$page -or $page.Tag -eq 'loaded'){ return }
     $page.Tag='loaded'
-    $html=[IO.File]::ReadAllText((Get-PainelArquivo 'central-painel.html'),[Text.Encoding]::UTF8)
+    $html=(Get-PainelTexto 'central-painel.html')
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $wv.Dock='Fill'
     $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
@@ -19574,7 +19574,7 @@ function Open-FerramentasTab($page) {
         try { Set-SegWebView $sender.CoreWebView2 } catch { }
         try { $sender.CoreWebView2.add_WebMessageReceived({ param($s,$e) Handle-WebMessage $e }) } catch { }
         try {
-            $html=[IO.File]::ReadAllText((Get-PainelArquivo 'exportar-publico.html'),[Text.Encoding]::UTF8)
+            $html=(Get-PainelTexto 'exportar-publico.html')
             $sender.CoreWebView2.NavigateToString($html)
         } catch { }
     })
@@ -21332,6 +21332,7 @@ function log(m){post({type:'log',msg:'Historico Zelo: '+m});}
 function injDe(w){try{var d=w.document;if(!w.angular)return null;var i=w.angular.element(d.body).injector()||w.angular.element(d.documentElement).injector();if(i)return i;
   var els=d.querySelectorAll('[ng-app],[data-ng-app],[ng-controller],[data-ng-controller],.ng-scope');for(var k=0;k<els.length&&k<40;k++){i=w.angular.element(els[k]).injector();if(i)return i;}}catch(_){}return null;}
 function injector(){var i=injDe(root);if(i)return i;var fs=doc.querySelectorAll('iframe');for(var k=0;k<fs.length;k++){try{var w=fs[k].contentWindow;i=w&&injDe(w);if(i)return i;}catch(_){}}return null;}
+function semConta(res){res.semZelo=true;return Error('Entre na sua conta da Zelo no painel e tente de novo.');}
 function pad(n){return String(n).padStart(2,'0');}
 function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
 function digits(s){return String(s||'').replace(/\D/g,'');}
@@ -21503,7 +21504,7 @@ root.__painelHistoricoZelo=async function(o){
 };
 // 21/12: procurar clientes pelo nome (busca da propria Zelo, tipo CT), para o Historico sem telefone (Instagram).
 async function procurar(o,inj){var res={pedido:o.pedido,procura:true,lista:[],erro:''};
-  try{if(!inj)throw Error('A Zelo ainda não carregou no painel. Abra a Zelo uma vez e tente de novo.');
+  try{if(!inj)throw semConta(res);
     var ped=pedidor(inj),q=String(o.q||'').trim().slice(0,60),rows=[];
     try{rows=lista(await ped('/api/clientes',{q:q,fields:'id,nome,nomeTelefone,celular',tipoBuscaCodigo:'CT',checkPacotes:false,page:1},20000));}
     catch(e){rows=lista(await ped('/api/clientes',{q:q,fields:'id,nome,nomeTelefone',tipoBuscaCodigo:'CT',checkPacotes:false,page:1},20000));}
@@ -21515,7 +21516,7 @@ async function procurar(o,inj){var res={pedido:o.pedido,procura:true,lista:[],er
 async function buscar(o,inj,ctx){
   var res={pedido:o.pedido,telefone:digits(o.telefone).slice(-4),clientes:[],itens:[],erro:'',temValor:false,lidoEm:new Date().toISOString()};
   try{
-    if(!inj)throw Error('A Zelo ainda não carregou no painel. Abra a Zelo uma vez e tente de novo.');
+    if(!inj)throw semConta(res);
     var ped=pedidor(inj,ctx),t0=Date.now();
     var cls=o.clienteId?[{id:o.clienteId,nome:o.nome||''}]:await clientes(o,ped);
     if(!cls.length){res.erro='Não achei cliente com este telefone na Zelo.';throw null;}
@@ -21549,7 +21550,7 @@ async function buscar(o,inj,ctx){
       log('campos do horario: '+Object.keys(primeiro).join(',').slice(0,350)+sv);}
     var cont={};res.itens.forEach(function(x){cont[x.status]=(cont[x.status]||0)+1;});
     log(res.clientes.length+' cadastro(s), '+res.itens.length+' horario(s) em '+Math.round((Date.now()-t0)/1000)+' s; status: '+JSON.stringify(cont).slice(0,300)+(estado.falhas?'; '+estado.falhas+' falha(s) '+estado.erro:''));
-  }catch(e){if(e&&e.status==='descartado')return JSON.stringify({pedido:o.pedido,descartado:true});var em=e&&(e.message||(e.status!=null?'Zelo respondeu '+e.status:''))||'';if(e&&!res.erro)res.erro=e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':String(em||'Falha na consulta');if(e)log('erro: '+String(em||JSON.stringify(e)).slice(0,200));}
+  }catch(e){if(e&&e.status==='descartado')return JSON.stringify({pedido:o.pedido,descartado:true});if(e&&e.status===401)e=semConta(res);var em=e&&(e.message||(e.status!=null?'Zelo respondeu '+e.status:''))||'';if(e&&!res.erro)res.erro=e.status==='demorou'?'A Zelo demorou para responder. Tente de novo.':String(em||'Falha na consulta');if(e)log('erro: '+String(em||JSON.stringify(e)).slice(0,200));}
   var js=JSON.stringify(res);if(js.length>280000){res.itens=res.itens.slice(0,800);js=JSON.stringify(res);}
   return js;
 }
@@ -22295,7 +22296,7 @@ function Receive-FlutCampo($j,[string]$raw){
 }
 
 function Add-CampoScript($wv){
-    $script:campoZeloJs=[IO.File]::ReadAllText((Get-PainelArquivo 'campo-zelo.js'),[Text.Encoding]::UTF8)
+    $script:campoZeloJs=(Get-PainelTexto 'campo-zelo.js')
     $wv.add_CoreWebView2InitializationCompleted({param($s,$e) if($e.IsSuccess){ try{ [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:campoZeloJs) }catch{ Write-FlutErro 'campo-script' $_ } } })
     # a primeira pagina pode abrir antes do registro acima; repetir nao faz nada se ja estiver la
     $wv.add_NavigationCompleted({param($s,$e) if($e.IsSuccess){ try{ [void]$s.CoreWebView2.ExecuteScriptAsync($script:campoZeloJs) }catch{} } })
@@ -23148,7 +23149,7 @@ function Get-LivresConfigJson {
 }
 function Get-LivresJs([string]$arquivo){
     $cfgJson=Get-LivresConfigJson
-    $js=[IO.File]::ReadAllText((Get-PainelArquivo $arquivo),[Text.Encoding]::UTF8)
+    $js=(Get-PainelTexto $arquivo)
     return ('window.__painelLivresCfg='+$cfgJson+";`n"+$js)
 }
 function Add-LivresScript($wv,[string]$js){
@@ -24470,7 +24471,7 @@ function Connect-SocialNotifications($web) {
     if(-not $web.PSObject.Methods['add_CoreWebView2InitializationCompleted']){return}
     $web.add_CoreWebView2InitializationCompleted({param($s,$e)
         if(-not $e.IsSuccess){return}
-        $js=[IO.File]::ReadAllText((Get-PainelArquivo 'notificacoes-painel.js'))
+        $js=(Get-PainelTexto 'notificacoes-painel.js')
         if($script:silentNoticesJs){$js=$script:silentNoticesJs+"`n"+$js}
         [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($js)
         $s.CoreWebView2.add_WebMessageReceived({param($core,$event)
@@ -24497,7 +24498,7 @@ function Connect-SocialNotifications($web) {
         })
         [void]$s.CoreWebView2.ExecuteScriptAsync($js)
     })
-    $web.add_NavigationCompleted({param($s,$e) if($e.IsSuccess){try{[void]$s.CoreWebView2.ExecuteScriptAsync([IO.File]::ReadAllText((Get-PainelArquivo 'notificacoes-painel.js')))}catch{}}})
+    $web.add_NavigationCompleted({param($s,$e) if($e.IsSuccess){try{[void]$s.CoreWebView2.ExecuteScriptAsync((Get-PainelTexto 'notificacoes-painel.js'))}catch{}}})
 }
 function Add-SocialNotice([string]$platform,[string]$id,[string]$name,[string]$preview,[bool]$audio,[string]$type='texto'){
     # Balao "Nova mensagem" do WhatsApp/Instagram desligado a pedido (18/12). AVISO_MENSAGENS=sim no config.txt volta.
@@ -25432,16 +25433,96 @@ function Send-OrtoJs($ws, [string]$js) {
     if (-not ($alvo -and $alvo.CoreWebView2)) { $alvo = $script:wvHuggy }
     try { [void]$alvo.CoreWebView2.ExecuteScriptAsync($js) } catch { }
 }
+# 26/12: a conferencia das palavras novas roda em outra linha de trabalho: o corretor do Windows leva ate 300 ms por palavra
+# errada e antes prendia a janela inteira. Se ela nao abrir, confere na janela, como antes.
+$script:ortoFila = New-Object Collections.ArrayList
+$script:ortoFundo = $null
+$script:ortoFundoMau = $false
+$script:ortoFundoCodigo = {
+    param([string[]]$palavras)
+    if (-not $global:cx) {
+        Add-Type -AssemblyName PresentationFramework
+        $global:cx = New-Object System.Windows.Controls.TextBox
+        $global:cx.Language = [System.Windows.Markup.XmlLanguage]::GetLanguage('pt-BR')
+        [System.Windows.Controls.SpellCheck]::SetIsEnabled($global:cx, $true)
+        $global:cx.Text = 'agendamneto'; $e1 = $global:cx.GetSpellingError(0)
+        $global:cx.Text = 'agendamento'; $e2 = $global:cx.GetSpellingError(0)
+        $global:cxOk = [bool]($e1 -and -not $e2)
+    }
+    $r = @{}
+    if ($global:cxOk) {
+        foreach ($w in $palavras) {
+            $global:cx.Text = $w; $e = $global:cx.GetSpellingError(0)
+            $r[$w] = if ($e) { [string[]]@($e.Suggestions | Select-Object -First 6 | ForEach-Object { [string]$_ }) } else { $null }
+        }
+        $global:cx.Clear()
+    }
+    @{ Ok = $global:cxOk; Res = $r }
+}
+function Get-OrtoFaltam([string[]]$palavras) {
+    $extra = Get-OrtoExtra; $vistas = @{}
+    foreach ($p in $palavras) {
+        $w = ([string]$p).Trim()
+        if ($w.Length -lt 2 -or $w.Length -gt 40 -or $w -notmatch '^[\p{L}][\p{L}''-]*$' -or $extra.Contains($w) -or $script:ortoCache.ContainsKey($w) -or $vistas.ContainsKey($w)) { continue }
+        $vistas[$w] = $true; $w
+    }
+}
+function Send-OrtoResultado([long]$id, $ws, [string[]]$pal) {
+    $res = Get-OrtoErros $pal
+    $json = ConvertTo-Json -InputObject $res -Compress -Depth 3
+    if (-not $json -or $json -eq '[]') { $json = '{}' }
+    $ok = if ($script:ortoOk) { 'true' } else { 'false' }
+    Send-OrtoJs $ws ('window.__painelOrtografia&&window.__painelOrtografia.resultado(' + $id + ',' + $json + ',' + $ok + ');')
+}
+function Start-OrtoFundo {
+    if ($script:ortoFundoMau) { return $false }
+    if ($script:ortoFundo) { return $true }
+    try {
+        $rs = [Management.Automation.Runspaces.RunspaceFactory]::CreateRunspace()
+        $rs.ApartmentState = 'STA'; $rs.ThreadOptions = 'ReuseThread'; $rs.Open()
+        $t = New-Object Windows.Forms.Timer; $t.Interval = 60
+        $t.add_Tick({ Step-OrtoFundo })
+        $script:ortoFundo = @{ Rs = $rs; Timer = $t; Ps = $null; Pedido = $null; Espera = $null; Desde = $null }
+        return $true
+    } catch { $script:ortoFundoMau = $true; try { PLog ('Ortografia: sem linha separada, confere na janela (' + $_.Exception.Message + ')') } catch { }; return $false }
+}
+function Step-OrtoFundo {
+    $F = $script:ortoFundo; if (-not $F) { return }
+    if ($F.Ps) {
+        if (-not $F.Espera.IsCompleted) { return }
+        $j = $F.Pedido; $F.Pedido = $null
+        try {
+            $r = @($F.Ps.EndInvoke($F.Espera))[-1]
+            if ($null -eq $script:ortoOk) {
+                $script:ortoOk = [bool]$r.Ok
+                if (-not $script:ortoOk) { try { PLog 'Ortografia: corretor pt-BR do Windows indisponivel (instale o idioma Portugues (Brasil) no Windows).' } catch { } }
+            }
+            if ($script:ortoCache.Count -ge 4000) { $script:ortoCache.Clear() }
+            foreach ($k in @($r.Res.Keys)) { $script:ortoCache[$k] = $r.Res[$k] }
+        } catch { $script:ortoFundoMau = $true; try { PLog ('Ortografia: linha separada falhou (' + $_.Exception.Message + ')') } catch { } }
+        try { $F.Ps.Dispose() } catch { }; $F.Ps = $null
+        Send-OrtoResultado $j.Id $j.Ws $j.Pal
+    }
+    while ($script:ortoFila.Count -and -not $F.Ps) {
+        $j = $script:ortoFila[0]; $script:ortoFila.RemoveAt(0)
+        $falta = @(Get-OrtoFaltam $j.Pal)
+        if ($script:ortoFundoMau -or (-not $falta.Count -and $null -ne $script:ortoOk)) { Send-OrtoResultado $j.Id $j.Ws $j.Pal; continue }
+        $F.Pedido = $j; $F.Ps = [Management.Automation.PowerShell]::Create(); $F.Ps.Runspace = $F.Rs
+        [void]$F.Ps.AddScript($script:ortoFundoCodigo.ToString()).AddArgument([string[]]$falta)
+        $F.Espera = $F.Ps.BeginInvoke()
+    }
+    if ($F.Ps) { $F.Timer.Start() } else { $F.Timer.Stop() }
+}
 function Receive-OrtografiaMensagem($o, $ws) {
     try {
         switch ([string]$o.type) {
             'ortografia-verificar' {
                 $pal = @($o.words | ForEach-Object { [string]$_ } | Select-Object -First 80)
-                $res = Get-OrtoErros $pal
-                $json = ConvertTo-Json -InputObject $res -Compress -Depth 3
-                if (-not $json -or $json -eq '[]') { $json = '{}' }
-                $ok = if ($script:ortoOk) { 'true' } else { 'false' }
-                Send-OrtoJs $ws ('window.__painelOrtografia&&window.__painelOrtografia.resultado(' + [long]$o.id + ',' + $json + ',' + $ok + ');')
+                $falta = @(Get-OrtoFaltam $pal)
+                if (($falta.Count -or $null -eq $script:ortoOk) -and $script:ortoOk -ne $false -and (Start-OrtoFundo)) {
+                    if ($script:ortoFila.Count -gt 20) { $script:ortoFila.RemoveAt(0) }
+                    [void]$script:ortoFila.Add(@{ Id = [long]$o.id; Ws = $ws; Pal = $pal }); Step-OrtoFundo
+                } else { Send-OrtoResultado ([long]$o.id) $ws $pal }
             }
             'ortografia-adicionar' { Add-OrtoPalavra ([string]$o.word) }
             'sinonimos' {
@@ -28612,7 +28693,7 @@ function Update-QuadroBotao {
     try{ if($tipBar){ $tipBar.SetToolTip($b,$t) } }catch{}
 }
 function New-QuadroWeb {
-    $script:quadroHtml=[IO.File]::ReadAllText((Get-PainelArquivo 'quadro-painel.html'),[Text.Encoding]::UTF8)
+    $script:quadroHtml=(Get-PainelTexto 'quadro-painel.html')
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
     $wv.Visible=$false
     $wv.Anchor='Top,Bottom,Left,Right'
@@ -35895,7 +35976,7 @@ $script:painelPacote['zoom-huggy-painel.ps1'] = @'
 function Initialize-HuggyZoom {
     if((Cfg 'ZOOM_HUGGY_ATALHOS' 'sim') -notmatch '^(?i)s'){ return }
     if(!$script:wvHuggy){ return }
-    $js=''; try{ $js=[IO.File]::ReadAllText((Get-PainelArquivo 'zoom-huggy.js'),[Text.Encoding]::UTF8) }catch{ return }
+    $js=''; try{ $js=(Get-PainelTexto 'zoom-huggy.js') }catch{ return }
     if(!$js){ return }
     $script:huggyZoomJs=$js
     $script:huggyZoomPadrao=[Math]::Max(0.5,[Math]::Min(2.0,(CfgNum 'ZOOM_HUGGY' '0.9')))
@@ -36034,7 +36115,7 @@ $script:painelPacote['zoom-zelo-painel.ps1'] = @'
 # Desligar: ZOOM_ZELO_AUTO=nao no config.txt.
 function Initialize-ZeloZoomAuto {
     if((Cfg 'ZOOM_ZELO_AUTO' 'sim') -notmatch '^(?i)s'){ return }
-    $js=''; try{ $js=[IO.File]::ReadAllText((Get-PainelArquivo 'zoom-zelo.js'),[Text.Encoding]::UTF8) }catch{ return }
+    $js=''; try{ $js=(Get-PainelTexto 'zoom-zelo.js') }catch{ return }
     if(!$js -or !$script:wvZelo){ return }
     $script:zeloZoomAutoJs=$js
     $script:zeloZoomAutoLigado=$true
@@ -36619,7 +36700,7 @@ function New-GemWebView([string]$tipo){
         try{ Set-SegWebView $s.CoreWebView2 }catch{}
         if([string]$s.Tag -eq 'chat'){
             try{
-                if(!$script:gemHistJs){ $script:gemHistJs=[IO.File]::ReadAllText((Get-PainelArquivo 'chatgpt-historico.js'),[Text.Encoding]::UTF8) }
+                if(!$script:gemHistJs){ $script:gemHistJs=(Get-PainelTexto 'chatgpt-historico.js') }
                 [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($script:gemHistJs)
                 [void]$s.CoreWebView2.ExecuteScriptAsync($script:gemHistJs)
                 $s.CoreWebView2.add_WebMessageReceived({param($core,$ev) Invoke-GemMensagem $core $ev })
@@ -40829,7 +40910,7 @@ function Get-EspDiaVencido {
 function Request-EspVagas($dias,[bool]$forcar,[string]$id,[bool]$todos){
     if(!($script:wvZelo -and $script:wvZelo.CoreWebView2)){ return $false }
     $a=@{ dias=@($dias); forcar=$forcar; id=$id; todos=$todos } | ConvertTo-Json -Compress
-    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync("window.__painelEsperaVagas&&window.__painelEsperaVagas($a);"); return $true
+    [void](Get-PainelZeloAtiva).CoreWebView2.ExecuteScriptAsync("window.__painelEsperaVagas&&window.__painelEsperaVagas($a);"); return $true
 }
 
 # ---------- tela ----------
@@ -40948,7 +41029,7 @@ function Receive-EsperaMensagem($o,$ws){
 # ---------- aba ----------
 function Open-EsperaTab($page){
     if(!$page -or $page.Tag -eq 'loaded'){ return }
-    $page.Tag='loaded'; $script:espHtml=[IO.File]::ReadAllText((Get-PainelArquivo 'espera-painel.html'),[Text.Encoding]::UTF8)
+    $page.Tag='loaded'; $script:espHtml=(Get-PainelTexto 'espera-painel.html')
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
     $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
     $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
@@ -41304,7 +41385,7 @@ function New-EqTela {
             $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
             $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
             $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-EqMensagem $raw })
-            $x=[PainelTheme]::Surface; $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo 'equipe-painel.html'),[Text.Encoding]::UTF8).Replace('--fundo:#EAF0F6',('--fundo:#{0:X2}{1:X2}{2:X2}' -f $x.R,$x.G,$x.B)))
+            $x=[PainelTheme]::Surface; $c.NavigateToString((Get-PainelTexto 'equipe-painel.html').Replace('--fundo:#EAF0F6',('--fundo:#{0:X2}{1:X2}{2:X2}' -f $x.R,$x.G,$x.B)))
             if(Get-Command Connect-PainelTelaCheiaWv -ErrorAction SilentlyContinue){ Connect-PainelTelaCheiaWv $s }
         }catch{ Write-EqLog ('iniciar a tela: '+$_.Exception.Message) }
     })
@@ -42817,7 +42898,7 @@ function Open-GesTab([string]$aba){
             $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
             $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; foreach($k in @($script:gesWeb.Keys)){ if([object]::ReferenceEquals($script:gesWeb[$k].CoreWebView2,$s2)){ Invoke-GesMensagem $k $raw } } })
             $arq='gestor-painel.html'; if([string]$s.Tag -eq $script:gesIntNome){ $arq='inteligencia-painel.html' }
-            $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo $arq),[Text.Encoding]::UTF8).Replace('data-aba=""','data-aba="'+[string]$s.Tag+'"'))
+            $c.NavigateToString((Get-PainelTexto $arq).Replace('data-aba=""','data-aba="'+[string]$s.Tag+'"'))
         }catch{ Write-GesLog ('iniciar a tela: '+$_.Exception.Message) }
     })
     $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-GesLog ('navegador da tela: '+$_.Exception.Message) }
@@ -43152,16 +43233,20 @@ async function ler(ds){
   if(L.ativo||!ds.length)return false;var pl=P(),G=pl&&pl.leitor&&pl.leitor();if(!G){L.erro='A Huggy ainda não mostrou a lista de conversas. Abra a aba Atendimento e tente de novo.';progresso(true);return false;}
   L={ativo:true,feitas:0,total:0,erro:'',parar:false};progresso(true);var t0=Date.now(),falhas=0;
   try{
-    ds=ds.slice().sort();var de=ini(Date.parse(ds[0]+'T12:00:00')),ate=mais(Date.parse(ds[ds.length-1]+'T12:00:00'),1),m=new Map(),fim=false,ordenada=true,ult=Infinity,vistos=new Set(),seco=0;
+    ds=ds.slice().sort();var de=ini(Date.parse(ds[0]+'T12:00:00')),ate=mais(Date.parse(ds[ds.length-1]+'T12:00:00'),1),m=new Map(),fim=false,ordenada=true,ult=Infinity,vistos=new Set(),seco=0,antigas=0,borda=0;
     var pedir=async function(p){for(var t=0;;t++){try{return await G.pagina(p);}catch(e){if(L.parar||t>=3)throw e;await espera(/429/.test(e.message)?8000:1500);}}};
     for(var pg=0;!fim&&!L.parar;){
-      if(pg>=900)throw Error('lista longa demais');
+      // 26/12: nao coube tudo: fica com os dias mais novos, ja lidos por inteiro, em vez de perder a leitura.
+      if(pg>=900){var cabem=ds.filter(function(d){return borda>0&&ini(Date.parse(d+'T12:00:00'))>=mais(ini(borda),1);});if(!cabem.length)throw Error('os dias que faltam são antigos demais para a lista da Huggy');
+        log('a lista e longa: guardo '+cabem.length+' de '+ds.length+' dia(s), os mais novos');ds=cabem;de=ini(Date.parse(ds[0]+'T12:00:00'));m.forEach(function(x,k){if(x.up>0&&x.up<de)m.delete(k);});break;}
       var leva=pg?3:1,ps=[];for(var i=0;i<leva;i++)ps.push(pg+i);var rs=await Promise.all(ps.map(pedir));
       for(var j=0;j<rs.length&&!fim;j++){var a=rs[j];if(!a.length){fim=true;break;}var nv=a.filter(function(x){if(vistos.has(x.k))return false;vistos.add(x.k);return true;});
         // A pagina 0 e a 1 podem ser a mesma.
         if(!nv.length){if(pg+j>1&&++seco>=2)fim=true;continue;}seco=0;
         var velhas=0;nv.forEach(function(x){if(x.up>0){if(x.up>ult+60000)ordenada=false;ult=x.up;}if(x.up>0&&x.up<de)velhas++;else if(!(x.cri>=ate))m.set(x.k,x);});
-        if(velhas===nv.length&&ordenada)fim=true;}
+        var novaNv=nv.reduce(function(a,x){return x.up>a?x.up:a;},0);if(novaNv>0)borda=novaNv;
+        // 26/12: a Huggy troca algumas conversas de lugar; tres paginas seguidas so de conversas antigas tambem encerram.
+        if(velhas===nv.length){if(ordenada||++antigas>=3)fim=true;}else antigas=0;}
       pg+=leva;await espera(80);
     }
     if(L.parar)return false;
@@ -43794,7 +43879,7 @@ function Step-Saude {
 }
 function Open-SaudeTab($page){
     if(!$page -or $page.Tag -eq 'loaded'){ return }
-    $page.Tag='loaded'; $script:sauPronta=$false; $html=[IO.File]::ReadAllText((Get-PainelArquivo 'saude-tela.html'),[Text.Encoding]::UTF8); $script:sauHtml=$html
+    $page.Tag='loaded'; $script:sauPronta=$false; $html=(Get-PainelTexto 'saude-tela.html'); $script:sauHtml=$html
     $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
     $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
     $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
@@ -44306,7 +44391,7 @@ function Connect-AudWhats($web){
     $web.add_CoreWebView2InitializationCompleted({ param($s,$ev)
         if(!$ev.IsSuccess){ return }
         try{
-            $js=[IO.File]::ReadAllText((Get-PainelArquivo 'audios-paginas.js'),[Text.Encoding]::UTF8)
+            $js=(Get-PainelTexto 'audios-paginas.js')
             [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync($js); [void]$s.CoreWebView2.ExecuteScriptAsync($js)
             $s.CoreWebView2.add_WebMessageReceived({ param($ws,$we) try{ $raw=$we.TryGetWebMessageAsString(); if($raw -and $raw.StartsWith('AUDIOREC|') -and ([uri]$we.Source).Host -eq 'web.whatsapp.com'){ Receive-AudPagina $raw $ws } }catch{} })
         }catch{ Write-AudLog ('ligar no WhatsApp: '+$_.Exception.Message) }
@@ -44326,7 +44411,7 @@ function Open-AudTab {
             $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
             $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
             $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-AudMensagem $raw })
-            $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo 'audios-painel.html'),[Text.Encoding]::UTF8))
+            $c.NavigateToString((Get-PainelTexto 'audios-painel.html'))
         }catch{ Write-AudLog ('iniciar a tela: '+$_.Exception.Message) }
     })
     $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-AudLog ('navegador da tela: '+$_.Exception.Message) }
@@ -44634,7 +44719,7 @@ function Open-QfTab {
             $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
             $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
             $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-QfMensagem $raw })
-            $c.NavigateToString([IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-painel.html'),[Text.Encoding]::UTF8).Replace('/*REGRAS*/',[IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-regras.js'),[Text.Encoding]::UTF8)))
+            $c.NavigateToString((Get-PainelTexto 'quemfaz-painel.html').Replace('/*REGRAS*/',(Get-PainelTexto 'quemfaz-regras.js')))
         }catch{ Write-QfLog ('iniciar a tela: '+$_.Exception.Message) }
     })
     $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-QfLog ('navegador da tela: '+$_.Exception.Message) }
@@ -44888,38 +44973,47 @@ root.__painelQuemFaz={ler:ler,parar:function(){parar=true;}};
 })(typeof window==='undefined'?null:window);
 
 '@
+function Get-PainelModuloTexto([string]$nome){
+    $txt = ([string]$script:painelPacote[$nome]).Replace("`n#PAINEL#'@", "`n'@")
+    if($txt.StartsWith('#PAINEL#''@')){ $txt = $txt.Substring(8) }
+    return $txt
+}
+# 26/12: texto de um modulo direto da memoria (nao passa pelo disco: mais rapido e ninguem consegue trocar no caminho).
+function Get-PainelTexto([string]$nome){
+    if($script:painelPacote.ContainsKey($nome)){ return (Get-PainelModuloTexto $nome) }
+    return [IO.File]::ReadAllText((Get-PainelArquivo $nome),[Text.Encoding]::UTF8)
+}
+$script:painelPacoteFeito = @{}
 function Get-PainelArquivo([string]$nome){
     if(!$script:painelPacote.ContainsKey($nome)){ return (Join-Path $appDir $nome) }
     if(!$script:painelPacoteDir){
-        # Rapido (08/12): so grava os modulos que mudaram. Os iguais sao conferidos byte a byte
-        # (le e compara com o embutido), entao um arquivo alterado por fora e regravado na hora.
         $d = Join-Path $env:LOCALAPPDATA 'PainelDoSalao\pacote'
         if(!(Test-Path -LiteralPath $d)){ [void](New-Item -ItemType Directory -Path $d -Force) }
+        Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | Where-Object { -not $script:painelPacote.ContainsKey($_.Name) } | Remove-Item -Force -ErrorAction SilentlyContinue
+        $script:painelPacoteDir = $d
+    }
+    $f = Join-Path $script:painelPacoteDir $nome
+    # So grava o que mudou. Cada modulo e conferido por inteiro com o embutido antes do primeiro uso da abertura
+    # (26/12: antes eram os 126 de uma vez, mesmo os que nao iam ser usados); alterado por fora = regravado na hora.
+    if(!$script:painelPacoteFeito.ContainsKey($nome)){
+        $txt = Get-PainelModuloTexto $nome
         $utf8 = New-Object Text.UTF8Encoding $true
-        $nomes = @{}
-        foreach($k in @($script:painelPacote.Keys)){
-            $txt = ([string]$script:painelPacote[$k]).Replace("`n#PAINEL#'@", "`n'@")
-            if($txt.StartsWith('#PAINEL#''@')){ $txt = $txt.Substring(8) }
-            $nomes[$k] = $true
-            $f = Join-Path $d $k
-            $igual = $false
-            try{ if([IO.File]::Exists($f)){ $igual = ([IO.File]::ReadAllText($f, $utf8) -ceq $txt) } }catch{ $igual = $false }
-            if(!$igual){
-                # 11/12: um modulo bloqueado (antivirus/arquivo em uso) nao pode impedir o painel de abrir.
-                # Tenta de novo uma vez; se falhar, anota o nome em registros\pacote-erro.txt e segue com os outros.
+        $igual = $false
+        try{ if([IO.File]::Exists($f)){ $igual = ([IO.File]::ReadAllText($f, $utf8) -ceq $txt) } }catch{ $igual = $false }
+        if(!$igual){
+            # 11/12: um modulo bloqueado (antivirus/arquivo em uso) nao pode impedir o painel de abrir.
+            # Tenta de novo uma vez; se falhar, anota o nome em registros\pacote-erro.txt e segue com os outros.
+            try{ [IO.File]::WriteAllText($f, $txt, $utf8) }catch{
+                $erro1 = $_.Exception.Message
+                Start-Sleep -Milliseconds 300
                 try{ [IO.File]::WriteAllText($f, $txt, $utf8) }catch{
-                    $erro1 = $_.Exception.Message
-                    Start-Sleep -Milliseconds 300
-                    try{ [IO.File]::WriteAllText($f, $txt, $utf8) }catch{
-                        try{ Add-Content -LiteralPath (Get-PainelRegistro 'pacote-erro.txt') -Value ((Get-Date).ToString('s')+' '+$k+': '+$erro1) -Encoding UTF8 }catch{}
-                    }
+                    try{ Add-Content -LiteralPath (Get-PainelRegistro 'pacote-erro.txt') -Value ((Get-Date).ToString('s')+' '+$nome+': '+$erro1) -Encoding UTF8 }catch{}
                 }
             }
         }
-        Get-ChildItem -LiteralPath $d -File -ErrorAction SilentlyContinue | Where-Object { -not $nomes.ContainsKey($_.Name) } | Remove-Item -Force -ErrorAction SilentlyContinue
-        $script:painelPacoteDir = $d
+        $script:painelPacoteFeito[$nome] = $true
     }
-    return (Join-Path $script:painelPacoteDir $nome)
+    return $f
 }
 function Get-PainelRegistro([string]$nome){
     $d = Join-Path $appDir 'registros'
@@ -46745,7 +46839,7 @@ $huggyTpl = @'
   start();
 })();
 '@
-$script:confirmacaoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'confirmacao-zelo.js'), [Text.Encoding]::UTF8)
+$script:confirmacaoZeloJs = (Get-PainelTexto 'confirmacao-zelo.js')
 $script:huggyJs = $script:confirmacaoZeloJs + "`n" + $huggyTpl.Replace('__CONF__', $script:palavrasConfirmadoJson).Replace('__CANC__', $script:palavrasCancelarJson).Replace('__SALAO__', $script:salaoJson).Replace('__SHOWFONE__', $(if ($script:telAbaixoHuggy) { 'true' } else { 'false' })).Replace('__PONTE__', $(if ($script:ponteConfirmado) { 'true' } else { 'false' })).Replace('__TELMODE__', (ConvertTo-Json $script:telMode -Compress))
 
 # (A) Zelo: preenche a busca pelo telefone e, se AUTO, segue o caminho do cliente:
@@ -46831,7 +46925,7 @@ function Send-RespostaLembrete([string]$modo, [string]$nome) {
         if (-not $a) { PLog ("Resposta automatica: acao '" + $alvo + "' nao existe nas Acoes rapidas"); return }
         $txt = [string]$a.msg; try { $txt = Expand-AcaoTexto $txt } catch { }
         $sj = @{ modo = $modo; nome = $nome; texto = $txt; acao = [string]$a.nome } | ConvertTo-Json -Compress
-        $base = [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapida-huggy.js'), [Text.Encoding]::UTF8)
+        $base = (Get-PainelTexto 'acao-rapida-huggy.js')
         PLog ('Resposta automatica: pedindo "' + [string]$a.nome + '" para ' + $nome)
         [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync($base + "`n;window.__painelEnviarResposta&&window.__painelEnviarResposta(" + $sj + ");")
     } catch { PLog ('Resposta automatica: ' + $_.Exception.Message) }
@@ -46885,7 +46979,8 @@ $script:ponteLog = Get-PainelRegistro 'ponte-log.txt'
 # Limpeza do registro: ao abrir, se passar de 1 MB, guarda como ponte-log-anterior.txt e comeca um novo.
 try { $plInfo = Get-Item -LiteralPath $script:ponteLog -ErrorAction Stop; if ($plInfo.Length -gt 1MB) { Move-Item -LiteralPath $script:ponteLog -Destination (Get-PainelRegistro 'ponte-log-anterior.txt') -Force } } catch { }
 # Telefones saem mascarados (tel***12) e cada linha tem no maximo 400 letras.
-function PLog($m) { try { Add-Content -Path $script:ponteLog -Value ((Get-Date).ToString('dd/MM HH:mm:ss') + '  ' + (ConvertTo-SegTextoSeguro ([string]$m) 400)) -Encoding UTF8 } catch { } }
+$script:ponteUtf8 = New-Object Text.UTF8Encoding $true
+function PLog($m) { try { [IO.File]::AppendAllText($script:ponteLog, ((Get-Date).ToString('dd/MM HH:mm:ss') + '  ' + (ConvertTo-SegTextoSeguro ([string]$m) 400) + "`r`n"), $script:ponteUtf8) } catch { } }
 PLog ('Ponte de confirmacao v4 (com conferencia) carregada; automatico=' + $script:confirmarAuto)
 
 # 21/12: Agenda rapida e Historico tambem no Instagram do painel. Do Instagram so passam estes tipos;
@@ -46915,6 +47010,25 @@ function Get-PainelZeloAtiva {
     }
     if ($reserva) { return $reserva }
     return $script:wvZelo
+}
+# 26/12: Zelo que vai AGIR (abrir ficha, trocar, agendar): se a conta estiver aberta so na janela separada, traz essa janela para
+# a frente; senao mostra a Zelo de dentro, como sempre. -Quieto so escolhe, sem mexer na tela.
+function Show-PainelZeloAcao([switch]$Quieto) {
+    $z = Get-PainelZeloAtiva
+    if ($z -and $script:wvZelo -and -not [object]::ReferenceEquals($z, $script:wvZelo)) {
+        if (-not $Quieto) { foreach ($x in @($script:flutJanelas)) { if ([object]::ReferenceEquals($x.Web, $z)) { try { Show-FlutRestaurar $x } catch { } } } }
+        return $z
+    }
+    if (-not $Quieto) { try { if ($script:modoSimples) { [void](Select-ModoSimplesAba 'zelo') } elseif ($script:telaModo -eq 'huggy') { [void](Set-PainelTela 'dividida') } } catch { } }
+    return $script:wvZelo
+}
+# 26/12: o pedido do Historico fica guardado: se a Zelo que respondeu estiver sem conta, tenta uma vez na outra.
+function Send-PainelZeloHistorico([int]$pedido, [string]$js) {
+    if (-not $script:histPedidos -or $script:histPedidos.Count -gt 40) { $script:histPedidos = @{} }
+    $z = Get-PainelZeloAtiva
+    if (-not ($z -and $z.CoreWebView2)) { throw 'Zelo nao carregada' }
+    $script:histPedidos[$pedido] = @{ Js = $js; Usou = $z.CoreWebView2 }
+    [void]$z.CoreWebView2.ExecuteScriptAsync($js)
 }
 function Send-PainelClientes([string]$js) {
     try { if ($script:wvHuggy -and $script:wvHuggy.CoreWebView2) { [void]$script:wvHuggy.CoreWebView2.ExecuteScriptAsync($js) } } catch { }
@@ -47020,7 +47134,7 @@ function Invoke-PainelMensagem($we, $ws) {
                 try {
                     $argP = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]',''); pedido = [int]$o.pedido; novo = [bool]$o.novo } | ConvertTo-Json -Compress
                     if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
-                    if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
+                    if (-not $script:placarZeloJs) { $script:placarZeloJs = (Get-PainelTexto 'placar-zelo.js') }
                     $wvPl = Get-PainelZeloAtiva; [void]$wvPl.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarZelo&&window.__painelPlacarZelo($argP);")
                 } catch {
                     PLog ('Placar: agendamentos ' + $_.Exception.Message)
@@ -47041,7 +47155,7 @@ function Invoke-PainelMensagem($we, $ws) {
                 try {
                     if ($script:painelAtendimento -or -not (Test-PainelOrigemCliente $ws)) { return }
                     $argC = @{ de = ([string]$o.de -replace '[^0-9-]',''); ate = ([string]$o.ate -replace '[^0-9-]','') } | ConvertTo-Json -Compress
-                    if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
+                    if (-not $script:placarZeloJs) { $script:placarZeloJs = (Get-PainelTexto 'placar-zelo.js') }
                     $wvCf = Get-PainelZeloAtiva; [void]$wvCf.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarConferir&&window.__painelPlacarConferir($argC);")
                 } catch { PLog ('Placar: conferencia da Zelo ' + $_.Exception.Message) }
             }
@@ -47063,7 +47177,7 @@ function Invoke-PainelMensagem($we, $ws) {
                     $acV = [string]$o.acao; if (@('estado','montar','parar') -notcontains $acV) { $acV = 'estado' }
                     $argV = @{ acao = $acV; pedido = [int]$o.pedido } | ConvertTo-Json -Compress
                     if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
-                    if (-not $script:placarZeloJs) { $script:placarZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'placar-zelo.js'),[Text.Encoding]::UTF8) }
+                    if (-not $script:placarZeloJs) { $script:placarZeloJs = (Get-PainelTexto 'placar-zelo.js') }
                     $wvPl = Get-PainelZeloAtiva; [void]$wvPl.CoreWebView2.ExecuteScriptAsync($script:placarZeloJs + "`n;window.__painelPlacarVolta&&window.__painelPlacarVolta($argV);")
                 } catch {
                     PLog ('Placar: chamar de volta ' + $_.Exception.Message)
@@ -47094,9 +47208,9 @@ function Invoke-PainelMensagem($we, $ws) {
                     $qH = ([string]$o.q) -replace '[^\p{L}\p{N} .''-]',''; if ($qH.Length -gt 60) { $qH = $qH.Substring(0, 60) }; $nmH = ([string]$o.nome) -replace '[^\p{L}\p{N} .''()-]',''; if ($nmH.Length -gt 80) { $nmH = $nmH.Substring(0, 80) }
                     $argH = @{ acao = 'buscar'; pedido = [int]$o.pedido; telefone = ([string]$o.telefone -replace '\D',''); busca = $(if ([string]$o.busca -eq 'nome') { 'nome' } else { '' }); q = $qH; clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); nome = $nmH; antecipado = [bool]$o.antecipado } | ConvertTo-Json -Compress
                     if (-not ($script:wvZelo -and $script:wvZelo.CoreWebView2)) { throw 'Zelo nao carregada' }
-                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
+                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = (Get-PainelTexto 'historico-zelo.js') }
                     $dh = [string]$o.telefone -replace '\D',''; PLog ('Historico: pedido para tel***' + $(if ($dh.Length -ge 2) { $dh.Substring($dh.Length - 2) } else { '' }) + $(if ([bool]$o.antecipado) { ' (antecipado)' } else { ' (clique)' }))
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argH);")
+                    Send-PainelZeloHistorico ([int]$o.pedido) ($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argH);")
                 } catch {
                     PLog ('Historico: ' + $_.Exception.Message)
                     try { $er = (@{ pedido = [int]$o.pedido; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); Send-PainelClientes ('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
@@ -47111,6 +47225,17 @@ function Invoke-PainelMensagem($we, $ws) {
                 try {
                     if (-not ($script:wvZelo -and [object]::ReferenceEquals($ws, $script:wvZelo.CoreWebView2))) { return }
                     $jh = [string]$o.json; if ($jh.Length -gt 300000) { $jh = '{"erro":"Histórico grande demais"}' }
+                    # 26/12: esta Zelo esta sem conta aberta: pede para a outra antes de mostrar o aviso (uma vez por pedido).
+                    if ($jh -match '"semZelo":true') {
+                        $script:zeloVencida = $ws; $script:zeloVencidaEm = Get-Date
+                        $nPed = 0; if ($jh -match '"pedido":(\d+)') { $nPed = [int]$Matches[1] }
+                        $gH = if ($script:histPedidos) { $script:histPedidos[$nPed] } else { $null }
+                        if ($gH) {
+                            $script:histPedidos.Remove($nPed); $zH = Get-PainelZeloAtiva
+                            if ($zH -and $zH.CoreWebView2 -and -not [object]::ReferenceEquals($zH.CoreWebView2, $gH.Usou)) { PLog 'Historico: esta Zelo esta sem conta aberta; pedindo para a outra'; [void]$zH.CoreWebView2.ExecuteScriptAsync($gH.Js); return }
+                        }
+                        PLog 'Historico: nenhuma Zelo com a conta aberta'
+                    }
                     Send-PainelClientes ('window.__painelHistorico&&window.__painelHistorico.resposta(' + (ConvertTo-Json -InputObject $jh -Compress) + ')')
                 } catch { PLog ('Historico: resposta ' + $_.Exception.Message) }
             }
@@ -47141,11 +47266,11 @@ function Invoke-PainelMensagem($we, $ws) {
                     if (-not (Test-PainelOrigemCliente $ws)) { return }
                     $acH = if ([string]$o.acao -eq 'comanda') { 'comanda' } else { 'cliente' }
                     $argA = @{ acao = $acH; comanda = ([string]$o.comanda -replace '[^0-9A-Za-z-]',''); clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); dia = ([string]$o.dia -replace '[^0-9-]',''); nome = ([string]$o.nome).Substring(0, [Math]::Min(80, ([string]$o.nome).Length)) } | ConvertTo-Json -Compress
-                    # Mostra a Zelo se estiver escondida (Só Huggy / modo simples).
-                    try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { }
-                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
+                    # Mostra a Zelo que esta com a conta aberta (a de dentro ou a da janela separada).
+                    $zAc = Show-PainelZeloAcao
+                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = (Get-PainelTexto 'historico-zelo.js') }
                     PLog ('Historico: abrir ' + $acH + ' na Zelo')
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
+                    [void]$zAc.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
                 } catch { PLog ('Historico: abrir ' + $_.Exception.Message) }
             }
             'historico-zelo-aviso' {
@@ -47162,7 +47287,8 @@ function Invoke-PainelMensagem($we, $ws) {
                     $nomesP = @(@($o.nomes) | Where-Object { $_ } | Select-Object -First 5 | ForEach-Object { $n = ([string]$_) -replace '[^\p{L} ]',''; if ($n.Length -gt 40) { $n.Substring(0, 40) } else { $n } })
                     $argP = @{ pedido = $pedP; origem = $origP; auto = [bool]$o.auto; texto = $tP; hoje = ([string]$o.hoje -replace '[^0-9/]',''); dia = ([string]$o.dia -replace '[^0-9/]',''); hora = ([string]$o.hora -replace '[^0-9:]',''); profId = ([string]$o.profId -replace '[^0-9A-Za-z-]',''); nomes = $nomesP } | ConvertTo-Json -Compress
                     $erroP = (@{ ok = $false; pedido = $pedP; origemPedido = $origP; erro = 'A Zelo ainda não terminou de carregar. Abra a agenda da Zelo e tente de novo.' } | ConvertTo-Json -Compress)
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync("(function(a){if(window.__painelPreverAgenda){window.__painelPreverAgenda(a);}else{try{chrome.webview.postMessage(JSON.stringify({type:'prever-agenda-resposta',json:JSON.stringify($erroP)}));}catch(e){}}})($argP);")
+                    $zPr = Get-PainelZeloAtiva
+                    [void]$zPr.CoreWebView2.ExecuteScriptAsync("(function(a){if(window.__painelPreverAgenda){window.__painelPreverAgenda(a);}else{try{chrome.webview.postMessage(JSON.stringify({type:'prever-agenda-resposta',json:JSON.stringify($erroP)}));}catch(e){}}})($argP);")
                 } catch {
                     PLog ('Previa agenda: ' + $_.Exception.Message)
                     try { $er = (@{ ok = $false; pedido = $pedP; origemPedido = $origP; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); Send-PainelClientes ('(window.__painelPreverRespostas||[]).forEach(function(f){try{f(' + (ConvertTo-Json -InputObject $er -Compress) + ')}catch(e){}})') } catch { }
@@ -47180,8 +47306,8 @@ function Invoke-PainelMensagem($we, $ws) {
                     if (-not (Test-PainelOrigemCliente $ws)) { return }
                     $nmI = [string]$o.name; if ($nmI.Length -gt 80) { $nmI = $nmI.Substring(0, 80) }
                     $argI = @{ dia = ([string]$o.dia -replace '[^0-9/]',''); hora = ([string]$o.hora -replace '[^0-9:]',''); id = ([string]$o.id -replace '[^0-9A-Za-z-]',''); key = ([string]$o.key).Substring(0, [Math]::Min(120, ([string]$o.key).Length)); name = $nmI } | ConvertTo-Json -Compress
-                    try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { }
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync("window.__painelPreverIr&&window.__painelPreverIr($argI);")
+                    $zAc = Show-PainelZeloAcao
+                    [void]$zAc.CoreWebView2.ExecuteScriptAsync("window.__painelPreverIr&&window.__painelPreverIr($argI);")
                 } catch { PLog ('Previa agenda: ir ' + $_.Exception.Message) }
             }
             # 20/12: acoes nos proximos agendamentos do Historico (confirmar, cancelar, trocar profissional, imagem).
@@ -47195,10 +47321,10 @@ function Invoke-PainelMensagem($we, $ws) {
                     $cut = { param($v, $n) $t = [string]$v; if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
                     $dadosA = @{ nome = (& $cut $o.dados.nome 120); telefone = ([string]$o.dados.telefone -replace '[^0-9() +-]',''); servico = (& $cut $o.dados.servico 200); dia = ([string]$o.dados.dia -replace '[^0-9-]',''); hora = ([string]$o.dados.hora -replace '[^0-9:]',''); obs = (& $cut $o.dados.obs 300); profissional = @{ id = ([string]$o.dados.profissional.id -replace '[^0-9A-Za-z-]',''); name = (& $cut $o.dados.profissional.name 80) } }
                     $argA = @{ dados = $dadosA; acao = $acA; id = ([string]$o.id -replace '[^0-9A-Za-z-]',''); clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); dia = ([string]$o.dia -replace '[^0-9-]',''); hora = ([string]$o.hora -replace '[^0-9:]',''); novo = $novoA; itens = $itA } | ConvertTo-Json -Compress -Depth 5
-                    if ($acA -in @('imagem','trocar','agendar')) { try { if ($script:modoSimples) { Select-ModoSimplesAba 'zelo' } elseif ($script:telaModo -eq 'huggy') { Set-PainelTela 'dividida' } } catch { } }
-                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'historico-zelo.js'),[Text.Encoding]::UTF8) }
+                    $zAc = if ($acA -in @('imagem','trocar','agendar')) { Show-PainelZeloAcao } else { Show-PainelZeloAcao -Quieto }
+                    if (-not $script:historicoZeloJs) { $script:historicoZeloJs = (Get-PainelTexto 'historico-zelo.js') }
                     PLog ('Historico: acao ' + $acA)
-                    [void]$script:wvZelo.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
+                    [void]$zAc.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
                 } catch {
                     PLog ('Historico: acao ' + $_.Exception.Message)
                     try { $er = (@{ acao = [string]$o.acao; id = ([string]$o.id -replace '[^0-9A-Za-z-]',''); ok = $false; erro = 'A Zelo não está aberta no painel.' } | ConvertTo-Json -Compress); Send-PainelClientes ('window.__painelHistorico&&window.__painelHistorico.acaoResposta&&window.__painelHistorico.acaoResposta(' + (ConvertTo-Json -InputObject $er -Compress) + ')') } catch { }
@@ -47241,9 +47367,9 @@ function Invoke-PainelMensagem($we, $ws) {
 # Captura individual do agendamento: editor de imagem, sem alterar o cadastro.
 # 23/12: chat da equipe (equipe-painel.ps1), nas duas versoes. CHAT_EQUIPE=nao desliga.
 $script:eqLigado = (Cfg 'CHAT_EQUIPE' 'sim') -match '^(?i)s'
-$script:agendaCaptureJs = [IO.File]::ReadAllText((Get-PainelArquivo 'captura-agendamento.js'), [Text.Encoding]::UTF8)
+$script:agendaCaptureJs = (Get-PainelTexto 'captura-agendamento.js')
 if ($script:eqLigado) { $script:agendaCaptureJs = "window.__painelEquipeLigada=true;`n" + $script:agendaCaptureJs }
-$script:zeloFastJs = [IO.File]::ReadAllText((Get-PainelArquivo 'praticidade-zelo.js'), [Text.Encoding]::UTF8)
+$script:zeloFastJs = (Get-PainelTexto 'praticidade-zelo.js')
 # Rolagem lateral facil da agenda do Zelo (setas flutuantes + rodinha na horizontal).
 # Liga/desliga em ROLAGEM_AGENDA_ZELO no config.txt (padrao sim).
 $script:rolagemZeloJs = ''
@@ -47252,29 +47378,29 @@ if ((Cfg 'ROLAGEM_AGENDA_ZELO' 'sim') -match '^(?i)s') {
     $barraTopo = if ((Cfg 'ROLAGEM_BARRA_TOPO' 'sim') -match '^(?i)s') { 'true' } else { 'false' }
     # 18/12: ZELO_AGENDA_ENCAIXAR=nao desliga o ajuste da agenda (canvas) que ficava maior que a janela.
     $encaixarAgenda = if ((Cfg 'ZELO_AGENDA_ENCAIXAR' 'sim') -match '^(?i)s') { 'true' } else { 'false' }
-    try { $script:rolagemZeloJs = "window.__painelBarraTopoZelo=$barraTopo;window.__painelZeloEncaixar=$encaixarAgenda;`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'rolagem-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:rolagemZeloJs = "window.__painelBarraTopoZelo=$barraTopo;window.__painelZeloEncaixar=$encaixarAgenda;`n" + (Get-PainelTexto 'rolagem-zelo.js') } catch { }
 }
 # Nome de cada profissional fixo no topo da agenda ao rolar para baixo. NOMES_AGENDA_ZELO=nao desliga.
 if ((Cfg 'NOMES_AGENDA_ZELO' 'sim') -match '^(?i)s') {
-    try { $script:rolagemZeloJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:rolagemZeloJs += "`n" + (Get-PainelTexto 'nomes-zelo.js') } catch { }
 }
 # Agenda do Zelo encaixada na largura (roda dentro do iframe da grade; atalhos Ctrl+Alt+-/+/0/1). DESLIGADO por padrao
 # (usuario preferiu a Zelo igual ao Chrome, 03/12); ZELO_COLUNAS_CABER=sim liga;
 # ZELO_GRADE_MINIMA (padrao 0.6) e o menor tamanho; ZELO_ENCAIXE_ALTURA=sim encaixa tambem a altura.
 if ((Cfg 'ZELO_COLUNAS_CABER' 'nao') -match '^(?i)s') {
     $encaixeAltura = if ((Cfg 'ZELO_ENCAIXE_ALTURA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
-    try { $script:rolagemZeloJs += "`nwindow.__painelGradeMinZelo=" + ([double](CfgNum 'ZELO_GRADE_MINIMA' '0.6')).ToString([Globalization.CultureInfo]::InvariantCulture) + ";window.__painelEncaixeAlturaZelo=$encaixeAltura;`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'colunas-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:rolagemZeloJs += "`nwindow.__painelGradeMinZelo=" + ([double](CfgNum 'ZELO_GRADE_MINIMA' '0.6')).ToString([Globalization.CultureInfo]::InvariantCulture) + ";window.__painelEncaixeAlturaZelo=$encaixeAltura;`n" + (Get-PainelTexto 'colunas-zelo.js') } catch { }
 }
-$script:dayExportJs = [IO.File]::ReadAllText((Get-PainelArquivo 'zelo-estrutura.js'), [Text.Encoding]::UTF8) + "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'exportar-dia.js'), [Text.Encoding]::UTF8) + "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'disponibilidade-zelo.js'), [Text.Encoding]::UTF8) + "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'relatorios-zelo.js'),[Text.Encoding]::UTF8)
+$script:dayExportJs = (Get-PainelTexto 'zelo-estrutura.js') + "`n" + (Get-PainelTexto 'exportar-dia.js') + "`n" + (Get-PainelTexto 'disponibilidade-zelo.js') + "`n" + (Get-PainelTexto 'relatorios-zelo.js')
 # Exportar agenda com filtros (profissional + periodo; WhatsApp, PDF e Excel). Aba da tela Exportar agenda.
-try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'exportar-agenda.js'), [Text.Encoding]::UTF8) } catch { }
+try { $script:dayExportJs += "`n" + (Get-PainelTexto 'exportar-agenda.js') } catch { }
 # Verificar agenda (erros e inconsistencias num periodo). Aba da tela Gestao agenda.
-try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'verificar-agenda.js'), [Text.Encoding]::UTF8) } catch { }
+try { $script:dayExportJs += "`n" + (Get-PainelTexto 'verificar-agenda.js') } catch { }
 # Quem agendou (aba da Gestao agenda, so lider) + busca de cliente na Zelo.
 try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quem-agendou-painel.js'), [Text.Encoding]::UTF8) } catch { }
 # 21/12: Previsao do salao (aba da Gestao agenda). So na Gestao; DASHBOARD_PREVISAO=nao desliga.
 if (-not $script:painelAtendimento -and (Cfg 'DASHBOARD_PREVISAO' 'sim') -match '^(?i)s') {
-    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'dashboard-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'dashboard-zelo.js') } catch { }
 }
 # 22/12: Radar de Oportunidades e Auditoria (gestor-zelo.js calcula na Zelo com o que a Previsao ja leu). So na Gestao.
 # RADAR=nao e AUDITORIA=nao desligam cada aba.
@@ -47283,15 +47409,15 @@ $script:gesAud = -not $script:painelAtendimento -and (Cfg 'AUDITORIA' 'sim') -ma
 # Inteligencia do Gestor (fase 4): compara periodos com a agenda da Previsao e o resumo das conversas. INTELIGENCIA=nao desliga.
 $script:gesInt = -not $script:painelAtendimento -and (Cfg 'INTELIGENCIA' 'sim') -match '^(?i)s'
 if ($script:gesInt) {
-    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'inteligencia-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'inteligencia-zelo.js') } catch { }
 }
 if ($script:gesRadar -or $script:gesAud) {
-    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'gestor-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'gestor-zelo.js') } catch { }
 }
 # 23/12: Quem faz o que. A leitura da Zelo (quemfaz-zelo.js, so quando a aba pede) e so da Gestao; a equipe recebe a lista pela troca. QUEM_FAZ=nao desliga.
 $script:qfLigado = (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
 if ($script:qfLigado -and -not $script:painelAtendimento) {
-    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'quemfaz-zelo.js') } catch { }
 }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
@@ -47302,7 +47428,7 @@ try {
 } catch { }
 # Base diaria exata (Lista de agendamentos + Comandas). So entra se BASE_DIA_ZELO=sim.
 if ($script:baseDiaZelo) {
-    try { $script:dayExportJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'base-dia-zelo.js'), [Text.Encoding]::UTF8) } catch { }
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'base-dia-zelo.js') } catch { }
 }
 # Recuperar "Quem agendou" (11/12): o reset de login trocou a pasta da Zelo e o historico (id -> quem agendou)
 # ficou na copia antiga. Com quem-agendou-recuperar.json na pasta do painel, junta na Zelo nova so o que falta
@@ -47369,21 +47495,21 @@ function Update-HuggySuggestions {
 }
 
 # Correcao local de portugues apenas no campo de mensagens da Huggy.
-$script:voiceJs = [IO.File]::ReadAllText((Get-PainelArquivo 'voz-painel.js'),[Text.Encoding]::UTF8)
-$script:summaryJs = "window.__painelHuggyReaderOnly=true;" + [IO.File]::ReadAllText((Get-PainelArquivo 'resumo-huggy.js'),[Text.Encoding]::UTF8) + "`n" + $script:voiceJs + "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'pendencias-huggy.js'),[Text.Encoding]::UTF8)
-$script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'finalizar-huggy.js'),[Text.Encoding]::UTF8)
+$script:voiceJs = (Get-PainelTexto 'voz-painel.js')
+$script:summaryJs = "window.__painelHuggyReaderOnly=true;" + (Get-PainelTexto 'resumo-huggy.js') + "`n" + $script:voiceJs + "`n" + (Get-PainelTexto 'pendencias-huggy.js')
+$script:summaryJs += "`n" + (Get-PainelTexto 'finalizar-huggy.js')
 # Fechar em lote (24/12/2026): janelinha que analisa as conversas e finaliza as marcadas. FECHAR_LOTE=nao tira a opcao do menu.
 if ((Cfg 'FECHAR_LOTE' 'sim') -match '^(?i)s') {
-    try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelEdicaoEquipe=true;`n" }) + [IO.File]::ReadAllText((Get-PainelArquivo 'fechar-lote.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Fechar em lote: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelEdicaoEquipe=true;`n" }) + (Get-PainelTexto 'fechar-lote.js') } catch { try { PLog ('Fechar em lote: nao carregou ' + $_.Exception.Message) } catch { } }
 }
-$script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapida-huggy.js'),[Text.Encoding]::UTF8)
+$script:summaryJs += "`n" + (Get-PainelTexto 'acao-rapida-huggy.js')
 # Assistente da conversa (16/12/2026): robozinho no canto da Huggy que le a conversa aberta e o que
 # esta sendo digitado e mostra humor, assunto, cuidados e sugestoes (regras locais, nada sai do PC).
 # ASSISTENTE_HUGGY=nao no config.txt desliga. Palavras extras: assistente-huggy.txt ("irritada: aff, mds").
 # 19/12/2026: desligado a pedido (gestao e atendimento). ASSISTENTE_HUGGY=sim no config.txt liga de novo.
 if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
     try {
-        $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'assistente-huggy.js'),[Text.Encoding]::UTF8)
+        $script:summaryJs += "`n" + (Get-PainelTexto 'assistente-huggy.js')
         $assistArq = Join-Path $appDir 'assistente-huggy.txt'
         if (Test-Path -LiteralPath $assistArq) {
             $assistTxt = [IO.File]::ReadAllText($assistArq,[Text.Encoding]::UTF8)
@@ -47397,54 +47523,54 @@ if ((Cfg 'ASSISTENTE_HUGGY' 'nao') -match '^(?i)s') {
 # que tambem fica quando o cabecalho novo (e o menu) esta desligado.
 if ((Cfg 'PLACAR_AGENTES' 'sim') -match '^(?i)s') {
     if (((Cfg 'PLACAR_BOTAO' 'nao') -match '^(?i)s') -or ((Cfg 'VISUAL_DESTAQUE' 'sim') -notmatch '^(?i)s') -or ((Cfg 'CABECALHO_LIMPO' 'sim') -notmatch '^(?i)s')) { $script:summaryJs += "`nwindow.__painelPlacarBotao=true;" }
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'placar-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Placar: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'placar-huggy.js') } catch { try { PLog ('Placar: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Barra do telefone (22/12/2026): visual unico e avisos dentro dos botoes (barra-huggy.js), sem consulta nova a Zelo.
-try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'barra-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Barra do telefone: nao carregou ' + $_.Exception.Message) } catch { } }
+try { $script:summaryJs += "`n" + (Get-PainelTexto 'barra-huggy.js') } catch { try { PLog ('Barra do telefone: nao carregou ' + $_.Exception.Message) } catch { } }
 # Historico da cliente (19/12/2026): botao "Histórico" na etiqueta do telefone da Huggy mostra todos os
 # servicos da cliente puxados da Zelo (historico-zelo.js roda na Zelo sob pedido). HISTORICO_HUGGY=nao desliga.
 # Linha do tempo da cliente (22/12/2026): segunda aba do quadro do Historico (linha-tempo.js). LINHA_TEMPO=nao desliga.
 if (((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') -and ((Cfg 'LINHA_TEMPO' 'sim') -match '^(?i)s')) {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'linha-tempo.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Linha do tempo: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'linha-tempo.js') } catch { try { PLog ('Linha do tempo: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'historico-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'historico-huggy.js') } catch { try { PLog ('Historico: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Nomes iguais (24/12/2026): nome completo da cliente nos dois cadastros (Huggy e Zelo), pelo telefone. NOMES_IGUAIS=nao desliga.
 # 24/12: gravou de verdade na Zelo e na Huggy pela Gestao; ligado tambem na equipe. Precisa do Historico e do Fechar em lote.
 $script:nomesIguais = (Cfg 'NOMES_IGUAIS' 'sim') -match '^(?i)s'
 if ($script:nomesIguais) {
     try {
-        $script:nomesZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-iguais-zelo.js'),[Text.Encoding]::UTF8)
-        $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'nomes-iguais-huggy.js'),[Text.Encoding]::UTF8)
+        $script:nomesZeloJs = (Get-PainelTexto 'nomes-iguais-zelo.js')
+        $script:summaryJs += "`n" + (Get-PainelTexto 'nomes-iguais-huggy.js')
     } catch { $script:nomesIguais = $false; try { PLog ('Nomes iguais: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Lista de Espera (22/12/2026): botao "Espera" ao lado do Historico, na etiqueta do telefone. LISTA_ESPERA=nao desliga.
 if ((Cfg 'LISTA_ESPERA' 'sim') -match '^(?i)s') {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'espera-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Lista de espera: botao nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'espera-huggy.js') } catch { try { PLog ('Lista de espera: botao nao carregou ' + $_.Exception.Message) } catch { } }
 }
-if ($script:eqLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'equipe-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Chat da equipe: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
+if ($script:eqLigado) { try { $script:summaryJs += "`n" + (Get-PainelTexto 'equipe-huggy.js') } catch { try { PLog ('Chat da equipe: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
 # Inteligencia do Gestor (22/12): resumo por dia das conversas (horario, fim do telefone e tempo de resposta), sem nome nem texto.
 if (-not $script:painelAtendimento -and (Cfg 'INTELIGENCIA' 'sim') -match '^(?i)s') {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'inteligencia-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Inteligencia: resumo das conversas nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'inteligencia-huggy.js') } catch { try { PLog ('Inteligencia: resumo das conversas nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Radar (22/12): guarda, so neste computador, o servico citado, a data e a etapa das conversas abertas. Nunca o texto.
 if ($script:gesRadar -or (-not $script:painelAtendimento -and (Cfg 'RADAR' 'sim') -match '^(?i)s')) {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'sinais-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Radar: sinais nao carregaram ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'sinais-huggy.js') } catch { try { PLog ('Radar: sinais nao carregaram ' + $_.Exception.Message) } catch { } }
 }
 # Transcrever audios + sem ruido ao gravar (21/12/2026): botao "Transcrever" embaixo dos audios (Whisper local)
 # e filtro de ruido no microfone da Huggy. 21/12: Transcrever DESLIGADO a pedido (TRANSCREVER_AUDIOS=sim religa); REMOVER_RUIDO=nao desliga o filtro.
 $trOn = (Cfg 'TRANSCREVER_AUDIOS' 'nao') -match '^(?i)s'; $rdOn = (Cfg 'REMOVER_RUIDO' 'sim') -match '^(?i)s'
 if ($trOn -or $rdOn) {
-    try { $script:summaryJs += "`nwindow.__painelTranscreverCfg={transcrever:" + $(if ($trOn) { 'true' } else { 'false' }) + ",ruido:" + $(if ($rdOn) { 'true' } else { 'false' }) + "};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'transcrever-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Transcrever: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`nwindow.__painelTranscreverCfg={transcrever:" + $(if ($trOn) { 'true' } else { 'false' }) + ",ruido:" + $(if ($rdOn) { 'true' } else { 'false' }) + "};`n" + (Get-PainelTexto 'transcrever-huggy.js') } catch { try { PLog ('Transcrever: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Aba Audios (24/12/2026): "Como responder?" nos audios do WhatsApp e da Huggy, com o ChatGPT sem login. AUDIOS_RECLAMACAO=nao desliga.
 $script:audLigado = (Cfg 'AUDIOS_RECLAMACAO' 'sim') -match '^(?i)s'
-if ($script:audLigado) { try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'audios-paginas.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Audios: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
+if ($script:audLigado) { try { $script:summaryJs += "`n" + (Get-PainelTexto 'audios-paginas.js') } catch { try { PLog ('Audios: Huggy nao carregou ' + $_.Exception.Message) } catch { } } }
 # Previa das agendas pelo pedido da cliente (20/12/2026): pilula embaixo da mensagem da cliente com dia/horario;
 # abre a comparacao de agendas da Zelo (so leitura). PREVER_AGENDA=nao desliga.
 if ((Cfg 'PREVER_AGENDA' 'sim') -match '^(?i)s') {
-    try { $script:summaryJs += "`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'prever-agenda-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Previa agenda: nao carregou ' + $_.Exception.Message) } catch { } }
+    try { $script:summaryJs += "`n" + (Get-PainelTexto 'prever-agenda-huggy.js') } catch { try { PLog ('Previa agenda: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 # Consulta de precos no atendimento: mostra o valor do servico quando a cliente pergunta (PRECOS_ATENDIMENTO).
 # Os valores vem do arquivo editavel "precos.txt" (uma linha por servico: Nome = R$ valor).
@@ -47503,20 +47629,20 @@ if ($precosBalao -or $ctxOn) {
         $modeloJsData = ''
         $modeloResposta = (Cfg 'MODELO_RESPOSTA_VALOR' '').Trim()
         if ($modeloResposta) { $modeloJsData = 'window.__painelModeloResposta=' + (ConvertTo-Json -InputObject $modeloResposta -Compress) + ';' + "`n" }
-        $script:summaryJs += "`n" + $precosJsData + $variacoesJsData + $modeloJsData + [IO.File]::ReadAllText((Get-PainelArquivo 'precos-huggy.js'), [Text.Encoding]::UTF8)
+        $script:summaryJs += "`n" + $precosJsData + $variacoesJsData + $modeloJsData + (Get-PainelTexto 'precos-huggy.js')
     } catch { }
 }
 # Atendimento Inteligente (22/12/2026): coluna recolhivel com cliente, etapa (preco, horario, escolha, agendada),
 # preferencias e ultimos agendamentos. Regras locais, nada e enviado sozinho. ATENDIMENTO_INTELIGENTE=nao desliga.
 if ($ctxOn) {
-    if ($script:qfLigado) { try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelQuemFazSo=true;`n" }) + [IO.File]::ReadAllText((Get-PainelArquivo 'quemfaz-regras.js'),[Text.Encoding]::UTF8) } catch { } }
-    try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'contexto-huggy.js'),[Text.Encoding]::UTF8) } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
+    if ($script:qfLigado) { try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelQuemFazSo=true;`n" }) + (Get-PainelTexto 'quemfaz-regras.js') } catch { } }
+    try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + (Get-PainelTexto 'contexto-huggy.js') } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
 }
-$script:silentNoticesJs = [IO.File]::ReadAllText((Get-PainelArquivo 'silenciar-notificacoes.js'),[Text.Encoding]::UTF8)
+$script:silentNoticesJs = (Get-PainelTexto 'silenciar-notificacoes.js')
 # Mover-painel (cadeado): as posicoes ficam FORA do perfil (sobrevivem a um reset) e sao
 # guardadas por lado (Huggy e Zelo). Cada lado recebe a sua lista de paineis arrastaveis
 # e as suas posicoes salvas, injetadas antes do script do cadeado.
-$script:moverCoreJs = [IO.File]::ReadAllText((Get-PainelArquivo 'mover-painel.js'),[Text.Encoding]::UTF8)
+$script:moverCoreJs = (Get-PainelTexto 'mover-painel.js')
 $script:posicoesHuggyPath = Join-Path $dataDir 'posicoes-huggy.json'
 $script:posicoesZeloPath  = Join-Path $dataDir 'posicoes-zelo.json'
 function Read-PosicoesJson([string]$path){ $j='{}'; if(Test-Path -LiteralPath $path){ try{ $t=[IO.File]::ReadAllText($path).Trim(); if($t){ $j=$t } }catch{} }; return $j }
@@ -47534,7 +47660,7 @@ $script:buscaHuggyJs = ''
 $script:buscaZeloJs  = ''
 if ($script:buscaPagina) {
     try {
-        $buscaCoreJs = [IO.File]::ReadAllText((Get-PainelArquivo 'busca-pagina.js'), [Text.Encoding]::UTF8)
+        $buscaCoreJs = (Get-PainelTexto 'busca-pagina.js')
         $buscaSiteAutoJs = if ((Cfg 'BUSCA_SITE_AUTO' 'sim') -match '^(?i)s') { 'true' } else { 'false' }
         $script:buscaHuggyJs = "window.__painelBuscaZoom=$zoomHuggyJs;window.__painelBuscaSiteAuto=$buscaSiteAutoJs;`n" + $buscaCoreJs
         $script:buscaZeloJs  = "window.__painelBuscaZoom=$zoomZeloJs;window.__painelBuscaSiteAuto=$buscaSiteAutoJs;`n" + $buscaCoreJs
@@ -47546,19 +47672,19 @@ $script:autoTelBuscaJs = ''
 if ($script:autoTelBusca) {
     try {
         $autoTelModeJs = ConvertTo-Json $script:telMode -Compress
-        $script:autoTelBuscaJs = "window.__painelAutoTelBuscaAtivo=true;window.__painelTelMode=$autoTelModeJs;`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'autobusca-telefone-zelo.js'), [Text.Encoding]::UTF8)
+        $script:autoTelBuscaJs = "window.__painelAutoTelBuscaAtivo=true;window.__painelTelMode=$autoTelModeJs;`n" + (Get-PainelTexto 'autobusca-telefone-zelo.js')
     } catch { PLog 'Falha ao carregar autobusca-telefone-zelo.js' }
 }
 # Colar o agendamento (imagem+texto) sozinho no campo de mensagem do Huggy apos "Copiar imagem".
 $script:colarAgendamentoJs = ''
 # Colagem automatica no Huggy (colar-agendamento-huggy.js) desligada em 01/12/2026 a pedido.
-# try { $script:colarAgendamentoJs = [IO.File]::ReadAllText((Get-PainelArquivo 'colar-agendamento-huggy.js'), [Text.Encoding]::UTF8) } catch { PLog 'Falha ao carregar colar-agendamento-huggy.js' }
+# try { $script:colarAgendamentoJs = (Get-PainelTexto 'colar-agendamento-huggy.js') } catch { PLog 'Falha ao carregar colar-agendamento-huggy.js' }
 # Telefone da cliente em cada agendamento da agenda do Zelo (balao ao passar o mouse).
 $script:telNaAgendaJs = ''
-if ($script:telNaAgenda) { try { $script:telNaAgendaJs = [IO.File]::ReadAllText((Get-PainelArquivo 'telefones-agenda-zelo.js'), [Text.Encoding]::UTF8) } catch { PLog 'Falha ao carregar telefones-agenda-zelo.js' } }
+if ($script:telNaAgenda) { try { $script:telNaAgendaJs = (Get-PainelTexto 'telefones-agenda-zelo.js') } catch { PLog 'Falha ao carregar telefones-agenda-zelo.js' } }
 $script:corretorHuggyJs = ''
 if ((Cfg 'CORRECAO_PORTUGUES_HUGGY' 'sim') -match '^(?i)s') {
-    $script:corretorHuggyJs = [IO.File]::ReadAllText((Get-PainelArquivo 'corretor-huggy.js'), [Text.Encoding]::UTF8)
+    $script:corretorHuggyJs = (Get-PainelTexto 'corretor-huggy.js')
 }
 # 18/12: Ortografia Pro (sublinhado + correcoes, pontuacao/crase na hora, sinonimos). ORTOGRAFIA_PRO=nao desliga;
 # PONTUACAO=nao e SINONIMOS=nao desligam so essas partes. Dados locais: corretor do Windows + assets\sinonimos-pt-br.txt.gz.
@@ -47566,7 +47692,7 @@ $script:ortografiaProJs = ''
 if ((Cfg 'ORTOGRAFIA_PRO' 'sim') -match '^(?i)s') {
     try {
         $ortoCfg = '{pontuacao:' + $(if ((Cfg 'PONTUACAO' 'sim') -match '^(?i)s') { 'true' } else { 'false' }) + ',sinonimos:' + $(if ((Cfg 'SINONIMOS' 'sim') -match '^(?i)s') { 'true' } else { 'false' }) + '}'
-        $script:ortografiaProJs = 'window.__painelOrtoCfg=' + $ortoCfg + ";`n" + [IO.File]::ReadAllText((Get-PainelArquivo 'ortografia-pro.js'), [Text.Encoding]::UTF8)
+        $script:ortografiaProJs = 'window.__painelOrtoCfg=' + $ortoCfg + ";`n" + (Get-PainelTexto 'ortografia-pro.js')
     } catch { PLog 'Falha ao carregar ortografia-pro.js' }
 }
 # Vigia DENTRO da pagina do Huggy: roda antes dos scripts do site (document-created).
@@ -47705,7 +47831,7 @@ try {
     $zoff = if ((Cfg 'ZELO_AUTOMACOES' 'sim') -match '^(?i)n') { 'true' } else { 'false' }
     $zpre = if ((Cfg 'ZELO_PRECARGA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
     $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + ',limlote:' + $zlo + '};'
-    if ($zcen) { try { $script:centralZeloJs = [IO.File]::ReadAllText((Get-PainelArquivo 'central-zelo.js'), [Text.Encoding]::UTF8) } catch { $zcen = $false; PLog ('Central da Zelo nao carregou: ' + $_.Exception.Message) } }
+    if ($zcen) { try { $script:centralZeloJs = (Get-PainelTexto 'central-zelo.js') } catch { $zcen = $false; PLog ('Central da Zelo nao carregou: ' + $_.Exception.Message) } }
     if ($zcen) { PLog ('Zelo API: central ligada; ' + $zpc + ' computador(es) dividem ' + $zl + '/min') }
     PLog ('Zelo API: limite ' + $(if ($zcen) { $zlpc } else { $zl }) + '/min, ' + $zp + ' por vez' + $(if ($zoff -eq 'true') { ', DESLIGADO (ZELO_AUTOMACOES=nao)' } else { '' }) + $(if ($zpre -eq 'true') { ', pre-carga ligada' } else { '' }))
 } catch { $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:50,par:2,off:false,precarga:false};' }
@@ -47751,6 +47877,39 @@ if ((Cfg 'MEMORIA_ECONOMICA' 'sim') -match '^(?i)s') {
             }
         } catch { }
     }
+    # 26/12: as outras abas e janelas (WhatsApp, Instagram, Google, favoritos...) tambem economizam depois de 30 s fora da tela.
+    # A pagina continua ligada (os avisos chegam) e volta ao normal na hora em que a aba e aberta.
+    function Set-PainelMemoriaAbas($webs, [bool]$minimizada, [datetime]$agora) {
+        $antes = $script:memAbas; $script:memAbas = @{}
+        foreach ($w in @($webs)) {
+            try {
+                if (!$w -or $w.IsDisposed -or !$w.CoreWebView2 -or [object]::ReferenceEquals($w, $script:wvHuggy) -or [object]::ReferenceEquals($w, $script:wvZelo)) { continue }
+                $k = [Runtime.CompilerServices.RuntimeHelpers]::GetHashCode($w)
+                $nivel = [Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel]::Normal
+                if ($minimizada -or -not $w.Visible) {
+                    $desde = if ($antes -and $antes.ContainsKey($k)) { $antes[$k] } else { $agora }
+                    $script:memAbas[$k] = $desde
+                    if (($agora - $desde).TotalSeconds -lt 30) { continue }
+                    $nivel = [Microsoft.Web.WebView2.Core.CoreWebView2MemoryUsageTargetLevel]::Low
+                }
+                if ($w.CoreWebView2.MemoryUsageTargetLevel -ne $nivel) { $w.CoreWebView2.MemoryUsageTargetLevel = $nivel }
+            } catch { }
+        }
+    }
+    function Update-PainelMemoriaAbas {
+        try {
+            if (-not ('PainelAcharWv' -as [type])) { return }
+            $l = New-Object Collections.ArrayList
+            foreach ($w in [PainelAcharWv]::Achar($form, 'Microsoft.Web.WebView2.WinForms.WebView2')) { [void]$l.Add($w) }
+            foreach ($x in @($script:flutJanelas)) { if ($x -and $x.Web) { [void]$l.Add($x.Web) } }
+            Set-PainelMemoriaAbas $l ($form.WindowState -eq [Windows.Forms.FormWindowState]::Minimized) (Get-Date)
+        } catch { }
+    }
+    $script:memAbasTimer = New-Object Windows.Forms.Timer; $script:memAbasTimer.Interval = 15000
+    $script:memAbasTimer.add_Tick({ Update-PainelMemoriaAbas })
+    $form.add_Shown({ try { $script:memAbasTimer.Start(); $script:painelTabs.add_SelectedIndexChanged({ Update-PainelMemoriaAbas }) } catch { } })
+    $form.add_FormClosed({ try { $script:memAbasTimer.Stop() } catch { } })
+    try { $form.add_Resize({ if ($form.WindowState -ne [Windows.Forms.FormWindowState]::Minimized) { Update-PainelMemoriaAbas } }) } catch { }
     try { $script:wvHuggy.add_VisibleChanged({ Set-PainelMemoria }) } catch { }
     try { $script:wvZelo.add_VisibleChanged({ Set-PainelMemoria }) } catch { }
     try { $form.add_Resize({ Set-PainelMemoria }) } catch { }
@@ -47783,7 +47942,7 @@ function Zoom-Web($wv, $delta) {
 }
 
 # ---------- Ações rápidas (barra de baixo): coloca a mensagem no campo do Huggy ----------
-$script:acaoJs = [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapida-huggy.js'),[Text.Encoding]::UTF8) + @'
+$script:acaoJs = (Get-PainelTexto 'acao-rapida-huggy.js') + @'
 ;(async function(){
  var deadline=Date.now()+10000;
  while(!window.__painelHuggyContext&&Date.now()<deadline) await new Promise(function(resolve){setTimeout(resolve,100);});
@@ -47792,7 +47951,7 @@ $script:acaoJs = [IO.File]::ReadAllText((Get-PainelArquivo 'acao-rapida-huggy.js
 '@
 
 # ---------- Motor das acoes rapidas na aba Instagram (mesma barra de baixo serve os dois) ----------
-$script:instagramAcaoFile = [IO.File]::ReadAllText((Get-PainelArquivo 'atalhos-instagram.js'),[Text.Encoding]::UTF8)
+$script:instagramAcaoFile = (Get-PainelTexto 'atalhos-instagram.js')
 # Respostas com "/" no Instagram: lista so do Instagram (respostas-instagram.txt) + atalhos da barra.
 function Get-InstagramRespostasJson {
     $l = New-Object System.Collections.Generic.List[object]
@@ -47810,7 +47969,7 @@ function Get-InstaPainelJs {
             if ((Cfg 'HISTORICO_HUGGY' 'sim') -match '^(?i)s') { if ((Cfg 'LINHA_TEMPO' 'sim') -match '^(?i)s') { $mods += 'linha-tempo.js' }; $mods += 'historico-huggy.js' }
             if ((Cfg 'PREVER_AGENDA' 'sim') -match '^(?i)s') { $mods += 'prever-agenda-huggy.js' }
             if ($mods.Count -and ((Cfg 'INSTAGRAM_AGENDA' 'sim') -match '^(?i)s')) {
-                $p = "`n;if(/(^|\.)instagram\.com$/.test(location.hostname)&&window.chrome&&window.chrome.webview){window.__painelInsta=true;`n" + ((@(@('barra-huggy.js') + $mods + 'insta-painel.js') | ForEach-Object { [IO.File]::ReadAllText((Get-PainelArquivo $_),[Text.Encoding]::UTF8) }) -join "`n") + "`n}"
+                $p = "`n;if(/(^|\.)instagram\.com$/.test(location.hostname)&&window.chrome&&window.chrome.webview){window.__painelInsta=true;`n" + ((@(@('barra-huggy.js') + $mods + 'insta-painel.js') | ForEach-Object { (Get-PainelTexto $_) }) -join "`n") + "`n}"
             }
         } catch { try { PLog ('Instagram agenda: nao carregou ' + $_.Exception.Message) } catch { } }
         $script:instaPainelJs = $p
