@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1834'
+$script:painelVersao = '2026.12.26.1854'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3951,6 +3951,8 @@ function Invoke-AtuAplicar($p){
     }finally{ try{ if(Test-Path -LiteralPath $tmp){ Remove-Item -LiteralPath $tmp -Force } }catch{} }
 }
 function Restart-AtuPainel {
+    # 26/12: pelo abridor, sem a janela do PowerShell; se ele falhar, reabre como antes.
+    if($script:abridorPronto){ try{ Start-Process -FilePath (Get-AbridorExe) -ArgumentList @('-WaitForPanelProcessId',[string]$PID); $form.Close(); return }catch{ PLog ('Reabrir pelo abridor: '+$_.Exception.Message) } }
     $ps=Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     Start-Process -FilePath $ps -ArgumentList @('-STA','-NoProfile','-ExecutionPolicy','Bypass','-WindowStyle','Hidden','-File',('"'+(Get-AtuArquivoPainel)+'"'),'-WaitForPanelProcessId',[string]$PID)
     $form.Close()
@@ -41979,6 +41981,214 @@ function Initialize-IconePainel($janela){
     if($m -or $novo){ try { [PainelIconeWin]::SHChangeNotify(0x08000000, 0, [IntPtr]::Zero, [IntPtr]::Zero) } catch { } }
 }
 '@
+$script:painelPacote['abrir-painel.cs'] = @'
+// Abridor do painel (26/12): abre o "Painel do Salao.ps1" da mesma pasta sem a janela preta do PowerShell
+// e mostra "Abrindo o painel..." ate a janela dele aparecer. Compilado no proprio PC por abrir-painel.ps1.
+// --teste = so confere que este arquivo roda neste computador (sai com 7).
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Windows.Forms;
+
+[assembly: AssemblyTitle("Abrir o painel")]
+[assembly: AssemblyProduct("Painel do Salao")]
+[assembly: AssemblyVersion("1.0.0.0")]
+
+public class AbrirPainel : Form
+{
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+
+    readonly Process painel;
+    readonly Stopwatch relogio = Stopwatch.StartNew();
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer();
+    readonly Bitmap logo;
+    readonly float esc;
+    int volta;
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        if (args.Length == 1 && args[0] == "--teste") return 7;
+        string pasta = AppDomain.CurrentDomain.BaseDirectory;
+        string ps1 = Path.Combine(pasta, "Painel do Salao.ps1");
+        try { SetProcessDPIAware(); } catch { }
+        Application.EnableVisualStyles();
+        // Dois cliques seguidos no atalho: o segundo nao abre outro enquanto o primeiro esta abrindo.
+        bool meu;
+        using (Mutex m = new Mutex(true, "Local\\AbrirPainel_" + ((uint)pasta.ToLowerInvariant().GetHashCode()).ToString(), out meu))
+        {
+            if (!meu && !m.WaitOne(0)) return 0;
+            try
+            {
+                if (!File.Exists(ps1)) throw new FileNotFoundException("N\u00e3o achei o arquivo do painel:\n" + ps1);
+                string a = "-STA -NoProfile -ExecutionPolicy Bypass -File \"" + ps1 + "\"";
+                int pid;
+                if (args.Length == 2 && args[0] == "-WaitForPanelProcessId" && int.TryParse(args[1], out pid)) a += " -WaitForPanelProcessId " + pid;
+                ProcessStartInfo si = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell\\v1.0\\powershell.exe"), a);
+                si.UseShellExecute = false;
+                si.CreateNoWindow = true;
+                si.WorkingDirectory = pasta;
+                using (Process p = Process.Start(si))
+                {
+                    try { Application.Run(new AbrirPainel(p, pasta)); }
+                    catch { } // sem a telinha o painel abre do mesmo jeito
+                }
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("O painel n\u00e3o abriu:\n\n" + ex.Message, "Painel do Sal\u00e3o", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return 1;
+            }
+            finally { try { m.ReleaseMutex(); } catch { } }
+        }
+    }
+
+    AbrirPainel(Process p, string pasta)
+    {
+        painel = p;
+        using (Graphics g = Graphics.FromHwnd(IntPtr.Zero)) esc = g.DpiX / 96f;
+        try { using (Icon i = new Icon(Path.Combine(pasta, "assets\\painel.ico"), new Size(96, 96))) logo = i.ToBitmap(); } catch { }
+        Text = "Abrindo o painel";
+        FormBorderStyle = FormBorderStyle.None;
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        ShowInTaskbar = false;
+        DoubleBuffered = true;
+        BackColor = Color.FromArgb(20, 50, 95);
+        ClientSize = new Size((int)(360 * esc), (int)(112 * esc));
+        using (GraphicsPath r = Redondo(new RectangleF(0, 0, ClientSize.Width, ClientSize.Height), 16 * esc)) Region = new Region(r);
+        timer.Interval = 40;
+        timer.Tick += Passo;
+        timer.Start();
+    }
+
+    static GraphicsPath Redondo(RectangleF q, float r)
+    {
+        GraphicsPath p = new GraphicsPath(); float d = r * 2;
+        p.AddArc(q.Left, q.Top, d, d, 180, 90); p.AddArc(q.Right - d, q.Top, d, d, 270, 90);
+        p.AddArc(q.Right - d, q.Bottom - d, d, d, 0, 90); p.AddArc(q.Left, q.Bottom - d, d, d, 90, 90);
+        p.CloseFigure(); return p;
+    }
+
+    void Passo(object s, EventArgs e)
+    {
+        volta++;
+        Invalidate();
+        if (volta % 5 != 0) return;
+        bool fim = relogio.Elapsed.TotalSeconds > 120;
+        try
+        {
+            painel.Refresh();
+            if (painel.HasExited) fim = true;
+            else
+            {
+                if (GetForegroundWindow() == Handle) AllowSetForegroundWindow(painel.Id);
+                IntPtr h = painel.MainWindowHandle;
+                if (h != IntPtr.Zero)
+                {
+                    // So traz para a frente se a pessoa nao foi para outro programa enquanto esperava.
+                    if (GetForegroundWindow() == Handle) SetForegroundWindow(h);
+                    fim = true;
+                }
+            }
+        }
+        catch { fim = true; }
+        if (fim) { timer.Stop(); Close(); }
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        Graphics g = e.Graphics;
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        using (LinearGradientBrush b = new LinearGradientBrush(ClientRectangle, Color.FromArgb(27, 66, 122), Color.FromArgb(13, 35, 70), 35f)) g.FillRectangle(b, ClientRectangle);
+        if (logo != null) g.DrawImage(logo, 22 * esc, 24 * esc, 64 * esc, 64 * esc);
+        using (Font f = new Font("Segoe UI Semibold", 18 * esc, GraphicsUnit.Pixel))
+        using (SolidBrush b = new SolidBrush(Color.White)) g.DrawString("Abrindo o painel\u2026", f, b, 102 * esc, 32 * esc);
+        RectangleF t = new RectangleF(106 * esc, 70 * esc, 226 * esc, 4 * esc);
+        using (GraphicsPath p = Redondo(t, 2 * esc))
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(60, 255, 255, 255))) g.FillPath(b, p);
+        double k = (1 - Math.Cos((volta % 70) / 70.0 * 2 * Math.PI)) / 2;
+        using (GraphicsPath p = Redondo(new RectangleF(t.X + (float)k * (t.Width - 70 * esc), t.Y, 70 * esc, t.Height), 2 * esc))
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(170, 210, 250))) g.FillPath(b, p);
+    }
+}
+'@
+$script:painelPacote['abrir-painel.ps1'] = @'
+# Abrir sem o terminal (26/12): o atalho chamava o .bat, que abria o PowerShell numa janela do Terminal do Windows.
+# Monta "Abrir Painel do Salao.exe" (fonte: abrir-painel.cs) neste PC, confere que ele roda e so entao aponta
+# os atalhos deste painel para ele. O .bat continua na pasta. ABRIR_SEM_TERMINAL=nao devolve os atalhos ao .bat.
+function Get-AbridorExe { Join-Path $appDir 'Abrir Painel do Salao.exe' }
+function Test-AbridorRoda([string]$exe){
+    $p = $null
+    try { $p = Start-Process -FilePath $exe -ArgumentList '--teste' -PassThru; [void]$p.Handle; return ($p.WaitForExit(8000) -and $p.ExitCode -eq 7) }
+    catch { PLog ('Abridor nao roda neste computador: ' + $_.Exception.Message); return $false }
+    finally { if($p){ $p.Dispose() } }
+}
+function Build-Abridor {
+    # $true = existe, e desta versao e roda.
+    $exe = Get-AbridorExe; $marca = Join-Path $dataDir ('abridor-' + [string]$script:painelEdicao + '.txt')
+    $fonte = [IO.File]::ReadAllText((Get-PainelArquivo 'abrir-painel.cs'))
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $id = [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($fonte)), 0, 12).Replace('-','') + '|' + $appDir } finally { $sha.Dispose() }
+    if((Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $marca) -and ([IO.File]::ReadAllText($marca)) -eq $id){ return $true }
+    $tmp = Join-Path $dataDir ('abridor-' + $PID + '.exe'); $cs = $null
+    try {
+        $cs = New-Object Microsoft.CSharp.CSharpCodeProvider
+        $o = New-Object CodeDom.Compiler.CompilerParameters
+        $o.GenerateExecutable = $true; $o.OutputAssembly = $tmp
+        [void]$o.ReferencedAssemblies.AddRange([string[]]@('System.dll','System.Drawing.dll','System.Windows.Forms.dll'))
+        $o.CompilerOptions = '/target:winexe /optimize'
+        $ico = Join-Path $appDir 'assets\painel.ico'; if(Test-Path -LiteralPath $ico){ $o.CompilerOptions += ' /win32icon:"' + $ico + '"' }
+        $r = $cs.CompileAssemblyFromSource($o, [string[]]@($fonte))
+        if($r.Errors.HasErrors){ throw ('nao compilou: ' + [string]$r.Errors[0]) }
+        # O abridor antigo pode estar rodando (a telinha "Abrindo o painel"): em uso nao da para gravar por cima, mas da para mover.
+        Get-ChildItem -LiteralPath $dataDir -Filter 'abridor-velho-*.exe' -File -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+        if(Test-Path -LiteralPath $exe){ Move-Item -LiteralPath $exe -Destination (Join-Path $dataDir ('abridor-velho-' + $PID + '.exe')) -Force }
+        Copy-Item -LiteralPath $tmp -Destination $exe -Force
+    } finally { if($cs){ $cs.Dispose() }; Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    if(!(Test-AbridorRoda $exe)){ return $false }
+    [IO.File]::WriteAllText($marca, $id)
+    PLog 'Abridor sem terminal pronto.'
+    return $true
+}
+function Test-MesmoArquivo([string]$a,[string]$b){ if($a -eq $b){ return $true }; try { $f = New-Object -ComObject Scripting.FileSystemObject; return ($f.GetFile($a).ShortPath -eq $f.GetFile($b).ShortPath) } catch { return $false } }
+function Set-AbridorAtalhos([bool]$usarExe){
+    $bat = Join-Path $appDir 'Abrir Painel do Salao.bat'; $exe = Get-AbridorExe
+    $de = if($usarExe){ $bat } else { $exe }; $para = if($usarExe){ $exe } else { $bat }
+    if(!(Test-Path -LiteralPath $para)){ return }
+    $ico = Join-Path $appDir 'assets\painel.ico'; $sh = $null
+    try {
+        $pastas = @([Environment]::GetFolderPath('DesktopDirectory'), [Environment]::GetFolderPath('Programs'), (Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar')) | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+        foreach($a in @($pastas | ForEach-Object { Get-ChildItem -LiteralPath $_ -Filter '*.lnk' -File -ErrorAction SilentlyContinue })){
+            try {
+                if($a.Name -notlike '*Painel*'){ continue }
+                if(!$sh){ $sh = New-Object -ComObject WScript.Shell }
+                $l = $sh.CreateShortcut($a.FullName)
+                if(!(Test-MesmoArquivo ([string]$l.TargetPath) $de)){ continue }
+                $l.TargetPath = $para; $l.WorkingDirectory = $appDir; $l.WindowStyle = $(if($usarExe){ 1 } else { 7 })
+                if(Test-Path -LiteralPath $ico){ $l.IconLocation = $ico + ',0' }
+                $l.Save(); PLog ('Atalho ' + $a.Name + ' agora abre por ' + (Split-Path -Leaf $para))
+            } catch { PLog ('Atalho ' + $a.Name + ': ' + $_.Exception.Message) }
+        }
+    } finally { if($sh){ [void][Runtime.InteropServices.Marshal]::ReleaseComObject($sh) } }
+}
+function Initialize-Abridor([bool]$ligado){
+    $script:abridorPronto = $false
+    if($ligado){ try { $script:abridorPronto = [bool](Build-Abridor) } catch { PLog ('Abridor sem terminal: ' + $_.Exception.Message) } }
+    # Sem o abridor funcionando, atalho nenhum pode ficar apontando para ele.
+    Set-AbridorAtalhos $script:abridorPronto
+}
+'@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -44384,6 +44594,8 @@ $script:ponteUtf8 = New-Object Text.UTF8Encoding $true
 function PLog($m) { try { [IO.File]::AppendAllText($script:ponteLog, ((Get-Date).ToString('dd/MM HH:mm:ss') + '  ' + (ConvertTo-SegTextoSeguro ([string]$m) 400) + "`r`n"), $script:ponteUtf8) } catch { } }
 # 26/12: icone do painel (icone-painel.ps1), nas duas versoes. ICONE_PAINEL=nao desliga.
 if ((Cfg 'ICONE_PAINEL' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'icone-painel.ps1'); Initialize-IconePainel $form } catch { PLog ('Icone do painel nao carregou: ' + $_.Exception.Message) } }
+# 26/12: abre sem a janela do PowerShell (abrir-painel.ps1). ABRIR_SEM_TERMINAL=nao desliga.
+try { . (Get-PainelArquivo 'abrir-painel.ps1'); Initialize-Abridor ((Cfg 'ABRIR_SEM_TERMINAL' 'sim') -match '^(?i)s') } catch { PLog ('Abridor sem terminal nao carregou: ' + $_.Exception.Message) }
 PLog ('Ponte de confirmacao v4 (com conferencia) carregada; automatico=' + $script:confirmarAuto)
 
 # 21/12: Agenda rapida e Historico tambem no Instagram do painel. Do Instagram so passam estes tipos;
