@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1853'
+$script:painelVersao = '2026.12.26.1941'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -39571,7 +39571,7 @@ function Get-TsFixa($pagina){
     if($k -eq 'instagram'){ return 'instagram' }
     return ''
 }
-function Test-TsGestao([string]$nome){ return ($nome -eq 'Radar' -or $nome -eq 'Auditoria' -or $nome -like 'Intelig*ncia') }
+function Test-TsGestao([string]$nome){ return ($nome -eq 'Radar' -or $nome -eq 'Auditoria' -or $nome -eq 'Metas' -or $nome -like 'Intelig*ncia') }
 function Get-TsNome([string]$t){
     if($t -eq 'Tarefas'){ $t='Minhas tarefas' }
     try{ if(Get-Command Get-PainelLocalizedText -ErrorAction SilentlyContinue){ $t=Get-PainelLocalizedText $t } }catch{}
@@ -39856,7 +39856,7 @@ function Get-TsTelas {
     $gestao=New-Object Collections.ArrayList; $outras=New-Object Collections.ArrayList; $sites=New-Object Collections.ArrayList
     $vistas=New-Object Collections.ArrayList
     if($script:tabRefs){
-        $nomes=@('Radar','Auditoria','Inteligência','Central')+@(Get-NavBarAbasConhecidas)+@($script:tabRefs.Keys | Sort-Object)
+        $nomes=@('Radar','Auditoria','Inteligência','Metas','Central')+@(Get-NavBarAbasConhecidas)+@($script:tabRefs.Keys | Sort-Object)
         foreach($n in $nomes){
             if(!$script:tabRefs.ContainsKey($n)){ continue }
             $p=$script:tabRefs[$n]; if(!$p -or $vistas.Contains($p)){ continue }
@@ -46403,6 +46403,385 @@ function Get-PainelTexto([string]$nome){
     return [IO.File]::ReadAllText((Get-PainelArquivo $nome),[Text.Encoding]::UTF8)
 }
 $script:painelPacoteFeito = @{}
+$script:painelPacote['metas-painel.html'] = @'
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Metas</title>
+<style>
+:root{--o:#d2a566;--t:#f6f1ea;--s:#d9cfc3;--l:#3c3022;--f:#0b0a09;--c:rgba(255,255,255,.035);--n:#8d7c66}
+*{box-sizing:border-box}html{background:var(--f);color-scheme:dark}
+body{margin:0;min-height:100vh;color:var(--t);font:15px/1.45 Montserrat,'Segoe UI',system-ui,sans-serif;background:radial-gradient(760px 480px at 0 0,#3a2a17 0,transparent 70%) no-repeat,var(--f)}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:2px solid var(--t);outline-offset:2px}
+.p{position:relative;max-width:1500px;margin:0 auto;padding:28px 34px 48px;display:flex;flex-direction:column;gap:32px}
+#po{position:fixed;inset:0;overflow:hidden;pointer-events:none}#po i{position:absolute;top:-14px;background:var(--o);border-radius:1px;opacity:0;animation:cai linear infinite}
+h1{margin:0;font-size:38px;line-height:1.08;font-weight:800;color:var(--o)}h1 span{font-family:'Bodoni MT','Bodoni Moda',Georgia,serif;font-weight:400;color:#fff}
+h2{margin:0;font-size:20px;font-weight:700}.sub{color:var(--s);font-size:14px}
+.topo,.lin{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
+.seg{display:inline-flex;border:1px solid var(--o);border-radius:12px;padding:3px;gap:3px}.seg button{min-height:40px;padding:0 18px;border:0;border-radius:9px;background:none;font-weight:600}.seg button[aria-pressed=true]{background:var(--o);color:#17110a}
+.bt{min-height:42px;padding:0 18px;border-radius:10px;border:1px solid var(--o);background:none;font-weight:600}.bt.ch{background:var(--o);color:#17110a}.bt:disabled{opacity:.45;cursor:default}
+.bt.pq,.fil button{min-height:36px;padding:0 13px;font-size:13px}
+.av{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:13px;color:var(--s)}.av b{color:var(--t)}
+.erro{border:1px solid #c9785a;border-radius:10px;padding:10px 14px;color:#ffd9c9;font-size:14px}
+.prog{height:4px;border-radius:2px;background:var(--l);overflow:hidden}.prog i{display:block;height:100%;background:var(--o);transition:width .4s}
+.hero{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:34px;align-items:center}
+.num{font-size:120px;line-height:1;font-weight:800;color:var(--o);font-variant-numeric:tabular-nums}
+.chq{position:relative;overflow:hidden;background:#fbf9f5;color:#17130e;border-radius:6px;padding:24px 28px 20px;border-bottom:10px solid var(--o);box-shadow:0 24px 60px rgba(210,165,102,.2)}
+.chq:before{content:"";position:absolute;top:-20%;bottom:-20%;left:0;width:16%;background:linear-gradient(90deg,transparent,rgba(210,165,102,.38),transparent);transform:translateX(-160%);animation:brilho 5s ease-in-out infinite}
+.chq .nm{font-family:'Bodoni MT','Bodoni Moda',Georgia,serif;font-size:34px;line-height:1.2;border-bottom:1px solid #b9a88f;padding-bottom:6px;overflow-wrap:anywhere}
+.gan{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
+.gan button{text-align:left;border:1px solid var(--o);background:linear-gradient(135deg,rgba(210,165,102,.2),rgba(210,165,102,.05));border-radius:12px;padding:13px 16px;animation:entra .5s both}.gan strong{display:block;font-size:17px;line-height:1.25}
+.fil{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}.fil button{border-radius:18px;border:1px solid var(--l);background:none;font-weight:600}.fil button[aria-pressed=true]{background:var(--o);border-color:var(--o);color:#17110a}
+.pes{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--l);padding:11px 6px;display:grid;grid-template-columns:minmax(170px,1.1fr) minmax(200px,3fr) minmax(190px,1fr) 116px;gap:4px 18px;align-items:center}.pes:hover{background:var(--c)}
+.pes .q small{display:block;color:var(--s);font-size:12.5px}.pes .q{font-weight:700}
+.bar{position:relative;height:16px;background:#2b241c;border-radius:4px}.bar i{display:block;height:100%;border-radius:4px;background:var(--n);transform-origin:left;animation:cresce .9s cubic-bezier(.2,.8,.2,1)}.bar.ok i{background:var(--o)}.bar u{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--t)}
+.val{font-variant-numeric:tabular-nums;text-align:right}.val small{display:block;color:var(--s);font-size:12.5px}
+.sit{font-size:13px;font-weight:700;text-align:right}.sit.ok{color:var(--o)}
+.det{padding:18px 10px 24px;border-bottom:1px solid var(--l);background:var(--c)}
+.col{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(62px,1fr);gap:8px;overflow-x:auto;padding-top:8px}
+.col div{text-align:center;font-size:12.5px}.col .h{position:relative;height:150px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--n)}.col .h i{width:30px;border-radius:4px 4px 0 0;background:var(--n);transform-origin:bottom;animation:sobe .7s cubic-bezier(.2,.8,.2,1)}.col .ok i{background:var(--o)}.col .h u{position:absolute;left:8%;right:8%;height:0;border-top:2px dashed var(--t)}
+.set{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:14px;margin-top:14px}.set button{text-align:center;padding:18px 10px;border:1px solid var(--l);border-radius:14px;background:var(--c)}.set button:hover{border-color:var(--o)}
+.anel{position:relative;width:104px;height:104px;margin:0 auto 10px}.anel strong{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:20px}.anel circle+circle{animation:gira 1.2s cubic-bezier(.2,.8,.2,1)}
+.set .nb{color:var(--o);font-weight:600;font-size:13px;margin-top:6px}
+table{border-collapse:collapse;width:100%}th,td{padding:8px 6px;border-bottom:1px solid var(--l);text-align:left}th{font-size:13px;color:var(--s);font-weight:600}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+input,select{min-height:40px;background:#17130f;border:1px solid #57472f;border-radius:8px;padding:0 10px}select option{background:#17130f}td input{width:100%}td input.v{text-align:right;min-width:84px;font-variant-numeric:tabular-nums}.rol{overflow-x:auto}
+.campos{display:flex;flex-wrap:wrap;gap:16px}.campos label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--s)}.campos input{color:var(--t);font-size:15px}
+.gente{display:grid;grid-template-columns:repeat(auto-fill,minmax(390px,1fr));gap:8px 26px;margin-top:12px}.gente label{display:grid;grid-template-columns:1fr 210px;gap:10px;align-items:center}
+.salva{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--f);z-index:2;border-top:1px solid var(--l);padding:14px 0}
+.vaz{padding:26px;border:1px dashed var(--l);border-radius:12px;color:var(--s)}
+@keyframes cresce{from{transform:scaleX(0)}}@keyframes sobe{from{transform:scaleY(0)}}@keyframes entra{from{opacity:0;transform:translateY(12px)}}@keyframes gira{from{stroke-dasharray:0 200}}
+@keyframes brilho{to{transform:translateX(620%)}}@keyframes cai{0%{transform:none;opacity:0}10%{opacity:.6}100%{transform:translateY(105vh) rotate(540deg);opacity:0}}
+@media(max-width:860px){.p{padding:22px 18px}.pes{grid-template-columns:1fr auto}.pes .bar{grid-column:1/-1;order:3}.sit{order:2}.pes .val{order:4;grid-column:1/-1;text-align:left}.num{font-size:88px}}
+@media(prefers-reduced-motion:reduce){*,*:before{animation:none!important;transition:none!important}#po{display:none}}
+.quieto *{animation-duration:.001s!important}
+</style></head><body>
+<div id="po" aria-hidden="true"></div><div class="p" id="app"></div>
+<script>
+/*INICIO-REGRAS*/
+var R=(function(){
+var ORD=['cab','man','gel','sob','cil','pod','dep'];
+function meses(de,ate){var r=[],a=+de.slice(0,4),m=+de.slice(5,7),n=0;while(n++<24){var k=a+'-'+String(m).padStart(2,'0');if(k>ate)break;r.push(k);if(++m>12){m=1;a++;}}return r;}
+function linha(n,d){var m={};['2026-08','2026-09','2026-10','2026-11'].forEach(function(k){m[k]=n;});m['2026-12']=d;return m;}
+function padrao(){return {v:1,de:'2026-08',ate:'2026-12',sorteio:'2027-01-11',chServ:3000,chProd:1000,excluir:['Jacklayne','Joias','Gourmet','Lanchonete'],pessoas:{},prod:linha(1000,1000),setores:[
+ {id:'cab',n:'Cabeleireiros',m:linha(3500,4500)},{id:'man',n:'Manicures',m:linha(2300,3000)},{id:'gel',n:'Designer de gel',m:linha(2500,3500)},{id:'sob',n:'Sobrancelhas',m:linha(3300,4500)},{id:'cil',n:'Cílios',m:linha(2500,3500)},{id:'pod',n:'Podologia',m:linha(2900,3800)},{id:'dep',n:'Depilação e estética',m:linha(2300,3300)}]};}
+function qs(c){var r=[];meses(c.de,c.ate).forEach(function(m){var u=new Date(+m.slice(0,4),+m.slice(5,7),0).getDate();r.push({k:m+'-1',m:m,de:m+'-01',ate:m+'-15',d:15},{k:m+'-2',m:m,de:m+'-16',ate:m+'-'+u,d:u-15});});return r;}
+function total(c,m){return meses(c.de,c.ate).reduce(function(a,k){return a+2*(+m[k]||0);},0);}
+function setorDe(c,g){var s=c.pessoas[g[0]];if(s)return s;if(g[3])return 'fora';var a=ORD[g[2]];return a&&c.setores.some(function(x){return x.id===a;})?a:'sem';}
+function dias(a,b){return Math.round((Date.parse(b+'T00:00:00Z')-Date.parse(a+'T00:00:00Z'))/864e5);}
+/* modo: 's' serviços (comissão), 'p' produtos (venda) */
+function conta(c,d,modo,hoje){
+  var Q=qs(c),acabou=hoje>Q[Q.length-1].ate,S={},gente=[],falta=0,passou=0;c.setores.forEach(function(s){S[s.id]=s;});
+  var val={};Q.forEach(function(q){if(q.de>hoje)return;passou++;var x=d&&d.q&&d.q[q.k],l=x&&(modo==='s'?x.ts!==false&&x.s:x.p);if(!l){falta++;return;}val[q.k]={};l.forEach(function(y){val[q.k][y[0]]=(val[q.k][y[0]]||0)+y[1];});});
+  var fora={sem:0,fora:0};
+  (d&&d.gente||[]).forEach(function(g){var sid=setorDe(c,g),st=S[sid];
+    if(modo==='s'&&!st||modo==='p'&&sid==='fora'){if(Q.some(function(q){return val[q.k]&&val[q.k][g[0]];}))fora[sid==='fora'?'fora':'sem']++;return;}
+    var mt=modo==='s'?st.m:c.prod,T=total(c,mt),soma=0,fech=0,nf=0,proj=0,esp=0,hits=0;
+    var v=Q.map(function(q){var m=+mt[q.m]||0,x=q.de>hoje||!val[q.k]?null:val[q.k][g[0]]||0;if(x!=null){soma+=x;if(m>0&&x>=m)hits++;}
+      var an=hoje>q.ate?1:hoje>=q.de?(dias(q.de,hoje)+1)/q.d:0;esp+=m*an;if(an===1&&x!=null){fech+=x;nf++;}return {k:q.k,m:m,v:x,an:an};});
+    if(!soma)return;var md=nf?fech/nf:0;v.forEach(function(x){proj+=x.an===1?x.v||0:x.an>0?Math.max(x.v||0,x.an>=.3?(x.v||0)/x.an:md):md;});soma=Math.round(soma*100)/100;
+    var sit=T>0&&soma>=T?'bateu':acabou?'nao':proj>=T?'ritmo':proj>=T*.88?'perto':'longe';
+    gente.push({id:g[0],n:g[1].replace(/\s*\([^)]*\)\s*$/,'')||g[1],s:sid,sn:st?st.n:'Sem setor',T:T,S:soma,f:Math.max(0,T-soma),pct:T?soma/T*100:0,esp:T?Math.min(100,esp/T*100):0,proj:proj,sit:sit,v:v,hits:hits});});
+  gente.sort(function(a,b){return b.pct-a.pct||(a.n<b.n?-1:1);});return {gente:gente,Q:Q,acabou:acabou,falta:falta,passou:passou,fora:fora};}
+function numero(t){t=String(t||'').replace(/[^\d,.]/g,'');if(t.indexOf(',')>=0)t=t.replace(/\./g,'').replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(t))t=t.replace(/\./g,'');t=+t;return isFinite(t)&&t>=0?Math.round(t*100)/100:0;}
+function arruma(c){var p=padrao();if(!c||!Array.isArray(c.setores))return p;Object.keys(p).forEach(function(k){if(c[k]==null)c[k]=p[k];});if(!/^\d{4}-\d{2}$/.test(c.de)||!/^\d{4}-\d{2}$/.test(c.ate)||c.ate<c.de){c.de=p.de;c.ate=p.ate;}return c;}
+return {meses:meses,padrao:padrao,qs:qs,total:total,setorDe:setorDe,conta:conta,numero:numero,arruma:arruma,dias:dias};})();
+/*FIM-REGRAS*/
+if(typeof document!=='undefined'&&document.getElementById('app'))(function(){
+var W=window.chrome&&window.chrome.webview,D=null,C=R.padrao(),E=null,tela='s',filtro='',aberto='',ch=0,lei=null,erro='',aviso='',salvN=0,mudou=false,app=document.getElementById('app');
+var MES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],SIT={bateu:'✓ Bateu a meta',ritmo:'↗ No ritmo',perto:'Falta pouco',longe:'Longe da meta',nao:'Não bateu'};
+function hoje(){if(window.__hoje)return window.__hoje;var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function esc(t){return String(t==null?'':t).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';';});}
+function rs(n){return 'R$\u00a0'+Math.round(n).toLocaleString('pt-BR');}
+function falta(n){return 'R$\u00a0'+Math.ceil(n).toLocaleString('pt-BR');}
+function pc(n){return Math.floor(n+1e-9)+'%';}
+function br(d){return d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4);}
+function mesN(m){return MES[+m.slice(5,7)-1]+(C.de.slice(0,4)!==C.ate.slice(0,4)?'/'+m.slice(2,4):'');}
+function qn(k){return k.slice(-1)+'ª '+mesN(k.slice(0,7));}
+function post(o){o.type='metas';if(W)W.postMessage(JSON.stringify(o));}
+function ler(f){erro='';post({acao:'ler',de:C.de,ate:C.ate,excluir:C.excluir,forcar:!!f});}
+function pl(n,a,b){return n+' '+(n===1?a:b);}
+function topo(){
+  var q=R.dias(hoje(),C.sorteio),t=q>1?'faltam '+q+' dias':q===1?'é amanhã':q===0?'é hoje':'já aconteceu',h='<div class="topo"><div><h1>METAS <span>'+(tela==='p'?'Produtos':'Serviços')+' salão</span></h1><div class="sub">'+esc(mesN(C.de))+' a '+esc(mesN(C.ate))+' de '+C.ate.slice(0,4)+', '+R.qs(C).length+' quinzenas. Sorteio em '+br(C.sorteio)+', '+t+'.</div></div>'+
+   '<div class="seg" role="group" aria-label="Tela">'+[['s','Serviços'],['p','Produtos'],['e','Definir metas']].map(function(x){return '<button data-tela="'+x[0]+'" aria-pressed="'+(tela===x[0])+'">'+x[1]+'</button>';}).join('')+'</div></div>';
+  h+='<div><div class="av"><button class="bt pq" data-a="ler"'+(lei?' disabled':'')+'>Ler da Zelo de novo</button><span role="status">'+(lei?esc(lei.texto)+(lei.total?' ('+Math.min(lei.feitos+1,lei.total)+' de '+lei.total+')':''):D?'Lido da Zelo em <b>'+new Date(D.em).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'</b>':'Ainda não há leitura da Zelo')+'</span>'+(aviso?'<b role="status">'+esc(aviso)+'</b>':'')+'</div>'+(lei&&lei.total?'<div class="prog" style="margin-top:10px"><i style="width:'+Math.round(lei.feitos/lei.total*100)+'%"></i></div>':'')+(erro?'<div class="erro" role="alert" style="margin-top:12px">'+esc(erro)+'</div>':'')+'</div>';
+  return h;}
+function detalhe(p){var mx=Math.max.apply(null,p.v.map(function(x){return Math.max(x.v||0,x.m);}))*1.08||1;
+  return '<div class="det"><div class="lin"><strong>'+esc(p.n)+', quinzena por quinzena</strong><span class="sub">Bateu a meta da quinzena '+pl(p.hits,'vez','vezes')+'. Linha tracejada = meta da quinzena. O que vale para o sorteio é o total.</span></div><div class="col">'+p.v.map(function(x){return '<div><span>'+(x.v==null?'&nbsp;':rs(x.v))+'</span><div class="h'+(x.v!=null&&x.v>=x.m?' ok':'')+'" title="'+esc(qn(x.k)+': '+(x.v==null?'sem leitura':rs(x.v))+' de '+rs(x.m))+'"><i style="height:'+((x.v||0)/mx*100)+'%"></i><u style="bottom:'+(x.m/mx*100)+'%"></u></div><b>'+esc(qn(x.k))+'</b><br><span class="sub">meta '+rs(x.m)+'</span></div>';}).join('')+'</div></div>';}
+function painel(){
+  var X=R.conta(C,D,tela,hoje()),G=X.gente,B=G.filter(function(p){return p.sit==='bateu';}),val=tela==='p'?C.chProd:C.chServ,h='';
+  if(!D||!G.length)return '<div class="vaz">'+(lei?'Lendo a Zelo. Os nomes aparecem aqui assim que a primeira quinzena chegar.':'Ainda não há valores para mostrar. Entre na sua conta da Zelo na aba Atendimento e clique em “Ler da Zelo de novo”.')+'</div>';
+  if(ch>=B.length)ch=0;var conta={ritmo:0,perto:0,longe:0,nao:0};G.forEach(function(p){if(p.sit!=='bateu')conta[p.sit]++;});var p=B[ch],perto=G.filter(function(x){return x.sit!=='bateu';})[0];
+  h+='<div class="hero"><div><div style="font-size:17px" class="sub">'+(tela==='p'?'Já venderam a meta total de produtos':'Já bateram a meta total do setor')+'</div><div style="display:flex;align-items:baseline;gap:14px;flex-wrap:wrap"><span class="num">'+B.length+'</span><span style="font-size:20px">de '+pl(G.length,'profissional','profissionais')+'</span></div><div style="font-size:16px;margin-top:8px;max-width:34em">'+(X.acabou?pl(conta.nao,'não bateu','não bateram')+' até o fechamento.':'<strong>'+conta.ritmo+'</strong> no ritmo de bater, <strong>'+conta.perto+'</strong> com pouco faltando e <strong>'+conta.longe+'</strong> longe da meta. Vale o total até '+br(X.Q[X.Q.length-1].ate)+'; perder uma quinzena não elimina.')+'</div></div>';
+  h+='<div style="display:flex;flex-direction:column;gap:14px"><div class="chq" aria-live="polite"><div style="display:flex;justify-content:space-between;gap:12px"><div style="font-size:18px;font-weight:800;line-height:1.2">PREMIAÇÃO<br><span style="color:#8a5f22">'+(p?'META BATIDA!':'QUEM ESTÁ MAIS PERTO')+'</span></div><div style="font-size:28px;font-weight:700;white-space:nowrap">'+rs(val)+'</div></div><div style="margin-top:16px;font-size:13px;color:#55493b">'+(p?'Concorre ao sorteio':'Ainda não bateu')+'</div><div class="nm">'+esc((p||perto).n)+'</div><div style="display:flex;flex-wrap:wrap;gap:6px 26px;margin-top:12px;font-size:14px"><span>'+esc((p||perto).sn)+'</span><span>Fez <strong>'+rs((p||perto).S)+'</strong> de '+rs((p||perto).T)+'</span>'+(p?'':'<span>Faltam <strong>'+falta(perto.f)+'</strong></span>')+'</div></div>'+
+   (B.length>1?'<div class="lin"><button class="bt" data-a="ant">Anterior</button><span class="sub">'+(ch+1)+' de '+B.length+'</span><button class="bt ch" data-a="prox">Próxima</button></div>':'')+'<div class="sub">1 cheque de '+rs(val)+', sorteado em '+br(C.sorteio)+' entre todos que baterem a meta total.</div></div></div>';
+  if(X.falta)h+='<div class="erro">Ainda '+(X.falta===1?'falta ler 1 quinzena':'faltam ler '+X.falta+' quinzenas')+' na Zelo. Os totais abaixo podem subir.</div>';
+  h+='<section><h2>Quem bateu a meta</h2>'+(B.length?'<div class="gan">'+B.map(function(x){return '<button data-p="'+esc(x.id)+'"><strong>'+esc(x.n)+'</strong><span class="sub">'+esc(x.sn)+'</span><br><b style="color:var(--o)">'+rs(x.S)+'</b> <span class="sub">'+pc(x.pct)+' da meta</span></button>';}).join('')+'</div>':'<p class="sub">Ninguém chegou ao total ainda.</p>')+'</section>';
+  var S=C.setores.concat(tela==='p'&&G.some(function(x){return x.s==='sem';})?[{id:'sem',n:'Sem setor'}]:[]).filter(function(s){return G.some(function(x){return x.s===s.id;});});if(filtro&&!S.some(function(s){return s.id===filtro;}))filtro='';
+  var L=G.filter(function(x){return !filtro||x.s===filtro;});
+  h+='<section id="graf"><div class="lin"><h2>'+(tela==='p'?'Venda de produtos por profissional':'Comissão dos serviços por profissional')+'</h2><span class="sub">'+(X.acabou?'':'Traço claro = onde deveria estar hoje. ')+'Clique no nome para ver as quinzenas.</span></div><div class="fil" role="group" aria-label="Setor"><button data-f="" aria-pressed="'+!filtro+'">Todos</button>'+S.map(function(s){return '<button data-f="'+esc(s.id)+'" aria-pressed="'+(filtro===s.id)+'">'+esc(s.n)+'</button>';}).join('')+'</div>'+
+   L.map(function(x){var ab=aberto===x.id;return '<button class="pes" data-p="'+esc(x.id)+'" aria-expanded="'+ab+'"><span class="q">'+esc(x.n)+'<small>'+esc(x.sn)+'</small></span><span class="bar'+(x.sit==='bateu'?' ok':'')+'"><i style="width:'+Math.min(100,x.pct)+'%"></i>'+(X.acabou?'':'<u style="left:calc('+x.esp+'% - 1px)"></u>')+'</span><span class="val"><b>'+rs(x.S)+'</b> de '+rs(x.T)+'<small>'+(x.f?pc(x.pct)+', '+(X.acabou?'faltaram ':'faltam ')+falta(x.f):'passou '+rs(x.S-x.T))+'</small></span><span class="sit'+(x.sit==='bateu'?' ok':'')+'">'+SIT[x.sit]+'</span></button>'+(ab?detalhe(x):'');}).join('')+'</section>';
+  h+='<section><h2>Por setor</h2><div class="set">'+S.map(function(s){var l=G.filter(function(x){return x.s===s.id;}),b=l.filter(function(x){return x.sit==='bateu';}),k=l.length?Math.floor(b.length/l.length*100):0;return '<button data-f="'+esc(s.id)+'" data-ir="1"><div class="anel"><svg aria-hidden="true" width="104" height="104" fill="none"><circle cx="52" cy="52" r="45" stroke="#3a3026" stroke-width="8"/>'+(k?'<circle cx="52" cy="52" r="45" stroke="#d2a566" stroke-width="8" stroke-linecap="round" pathLength="100" stroke-dasharray="'+k+' 200" transform="rotate(-90 52 52)"/>':'')+'</svg><strong>'+b.length+' de '+l.length+'</strong></div><b>'+esc(s.n)+'</b><div class="sub">meta total '+rs(l[0].T)+'</div><div class="nb">'+(b.length?esc(b.map(function(x){return x.n;}).join(', ')):'Ninguém bateu ainda')+'</div></button>';}).join('')+'</div></section>';
+  var n=[];if(X.fora.sem&&tela==='s')n.push(pl(X.fora.sem,'pessoa sem setor não entrou','pessoas sem setor não entraram')+' na conta');if(X.fora.fora)n.push(pl(X.fora.fora,'pessoa está','pessoas estão')+' como “não participa”');
+  h+='<div class="sub">'+(tela==='p'?'Venda: faturamento por profissional no indicador de produtos da Zelo. '+(D.fora?(D.fora.n?'Fora da conta: '+D.fora.n+' produtos ('+esc(D.fora.achou.join('; '))+').':'<b>Não achei produtos da Jacklayne Jóias nem do Espaço Gourmet para descontar. Confira em Definir metas.</b>'):''):'Comissão dos serviços realizados, por profissional, no indicador de serviços da Zelo.')+(n.length?' '+n.join('; ')+'. Ajuste em <button class="bt pq" data-tela="e">Definir metas</button>':'')+'</div>';
+  return h;}
+function editor(){
+  var M=R.meses(E.de,E.ate),G=(D&&D.gente||[]).slice().sort(function(a,b){return a[1]<b[1]?-1:1;}),ops=[['','Automático']].concat(E.setores.map(function(s){return [s.id,s.n];}),[['fora','Não participa']]);
+  function lin(m,i,n){return '<tr><td style="min-width:190px">'+(n==null?'<input data-n="'+i+'" aria-label="Nome do setor" value="'+esc(E.setores[i].n)+'">':'<b>'+n+'</b>')+'</td>'+M.map(function(k){return '<td><input class="v" inputmode="decimal" data-m="'+i+'|'+k+'" aria-label="'+esc((n||E.setores[i].n)+', '+mesN(k))+'" value="'+(+m[k]||0).toLocaleString('pt-BR')+'"></td>';}).join('')+'<td class="n"><b data-t="'+i+'">'+rs(R.total(E,m))+'</b></td><td>'+(n==null?'<button class="bt pq" data-x="'+i+'" aria-label="Tirar '+esc(E.setores[i].n)+'">Tirar</button>':'')+'</td></tr>';}
+  function cab(){return '<tr><th></th>'+M.map(function(k){return '<th class="n">'+mesN(k)+'</th>';}).join('')+'<th class="n">Total</th><th></th></tr>';}
+  return '<section><h2>Metas dos serviços, por setor e por mês</h2><p class="sub">Cada valor é a meta de <b>uma quinzena</b> daquele mês. O total soma as duas quinzenas de cada mês e é ele que vale para o sorteio.</p><div class="rol"><table>'+cab()+E.setores.map(function(s,i){return lin(s.m,i);}).join('')+'</table></div><button class="bt pq" style="margin-top:12px" data-a="mais">Incluir setor</button></section>'+
+  '<section><h2>Meta dos produtos</h2><div class="rol"><table>'+cab()+lin(E.prod,'p','Todos os setores')+'</table></div><div class="campos" style="margin-top:14px"><label style="flex:1;min-width:300px">Não contam (nome do estoque, fornecedor, marca, categoria ou produto, separados por vírgula)<input data-c="excluir" value="'+esc(E.excluir.join(', '))+'"></label></div></section>'+
+  '<section><h2>Período e prêmios</h2><div class="campos" style="margin-top:12px"><label>Primeiro mês<input type="month" data-c="de" value="'+E.de+'"></label><label>Último mês<input type="month" data-c="ate" value="'+E.ate+'"></label><label>Data do sorteio<input type="date" data-c="sorteio" value="'+E.sorteio+'"></label><label>Cheque dos serviços<input inputmode="decimal" data-c="chServ" value="'+E.chServ.toLocaleString('pt-BR')+'"></label><label>Cheque dos produtos<input inputmode="decimal" data-c="chProd" value="'+E.chProd.toLocaleString('pt-BR')+'"></label></div></section>'+
+  '<section><h2>Setor de cada profissional</h2><p class="sub">O painel descobre pelo que a pessoa mais atende. Confira e troque quando precisar.</p>'+(G.length?'<div class="gente">'+G.map(function(g){var a=R.setorDe(Object.assign({},E,{pessoas:{}}),g),an=a==='sem'?'sem setor':a==='fora'?'não participa':(E.setores.filter(function(s){return s.id===a;})[0]||{}).n;return '<label><span>'+esc(g[1])+'</span><select data-g="'+esc(g[0])+'">'+ops.map(function(o){return '<option value="'+esc(o[0])+'"'+((E.pessoas[g[0]]||'')===o[0]?' selected':'')+'>'+esc(o[0]?o[1]:an+' (automático)')+'</option>';}).join('')+'</select></label>';}).join('')+'</div>':'<p class="vaz">A lista aparece depois da primeira leitura da Zelo.</p>')+'</section>'+
+  '<div class="salva"><button class="bt ch" data-a="salvar">Salvar metas</button><button class="bt" data-a="desfaz">Desfazer</button><button class="bt" data-a="padrao">Voltar às metas dos cartazes</button><span class="sub" id="nota" role="status">'+(mudou?'Há mudanças não salvas.':'')+'</span></div>';}
+function pinta(quieto){var y=scrollY,f=document.activeElement,sel=f&&f!==document.body&&f.dataset?['tela','a','p','f','m','n','c','g'].filter(function(k){return f.dataset[k]!=null;}).map(function(k){return '[data-'+k+'="'+String(f.dataset[k]).replace(/["\\]/g,'\\$&')+'"]';})[0]:'';
+  app.className='p'+(quieto?' quieto':'');app.innerHTML=topo()+(tela==='e'?editor():painel());scrollTo(0,y);if(sel){f=app.querySelector((f.className?'.'+f.className.split(' ')[0]:'')+sel)||app.querySelector(sel);if(f)f.focus({preventScroll:true});}}
+function copia(o){return JSON.parse(JSON.stringify(o));}
+function sujo(){mudou=true;var n=document.getElementById('nota');if(n)n.textContent='Há mudanças não salvas.';}
+app.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var d=b.dataset;
+  if(d.tela){aviso='';if(d.tela==='e'&&!mudou)E=copia(C);tela=d.tela;aberto='';ch=0;pinta();scrollTo(0,0);return;}
+  if(d.p!=null){var gan=!b.classList.contains('pes');aberto=aberto===d.p&&!gan?'':d.p;if(gan)filtro='';pinta(true);if(gan){var x=[].filter.call(app.querySelectorAll('.pes'),function(q){return q.dataset.p===d.p;})[0];if(x)x.scrollIntoView({block:'center'});}return;}
+  if(d.f!=null){filtro=d.f;aberto='';pinta(true);if(d.ir)document.getElementById('graf').scrollIntoView();return;}
+  if(d.x!=null){var id=E.setores[+d.x].id;E.setores.splice(+d.x,1);Object.keys(E.pessoas).forEach(function(k){if(E.pessoas[k]===id)delete E.pessoas[k];});sujo();pinta(true);return;}
+  if(d.a==='ler')ler(true);if(d.a==='ant'||d.a==='prox'){var n=R.conta(C,D,tela,hoje()).gente.filter(function(p){return p.sit==='bateu';}).length;ch=(ch+(d.a==='ant'?n-1:1))%n;pinta(true);}
+  if(d.a==='mais'){E.setores.push({id:'s'+Date.now().toString(36),n:'Novo setor',m:{}});sujo();pinta(true);}
+  if(d.a==='desfaz'){E=copia(C);mudou=false;pinta(true);}
+  if(d.a==='padrao'){var p=E.pessoas;E=R.padrao();E.pessoas=p;sujo();pinta(true);}
+  if(d.a==='salvar'){if(!E.setores.length){aviso='Deixe pelo menos um setor.';pinta(true);return;}E.setores.forEach(function(s){s.n=s.n.trim()||'Setor';});post({acao:'salvar',n:++salvN,json:JSON.stringify(E)});}
+});
+app.addEventListener('input',function(e){var i=e.target,d=i.dataset,k;if(!E)return;
+  if(d.m){k=d.m.split('|');var m=k[0]==='p'?E.prod:E.setores[+k[0]].m;m[k[1]]=R.numero(i.value);app.querySelector('[data-t="'+k[0]+'"]').textContent=rs(R.total(E,m));sujo();}
+  else if(d.n!=null){E.setores[+d.n].n=i.value.slice(0,40);sujo();}
+  else if(d.g){if(i.value)E.pessoas[d.g]=i.value;else delete E.pessoas[d.g];sujo();}
+  else if(d.c==='excluir'){E.excluir=i.value.split(',').map(function(t){return t.trim();}).filter(Boolean).slice(0,20);sujo();}
+  else if(d.c==='chServ'||d.c==='chProd'){E[d.c]=R.numero(i.value);sujo();}});
+app.addEventListener('change',function(e){var i=e.target,c=i.dataset.c;if(c!=='de'&&c!=='ate'&&c!=='sorteio')return;if(!i.value)return;
+  var a=copia(E);a[c]=i.value;if(a.de>a.ate){if(c==='de')a.ate=a.de;else a.de=a.ate;}if(R.meses(a.de,a.ate).pop()!==a.ate){aviso='O período vai até 24 meses.';pinta(true);return;}
+  // mês novo começa com a meta do mês anterior
+  a.setores.map(function(s){return s.m;}).concat([a.prod]).forEach(function(m){var u=0;R.meses(a.de,a.ate).forEach(function(k){if(m[k]==null)m[k]=u;else u=m[k];});});E=a;sujo();pinta(true);});
+function recebe(o){
+  if(o.tipo==='dados'){if(o.cfg){try{C=R.arruma(JSON.parse(o.cfg));}catch(_){}}if(o.json)try{D=JSON.parse(o.json);}catch(_){}if(!E)E=copia(C);pinta();if(o.inicio)ler(false);}
+  else if(o.tipo==='leitura'){var l=JSON.parse(o.json),era=!!lei;lei=l.ativa?l:null;erro=l.erro||'';if(tela!=='e'||!era||!lei)pinta(true);}
+  else if(o.tipo==='salvo'){if(o.n!==salvN)return;var mu=E.de!==C.de||E.ate!==C.ate||E.excluir.join()!==C.excluir.join();C=copia(E);mudou=false;aviso='Metas salvas.';pinta(true);setTimeout(function(){aviso='';pinta(true);},4000);if(mu)ler(false);}
+  else if(o.tipo==='naosalvo'){aviso='Não consegui salvar. Tente de novo.';pinta(true);}}
+var po='';for(var i=0;i<20;i++)po+='<i style="left:'+(i*37%100)+'%;width:'+(3+i%4)+'px;height:'+(5+i%6)+'px;animation-duration:'+(9+i%6)+'s;animation-delay:-'+(i*13%11)+'s"></i>';document.getElementById('po').innerHTML=po;
+if(W)W.addEventListener('message',function(e){try{recebe(JSON.parse(e.data));}catch(x){post({acao:'log',texto:String(x&&x.message||x).slice(0,160)});}});
+window.__recebe=recebe;pinta();post({acao:'iniciar'});
+})();
+if(typeof module!=='undefined')module.exports=R;
+</script></body></html>
+
+'@
+$script:painelPacote['metas-painel.ps1'] = @'
+# Metas do salao (26/12/2026). So na Gestao (o corpo nao carrega no Atendimento).
+#  - os valores vem da Zelo (metas-zelo.js le os Indicadores de desempenho na pagina da Zelo, pela central) e ficam em metas-dados.json;
+#  - as metas por setor e por mes, os premios e o setor de cada pessoa ficam em metas-config.json: ler a Zelo de novo nao apaga;
+#  - nada e gravado na Zelo e nada sai deste computador.
+# config.txt: METAS=nao tira a aba.
+
+$script:meNome='Metas'; $script:mePage=$null; $script:meWeb=$null; $script:mePronta=$false; $script:meDados=''; $script:meCfg=''
+function Write-MeLog([string]$t){ try{ PLog ('Metas: '+$t) }catch{} }
+function Get-MeArq([string]$q){ return (Join-Path $dataDir ('metas-'+$q+'.json')) }
+# Le o arquivo; se ele estiver estragado, usa a copia anterior.
+function Read-MeArq([string]$q){
+    foreach($f in @((Get-MeArq $q),((Get-MeArq $q)+'.bak'))){
+        try{ if(Test-Path -LiteralPath $f){ $t=[IO.File]::ReadAllText($f,[Text.Encoding]::UTF8); if($t.StartsWith('{')){ [void]($t|ConvertFrom-Json); return $t } } }catch{ Write-MeLog ('arquivo '+$q+': '+$_.Exception.Message) }
+    }
+    return ''
+}
+function Save-MeArq([string]$q,[string]$t){
+    $f=Get-MeArq $q; $n=$f+'.novo'; [IO.File]::WriteAllText($n,$t,(New-Object Text.UTF8Encoding $false))
+    if(Test-Path -LiteralPath $f){ [IO.File]::Replace($n,$f,($f+'.bak')) }else{ [IO.File]::Move($n,$f) }
+}
+function Send-Me($o){ try{ if($script:mePronta -and $script:meWeb -and $script:meWeb.CoreWebView2){ $script:meWeb.CoreWebView2.PostWebMessageAsString((ConvertTo-Json -InputObject $o -Depth 3 -Compress)) } }catch{ Write-MeLog ('enviar para a tela: '+$_.Exception.Message) } }
+function Request-MeLeitura($o){
+    $w=$null; try{ $w=Get-PainelZeloAtiva }catch{}
+    if(!($w -and $w.CoreWebView2)){ Send-Me @{ tipo='leitura'; json='{"ativa":false,"erro":"A Zelo ainda não abriu."}' }; return }
+    $de=[string]$o.de; $ate=[string]$o.ate; if($de -notmatch '^\d{4}-\d{2}$' -or $ate -notmatch '^\d{4}-\d{2}$'){ throw 'periodo invalido' }
+    $x=@($o.excluir|ForEach-Object{ $t=(([string]$_) -replace '[\x00-\x1f]+',' ').Trim(); if($t){ $t.Substring(0,[Math]::Min(60,$t.Length)) } }|Select-Object -First 20)
+    $j=ConvertTo-Json -InputObject ([ordered]@{ de=$de; ate=$ate; excluir=$x; forcar=[bool]$o.forcar }) -Depth 3 -Compress
+    [void]$w.CoreWebView2.ExecuteScriptAsync('window.__painelMetas?void window.__painelMetas.ler('+$j+'):window.chrome.webview.postMessage(JSON.stringify({type:"metas-leitura",json:JSON.stringify({ativa:false,erro:"A Zelo ainda está abrindo. Tente de novo em instantes."})}))')
+}
+function Invoke-MeMensagem([string]$raw){
+    if(!$raw -or $raw.Length -gt 1000000){ return }
+    $o=$null; try{ $o=$raw|ConvertFrom-Json }catch{ return }; if(!$o -or [string]$o.type -ne 'metas'){ return }
+    try{
+        switch([string]$o.acao){
+            'iniciar' { $script:mePronta=$true; Send-Me @{ tipo='dados'; inicio=$true; json=$script:meDados; cfg=$script:meCfg } }
+            'ler' { Request-MeLeitura $o }
+            'log' { Write-MeLog ('tela: '+([string]$o.texto -replace '[\x00-\x1f]+',' ')) }
+            'salvar' {
+                $j=[string]$o.json; if(!$j.StartsWith('{') -or $j.Length -gt 300000){ throw 'metas em formato inesperado' }
+                $c=$j|ConvertFrom-Json; if(!@($c.setores).Count){ throw 'sem setores' }
+                Save-MeArq 'config' $j; $script:meCfg=$j; Send-Me @{ tipo='salvo'; n=[int]$o.n }
+            }
+        }
+    }catch{ Write-MeLog ([string]$o.acao+': '+$_.Exception.Message); if([string]$o.acao -eq 'salvar'){ Send-Me @{ tipo='naosalvo'; n=[int]$o.n } } }
+}
+# Mensagens que chegam da Zelo (chamado pelo Handle-WebMessage).
+function Receive-MetasMensagem($o,$ws){
+    try{
+        if($script:wvHuggy -and [object]::ReferenceEquals($ws,$script:wvHuggy.CoreWebView2)){ return }
+        if(Test-PainelOrigemCliente $ws){ return }
+        $j=[string]$o.json; if(!$j.StartsWith('{')){ return }
+        switch([string]$o.type){
+            'metas-leitura' { if($j.Length -lt 4000){ Send-Me @{ tipo='leitura'; json=$j } } }
+            'metas-dados' {
+                if($j.Length -gt 3000000){ Write-MeLog 'resposta grande demais'; return }
+                $d=$j|ConvertFrom-Json; if(!@($d.gente).Count){ return }
+                # Leitura pela metade nao troca a lista completa guardada.
+                if(!$d.fim -and $script:meDados){ return }
+                if($d.fim){ if($j -ne $script:meDados){ Save-MeArq 'dados' $j; $script:meDados=$j } }
+                Send-Me @{ tipo='dados'; json=$j }
+            }
+        }
+    }catch{ Write-MeLog ([string]$o.type+': '+$_.Exception.Message) }
+}
+function Open-MeTab {
+    $page=$script:mePage; if(!$page -or $page.Tag -eq 'loaded'){ return }
+    $page.Tag='loaded'
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2; $wv.Dock='Fill'
+    try{ $wv.DefaultBackgroundColor=[Drawing.Color]::FromArgb(11,10,9) }catch{}
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado; try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp; $script:meWeb=$wv
+    $wv.add_CoreWebView2InitializationCompleted({ param($s,$ev)
+        if(!$ev.IsSuccess){ Write-MeLog 'a tela nao abriu'; return }
+        try{
+            $c=$s.CoreWebView2; try{ $c.Settings.AreDevToolsEnabled=$false; $c.Settings.IsStatusBarEnabled=$false }catch{}; try{ Set-SegWebView $c }catch{}
+            $c.add_NavigationStarting({ param($s2,$e2) $u=[string]$e2.Uri; if(!($u -like 'about:*' -or $u -like 'data:*')){ $e2.Cancel=$true } })
+            $c.add_NewWindowRequested({ param($s2,$e2) $e2.Handled=$true })
+            $c.add_WebMessageReceived({ param($s2,$e2) $raw=''; try{ $raw=$e2.TryGetWebMessageAsString() }catch{}; Invoke-MeMensagem $raw })
+            $c.NavigateToString((Get-PainelTexto 'metas-painel.html'))
+        }catch{ Write-MeLog ('iniciar a tela: '+$_.Exception.Message) }
+    })
+    $page.Controls.Add($wv); try{ [void]$wv.EnsureCoreWebView2Async($null) }catch{ Write-MeLog ('navegador da tela: '+$_.Exception.Message) }
+}
+function Add-MeAba {
+    if($script:mePage -and !$script:painelTabs.TabPages.Contains($script:mePage)){ Insert-PainelTab $script:mePage }
+    try{ if(Get-Command Update-Painel2Header -ErrorAction SilentlyContinue){ Update-Painel2Header } }catch{}
+}
+function Initialize-PainelMetas {
+    if(!$script:painelTabs -or $script:painelAtendimento){ return }
+    $script:meDados=Read-MeArq 'dados'; $script:meCfg=Read-MeArq 'config'
+    $page=New-Object Windows.Forms.TabPage; $page.Text=$script:meNome; try{ $page.BackColor=$bg }catch{}
+    $script:mePage=$page; if($script:tabRefs){ $script:tabRefs[$script:meNome]=$page }
+    if($script:tabCanon -and ($script:tabCanon -notcontains $script:meNome)){ $script:tabCanon=@($script:tabCanon)+$script:meNome }
+    if($script:painelTabs.IsHandleCreated){ Add-MeAba }else{ $form.add_Shown({ Add-MeAba }) }
+    $script:painelTabs.add_SelectedIndexChanged({ try{ if($script:mePage -and [object]::ReferenceEquals($script:painelTabs.SelectedTab,$script:mePage)){ Open-MeTab } }catch{ Write-MeLog ('abrir a aba: '+$_.Exception.Message) } })
+}
+
+'@
+$script:painelPacote['metas-zelo.js'] = @'
+/* METAS DO SALÃO (26/12/2026) - leitura na página da Zelo. Só na Gestão. Só LÊ: nada é gravado na Zelo.
+   Fonte: os Indicadores de desempenho da própria Zelo, uma consulta por quinzena, por profissional:
+   - serviços: /indicador/desempenho/servico -> comissao (comissão dos serviços realizados, paga ou não);
+   - produtos: /indicador/desempenho/produto -> faturamento (venda), menos os produtos que não contam (Jacklayne Jóias e Espaço Gourmet).
+   Os produtos que não contam são achados pelo estoque, fornecedor, marca, categoria ou nome, juntados por número de produto
+   (cada um uma vez só) e descontados com uma consulta por quinzena.
+   Quinzena fechada fica guardada e é conferida de novo uma vez por dia; a quinzena atual, a cada 10 minutos. */
+(function(root){
+'use strict';
+var K='painelMetas1',DIA=86400000;
+function norm(s){return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();}
+function pad(n){return String(n).padStart(2,'0');}
+function iso(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());}
+function numero(v){if(typeof v==='number')return isFinite(v)?v:0;v=String(v==null?'':v).replace(/[^\d,.-]/g,'');if(!v)return 0;if(v.indexOf(',')>=0)v=v.replace(/\./g,'').replace(',','.');v=+v;return isFinite(v)?v:0;}
+/* '2026-08'..'2026-12' -> [{k:'2026-08-1',de:'2026-08-01',ate:'2026-08-15'}, ...] */
+function quinzenas(de,ate){var r=[],a=+de.slice(0,4),m=+de.slice(5,7),n=0;while(n++<24){var ym=a+'-'+pad(m);if(ym>ate)break;var u=new Date(a,m,0).getDate();r.push({k:ym+'-1',de:ym+'-01',ate:ym+'-15'},{k:ym+'-2',de:ym+'-16',ate:ym+'-'+pad(u)});if(++m>12){m=1;a++;}}return r;}
+function conteudo(d){return d&&d.content!=null?d.content:d;}
+function listaDe(x){return Array.isArray(x)?x:x&&Array.isArray(x.list)?x.list:null;}
+/* resposta do indicador -> [[id, nome, valor]] ; null quando o formato não é o esperado */
+function porPessoa(d,campo){var c=conteudo(d),l=listaDe(c&&c.profissionais);if(!l)return null;if(l.length&&!l.some(function(p){return p&&p[campo]!==undefined;}))return null;
+  var m={},r=[];l.forEach(function(p){if(!p)return;var n=String(p.nome||p.profissional&&p.profissional.nome||'').trim(),id=p.id!=null?String(p.id):p.profissional&&p.profissional.id!=null?String(p.profissional.id):'n:'+norm(n);if(!n)return;if(!m[id]){m[id]=[id,n.slice(0,80),0];r.push(m[id]);}m[id][2]+=numero(p[campo]);});
+  r.forEach(function(x){x[2]=Math.round(x[2]*100)/100;});return r;}
+function itens(d){var c=conteudo(d);return listaDe(c&&c.itens)||[];}
+function bate(nome,termos){var n=norm(nome);return termos.some(function(t){return t&&n.indexOf(t)>=0;});}
+/* venda da pessoa menos a venda dos produtos que não contam */
+function descontar(tot,fora){var f={};fora.forEach(function(x){f[x[0]]=(f[x[0]]||0)+x[2];});return tot.map(function(x){return [x[0],x[1],Math.max(0,Math.round((x[2]-(f[x[0]]||0))*100)/100)];});}
+/* setor pelo nome "(Gel)" ou pelo serviço: 0 cabelo, 1 manicure, 2 gel, 3 sobrancelha, 4 cílios, 5 podologia, 6 depilação e estética */
+function setorTexto(s){s=norm(s);if(!s)return -1;if(/podolog/.test(s))return 5;if(/cilio|lash/.test(s))return 4;if(/sobranc|brow|henna/.test(s))return 3;if(/\bgel\b|fibra|alongamento|banho de gel|design gel/.test(s))return 2;
+  if(/manic|pedic|unha|esmalt|pe e mao|spa dos pes|plastica dos pes/.test(s))return 1;if(/depil|estet|massag|limpeza de pele|drenag|peeling|crio|enzima|virilha|axila|buco|corporal|facial/.test(s))return 6;
+  if(/\bcab\b|cabel|escov|\bcorte\b|color|hair|mecha|progress|hidrata|luzes|tintur|selagem|botox|penteado|relaxamento|raiz/.test(s))return 0;return -1;}
+function setores(gente,dias){var c={},porNome={},agN={};Object.keys(dias||{}).forEach(function(d){(dias[d].v||[]).forEach(function(x){if(!x[10])return;var id=x[14]!==''&&x[14]!=null?String(x[14]):'',s=setorTexto(x[7]);[id,'n:'+norm(String(x[10]).replace(/\([^)]*\)/g,''))].forEach(function(k){if(!k)return;agN[k]=x[10];if(s<0)return;var o=c[k]||(c[k]={});o[s]=(o[s]||0)+1;});});});
+  var r={};gente.forEach(function(p){var k=c[p[0]]?p[0]:'n:'+norm(String(p[1]).replace(/\([^)]*\)/g,'')),m=/\(([^)]+)\)\s*$/.exec(p[1])||/\(([^)]+)\)\s*$/.exec(agN[p[0]]||agN[k]||''),s=m?setorTexto(m[1]):-1;
+    if(s<0&&c[k]){var o=c[k],ks=Object.keys(o).sort(function(a,b){return o[b]-o[a];});s=ks.length?+ks[0]:-1;}r[p[0]]=s;});return r;}
+var puro={quinzenas:quinzenas,porPessoa:porPessoa,numero:numero,descontar:descontar,setorTexto:setorTexto,setores:setores,bate:bate,norm:norm};
+if(typeof module!=='undefined'&&module.exports)module.exports=puro;
+if(!root||!root.document||root.top!==root||root.__painelMetas)return;
+
+var rodando=false,visto={};
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
+function log(t){post({type:'log',msg:'Metas: '+t});}
+function guarda(){try{return JSON.parse(root.localStorage.getItem(K)||'null')||{q:{}};}catch(_){return {q:{}};}}
+function grava(g){try{root.localStorage.setItem(K,JSON.stringify(g));}catch(_){log('sem espaço para guardar');}}
+function injector(){try{return root.angular&&(root.angular.element(root.document.body).injector()||root.angular.element(root.document.documentElement).injector());}catch(_){return null;}}
+function campos(o){return Object.keys(o||{}).slice(0,30).join(',');}
+/* Só GET. Recusa do endereço (4xx) volta como {recusa}; sessão vencida e queda sobem como erro. */
+function pedir(url,params,p){
+  var inj=injector();if(!inj)return Promise.reject({status:'sem Zelo'});var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
+  function f(){var t=null,z=null;function cut(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}var h=http.get(url,{params:params});cut();z=setInterval(cut,300);
+    return Promise.race([h,new Promise(function(_,no){t=setTimeout(function(){no({status:'demorou'});},60000);})]).then(function(r){clearTimeout(t);clearInterval(z);return {data:r&&r.data};},
+      function(e){clearTimeout(t);clearInterval(z);var s=e&&e.status;if(s===400||s===403||s===404||s===405)return {recusa:s};throw e;});}
+  return root.__painelPorteiro?root.__painelPorteiro.pedir('metas',f,{p:p,g:1}):f();}
+/* Caminho reserva: o serviço que a própria tela de Indicadores usa (também só consulta). */
+function pelaZelo(path){return new Promise(function(ok,no){var s=null;try{s=injector().get('MicroserviceHttpService');}catch(_){}if(!s||!s.buscarNaPrincipalOuP0)return no({status:'recusou'});var t=setTimeout(function(){no({status:'demorou'});},60000);
+  s.buscarNaPrincipalOuP0(path,function(d){clearTimeout(t);ok({data:d&&d.content===undefined&&d.data?d.data:d});},function(e){clearTimeout(t);no(e&&e.status?e:{status:'recusou'});});});}
+function periodo(q){return {dataInicial:q.de+'T00:00:00',dataFinal:q.ate+'T23:59:59'};}
+async function servico(q,p){
+  var o=Object.assign(periodo(q),{grupos:'',servicos:'',profissionais:'',desempenhoOrdenacao:'COMISSAO',veioDre:false,desconsiderarServicosPacote:false}),r=await pedir('/api/indicador/desempenho/servico',o,p);
+  if(r.recusa){var u='/indicador/desempenho/servico?'+Object.keys(o).map(function(k){return k+'='+o[k];}).join('&'),fz=function(){return pelaZelo(u);};r=await(root.__painelPorteiro?root.__painelPorteiro.pedir('metas',fz,{p:p,g:1}):fz());}
+  return r.data;}
+async function produto(q,extra,p){var r=await pedir('/api/indicador/desempenho/produto',Object.assign(periodo(q),{categoria:'',marca:'',fornecedores:'',estoque:'',produtos:'',profissionais:'',desempenhoOrdenacao:'FATURAMENTO',desconsiderarProdutosPacote:false},extra||{}),p);if(r.recusa)throw {status:r.recusa};return r.data;}
+function ver(nome,d){if(visto[nome])return;visto[nome]=1;var c=conteudo(d)||{},l=listaDe(c.profissionais)||[],i=itens(d);log(nome+': '+l.length+' profissional(is), campos '+campos(l[0])+' | itens '+i.length+', campos '+campos(i[0])+' | raiz '+campos(c));}
+async function nomes(url){var out=[],pg=1,prim=null;for(;pg<=10;pg++){var r=await pedir(url,{page:pg,rpp:200,fields:'id,nome'},2);if(r.recusa)return out;var c=conteudo(r.data),l=(c&&c.resultList||listaDe(c)||[]);if(!l.length||prim!=null&&l[0].id===prim)break;prim=l[0].id;out=out.concat(l);if(l.length<200)break;}return out;}
+/* Números dos produtos que não contam, no período inteiro. */
+async function achaFora(tudo,termos){
+  var ids={},achou=[],D=[['estoque','/api/estoques','estoque'],['fornecedor','/api/fornecedores','fornecedores'],['marca','/api/produtos/marcas','marca'],['categoria','/api/produtos/categorias','categoria']];
+  for(var i=0;i<D.length;i++){try{var l=(await nomes(D[i][1])).filter(function(x){return x&&x.id!=null&&bate(x.nome,termos);});if(!l.length)continue;
+      var e={};e[D[i][2]]=l.map(function(x){return x.id;}).join(',');var d=await produto(tudo,e,2),it=itens(d);
+      it.forEach(function(x){if(x&&x.id!=null)ids[x.id]=1;});l.forEach(function(x){achou.push(D[i][0]+' '+String(x.nome).trim());});}
+    catch(er){if(er&&(er.status===401||er.status==='sem Zelo'||er.status==='desligado'))throw er;log('procurar por '+D[i][0]+' falhou ('+(er&&er.status||er)+')');}}
+  var t=await produto(tudo,null,2),lt=itens(t),n=0;lt.forEach(function(x){if(x&&x.id!=null&&!ids[x.id]&&bate(x.nome,termos)){ids[x.id]=1;n++;}});if(n)achou.push(n+' produto(s) pelo nome');
+  var k=Object.keys(ids);
+  // O filtro foi ignorado e voltou quase tudo: não dá para confiar nele.
+  if(lt.length>=10&&k.length>=lt.length*.95){log('o filtro de produtos devolveu tudo; nada foi descontado');return {ids:[],achou:[],ruim:true};}
+  log('não contam: '+k.length+' produto(s) de '+lt.length+' | '+achou.join('; ').slice(0,300));return {ids:k,achou:achou.slice(0,12)};}
+async function vendas(q,fora,p){
+  var d=await produto(q,null,p);ver('produtos',d);var tot=porPessoa(d,'faturamento');if(!tot)throw {status:'formato'};
+  var tem={};itens(d).forEach(function(x){if(x&&x.id!=null)tem[x.id]=1;});var ids=fora.filter(function(i){return tem[i];}),ex=[];
+  for(var i=0;i<ids.length;i+=120){var pt=ids.slice(i,i+120),so={};pt.forEach(function(x){so[x]=1;});var e=await produto(q,{produtos:pt.join(',')},p),l=porPessoa(e,'faturamento');if(!l||itens(e).some(function(x){return x&&!so[x.id];}))throw {status:'filtro'};ex=ex.concat(l);}
+  return descontar(tot,ex);}
+function etapa(t,f,n){post({type:'metas-leitura',json:JSON.stringify({ativa:true,texto:t,feitos:f||0,total:n||0})});}
+async function manda(g,qs,fim){
+  var gente={},q={};qs.forEach(function(x){var a=g.q[x.k];if(!a)return;q[x.k]={t:a.t,s:(a.s||[]).filter(function(y){return y[2]>0;}).map(function(y){gente[y[0]]=y[1];return [y[0],y[2]];}),p:a.p?a.p.filter(function(y){return y[2]>0;}).map(function(y){gente[y[0]]=gente[y[0]]||y[1];return [y[0],y[2]];}):null,ts:!!a.s};});
+  var l=Object.keys(gente).map(function(k){return [k,gente[k]];}),dias={},P=root.__painelDashboardAba,A=root.__painelAtivas;try{if(P&&P.tudo)dias=await P.tudo();}catch(_){}
+  try{var C=root.__painelDisponibilidade&&root.__painelDisponibilidade.campoPartes;if(fim&&C&&C.ativasPronto)await C.ativasPronto();}catch(_){}
+  var s=setores(l,dias);
+  post({type:'metas-dados',json:JSON.stringify({v:1,em:Date.now(),fim:!!fim,q:q,gente:l.map(function(p){var i=false;try{i=!!(A&&A.ehInativa&&A.ehInativa({id:p[0],name:p[1]}));}catch(_){}return [p[0],p[1],s[p[0]],i?1:0];}),fora:g.fora?{n:g.fora.ids.length,achou:g.fora.achou,ruim:!!g.fora.ruim}:null})});}
+/* o={de:'2026-08',ate:'2026-12',excluir:['jacklayne',...],forcar} */
+async function ler(o){
+  if(rodando)return;rodando=true;var g=guarda(),erro='',agora=Date.now(),hoje=iso(new Date()),termos=(o.excluir||[]).map(norm).filter(function(t){return t.length>2;}),ass=termos.join('|'),qs=quinzenas(o.de,o.ate).filter(function(q){return q.de<=hoje;});
+  try{
+    if(!injector()||/bemvindo|login/i.test(root.location.pathname+root.location.hash))throw {status:'sem Zelo'};
+    if(g.ass!==ass){g.ass=ass;g.fora=null;Object.keys(g.q).forEach(function(k){delete g.q[k].p;delete g.q[k].tp;});}
+    var velha=function(q,t){if(o.forcar||!t)return true;var fechou=hoje>q.ate;return agora-t>(fechou?DIA:600000);};
+    var fs=qs.filter(function(q){var a=g.q[q.k];return velha(q,a&&a.t);}).reverse(),fp=qs.filter(function(q){var a=g.q[q.k];return velha(q,a&&a.tp);}).reverse(),n=fs.length+fp.length,f=0,i,q,r;
+    if(!n){await manda(g,qs,true);return;}
+    log('ler '+fs.length+' quinzena(s) de serviços e '+fp.length+' de produtos');
+    for(i=0;i<fs.length;i++){q=fs[i];etapa('Lendo as comissões dos serviços',f++,n);r=await servico(q,o.forcar?1:2);ver('serviços',r);var l=porPessoa(r,'comissao');if(!l)throw {status:'formato'};
+      g.q[q.k]=Object.assign(g.q[q.k]||{},{s:l,t:Date.now()});grava(g);log(q.k+': serviços '+l.length+' pessoa(s), comissão R$ '+Math.round(l.reduce(function(a,b){return a+b[2];},0)));await manda(g,qs,false);}
+    if(fp.length&&qs.length){
+      try{
+        if(!g.fora||o.forcar||agora-(g.foraEm||0)>DIA){etapa('Separando Jacklayne Jóias e Espaço Gourmet',f,n);g.fora=await achaFora({de:qs[0].de,ate:qs[qs.length-1].ate},termos);g.foraEm=Date.now();grava(g);}
+        for(i=0;i<fp.length;i++){q=fp[i];etapa('Lendo a venda de produtos',f++,n);l=await vendas(q,g.fora.ids,2);g.q[q.k]=Object.assign(g.q[q.k]||{},{p:l,tp:Date.now()});grava(g);log(q.k+': produtos '+l.length+' pessoa(s), venda que conta R$ '+Math.round(l.reduce(function(a,b){return a+b[2];},0)));if(i%3===2)await manda(g,qs,false);}
+      }catch(e){if(e&&(e.status===401||e.status==='sem Zelo'||e.status==='desligado'))throw e;log('produtos pararam ('+(e&&e.status||e&&e.message||e)+')');erro=e&&e.status===403?'Sua conta da Zelo não tem permissão para ver o indicador de produtos.':'Os serviços foram lidos, mas a Zelo não entregou toda a venda de produtos. Tente de novo em alguns minutos.';}}
+    await manda(g,qs,true);
+  }catch(e){var st=e&&e.status;erro=st==='sem Zelo'||st===401?'Entre na sua conta da Zelo para ler as comissões.':st===403?'Sua conta da Zelo não tem permissão para ver os Indicadores de desempenho.':st==='desligado'?'As consultas do painel à Zelo estão desligadas.':st==='formato'?'A Zelo respondeu em um formato diferente do esperado. O detalhe ficou no registro do painel.':'A Zelo não respondeu agora. O que já foi lido ficou guardado.';log('parou ('+(st||e&&e.message||e)+')');}
+  finally{rodando=false;post({type:'metas-leitura',json:JSON.stringify({ativa:false,erro:erro})});}
+}
+root.__painelMetas={ler:ler};
+})(typeof window==='undefined'?null:window);
+
+'@
 function Get-PainelArquivo([string]$nome){
     if(!$script:painelPacote.ContainsKey($nome)){ return (Join-Path $appDir $nome) }
     if(!$script:painelPacoteDir){
@@ -48643,6 +49022,7 @@ function Invoke-PainelMensagem($we, $ws) {
             }
             { $_ -like 'saude-*' } { if (Get-Command Receive-SaudeMensagem -ErrorAction SilentlyContinue) { Receive-SaudeMensagem $o $ws } }
             { $_ -like 'gestor-*' } { if (Get-Command Receive-GestorMensagem -ErrorAction SilentlyContinue) { Receive-GestorMensagem $o $ws } }
+            { $_ -like 'metas-*' } { if (Get-Command Receive-MetasMensagem -ErrorAction SilentlyContinue) { Receive-MetasMensagem $o $ws } }
             { $_ -like 'quemfaz-*' } { if (Get-Command Receive-QuemFazMensagem -ErrorAction SilentlyContinue) { Receive-QuemFazMensagem $o $ws } }
             { $_ -like 'equipe-*' } { if (Get-Command Receive-EquipeMensagem -ErrorAction SilentlyContinue) { Receive-EquipeMensagem $o $ws } }
             { $_ -like 'espera-*' } { if (Get-Command Receive-EsperaMensagem -ErrorAction SilentlyContinue) { Receive-EsperaMensagem $o $ws } }
@@ -48843,6 +49223,11 @@ if ($script:gesRadar -or $script:gesAud) {
 $script:qfLigado = (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
 if ($script:qfLigado -and -not $script:painelAtendimento) {
     try { $script:dayExportJs += "`n" + (Get-PainelTexto 'quemfaz-zelo.js') } catch { }
+}
+# 26/12: Metas do salao (metas-zelo.js le os indicadores da Zelo, so quando a aba pede). So na Gestao. METAS=nao desliga.
+$script:metasLigado = -not $script:painelAtendimento -and (Cfg 'METAS' 'sim') -match '^(?i)s'
+if ($script:metasLigado) {
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'metas-zelo.js') } catch { }
 }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
@@ -49814,6 +50199,9 @@ Add-MarcaAbertura 'gestor'
 # 23/12: Quem faz o que (quemfaz-painel.ps1), nas duas versoes; a equipe so consulta.
 if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'quemfaz'
+# 26/12: Metas do salao (metas-painel.ps1). So na Gestao.
+if ($script:metasLigado) { try { . (Get-PainelArquivo 'metas-painel.ps1'); Initialize-PainelMetas } catch { PLog ('Metas nao carregou: ' + $_.Exception.Message) } }
+Add-MarcaAbertura 'metas'
 if ($script:audLigado) { try { . (Get-PainelArquivo 'audios-painel.ps1'); Initialize-PainelAudios } catch { PLog ('Audios nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'audios'
 # 26/12: aviso do Instagram em qualquer aba (moldura-instagram.ps1), nas duas versoes. AVISO_INSTAGRAM=nao desliga.

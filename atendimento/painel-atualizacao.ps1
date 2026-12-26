@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1854'
+$script:painelVersao = '2026.12.26.1942'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -37408,7 +37408,7 @@ function Get-TsFixa($pagina){
     if($k -eq 'instagram'){ return 'instagram' }
     return ''
 }
-function Test-TsGestao([string]$nome){ return ($nome -eq 'Radar' -or $nome -eq 'Auditoria' -or $nome -like 'Intelig*ncia') }
+function Test-TsGestao([string]$nome){ return ($nome -eq 'Radar' -or $nome -eq 'Auditoria' -or $nome -eq 'Metas' -or $nome -like 'Intelig*ncia') }
 function Get-TsNome([string]$t){
     if($t -eq 'Tarefas'){ $t='Minhas tarefas' }
     try{ if(Get-Command Get-PainelLocalizedText -ErrorAction SilentlyContinue){ $t=Get-PainelLocalizedText $t } }catch{}
@@ -37693,7 +37693,7 @@ function Get-TsTelas {
     $gestao=New-Object Collections.ArrayList; $outras=New-Object Collections.ArrayList; $sites=New-Object Collections.ArrayList
     $vistas=New-Object Collections.ArrayList
     if($script:tabRefs){
-        $nomes=@('Radar','Auditoria','Inteligência','Central')+@(Get-NavBarAbasConhecidas)+@($script:tabRefs.Keys | Sort-Object)
+        $nomes=@('Radar','Auditoria','Inteligência','Metas','Central')+@(Get-NavBarAbasConhecidas)+@($script:tabRefs.Keys | Sort-Object)
         foreach($n in $nomes){
             if(!$script:tabRefs.ContainsKey($n)){ continue }
             $p=$script:tabRefs[$n]; if(!$p -or $vistas.Contains($p)){ continue }
@@ -44833,6 +44833,7 @@ function Invoke-PainelMensagem($we, $ws) {
             }
             { $_ -like 'saude-*' } { if (Get-Command Receive-SaudeMensagem -ErrorAction SilentlyContinue) { Receive-SaudeMensagem $o $ws } }
             { $_ -like 'gestor-*' } { if (Get-Command Receive-GestorMensagem -ErrorAction SilentlyContinue) { Receive-GestorMensagem $o $ws } }
+            { $_ -like 'metas-*' } { if (Get-Command Receive-MetasMensagem -ErrorAction SilentlyContinue) { Receive-MetasMensagem $o $ws } }
             { $_ -like 'quemfaz-*' } { if (Get-Command Receive-QuemFazMensagem -ErrorAction SilentlyContinue) { Receive-QuemFazMensagem $o $ws } }
             { $_ -like 'equipe-*' } { if (Get-Command Receive-EquipeMensagem -ErrorAction SilentlyContinue) { Receive-EquipeMensagem $o $ws } }
             { $_ -like 'espera-*' } { if (Get-Command Receive-EsperaMensagem -ErrorAction SilentlyContinue) { Receive-EsperaMensagem $o $ws } }
@@ -45033,6 +45034,11 @@ if ($script:gesRadar -or $script:gesAud) {
 $script:qfLigado = (Cfg 'QUEM_FAZ' 'sim') -match '^(?i)s'
 if ($script:qfLigado -and -not $script:painelAtendimento) {
     try { $script:dayExportJs += "`n" + (Get-PainelTexto 'quemfaz-zelo.js') } catch { }
+}
+# 26/12: Metas do salao (metas-zelo.js le os indicadores da Zelo, so quando a aba pede). So na Gestao. METAS=nao desliga.
+$script:metasLigado = -not $script:painelAtendimento -and (Cfg 'METAS' 'sim') -match '^(?i)s'
+if ($script:metasLigado) {
+    try { $script:dayExportJs += "`n" + (Get-PainelTexto 'metas-zelo.js') } catch { }
 }
 # Marcas do relatorio de gestao (logo do salao + AB Painel User) como data: (funciona offline).
 try {
@@ -46004,6 +46010,9 @@ Add-MarcaAbertura 'gestor'
 # 23/12: Quem faz o que (quemfaz-painel.ps1), nas duas versoes; a equipe so consulta.
 if ($script:qfLigado) { try { . (Get-PainelArquivo 'quemfaz-painel.ps1'); Initialize-PainelQuemFaz } catch { PLog ('Quem faz o que nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'quemfaz'
+# 26/12: Metas do salao (metas-painel.ps1). So na Gestao.
+if ($script:metasLigado) { try { . (Get-PainelArquivo 'metas-painel.ps1'); Initialize-PainelMetas } catch { PLog ('Metas nao carregou: ' + $_.Exception.Message) } }
+Add-MarcaAbertura 'metas'
 if ($script:audLigado) { try { . (Get-PainelArquivo 'audios-painel.ps1'); Initialize-PainelAudios } catch { PLog ('Audios nao carregou: ' + $_.Exception.Message) } }
 Add-MarcaAbertura 'audios'
 # 26/12: aviso do Instagram em qualquer aba (moldura-instagram.ps1), nas duas versoes. AVISO_INSTAGRAM=nao desliga.
