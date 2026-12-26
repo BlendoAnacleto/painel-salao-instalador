@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1420'
+$script:painelVersao = '2026.12.26.1424'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -39644,8 +39644,47 @@ function Set-PainelTheme([bool]$dark,[switch]$remember) {
 # ---------- marca: monograma AB branco e, ao lado, a assinatura (23/12, quinto pedido) ----------
 # A imagem vai aqui dentro porque o botao Atualizar troca so o painel, sem a pasta assets. Clicar nela continua bloqueando.
 $script:tsMarcaPng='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'
-function New-TsMarcaImagem {
-    $mem=New-Object IO.MemoryStream(,[Convert]::FromBase64String($script:tsMarcaPng))
+# Halo suave (26/12, previa 1 escolhida): luz fina em volta do AB que respira a cada 5 s, no estilo do ZELO.
+# Os quadros ficam prontos na abertura; depois so troca a imagem da caixinha 64x54. LOGO_HALO=nao desliga.
+$script:tsHaloPng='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'
+function New-TsHaloQuadros([int]$n=20){
+    $logo=New-TsMarcaImagem; $halo=New-TsMarcaImagem $script:tsHaloPng; $lista=@()
+    try{
+        for($i=0;$i -lt $n;$i++){
+            $forca=0.55+0.45*(1-[Math]::Cos([Math]::PI*$i/($n-1)))/2
+            $q=New-Object Drawing.Bitmap(64,54); $g=[Drawing.Graphics]::FromImage($q); $ia=New-Object Drawing.Imaging.ImageAttributes
+            try{
+                $g.Clear($script:tsCor.tinta); $g.InterpolationMode='HighQualityBicubic'; $g.PixelOffsetMode='HighQuality'
+                $m=New-Object Drawing.Imaging.ColorMatrix; $m.Matrix33=[single]$forca; $ia.SetColorMatrix($m)
+                $g.DrawImage($halo,[Drawing.Rectangle]::new(0,0,64,54),0,0,$halo.Width,$halo.Height,[Drawing.GraphicsUnit]::Pixel,$ia)
+                $g.DrawImage($logo,[Drawing.Rectangle]::new(10,10,44,34),0,0,$logo.Width,$logo.Height,[Drawing.GraphicsUnit]::Pixel)
+            }finally{ $ia.Dispose(); $g.Dispose() }
+            $lista+=$q
+        }
+    }finally{ $logo.Dispose(); $halo.Dispose() }
+    return ,$lista
+}
+function Step-TsHalo {
+    if(!$script:tsHaloQuadros -or !$brandLogo.Visible -or $form.WindowState -eq 'Minimized'){ return }
+    $n=$script:tsHaloQuadros.Count; $script:tsHaloPasso=($script:tsHaloPasso+1)%(2*$n-2)
+    $i=if($script:tsHaloPasso -lt $n){$script:tsHaloPasso}else{2*$n-2-$script:tsHaloPasso}
+    $script:brandImages['prata'].Image=$script:tsHaloQuadros[$i]; $brandLogo.Invalidate()
+}
+function Start-TsHalo {
+    if(([string](Cfg 'LOGO_HALO' 'sim')).Trim() -match '^(?i)(nao|não|0|false|desligado)$'){ return }
+    $quadros=New-TsHaloQuadros
+    $script:brandImages['prata'].Image.Dispose()
+    $script:tsHaloQuadros=$quadros; $script:tsHaloPasso=0
+    $script:brandImages['prata']=@{Image=$quadros[0];Bounds=[Drawing.Rectangle]::new(0,0,64,54)}
+    $brandLogo.BackColor=$script:tsCor.tinta   # fundo cheio: redesenha so a logo, sem repintar a barra
+    $brandLogo.SetBounds(0,0,64,54); $script:brandAssinatura.Location=[Drawing.Point]::new(64,17)
+    $script:tsHaloTimer=New-Object Windows.Forms.Timer; $script:tsHaloTimer.Interval=132
+    $script:tsHaloTimer.add_Tick({ try{ Step-TsHalo }catch{ $script:tsHaloTimer.Stop(); Write-TsErro 'halo' $_ } })
+    $form.add_FormClosed({ try{ $script:tsHaloTimer.Stop(); $script:tsHaloTimer.Dispose(); foreach($q in $script:tsHaloQuadros){ $q.Dispose() } }catch{} })
+    $script:tsHaloTimer.Start()
+}
+function New-TsMarcaImagem([string]$png=$script:tsMarcaPng) {
+    $mem=New-Object IO.MemoryStream(,[Convert]::FromBase64String($png))
     $img=[Drawing.Image]::FromStream($mem)
     try{ return (New-Object Drawing.Bitmap($img)) }finally{ $img.Dispose(); $mem.Dispose() }
 }
@@ -39661,9 +39700,12 @@ function Set-TsMarca {
     $larg=[Windows.Forms.TextRenderer]::MeasureText($script:brandAssinaturaTexto,$script:brandAssinaturaFonte,[Drawing.Size]::new(1000,30),([Windows.Forms.TextFormatFlags]'NoPadding,NoPrefix,SingleLine')).Width+4
     $script:brandAssinatura.AccessibleName=$script:brandAssinaturaTexto
     $script:brandAssinatura.SetBounds(54,10,$larg,20)
+    try{ Start-TsHalo }catch{ Write-TsErro 'halo' $_ }   # sem o halo, a logo fica como estava
 }
 function Undo-TsMarca {
     $a=$script:tsMarcaAntes; if(!$a){ return }
+    if($script:tsHaloTimer){ $script:tsHaloTimer.Stop() }
+    if($script:tsHaloQuadros){ $brandLogo.BackColor=[Drawing.Color]::Transparent }
     $script:brandImages['prata']=$a.Imagem; $brandLogo.Bounds=$a.Logo
     $script:brandAssinaturaTexto=$a.Texto; $script:brandAssinaturaFonte=$a.Fonte; $script:brandAssinatura.AccessibleName=$a.Texto; $script:brandAssinatura.Bounds=$a.Lugar
     $brandLogo.Invalidate(); $script:brandAssinatura.Invalidate()
@@ -39697,7 +39739,8 @@ function Update-Painel2Header {
             $c.SetBounds(($right-$cw),$topo,$cw,$alto); $c.BringToFront(); $right=$c.Left-4
         }
         $marca=if($script:tsMarcaAntes){$brandLogo.Right+2}else{156}; if($script:brandAssinatura -and $script:brandAssinaturaLigada){ $marca=[Math]::Max($marca,$script:brandAssinatura.Right+2) }
-        $brandArea.SetBounds(16,7,$marca,42)
+        # Com o halo a logo tem 10 px de folga em volta: a area comeca antes, e o AB fica no mesmo lugar.
+        if($script:tsHaloQuadros){ $brandArea.SetBounds(6,0,$marca,54) }else{ $brandArea.SetBounds(16,7,$marca,42) }
         $esq=$brandArea.Right+14; $dir=$right-10
         # Barra no meio da janela; se um lado aperta, encosta sem cobrir a logo nem os botoes.
         # Faltando espaco a divisao encolhe; se nem assim couber, a barra desce para uma segunda linha.
