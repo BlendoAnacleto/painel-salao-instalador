@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.0945'
+$script:painelVersao = '2026.12.26.1046'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -22174,6 +22174,55 @@ function tecla(k){
 doc.addEventListener('mousedown',function(e){if(host&&e.composedPath().indexOf(host)<0)fechar();},true);
 doc.addEventListener('keydown',function(e){if(host&&/^(Escape|ArrowDown|ArrowUp|Enter)$/.test(e.key)){e.preventDefault();e.stopPropagation();tecla(e.key);}},true);
 root.addEventListener('resize',posiciona);
+
+// ---------- logo ZELO: volta direto para a agenda ----------
+// 26/12: o logo do topo da Zelo leva para a tela inicial da agenda. A cor não muda, só ganha um sombreado (escolha dele).
+// Só o canto do topo é olhado; o clique vale enquanto o logo está mesmo à vista (com um quadro por cima, não).
+var logoEl=null,logoAviso='',indo=0;
+function achaLogo(){
+  if(logoEl&&logoEl.isConnected){var r0=logoEl.getBoundingClientRect();if(r0.width>40&&r0.top<60)return logoEl;}
+  var melhor=null,nota=0;
+  Array.prototype.forEach.call(doc.querySelectorAll('img,svg,object,a,div,span,[class*="logo" i],[id*="logo" i]'),function(e){
+    if(e.closest('svg')&&e.tagName.toLowerCase()!=='svg')return;
+    var r=e.getBoundingClientRect();if(r.width<45||r.width>280||r.height<18||r.height>90||r.left<-2||r.left>200||r.top<-2||r.top>50)return;
+    var t=e.tagName.toLowerCase(),dica=[e.id,e.getAttribute('class'),e.getAttribute('src'),e.getAttribute('data'),e.getAttribute('alt'),e.getAttribute('title')].join(' '),fundo=root.getComputedStyle(e).backgroundImage,txt=t==='svg'?'':(e.textContent||'').trim(),n=0;
+    var figura=/^(img|svg|object)$/.test(t)||/url\(/.test(fundo);
+    if(figura)n+=3;if(/logo/i.test(dica+' '+fundo))n+=4;if(/zelo/i.test(dica+' '+fundo))n+=2;if(/^zelo$/i.test(txt))n+=5;
+    if(!figura&&!/^zelo$/i.test(txt)&&n<4)return;if(/avatar|perfil|usuario|user|foto/i.test(dica))n-=5;
+    n-=r.left/200;if(n>nota){nota=n;melhor=e;}
+  });
+  return nota>=2.5?melhor:null;
+}
+function marcaLogo(){
+  var e=achaLogo();if(e===logoEl&&(!e||e.hasAttribute('data-painel-logo')))return;
+  if(logoEl)logoEl.removeAttribute('data-painel-logo');logoEl=e;if(!e)return;
+  if(!doc.getElementById('painelLogoCss')){var s=el('style');s.id='painelLogoCss';
+    s.textContent='[data-painel-logo]{cursor:pointer!important;filter:drop-shadow(0 4px 5px rgba(0,0,0,.9)) drop-shadow(0 0 5px rgba(255,255,255,.55)) drop-shadow(0 0 12px rgba(255,255,255,.4))!important;transition:filter .15s!important}[data-painel-logo]:hover{filter:drop-shadow(0 5px 6px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(255,255,255,.8)) drop-shadow(0 0 16px rgba(255,255,255,.6))!important}';doc.head.appendChild(s);}
+  e.setAttribute('data-painel-logo','');if(!e.getAttribute('title')&&e.tagName.toLowerCase()!=='svg')e.setAttribute('title','Voltar para a agenda');
+  var r=e.getBoundingClientRect(),m=e.tagName.toLowerCase()+' '+Math.round(r.width)+'x'+Math.round(r.height)+' em '+Math.round(r.left)+','+Math.round(r.top);if(m!==logoAviso){logoAviso=m;log('logo encontrado: '+m);}
+}
+function agendaNaTela(){var d=doc.getElementById('divCanvas');return !!(d&&d.offsetParent&&doc.querySelector('.datetimepicker'));}
+function ngPega(n){try{return root.angular.element(doc.body).injector().get(n);}catch(_){return null;}}
+// guarda o endereço da agenda desta conta, para voltar ao lugar certo
+var ultimaAgenda='';
+function lembraAgenda(){if(!agendaNaTela())return;var u=root.location.origin+root.location.pathname+(/^#!?\//.test(root.location.hash)?root.location.hash.split('?')[0]:'');if(u!==ultimaAgenda){ultimaAgenda=u;try{root.localStorage.setItem('painelAgendaEndereco',u);}catch(_){}}}
+function enderecoAgenda(){var u='';try{u=root.localStorage.getItem('painelAgendaEndereco')||'';}catch(_){}return u.indexOf(root.location.origin+'/')===0?u:root.location.origin+'/agendas2';}
+function voltaAgenda(){
+  if(Date.now()-indo<900)return;indo=Date.now();fechar();
+  var u=enderecoAgenda(),quadro=doc.querySelector('md-dialog,.modal.in,.modal.show'),carrega=function(){if(root.location.href===u)root.location.reload();else{root.location.assign(u);if(/#/.test(u)&&root.location.href.split('#')[0]===u.split('#')[0])setTimeout(function(){if(!agendaNaTela())root.location.reload();},1500);}};
+  if(agendaNaTela()&&!quadro){if(diaAberto()!==P.today())api.goDay(P.today()).catch(function(e){log('logo, ir para hoje: '+String(e&&e.message||e).slice(0,120));});return;}
+  // dentro da própria Zelo é na hora; com um quadro aberto ou se não abrir em 2,5 s, carrega a página da agenda
+  var l=ngPega('$location'),r=ngPega('$rootScope');
+  if(quadro||!l||!r){log('logo: agenda por carregamento');carrega();return;}
+  try{l.url(/#/.test(u)?u.split('#')[1].replace(/^!/,''):u.slice(root.location.origin.length));if(!r.$$phase)r.$apply();}catch(_){carrega();return;}
+  setTimeout(function(){var ok=agendaNaTela();log('logo: agenda '+(ok?'aberta':'nao abriu, carregando a pagina'));if(!ok)carrega();},2500);
+}
+doc.addEventListener('click',function(e){
+  if(e.button||!logoEl||!logoEl.isConnected)return;var r=logoEl.getBoundingClientRect(),t=e.target;
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom||!(logoEl.contains(t)||t.contains(logoEl)))return;
+  e.preventDefault();e.stopImmediatePropagation();voltaAgenda();
+},true);
+setInterval(function(){if(doc.hidden)return;try{marcaLogo();lembraAgenda();}catch(_){}},800);
 
 root.__painelCampo={texto:function(b64,conf,canc,c,w,z){try{var bin=root.atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);conta={conf:conf||'',canc:canc||''};pos={c:c||.5,w:w||.5,z:z||1};texto(new TextDecoder('utf-8').decode(a));}catch(e){log('campo: '+String(e&&e.message||e).slice(0,120));}},
   tecla:tecla,fechar:fechar,lista:function(k,b64){try{var bin=root.atob(b64),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);recebeLista(k,JSON.parse(new TextDecoder('utf-8').decode(a)));}catch(e){log('lista: '+String(e&&e.message||e).slice(0,120));}}};
