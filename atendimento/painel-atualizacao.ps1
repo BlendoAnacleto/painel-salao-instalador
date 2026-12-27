@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.27.1412'
+$script:painelVersao = '2026.12.27.1435'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -21198,7 +21198,7 @@ function desenhar(){var el=caixa(),r=atual;if(!r)return;
     var hr=(l.map(function(x){return x.hora;}).filter(Boolean).sort()[0])||'',aj=l.some(function(x){return x.ajustado;});
     var h='<div class="dc'+(st[1]==='ca'?' c':'')+(nCart++?'':' um')+'"><div class="dch"><div class="dt">'+esc(dia?dia.slice(8,10):'—')+'<i>'+esc(d?SEM[d.getDay()]:'')+'</i></div>'+
       '<div class="sv"><b title="'+esc(l.map(function(x){return x.servico;}).join(', '))+'">'+esc(tit)+'</b><div>'+esc((prs.length?'com '+juntar(prs):'')+(hr?(prs.length?' · ':'')+hr:''))+(aj?'<span class="aj">↻ ajustado</span>':'')+'</div><span class="pl '+st[1]+'">'+st[0]+'</span></div>'+
-      '<div class="tt">'+(comV.length?'<b>'+esc(brl(tot))+'</b>':'<b class="z">—</b>')+'</div></div>';
+      '<div class="tt">'+(comV.length?'<b>'+esc(brl(tot))+'</b>':st[1]==='ca'?'<b class="z">—</b>':'')+'</div></div>';
     if(l.length>1)h+='<div class="dcl">'+l.map(function(x){var cx=x.situacao==='cancelado'||x.situacao==='faltou';return '<div class="'+(cx?'cx':'')+'"><span title="'+esc(x.servico)+'">'+esc(frase(x.servico))+(x.profissional&&prs.length>1?' <i>· '+esc(primeiroNome(x.profissional))+'</i>':'')+'</span><span>'+(cx?(x.situacao==='faltou'?'faltou':'cancelado'):x.valor!=null?esc(brl(x.valor)):'')+'</span></div>';}).join('')+'</div>';
     var bts='';if(feitos.length&&dia<=hoje)bts+='<button class="ab pr" type="button" data-a="comanda" data-i="'+itens.indexOf(feitos[0])+'">🧾 Abrir comanda</button>';
     if(vale.length&&root.__painelPrever)bts+='<button class="ab" type="button" data-a="repetir" data-i="'+itens.indexOf(vale[0])+'" title="Ver as agendas para marcar este serviço de novo">📅 Marcar de novo</button>';
@@ -21418,10 +21418,10 @@ function situacao(r,dia,hoje){var s=(String(r.status||'')+' '+String(r.descricao
 // $http so anda com digest: cutuca o $rootScope enquanto espera (mesma tecnica do Placar).
 function pedidor(inj,ctx){var http=inj.get('$http'),rs=null;try{rs=inj.get('$rootScope');}catch(_){}
   function cutuca(){try{if(rs&&!rs.$$phase)rs.$digest();}catch(_){}}
-  return function(url,params,ms){var P=window.__painelPorteiro,cx=ctx||{p:0};
+  return function(url,params,ms,op){var P=window.__painelPorteiro,cx=ctx||{p:0};
     /* 22/12: herda ctx (a prioridade pode mudar depois). So a busca da cliente fica guardada (10 min). */
     if(P&&P.chave){cx=Object.create(cx);cx.g=1;if(url==='/api/clientes'){var ch=P.chave(url,params);cx.k=ch.k;cx.f=ch.f;cx.ttl=600000;cx.vale=function(d){return lista(d).length>0;};}}
-    return (P?P.pedir:function(t,f){return f();})('historico',function(){var pz=http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
+    return (P?P.pedir:function(t,f){return f();})('historico',function(){var pz=op&&op.post?http.post(url,op.corpo||{},{params:params}):http.get(url,{params:params}),fim=false;cutuca();Promise.resolve().then(cutuca);
     var tk=setInterval(function(){if(fim)return;cutuca();},150);
     return Promise.race([pz,new Promise(function(_,no){setTimeout(function(){no({status:'demorou'});},ms||25000);})]).then(function(r){fim=true;clearInterval(tk);return r&&r.data;},function(e){fim=true;clearInterval(tk);throw e;});},cx);};}
 
@@ -21431,7 +21431,21 @@ function instalarEspia(){if(root.__painelHistEspia)return;root.__painelHistEspia
   try{var X=root.XMLHttpRequest&&root.XMLHttpRequest.prototype,orig=X&&X.open;if(!orig)return;
     X.open=function(m,u){try{var h=String(root.location.hash||'');if(n<40&&/client|comand/i.test(h)){var p=String(u||'').split('?')[0].replace(/^https?:\/\/[^/]+/,'').replace(/\d+/g,'#');
       if(/\/api\//.test(p)&&!vistos[p]){vistos[p]=1;n++;log('API usada em '+h.replace(/\d+/g,'#').slice(0,60)+': '+String(m||'GET')+' '+p.slice(0,120));}}}catch(_){}
+      try{if(/listServicosByCliente/.test(String(u||'')))aprenderServ(this,m,u);}catch(_){}
       return orig.apply(this,arguments);};}catch(_){}}
+// 27/12: a Zelo abre a aba "Servicos" da ficha com este pedido; o painel guarda o formato (sem dados da cliente)
+// e repete igual para cada cliente. painelHistServVisto no localStorage.
+function servVisto(){try{return JSON.parse(root.localStorage.getItem('painelHistServVisto')||'null');}catch(_){return null;}}
+function aprenderServ(xhr,m,u){if(xhr.__painelServ)return;xhr.__painelServ=1;var url=String(u||'').replace(/^https?:\/\/[^/]+/,''),h=String(root.location.hash||'');
+  var nums=(h.match(/\d{3,}/g)||[]).sort(function(a,b){return b.length-a.length;}),cid=nums.find(function(n){return url.indexOf(n)>=0;});
+  if(!/client/i.test(h))cid=null;
+  var sendO=xhr.send,corpo=null;xhr.send=function(b){corpo=b;return sendO.apply(this,arguments);};
+  xhr.addEventListener('load',function(){try{if(xhr.status<200||xhr.status>=300)return;var d=JSON.parse(xhr.responseText),l=servLista(d),f=l&&l[0];
+    var mol=cid?url.split(cid).join('{id}'):url,cp=null;if(corpo&&typeof corpo==='string'){try{var cj=JSON.parse(corpo);cp=cid?JSON.parse(JSON.stringify(cj).split(cid).join('{id}')):cj;}catch(_){}}
+    var v={m:String(m||'GET').toUpperCase(),u:mol,corpo:cp,em:Date.now(),temId:mol.indexOf('{id}')>=0};
+    if(v.temId&&l&&servValida(l))try{root.localStorage.setItem('painelHistServVisto',JSON.stringify(v));}catch(_){}
+    log('Servicos da ficha: a Zelo pediu '+v.m+' '+mol.slice(0,240)+(cp?' corpo='+JSON.stringify(cp).slice(0,200):'')+' · resposta: '+(Array.isArray(d)?'lista':'{'+Object.keys(d||{}).slice(0,15).join(',')+'}')+
+      ' · '+(l?l.length+' item(ns)'+(f?' · campos: '+Object.keys(f).join(',').slice(0,300)+' · '+Object.keys(f).filter(function(k){return f[k]&&typeof f[k]==='object';}).map(function(k){return k+'{'+Object.keys(f[k]).slice(0,12).join(',')+'}';}).join(' ').slice(0,300)+' · exemplo: '+JSON.stringify(f).replace(/"(nome|telefone|celular|email|cpf)[^"]*":"[^"]*"/gi,'"$1":"…"').slice(0,500):''):'sem lista')+(v.temId?(l&&servValida(l)?' · guardado':' · formato nao reconhecido'):' (nao achei o id da cliente no pedido)'));}catch(e){log('Servicos da ficha: nao li a resposta da Zelo: '+String(e&&e.message||e).slice(0,120));}});}
 
 function memCli(){try{return JSON.parse(root.localStorage.getItem('painelHistCli')||'{}')||{};}catch(_){return {};}}
 async function clientes(req,ped){var alvo=phone(req.telefone),achados=new Map();if(!alvo)return [];
@@ -21457,29 +21471,42 @@ var FIELDS_BASE='id,dataHora,dataHoraFormatado,status,descricaoStatus,cliente(id
 var SERV_URL='/api/comandas/servicos/listServicosByCliente';
 function servApiMem(){try{return JSON.parse(root.localStorage.getItem('painelHistServApi')||'null');}catch(_){return null;}}
 async function servApiDescobrir(){
-  var m=servApiMem();if(m&&m.v===2&&Date.now()-m.em<7*86400000)return m;
+  var m=servApiMem();if(m&&m.v===3&&Date.now()-m.em<7*86400000)return m;
   var fontes=[],vistos={};Array.prototype.forEach.call(doc.scripts,function(sc){if(sc.src){try{var u=new URL(sc.src,root.location.href);if(u.origin===root.location.origin&&!vistos[u.href]){vistos[u.href]=1;fontes.push(u.href);}}catch(_){}}});
   var ctx='';
   for(var i=0;i<fontes.length&&i<40&&!ctx;i++){var txt='';try{txt=await (await root.fetch(fontes[i],{credentials:'same-origin'})).text();}catch(_){continue;}
     var k=txt.indexOf('listServicosByCliente');if(k>=0)ctx=txt.slice(Math.max(0,k-160),Math.min(txt.length,k+520)).replace(/\s+/g,' ');}
-  var r={v:2,em:Date.now(),ctx:ctx.slice(0,700),path:false,keys:[]};
+  var r={v:3,em:Date.now(),ctx:ctx.slice(0,700),path:false,keys:[]};
   if(ctx){var dep=ctx.slice(ctx.indexOf('listServicosByCliente'));
     if(/^listServicosByCliente\/["'`]?\s*\+/.test(dep)||/^listServicosByCliente\/:\w+/.test(dep))r.path=true;
     var pm=/params\s*:\s*\{([^{}]{0,300})\}/.exec(dep);if(pm){pm[1].replace(/(?:^|,)\s*["']?([A-Za-z_$][\w$]*)["']?\s*:/g,function(_,kk){r.keys.push(kk);return _;});}}
-  log('Servicos da ficha: codigo da Zelo '+(ctx?'achado':'NAO achado')+(r.path?' (id no caminho)':'')+' parametros='+(r.keys.join(',')||'-')+(ctx?' | trecho: '+ctx.slice(140,560):''));
+  log('Servicos da ficha: codigo da Zelo '+(ctx?'achado':'NAO achado')+(r.path?' (id no caminho)':'')+' parametros='+(r.keys.join(',')||'-')+(ctx?' | trecho: '+ctx.slice(0,680):''));
   try{root.localStorage.setItem('painelHistServApi',JSON.stringify(r));}catch(_){}
   return r;}
 function servParams(keys,cid){var p={};keys.forEach(function(k){if(/client/i.test(k))p[k]=cid;else if(/^(page|pagina|pg)$/i.test(k))p[k]=1;else if(/rpp|size|limit|qtd|tamanho|max|registros/i.test(k))p[k]=500;});
   if(!Object.keys(p).some(function(k){return /client/i.test(k);}))p.clienteId=cid;return p;}
-function servLista(d){var c=d&&d.content!==undefined?d.content:d;if(Array.isArray(c))return c;if(c&&Array.isArray(c.resultList))return c.resultList;if(c&&Array.isArray(c.list))return c.list;if(c&&Array.isArray(c.servicos))return c.servicos;if(d&&Array.isArray(d.resultList))return d.resultList;return null;}
+function servLista(d){var c=d&&d.content!==undefined?d.content:d;if(Array.isArray(c))return c;if(c&&Array.isArray(c.resultList))return c.resultList;if(c&&Array.isArray(c.list))return c.list;if(c&&Array.isArray(c.servicos))return c.servicos;if(d&&Array.isArray(d.resultList))return d.resultList;
+  var o=c&&typeof c==='object'?c:null;if(o)for(var k in o){if(Array.isArray(o[k])&&o[k].length&&o[k][0]&&typeof o[k][0]==='object')return o[k];}
+  if(o)for(var k2 in o){if(Array.isArray(o[k2]))return o[k2];}return null;}
+// Lista de verdade dos servicos: itens com data e servico (a Zelo ja devolveu so {id} num formato errado).
+function servValida(l){if(!l)return false;if(!l.length)return true;var f=l[0];if(!f||typeof f!=='object')return false;
+  var temData=CAMPOS_SV_DATA.some(function(c){var v=get(f,c);return v!=null&&v!=='';}),temServ=!!pick(f,['servico.nome','nomeServico','servico.descricao','descricaoServico','descricao','nome']);return temData&&temServ;}
 async function servicosDe(cli,ped){
-  var api=await servApiDescobrir(),tent=[];if(api.falhou&&!api.ok&&Date.now()-api.falhou<6*3600000)return null;
+  var api=await servApiDescobrir(),tent=[],vz=servVisto();if(api.falhou&&!api.ok&&!vz&&Date.now()-api.falhou<6*3600000)return null;
+  if(vz&&vz.temId){var uu=vz.u.split('{id}').join(encodeURIComponent(cli.id)),qi=uu.indexOf('?'),pp={};if(qi>=0){new URLSearchParams(uu.slice(qi+1)).forEach(function(v,k){pp[k]=v;});uu=uu.slice(0,qi);}
+    var ps=Object.keys(pp).filter(function(k){return /^(rpp|size|limit|pageSize|tamanho|registros|qtd)$/i.test(k);});ps.forEach(function(k){if(+pp[k]<200)pp[k]=200;});
+    try{var dv=vz.m==='POST'?await ped(uu,pp,30000,{corpo:vz.corpo?JSON.parse(JSON.stringify(vz.corpo).split('{id}').join(String(cli.id))):{},post:true}):await ped(uu,pp,30000),lv=servLista(dv);
+      if(lv&&servValida(lv)){var pkv=Object.keys(pp).filter(function(k){return /^(page|pagina|pg)$/i.test(k);})[0],idv={};lv.forEach(function(x){if(x&&x.id!=null)idv[x.id]=1;});
+        for(var pv=(+pp[pkv]||0)+1,nv=0;pkv&&nv<14&&lv.length&&lv.length%10===0;pv++,nv++){var p3=Object.assign({},pp);p3[pkv]=pv;var l3=servLista(vz.m==='POST'?null:await ped(uu,p3,30000))||[];var nov=l3.filter(function(x){return x&&(x.id==null||!idv[x.id]);});if(!nov.length)break;nov.forEach(function(x){if(x.id!=null)idv[x.id]=1;});lv=lv.concat(nov);if(l3.length<10)break;}
+        if(!root.__painelHistServLogou2){root.__painelHistServLogou2=1;log('Servicos da ficha: '+lv.length+' item(ns) pelo pedido aprendido da Zelo');}return lv;}
+      log('Servicos da ficha: o pedido aprendido nao trouxe a lista ('+(lv?'formato diferente':'sem lista')+')');}catch(e){if(e&&e.status==='descartado')throw e;log('Servicos da ficha: pedido aprendido falhou ('+(e&&e.status)+')');}}
   if(api.ctx){if(api.path)tent.push({u:SERV_URL+'/'+encodeURIComponent(cli.id),p:api.keys.length?servParams(api.keys.filter(function(k){return !/client/i.test(k);}),cli.id):{}});else tent.push({u:SERV_URL,p:servParams(api.keys,cli.id)});}
   if(api.ok)tent.unshift(api.ok.path?{u:SERV_URL+'/'+encodeURIComponent(cli.id),p:{}}:{u:SERV_URL,p:servParams(api.ok.keys,cli.id)});
   tent.push({u:SERV_URL,p:{clienteId:cli.id,page:1,rpp:500}},{u:SERV_URL+'/'+encodeURIComponent(cli.id),p:{}},{u:SERV_URL,p:{idCliente:cli.id}});
   var vistos={};
   for(var i=0;i<tent.length;i++){var t=tent[i],chave=t.u+'?'+JSON.stringify(t.p);if(vistos[chave])continue;vistos[chave]=1;
     try{var d=await ped(t.u,t.p,30000),l=servLista(d);
+      if(l&&!servValida(l)){if(!root.__painelHistServRuim){root.__painelHistServRuim=1;log('Servicos da ficha: '+t.u.replace(/\d+/g,'#')+'?'+Object.keys(t.p).join('&')+' trouxe outro formato (campos: '+Object.keys(l[0]||{}).join(',').slice(0,200)+'); ignorado');}if(api.ok&&api.ok.u===chave){delete api.ok;try{root.localStorage.setItem('painelHistServApi',JSON.stringify(api));}catch(_){}}l=null;}
       if(l){if(!api.ok||api.ok.u!==chave){api.ok={path:t.u!==SERV_URL,keys:Object.keys(t.p),u:chave};try{root.localStorage.setItem('painelHistServApi',JSON.stringify(api));}catch(_){}}
         if(!root.__painelHistServLogou&&l[0]){root.__painelHistServLogou=1;var f=l[0];log('Servicos da ficha: '+l.length+' item(ns) por '+(t.u===SERV_URL?'?'+Object.keys(t.p).join('&'):'/id')+' · campos: '+Object.keys(f).join(',').slice(0,300)+' · '+Object.keys(f).filter(function(k){return f[k]&&typeof f[k]==='object';}).map(function(k){return k+'{'+Object.keys(f[k]).slice(0,12).join(',')+'}';}).join(' ').slice(0,300));}
         // Mais paginas: so quando o pedido tem "page" e a pagina veio cheia (a Zelo pode limitar o tamanho).
@@ -21492,6 +21519,8 @@ async function servicosDe(cli,ped){
 var CAMPOS_SV_DATA=['dataHora','data','dataAtendimento','dataServico','dataComanda','dataAbertura','dataHoraInicio','comanda.dataAbertura','comanda.dataHora','comanda.data','dataCreate'];
 function servItem(r,cli,hoje){
   var dv=null;for(var i=0;i<CAMPOS_SV_DATA.length&&!dv;i++){var v=get(r,CAMPOS_SV_DATA[i]);if(v!=null&&v!=='')dv=v;}
+  if(typeof dv==='number'||/^\d{11,13}$/.test(String(dv||''))){var dn=new Date(+dv);dv=dn.getFullYear()+'-'+String(dn.getMonth()+1).padStart(2,'0')+'-'+String(dn.getDate()).padStart(2,'0')+'T'+String(dn.getHours()).padStart(2,'0')+':'+String(dn.getMinutes()).padStart(2,'0');}
+  else if(/^\d{4}-\d{2}-\d{2}$/.test(String(dv||'')))dv=dv+'T00:00';
   var d=dataDe({dataHora:dv}),vl=null;if(!/^\d{2}:\d{2}$/.test(d.hora)||d.hora==='00:00')d.hora='';
   var CV=['valorTotal','valorFinal','valorCobrado','valor','valorLiquido','valorServico','precoVenda','preco','valorUnitario','total'];
   for(var j=0;j<CV.length&&vl==null;j++){var x=get(r,CV[j]);if(x!=null&&typeof x!=='object')vl=num(x);}
@@ -21540,6 +21569,7 @@ async function servirGuardado(o,chave){try{var g=await lerGuardado(chave);if(!g)
   var ids={};x.itens.forEach(function(i){ids[String(i.id)]=1;});var mex=JSON.parse(root.localStorage.getItem('painelZeloMexidos')||'[]');
   if(mex.some(function(m){return m[1]>=t&&(m[0]==='*'||ids[m[0]]);}))return false;
   x.pedido=o.pedido;x.lidoMs=t;post({type:'historico-cliente-resposta',json:JSON.stringify(x)});return true;}catch(_){return false;}}
+try{instalarEspia();}catch(_){}
 root.__painelHistoricoZelo=async function(o){
   o=o||{};var acao=String(o.acao||'buscar');
   instalarEspia();
