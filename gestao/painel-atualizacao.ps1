@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.26.1957'
+$script:painelVersao = '2026.12.27.1412'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -46836,6 +46836,444 @@ root.__painelMetas={ler:ler};
 })(typeof window==='undefined'?null:window);
 
 '@
+$script:painelPacote['claude-painel.ps1'] = @'
+# Claude no cantinho (27/12/2026): segundo robozinho, terracota, ao lado do robozinho do ChatGPT. Abre o Claude oficial (claude.ai).
+#  - precisa de conta: cada pessoa entra uma vez com a dela (a gratis serve) e o computador lembra
+#  - a conta gratis tem limite de mensagens por periodo; quem avisa e o proprio site. As conversas ficam guardadas na conta.
+#  - mesmo jeito do ChatGPT: 5 s sem uso vira setinha, arrastar encaixa na borda, clique abre/fecha, Ctrl+Shift+K abre/fecha
+#  - usa funcoes de chatgpt-painel.ps1 (encaixe, botoes, tamanho), que precisa ser carregado antes
+# config.txt: CLAUDE=nao desliga. CHATGPT_OPACIDADE, CHATGPT_TRANSPARENTE_SEG e CHATGPT_RECOLHER valem para os dois robozinhos.
+# Erros: registros\claude-erro.txt
+
+$script:claArqBola = Join-Path $dataDir 'claude-bolinha.txt'
+$script:claArqJan  = Join-Path $dataDir 'claude-janela.txt'
+$script:claUrl     = 'https://claude.ai/new'
+$script:claUrlHist = 'https://claude.ai/recents'
+$script:claBola    = $null
+$script:claChat    = $null
+$script:claEstado  = 1      # 0 = so a bolinha (arrastando), 1 = robozinho a mostra, 2 = so a setinha
+$script:claDireita = $true
+
+Add-PainelTipoRapido -Tipo 'PainelRoboClaude' -Refs @('System.Drawing') -Codigo @'
+using System.Drawing;
+using System.Drawing.Drawing2D;
+public static class PainelRoboClaude {
+    static GraphicsPath Caixa(float x, float y, float w, float h, float r){
+        GraphicsPath p = new GraphicsPath(); float d = r*2;
+        p.AddArc(x,y,d,d,180,90); p.AddArc(x+w-d,y,d,d,270,90); p.AddArc(x+w-d,y+h-d,d,d,0,90); p.AddArc(x,y+h-d,d,d,90,90);
+        p.CloseFigure(); return p;
+    }
+    // Setinha: aba colada na borda da tela, arredondada so do lado de dentro.
+    static GraphicsPath Aba(int w, int folga, bool direita){
+        float u = w/58f, l = 24*u, h = 54*u, y = (w-h)/2f, d = 22*u, t = w+folga;
+        GraphicsPath p = new GraphicsPath();
+        if (direita) { p.AddArc(t-l,y,d,d,180,90); p.AddLine(t,y,t,y+h); p.AddArc(t-l,y+h-d,d,d,90,90); }
+        else { p.AddArc(l-d,y,d,d,270,90); p.AddArc(l-d,y+h-d,d,d,0,90); p.AddLine(0,y+h,0,y); }
+        p.CloseFigure(); return p;
+    }
+    public static void Pintar(Graphics g, int w, int folga, bool direita, int estado){
+        g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        float u = w/58f;
+        Color noite = Color.FromArgb(112,48,30), azul = Color.FromArgb(196,98,66), ceu = Color.FromArgb(240,160,124), gelo = Color.FromArgb(255,190,150);
+        if (estado != 0) using (GraphicsPath a = Aba(w,folga,direita)) {
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,w+folga,w),azul,noite,90f)) g.FillPath(b,a);
+            using (Pen p = new Pen(Color.White,2.4f*u)) g.DrawPath(p,a);
+            if (estado == 2) using (Pen p = new Pen(Color.White,3.4f*u)) {
+                p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; p.LineJoin = LineJoin.Round;
+                float m = direita ? w+folga-11.5f*u : 11.5f*u, s = direita ? 1 : -1, c = w/2f;
+                g.DrawLines(p,new PointF[]{ new PointF(m+3.2f*s*u,c-7*u), new PointF(m-3.6f*s*u,c), new PointF(m+3.2f*s*u,c+7*u) });
+            }
+        }
+        if (estado == 2) return;
+        g.TranslateTransform(direita ? 0 : folga,0); g.ScaleTransform(u,u);
+        // disco com aro branco e luz de cima
+        using (SolidBrush b = new SolidBrush(Color.White)) g.FillEllipse(b,0,0,58,58);
+        using (GraphicsPath disco = new GraphicsPath()) {
+            disco.AddEllipse(2.5f,2.5f,53,53);
+            using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(0,0,58,58),ceu,noite,65f)) {
+                ColorBlend cb = new ColorBlend(3); cb.Colors = new Color[]{ceu,azul,noite}; cb.Positions = new float[]{0f,0.45f,1f}; b.InterpolationColors = cb;
+                g.FillPath(b,disco);
+            }
+            GraphicsState st = g.Save(); g.SetClip(disco,CombineMode.Intersect);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(34,255,255,255))) g.FillEllipse(b,-6,-22,60,44);
+            // ombros
+            using (GraphicsPath p = Caixa(15,45.5f,28,20,9)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(15,45,28,14),Color.White,Color.FromArgb(240,214,198),90f)) g.FillPath(b,p);
+            using (SolidBrush b = new SolidBrush(gelo)) g.FillEllipse(b,27,49.2f,4,4);
+            g.Restore(st);
+        }
+        // antena
+        using (Pen p = new Pen(Color.White,2.2f)) g.DrawLine(p,29,17,29,11.5f);
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(90,gelo))) g.FillEllipse(b,24.6f,5.4f,8.8f,8.8f);
+        using (SolidBrush b = new SolidBrush(gelo)) g.FillEllipse(b,26.4f,7.2f,5.2f,5.2f);
+        // orelhas
+        using (SolidBrush b = new SolidBrush(Color.FromArgb(250,208,184))) {
+            using (GraphicsPath p = Caixa(9.6f,25,5,10,2.4f)) g.FillPath(b,p);
+            using (GraphicsPath p = Caixa(43.4f,25,5,10,2.4f)) g.FillPath(b,p);
+        }
+        // cabeca
+        using (GraphicsPath p = Caixa(12.5f,16.5f,33,27,10.5f)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(12,16,34,28),Color.White,Color.FromArgb(250,230,218),90f)) g.FillPath(b,p);
+        // visor escuro com olhos e sorriso luminosos
+        using (GraphicsPath p = Caixa(16,21,26,18,7.5f)) using (LinearGradientBrush b = new LinearGradientBrush(new RectangleF(16,20,26,20),Color.FromArgb(92,42,28),Color.FromArgb(48,20,14),90f)) g.FillPath(b,p);
+        // olhos sorrindo (o do ChatGPT tem olhos retos)
+        using (Pen p = new Pen(gelo,2.4f)) { p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; g.DrawArc(p,19.8f,25.6f,6.2f,6.4f,190,160); g.DrawArc(p,32f,25.6f,6.2f,6.4f,190,160); }
+        using (Pen p = new Pen(gelo,1.8f)) { p.StartCap = LineCap.Round; p.EndCap = LineCap.Round; g.DrawArc(p,25.4f,29.4f,7.2f,6,25,130); }
+        g.ResetTransform();
+    }
+}
+#PAINEL#'@
+
+function Write-ClaErro([string]$onde,$err){
+    try{ Add-Content -LiteralPath (Get-PainelRegistro 'claude-erro.txt') -Value ((Get-Date).ToString('s')+' '+$onde+': '+$err.Exception.Message+' '+$err.InvocationInfo.PositionMessage) -Encoding UTF8 }catch{}
+}
+function Test-ClaLigado { return ((Cfg 'CLAUDE' 'sim') -match '^(?i)s') }
+
+# ---------- posicoes ----------
+# Os dois robozinhos nunca ficam um em cima do outro: se encostar no do ChatGPT, o do Claude fica logo acima (ou abaixo, no alto da tela).
+function Get-ClaSemEncostar([int]$x,[int]$y,$wa){
+    try{
+        $o=$script:gemBola
+        if(!$o -or $o.IsDisposed -or !$o.Visible){ return $y }
+        $passo=$script:gemTam+8
+        if([Math]::Abs($o.Left-$x) -ge $script:gemLarg -or [Math]::Abs($o.Top-$y) -ge $passo){ return $y }
+        $acima=$o.Top-$passo
+        if($acima -ge $wa.Top+4){ return [int]$acima }
+        return [int]($o.Top+$passo)
+    }catch{ Write-ClaErro 'encostar' $_; return $y }
+}
+function Get-ClaPosBola {
+    $x=$null; $y=$null
+    try{
+        if(Test-Path -LiteralPath $script:claArqBola){
+            $v=([IO.File]::ReadAllText($script:claArqBola)).Trim() -split ','
+            if($v.Count -ge 2){
+                $wa=Get-GemTelaDe ([Drawing.Point]::new(([int]$v[0]+$script:gemMeio),([int]$v[1]+$script:gemMeio)))
+                if($wa.Contains([Drawing.Point]::new(([int]$v[0]+$script:gemMeio),([int]$v[1]+$script:gemMeio)))){ $x=[int]$v[0]; $y=[int]$v[1] }
+            }
+        }
+    }catch{ $x=$null }
+    if($null -eq $x){
+        # primeira vez: do mesmo lado do robozinho do ChatGPT, logo acima dele
+        if($script:gemBola -and !$script:gemBola.IsDisposed){
+            $x=$script:gemBola.Left; $y=$script:gemBola.Top
+            $wa=Get-GemTelaDe ([Drawing.Point]::new(($x+$script:gemMeio),($y+$script:gemMeio)))
+        } else {
+            $wa=[Windows.Forms.Screen]::FromControl($form).WorkingArea
+            $x=$wa.Right-$script:gemLarg; $y=$wa.Top+[int]($wa.Height*0.62)
+        }
+    }
+    $e=Get-GemEncaixe $x $y $script:gemLarg $script:gemTam $wa.Left $wa.Top $wa.Right $wa.Bottom
+    $script:claDireita=($e[0] -gt $wa.Left)
+    return [Drawing.Point]::new($e[0],(Get-ClaSemEncostar $e[0] $e[1] $wa))
+}
+function Set-ClaEstado([int]$estado){
+    try{
+        $b=$script:claBola
+        if(!$b -or $b.IsDisposed){ return }
+        $script:claEstado=$estado
+        $velho=$b.Region
+        $b.Region=[PainelRoboDesenho]::Contorno($script:gemTam,$script:gemFolga,[bool]$script:claDireita,$estado)
+        if($velho){ $velho.Dispose() }
+        $b.Invalidate()
+    }catch{ Write-ClaErro 'estado' $_ }
+}
+function Show-ClaBolinha {
+    try{
+        $script:claFade.Stop(); $script:claFade.Start(); $script:claBola.Opacity=1.0
+        if($script:claEstado -ne 1){ if($script:claEstado -eq 2){ $script:claBola.Tag.Voltou=[Environment]::TickCount }; Set-ClaEstado 1 }
+    }catch{ Write-ClaErro 'mostrar' $_ }
+}
+function Save-ClaPosBola {
+    try{ $b=$script:claBola; [IO.File]::WriteAllText($script:claArqBola,('{0},{1}' -f $b.Left,$b.Top)) }catch{}
+}
+function Get-ClaTamJanela {
+    $t=[Drawing.Size]::new(460,680)
+    try{
+        if(Test-Path -LiteralPath $script:claArqJan){
+            $v=([IO.File]::ReadAllText($script:claArqJan)).Trim() -split ','
+            if($v.Count -ge 2){ $t=[Drawing.Size]::new([Math]::Max(430,[int]$v[0]),[Math]::Max(380,[int]$v[1])) }
+        }
+    }catch{}
+    return $t
+}
+function Save-ClaTamJanela {
+    try{ $f=$script:claChat.Form; if($f.WindowState -eq 'Normal'){ [IO.File]::WriteAllText($script:claArqJan,('{0},{1}' -f $f.Width,$f.Height)) } }catch{}
+}
+function Set-ClaBolinhaNaBorda {
+    try{
+        $b=$script:claBola
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
+        $e=Get-GemEncaixe $b.Left $b.Top $b.Width $b.Height $wa.Left $wa.Top $wa.Right $wa.Bottom
+        $script:claDireita=($e[0] -gt $wa.Left)
+        $b.Location=[Drawing.Point]::new($e[0],(Get-ClaSemEncostar $e[0] $e[1] $wa))
+        Set-ClaEstado 1
+        Save-ClaPosBola
+        if($script:claChat -and $script:claChat.Form.Visible){ Set-ClaPosChat }
+    }catch{ Write-ClaErro 'borda' $_ }
+}
+
+# ---------- robozinho ----------
+function New-ClaBolinha {
+    $tam=$script:gemTam
+    $b=New-Object Windows.Forms.Form
+    $b.FormBorderStyle='None'; $b.StartPosition='Manual'; $b.ShowInTaskbar=$false
+    $b.Size=[Drawing.Size]::new($script:gemLarg,$tam); $b.BackColor=[Drawing.Color]::White
+    $b.Text='Claude'; $b.Cursor='Hand'
+    try{ $b.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($b,$true,$null) }catch{}
+    $b.Opacity=1.0; $b.MaximizeBox=$false; $b.MinimizeBox=$false
+    $b.Location=Get-ClaPosBola
+    $b.Region=[PainelRoboDesenho]::Contorno($tam,$script:gemFolga,[bool]$script:claDireita,1)
+    $b.Tag=@{Down=$false;Arrastou=$false;Ini=[Drawing.Point]::Empty;Org=[Drawing.Point]::Empty;Voltou=0}
+    $b.add_Paint({param($s,$pe)
+        try{
+            [PainelRoboClaude]::Pintar($pe.Graphics,$script:gemTam,$script:gemFolga,[bool]$script:claDireita,$script:claEstado)
+        }catch{}
+    })
+    $b.add_MouseEnter({param($s,$ev) if(!$s.Tag.Down){ Show-ClaBolinha } })
+    $b.add_MouseLeave({param($s,$ev) try{ $script:claFade.Stop(); $script:claFade.Start() }catch{} })
+    $b.add_MouseDown({param($s,$ev)
+        if($ev.Button -ne 'Left'){ return }
+        Show-ClaBolinha
+        $s.Tag.Down=$true; $s.Tag.Arrastou=$false
+        $s.Tag.Ini=[Windows.Forms.Cursor]::Position; $s.Tag.Org=$s.Location
+    })
+    $b.add_MouseMove({param($s,$ev)
+        if(!$s.Tag.Down){ return }
+        $p=[Windows.Forms.Cursor]::Position
+        $dx=$p.X-$s.Tag.Ini.X; $dy=$p.Y-$s.Tag.Ini.Y
+        if(!$s.Tag.Arrastou -and ([Math]::Abs($dx)+[Math]::Abs($dy)) -lt 6){ return }
+        # 22/12: quem arrasta e o proprio Windows (igual a barra do chat): segue o mouse sem engasgar.
+        # A chamada so volta quando o botao e solto; ai encaixa no canto/borda e grava a posicao.
+        $s.Tag.Arrastou=$true
+        try{ $script:claFade.Stop(); $s.Opacity=1.0; Set-ClaEstado 0; [PainelChatGptNativo]::Arrastar($s.Handle,2) }catch{ Write-ClaErro 'arrastar' $_ }
+        $s.Tag.Down=$false
+        Set-ClaBolinhaNaBorda
+        try{ $script:claFade.Stop(); $script:claFade.Start() }catch{}
+    })
+    $b.add_MouseUp({param($s,$ev)
+        if($ev.Button -ne 'Left' -or !$s.Tag.Down){ return }
+        $s.Tag.Down=$false
+        if($s.Tag.Arrastou){ return }
+        # clique na setinha so traz o robozinho de volta; o chat abre no clique seguinte
+        if($s.Tag.Voltou -and ([Environment]::TickCount-$s.Tag.Voltou) -lt 400){ return }
+        Switch-ClaChat
+    })
+    $b.add_MouseClick({param($s,$ev) if($ev.Button -eq 'Right'){ Show-ClaMenuBolinha } })
+    try{ if(!$script:claTip){ $script:claTip=New-Object Windows.Forms.ToolTip }; $script:claTip.SetToolTip($b,'Claude: tire dúvidas (Ctrl+Shift+K)') }catch{}
+    return $b
+}
+function Show-ClaMenuBolinha {
+    try{
+        $m=New-Object Windows.Forms.ContextMenuStrip
+        $i1=$m.Items.Add('Abrir / fechar o Claude (Ctrl+Shift+K)'); $i1.add_Click({ Switch-ClaChat })
+        $i2=$m.Items.Add('Nova conversa'); $i2.add_Click({ Open-ClaPagina $script:claUrl })
+        $i3=$m.Items.Add('Minhas conversas'); $i3.add_Click({ Open-ClaPagina $script:claUrlHist })
+        $i4=$m.Items.Add('Esconder o robozinho até reabrir o painel'); $i4.add_Click({ try{ Hide-ClaChat; $script:claBola.Hide() }catch{} })
+        $m.Show([Windows.Forms.Cursor]::Position)
+    }catch{ Write-ClaErro 'menu' $_ }
+}
+
+# ---------- janela do Claude ----------
+function Open-ClaPagina([string]$url){
+    try{ Show-ClaChat; $script:claChat.Web.Source=[uri]$url }catch{ Write-ClaErro 'pagina' $_ }
+}
+function Test-ClaPaginaEntrada([string]$url){ return ($url -match '^https://claude\.ai/(login|magic-link|onboarding|logout|oauth)') }
+# Decide o que fazer com um link que quer abrir outra janela:
+#  'janela' = deixa abrir (entrar com Google/Apple precisa conversar com a pagina que chamou), 'aqui' = na propria janelinha, 'fora' = navegador do PC
+function Get-ClaDestino([string]$url,[string]$pagina){
+    $t=$null
+    if(![uri]::TryCreate($url,[UriKind]::Absolute,[ref]$t)){ return 'nada' }
+    if($t.Scheme -eq 'about'){ if(Test-ClaPaginaEntrada $pagina){ return 'janela' }; return 'nada' }
+    if($t.Scheme -notin @('https','http')){ return 'nada' }
+    if($t.Scheme -eq 'https' -and $t.Host -in @('accounts.google.com','appleid.apple.com')){ return 'janela' }
+    if($t.Host -match '(^|\.)claude\.ai$'){ if(Test-ClaPaginaEntrada $pagina){ return 'janela' }; return 'aqui' }
+    return 'fora'
+}
+function Update-ClaAviso {
+    try{ $c=$script:claChat; $c.Aviso.Visible=(Test-ClaPaginaEntrada ([string]$c.Web.CoreWebView2.Source)) }catch{}
+}
+function New-ClaChat {
+    if(!$script:gemGlyphFont){ $script:gemGlyphFont=New-Object Drawing.Font('Segoe MDL2 Assets',9.5) }
+    if(!$script:claTituloFont){ $script:claTituloFont=New-Object Drawing.Font('Segoe UI Semibold',10.5) }
+    if(!$script:claAvisoFont){ $script:claAvisoFont=New-Object Drawing.Font('Segoe UI',9) }
+    if(!$script:gemTip){ $script:gemTip=New-Object Windows.Forms.ToolTip }
+    $f=New-Object Windows.Forms.Form
+    $f.FormBorderStyle='None'; $f.StartPosition='Manual'; $f.ShowInTaskbar=$false
+    $f.Size=Get-ClaTamJanela; $f.MinimumSize=[Drawing.Size]::new(430,380)
+    $f.BackColor=[Drawing.Color]::FromArgb(150,74,49); $f.Padding=New-Object Windows.Forms.Padding(4)
+    $f.Text='Claude'
+    try{ if($form.Icon){ $f.Icon=$form.Icon } }catch{}
+    $c=@{Form=$f}
+    $f.Tag=$c
+    # bordas = redimensionar
+    $f.add_MouseMove({param($s,$ev)
+        $a=Get-GemAlvoBorda $s $ev.X $ev.Y
+        $s.Cursor=switch($a){ {$_ -in 10,11}{'SizeWE'} {$_ -in 12,15}{'SizeNS'} {$_ -in 13,17}{'SizeNWSE'} {$_ -in 14,16}{'SizeNESW'} default{'Default'} }
+    })
+    $f.add_MouseDown({param($s,$ev) if($ev.Button -eq 'Left'){ $a=Get-GemAlvoBorda $s $ev.X $ev.Y; if($a -gt 0){ [PainelChatGptNativo]::Arrastar($s.Handle,$a); Save-ClaTamJanela } } })
+    $f.add_ResizeEnd({param($s,$ev) Save-ClaTamJanela })
+    $f.add_FormClosing({param($s,$ev) if($ev.CloseReason -eq 'UserClosing'){ $ev.Cancel=$true; Hide-ClaChat } })
+
+    $barra=New-Object Windows.Forms.Panel
+    $barra.Dock='Top'; $barra.Height=42
+    try{ $barra.GetType().GetProperty('DoubleBuffered',[Reflection.BindingFlags]'Instance,NonPublic').SetValue($barra,$true,$null) }catch{}
+    $barra.add_Paint({param($s,$pe)
+        $r=$s.ClientRectangle; if($r.Width -lt 2){ return }
+        $g=$pe.Graphics; $g.SmoothingMode='AntiAlias'
+        $lg=New-Object Drawing.Drawing2D.LinearGradientBrush($r,[Drawing.Color]::FromArgb(122,56,36),[Drawing.Color]::FromArgb(190,98,66),0.0)
+        try{ $g.FillRectangle($lg,$r) }finally{ $lg.Dispose() }
+        [Windows.Forms.TextRenderer]::DrawText($g,'Claude',$script:claTituloFont,[Drawing.Rectangle]::new(12,0,160,$s.Height),[Drawing.Color]::White,([Windows.Forms.TextFormatFlags]'Left,VerticalCenter,NoPrefix,SingleLine'))
+    })
+    $barra.add_MouseDown({param($s,$ev) if($ev.Button -eq 'Left'){ [PainelChatGptNativo]::Arrastar($s.FindForm().Handle,2) } })
+    $c.BtNova  = New-GemBotao ([string][char]0xE710) 'Nova conversa'
+    $c.BtHist  = New-GemBotao ([string][char]0xE81C) 'Minhas conversas (ficam guardadas na sua conta)'
+    $c.BtFora  = New-GemBotao ([string][char]0xE8A7) 'Abrir no navegador do computador'
+    $c.BtFixar = New-GemBotao ([string][char]0xE718) 'Sempre por cima de tudo (até de outros programas)'
+    $c.BtMin   = New-GemBotao ([string][char]0xE921) 'Minimizar (volta para o robozinho)'
+    $c.BtFechar= New-GemBotao ([string][char]0xE711) 'Fechar (a conversa continua lá)'
+    $c.BtNova.add_Click({ Open-ClaPagina $script:claUrl })
+    $c.BtHist.add_Click({ Open-ClaPagina $script:claUrlHist })
+    $c.BtFora.add_Click({ try{ $u=[string]$script:claChat.Web.CoreWebView2.Source; if($u -notmatch '^https://claude\.ai/'){ $u=$script:claUrl }; Start-Process $u }catch{ Write-ClaErro 'fora' $_ } })
+    $c.BtFixar.add_Click({param($s,$ev) try{ $fm=$script:claChat.Form; $fm.TopMost=!$fm.TopMost; $s.Tag.On=$fm.TopMost; $s.Invalidate(); if($script:claBola){ $script:claBola.TopMost=$fm.TopMost } }catch{} })
+    $c.BtMin.add_Click({ Hide-ClaChat })
+    $c.BtFechar.add_Click({ Hide-ClaChat })
+    $c.Botoes=@($c.BtFechar,$c.BtMin,$c.BtFixar,$c.BtFora,$c.BtHist,$c.BtNova)
+    foreach($bt in $c.Botoes){ $barra.Controls.Add($bt) }
+    $barra.add_Resize({param($s,$ev) $x=$s.ClientSize.Width-8; foreach($bt in $script:claChat.Botoes){ $x-=30; $bt.Location=[Drawing.Point]::new($x,7) } })
+
+    # so aparece na tela de entrada do Claude
+    $av=New-Object Windows.Forms.Label
+    $av.AutoSize=$false; $av.Dock='Top'; $av.Height=44; $av.Visible=$false; $av.Font=$script:claAvisoFont
+    $av.TextAlign='MiddleLeft'; $av.Padding=New-Object Windows.Forms.Padding(10,0,10,0)
+    $av.BackColor=[Drawing.Color]::FromArgb(253,238,230); $av.ForeColor=[Drawing.Color]::FromArgb(96,42,26)
+    $av.Text='Entre uma vez com a sua conta (a grátis serve). Depois este computador lembra.'
+    $c.Aviso=$av
+
+    $wv=New-Object Microsoft.Web.WebView2.WinForms.WebView2
+    $wv.Dock='Fill'
+    $cp=New-Object Microsoft.Web.WebView2.WinForms.CoreWebView2CreationProperties
+    $cp.UserDataFolder=Join-Path $dataDir $script:perfilCompartilhado
+    try{ $cp.AdditionalBrowserArguments=$script:argsNavegador }catch{}
+    $wv.CreationProperties=$cp
+    $wv.add_CoreWebView2InitializationCompleted({param($s,$ev)
+        if(!$ev.IsSuccess){ try{ Add-Content -LiteralPath (Get-PainelRegistro 'claude-erro.txt') -Value ((Get-Date).ToString('s')+' navegador nao abriu: '+[string]$ev.InitializationException.Message) -Encoding UTF8 }catch{}; return }
+        try{ $cfg=$s.CoreWebView2.Settings; $cfg.IsPasswordAutosaveEnabled=$true; $cfg.IsGeneralAutofillEnabled=$true }catch{}
+        try{ Set-SegWebView $s.CoreWebView2 }catch{}
+        try{
+            $s.CoreWebView2.add_SourceChanged({ Update-ClaAviso })
+            $s.CoreWebView2.add_NewWindowRequested({param($core,$req)
+                try{
+                    $d=Get-ClaDestino ([string]$req.Uri) ([string]$core.Source)
+                    if($d -eq 'janela'){ return }
+                    $req.Handled=$true
+                    if($d -eq 'aqui'){ $core.Navigate([string]$req.Uri) } elseif($d -eq 'fora'){ Start-Process ([uri]$req.Uri).AbsoluteUri }
+                }catch{ $req.Handled=$true; Write-ClaErro 'link' $_ }
+            })
+        }catch{ Write-ClaErro 'ligar' $_ }
+    })
+    $c.Web=$wv
+    $script:claChat=$c
+    $f.Controls.Add($wv); $f.Controls.Add($av); $f.Controls.Add($barra)
+    try{ $f.Owner=$form }catch{}
+    $wv.Source=[uri]$script:claUrl
+    return $c
+}
+function Set-ClaPosChat {
+    try{
+        $f=$script:claChat.Form; $b=$script:claBola
+        $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
+        $w=[Math]::Min($f.Width,$wa.Width-20); $h=[Math]::Min($f.Height,$wa.Height-20)
+        $x=if(($b.Left+$script:gemMeio) -gt ($wa.Left+$wa.Width/2)){ $b.Left-$w-10 }else{ $b.Right+10 }
+        $y=$b.Bottom-$h
+        $x=[Math]::Max($wa.Left+6,[Math]::Min($x,$wa.Right-$w-6))
+        $y=[Math]::Max($wa.Top+6,[Math]::Min($y,$wa.Bottom-$h-6))
+        $f.Bounds=[Drawing.Rectangle]::new($x,$y,$w,$h)
+    }catch{ Write-ClaErro 'posicao' $_ }
+}
+function Show-ClaChat {
+    try{
+        if(!$script:claChat -or $script:claChat.Form.IsDisposed){ [void](New-ClaChat) }
+        if($script:claBola -and !$script:claBola.Visible){ $script:claBola.Show() }
+        Show-ClaBolinha
+        Set-ClaPosChat
+        $f=$script:claChat.Form
+        if(!$f.Visible){ $f.Show() }
+        $f.Activate()
+        try{ [void]$script:claChat.Web.Focus() }catch{}
+        if($script:claBola){ $script:claFade.Stop(); $script:claBola.Opacity=1.0 }
+    }catch{ Write-ClaErro 'abrir' $_ }
+}
+function Hide-ClaChat {
+    try{ if($script:claChat -and !$script:claChat.Form.IsDisposed){ Save-ClaTamJanela; $script:claChat.Form.Hide() } }catch{}
+    try{ $script:claFade.Stop(); $script:claFade.Start() }catch{}
+    try{ $form.Activate() }catch{}
+}
+function Switch-ClaChat {
+    if($script:claChat -and !$script:claChat.Form.IsDisposed -and $script:claChat.Form.Visible){ Hide-ClaChat } else { Show-ClaChat }
+}
+
+# ---------- iniciar ----------
+function Initialize-PainelClaude {
+    if(!(Test-ClaLigado)){ return }
+    # Depois de 5 s sem uso (chat fechado e mouse fora dela) vira a setinha meio transparente; o mouse em cima traz de volta.
+    $script:claFade=New-Object Windows.Forms.Timer
+    $seg=5; try{ $seg=[int](Cfg 'CHATGPT_TRANSPARENTE_SEG' '5') }catch{}
+    $script:claFade.Interval=1000*[Math]::Max(1,[Math]::Min(600,$seg))
+    $script:claFade.add_Tick({
+        $script:claFade.Stop()
+        try{
+            if(!$script:claBola -or $script:claBola.IsDisposed){ return }
+            $aberto=($script:claChat -and !$script:claChat.Form.IsDisposed -and $script:claChat.Form.Visible)
+            if($aberto -or $script:claBola.Tag.Down){ return }
+            # mouse parado em cima dela: espera mais 5 s
+            if($script:claBola.Region.IsVisible($script:claBola.PointToClient([Windows.Forms.Cursor]::Position))){ $script:claFade.Start(); return }
+            if(Test-GemRecolher){ Set-ClaEstado 2 }
+            $script:claBola.Opacity=Get-GemOpacidade
+        }catch{}
+    })
+    # Ctrl+Shift+K pelo menu invisivel de atalhos (KeyDown nao chega quando o foco esta num site).
+    try{
+        $item=New-Object Windows.Forms.ToolStripMenuItem('Claude')
+        $item.ShortcutKeys=([Windows.Forms.Keys]::Control -bor [Windows.Forms.Keys]::Shift -bor [Windows.Forms.Keys]::K); $item.ShowShortcutKeys=$false
+        $item.add_Click({ Switch-ClaChat })
+        if($script:navAtalhos -and $script:navAtalhos.Items.Count -gt 0){
+            [void]$script:navAtalhos.Items[0].DropDownItems.Add($item)
+        } else {
+            $ms=New-Object Windows.Forms.MenuStrip
+            $ms.Visible=$true; $ms.Dock='None'; $ms.AutoSize=$false; $ms.Size=[Drawing.Size]::new(0,0); $ms.Location=[Drawing.Point]::new(-20,-20); $ms.TabStop=$false
+            $root=New-Object Windows.Forms.ToolStripMenuItem('Atalhos claude')
+            [void]$root.DropDownItems.Add($item); [void]$ms.Items.Add($root)
+            $form.Controls.Add($ms)
+        }
+    }catch{ Write-ClaErro 'atalho' $_ }
+    # O robozinho aparece 2,4 s depois que a janela do painel abre (depois do robozinho do ChatGPT, para ficar ao lado dele).
+    $script:claInicio=New-Object Windows.Forms.Timer
+    $script:claInicio.Interval=2400
+    $script:claInicio.add_Tick({
+        $script:claInicio.Stop()
+        try{
+            $script:claBola=New-ClaBolinha
+            $script:claBola.Owner=$form
+            $script:claBola.Show()
+            $script:claFade.Start()
+            # se o robozinho do ChatGPT for arrastado para cima deste, este sai do lugar
+            $script:claDesvia=New-Object Windows.Forms.Timer
+            $script:claDesvia.Interval=500
+            $script:claDesvia.add_Tick({
+                $script:claDesvia.Stop()
+                try{
+                    $b=$script:claBola; if(!$b -or $b.IsDisposed -or $b.Tag.Down){ return }
+                    $wa=Get-GemTelaDe ([Drawing.Point]::new(($b.Left+$script:gemMeio),($b.Top+$script:gemMeio)))
+                    $ny=Get-ClaSemEncostar $b.Left $b.Top $wa
+                    if($ny -ne $b.Top){ $b.Location=[Drawing.Point]::new($b.Left,$ny); Save-ClaPosBola }
+                }catch{ Write-ClaErro 'desvia' $_ }
+            })
+            if($script:gemBola){ $script:gemBola.add_LocationChanged({ $script:claDesvia.Stop(); $script:claDesvia.Start() }) }
+        }catch{ Write-ClaErro 'bolinha' $_ }
+    })
+    $form.add_Shown({ try{ $script:claInicio.Start() }catch{} })
+}
+
+'@
 function Get-PainelArquivo([string]$nome){
     if(!$script:painelPacote.ContainsKey($nome)){ return (Join-Path $appDir $nome) }
     if(!$script:painelPacoteDir){
@@ -50213,6 +50651,9 @@ Add-MarcaAbertura 'quadro'
 # ChatGPT no cantinho (19/12): bolinha transparente tipo AssistiveTouch com abas Conversa (ChatGPT sem login, historico salvo no PC) e Criar imagem (raphael.app, sem cadastro); Ctrl+Shift+G (CHATGPT=nao desliga).
 try { . (Get-PainelArquivo 'chatgpt-painel.ps1'); Initialize-PainelChatGPT } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'chatgpt-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 Add-MarcaAbertura 'chatgpt'
+# Claude no cantinho (27/12): segundo robozinho, terracota; abre o claude.ai com a conta de cada pessoa; Ctrl+Shift+K (CLAUDE=nao desliga).
+try { . (Get-PainelArquivo 'claude-painel.ps1'); Initialize-PainelClaude } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'claude-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
+Add-MarcaAbertura 'claude'
 # Zoom automatico da agenda do Zelo (cabe na altura, barra de rolagem de baixo visivel).
 try { . (Get-PainelArquivo 'zoom-zelo-painel.ps1'); Initialize-ZeloZoomAuto } catch { try { Add-Content -LiteralPath (Get-PainelRegistro 'zoom-zelo-erro.txt') -Value ((Get-Date).ToString('s')+' inicio: '+$_.Exception.Message+' '+$_.InvocationInfo.PositionMessage) -Encoding UTF8 } catch { } }
 # Zoom da Huggy (09/12): Ctrl+rodinha / Ctrl + - 0 com balaozinho; o zoom escolhido fica guardado.
