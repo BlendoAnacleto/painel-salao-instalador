@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.2000'
+$script:painelVersao = '2026.12.28.2052'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -3575,25 +3575,35 @@ function caixa(){
   doc.body.appendChild(b);SL.box=b;return b;
 }
 function fechar(){SL.tok=null;SL.list=[];if(SL.box)SL.box.style.display='none';}
-function realce(nome,q){
-  if(!q)return esc(nome);var nn=norm(nome),i=nn.indexOf(norm(q));
-  if(i<0||nn.length!==nome.length)return esc(nome);
-  return esc(nome.slice(0,i))+'<mark style="background:#dae4ee;color:inherit;border-radius:3px">'+esc(nome.slice(i,i+q.length))+'</mark>'+esc(nome.slice(i+q.length));
+// 28/12: lista do "/" montada sem innerHTML, com "Criar atalho" no fim.
+function no(tag,css,txt){var e=doc.createElement(tag);if(css)e.style.cssText=css;if(txt!=null)e.textContent=txt;return e;}
+function realce(alvo,nome,q){
+  var nn=norm(nome),i=q?nn.indexOf(norm(q)):-1;
+  if(i<0||nn.length!==nome.length){alvo.appendChild(doc.createTextNode(nome));return;}
+  alvo.appendChild(doc.createTextNode(nome.slice(0,i)));
+  alvo.appendChild(no('mark','background:#dae4ee;color:inherit;border-radius:3px',nome.slice(i,i+q.length)));
+  alvo.appendChild(doc.createTextNode(nome.slice(i+q.length)));
+}
+function criarDaqui(){
+  var f=root.__painelInstaFerr,q=SL.tok?SL.tok.q:'',el=SL.el,tk=SL.tok;fechar();if(!f)return;
+  if(el&&tk){el.focus();if(selecionarToken(el,tk.len))try{doc.execCommand('delete',false,null);}catch(e){}}
+  f.novo(q);
 }
 function desenhar(){
-  var b=caixa(),el=SL.el,q=SL.tok?SL.tok.q:'';
-  var h='<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:#f6f9fb;border-bottom:1px solid #d7e2ed;color:#44617f;font-weight:600;font-size:12px">Respostas rápidas do Painel<span style="font-weight:400;color:#7890a8">↑↓ escolher · Enter inserir · Esc fechar</span></div>';
-  h+='<div style="max-height:288px;overflow-y:auto">';
-  if(!SL.items.length)h+='<div style="padding:12px 14px;color:#6a7b8d">Nenhuma resposta cadastrada. Crie no lápis da barra de baixo do Painel.</div>';
-  else if(!SL.list.length)h+='<div style="padding:12px 14px;color:#6a7b8d">Nenhuma resposta com "/'+esc(q)+'".</div>';
+  var b=caixa(),el=SL.el,q=SL.tok?SL.tok.q:'';while(b.firstChild)b.removeChild(b.firstChild);
+  var h=no('div','display:flex;justify-content:space-between;gap:10px;padding:8px 14px;background:#f6f9fb;border-bottom:1px solid #d7e2ed;color:#44617f;font-weight:600;font-size:12px','Respostas rápidas do Painel');
+  h.appendChild(no('span','font-weight:400;color:#7890a8','↑↓ escolher · Enter inserir · Esc fechar'));b.appendChild(h);
+  var l=no('div','max-height:288px;overflow-y:auto');b.appendChild(l);
+  if(!SL.items.length)l.appendChild(no('div','padding:12px 14px;color:#6a7b8d','Nenhum atalho ainda.'));
+  else if(!SL.list.length)l.appendChild(no('div','padding:12px 14px;color:#6a7b8d','Nenhum atalho com "/'+q+'".'));
   SL.list.forEach(function(it,i){
-    var prev=expand(it.m).replace(/\s+/g,' ');
-    h+='<div data-i="'+i+'" role="option" style="display:flex;gap:12px;align-items:baseline;padding:8px 14px;cursor:pointer;'+(i===SL.sel?'background:#e7eef4':'')+'">'+
-      '<span style="font-weight:700;color:#386a9b;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">/'+realce(it.n,q)+'</span>'+
-      '<span style="color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1">'+esc(prev)+'</span>'+
-      '<span style="font-size:10px;padding:1px 7px;border-radius:9px;background:#dee7f0;color:#44617f;flex:none">'+esc(it.o||'Painel')+'</span></div>';
+    var r=no('div','display:flex;gap:12px;align-items:baseline;padding:8px 14px;cursor:pointer;'+(i===SL.sel?'background:#e7eef4':''));r.setAttribute('data-i',i);r.setAttribute('role','option');
+    var n=no('span','font-weight:700;color:#386a9b;flex:none;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap','/');realce(n,it.n,q);r.appendChild(n);
+    r.appendChild(no('span','color:#555;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1',expand(it.m).replace(/\s+/g,' ')));
+    r.appendChild(no('span','font-size:10px;padding:1px 7px;border-radius:9px;background:#dee7f0;color:#44617f;flex:none',it.o||'Painel'));l.appendChild(r);
   });
-  h+='</div>';b.innerHTML=h;
+  if(root.__painelInstaFerr){var c=no('div','padding:9px 14px;border-top:1px solid #d7e2ed;color:#315d88;font-weight:600;cursor:pointer',q?'+ Criar o atalho /'+q:'+ Criar atalho');
+    c.setAttribute('data-criar','');c.addEventListener('click',function(e){e.stopPropagation();criarDaqui();});b.appendChild(c);}
   var r=el.getBoundingClientRect(),w=Math.max(340,Math.min(r.width,680));
   var left=Math.max(8,Math.min(r.left,root.innerWidth-w-8));
   b.style.width=w+'px';b.style.left=left+'px';b.style.top='auto';b.style.bottom=Math.max(8,root.innerHeight-r.top+8)+'px';b.style.display='block';
@@ -3664,11 +3674,14 @@ if(!SL.on){
   root.addEventListener('resize',function(){if(SL.tok)desenhar();});
 }
 function setItems(a){
-  SL.items=(Array.isArray(a)?a:[]).filter(function(x){return x&&x.n&&x.m;}).map(function(x){return{n:String(x.n),m:String(x.m),o:x.o?String(x.o):'Painel'};});
+  SL.items=(Array.isArray(a)?a:[]).filter(function(x){return x&&x.n&&x.m;}).map(function(x){return{n:String(x.n),m:String(x.m),r:String(x.r||x.m),o:x.o?String(x.o):'Painel'};});
+  // 28/12: com o mesmo nome, vale o atalho so do Instagram.
+  var so={};SL.items.forEach(function(x){if(x.o==='Instagram')so[norm(x.n)]=1;});SL.items=SL.items.filter(function(x){return x.o==='Instagram'||!so[norm(x.n)];});
+  try{if(root.__painelInstaFerr)root.setTimeout(root.__painelInstaFerr.mudou,0);}catch(e){}
   if(SL.tok){SL.list=filtrar(SL.tok.q);SL.sel=0;desenhar();}
 }
 
-root.__painelInstaQuick={apply:function(raw){try{return aplicar(raw);}catch(e){return false;}},expand:expand,setItems:function(a){try{setItems(a);}catch(e){}}};
+root.__painelInstaQuick={apply:function(raw){try{return aplicar(raw);}catch(e){return false;}},expand:expand,campo:composer,itens:function(){return SL.items.slice();},setItems:function(a){try{setItems(a);}catch(e){}}};
 })(typeof window==='undefined'?null:window);
 
 '@
@@ -5480,6 +5493,7 @@ function New-InstagramContaWeb([string]$conta){
         try{ $s.CoreWebView2.add_HistoryChanged({ Update-InstagramNav }) }catch{}
         try{ $s.CoreWebView2.add_SourceChanged({ Update-InstagramNav }) }catch{}
         try{ $s.CoreWebView2.add_NewWindowRequested({param($core,$req) $req.Handled=$true; try{$t=[uri]$req.Uri; if($t.IsAbsoluteUri -and $t.Scheme -in @('https','http')){$core.Navigate($t.AbsoluteUri)}}catch{}}) }catch{}
+        if(Get-Command Connect-InstaPonte -ErrorAction SilentlyContinue){ try{ Connect-InstaPonte $s.CoreWebView2 }catch{ Write-NavBarErro 'ponte-instagram' $_ } }
         if(Get-Command Get-InstagramAtalhosJs -ErrorAction SilentlyContinue){ try{ [void]$s.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync((Get-InstagramAtalhosJs)) }catch{} }
     })
     $web.add_NavigationCompleted({param($s,$ev) if($ev.IsSuccess -and (Get-Command Get-InstagramAtalhosJs -ErrorAction SilentlyContinue)){ try{ [void]$s.CoreWebView2.ExecuteScriptAsync((Get-InstagramAtalhosJs)) }catch{} } })
@@ -42313,6 +42327,311 @@ function Initialize-Abridor([bool]$ligado){
     Set-AbridorAtalhos $script:abridorPronto
 }
 '@
+$script:painelPacote['insta-ferramentas.js'] = @'
+/* 28/12/2026: ferramentas do Instagram do painel (botoes "Atalhos" e "Arquivo").
+   Atalhos: criar, editar e excluir sem sair da conversa; grava em respostas-instagram.txt pelo painel.
+   Arquivo: foto e video entram direto; o Instagram nao aceita PDF na conversa, entao cada pagina vira uma foto
+   (pdf.js de lib\documentos, tudo dentro do computador). Nada e enviado sozinho: a pessoa revisa e aperta Enviar.
+   Sem innerHTML e sem <style>: a pagina pode bloquear os dois. */
+(function(root){'use strict';
+if(!root||root.__painelInstaFerr)return;
+var doc=root.document;
+try{if(root.top!==root)return;}catch(_){return;}
+if(!/(^|\.)instagram\.com$/.test(root.location.hostname))return;
+var MAX_PAG=30,MAX_ENVIO=10,GRANDE=8*1024*1024;
+var S={host:null,sh:null,aba:'',arqs:[],rota:'',edit:null,busca:'',pend:null,lib:null,esperaLib:[],ocupado:false,vez:0};
+
+function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));return true;}catch(_){return false;}}
+function log(m){post({type:'log',msg:'Instagram ferramentas: '+m});}
+function el(tag,at,filhos){var e=doc.createElement(tag);at=at||{};Object.keys(at).forEach(function(k){var v=at[k];if(v==null||v===false)return;
+  if(k==='txt')e.textContent=v;else if(k==='on')Object.keys(v).forEach(function(n){e.addEventListener(n,v[n]);});
+  else if(k==='val')e.value=v;else if(k==='style')e.style.cssText=v;else e.setAttribute(k,v===true?'':v);});
+  (filhos||[]).forEach(function(f){if(f)e.appendChild(typeof f==='string'?doc.createTextNode(f):f);});return e;}
+function limpar(n){while(n.firstChild)n.removeChild(n.firstChild);}
+function rapido(){return root.__painelInstaQuick||{};}
+
+// ---------- campo de mensagem e campo de arquivo do Instagram ----------
+function campo(){try{return rapido().campo?rapido().campo():null;}catch(_){return null;}}
+function campoArquivo(){var c=campo(),p=c&&c.parentElement;
+  while(p&&p!==doc.body&&p!==doc.documentElement){var i=p.querySelectorAll('input[type=file]');if(i.length)return i[0];p=p.parentElement;}
+  return null;}
+function tipo(f){var t=String(f.type||'').toLowerCase(),x=(/\.([a-z0-9]+)$/i.exec(f.name||'')||[])[1];x=(x||'').toLowerCase();
+  if(t==='application/pdf'||x==='pdf')return 'pdf';
+  if(/^image\//.test(t)||/^(jpe?g|png|webp|gif|bmp|heic|heif)$/.test(x))return 'foto';
+  if(/^video\//.test(t)||/^(mp4|mov|webm|avi|mkv)$/.test(x))return 'video';
+  if(/^audio\//.test(t)||/^(mp3|m4a|aac|wav|ogg|opus)$/.test(x))return 'audio';
+  return 'outro';}
+function aceita(inp,f){var a=String(inp&&inp.getAttribute('accept')||'').toLowerCase();if(!a.trim())return true;
+  var t=String(f.type||'').toLowerCase(),n=String(f.name||'').toLowerCase();
+  return a.split(',').some(function(p){p=p.trim();if(!p)return false;if(p==='*/*')return true;if(p.charAt(0)==='.')return n.slice(-p.length)===p;
+    if(/\/\*$/.test(p))return t.indexOf(p.slice(0,-1))===0;return t===p;});}
+// So vale como "aceita PDF" quando o Instagram diz isso com todas as letras (nao basta a lista estar vazia).
+function aceitaPdf(){var i=campoArquivo();return !!(i&&/pdf/i.test(i.getAttribute('accept')||''));}
+function marcas(){var n=0;try{n=doc.querySelectorAll('img[src^="blob:"],video[src^="blob:"],img[src^="data:image"],[style*="blob:"]').length;}catch(_){}return n;}
+function transferir(fs){var d=new root.DataTransfer();fs.forEach(function(f){d.items.add(f);});return d;}
+
+// ---------- fotos ----------
+function paraJpg(bmp,w,h,nome,q){var c=doc.createElement('canvas');c.width=w;c.height=h;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,w,h);x.drawImage(bmp,0,0,w,h);
+  return new Promise(function(ok,no){c.toBlob(function(b){c.width=c.height=1;b?ok(new root.File([b],nome,{type:'image/jpeg'})):no(new Error('foto'));},'image/jpeg',q||.92);});}
+function foto(f){ // jpg e png ate 8 MB vao como estao; o resto vira jpg
+  if(/^image\/(jpeg|png)$/.test(f.type)&&f.size<=GRANDE)return Promise.resolve(f);
+  return root.createImageBitmap(f).then(function(b){var k=Math.min(1,2560/Math.max(b.width,b.height));
+    return paraJpg(b,Math.round(b.width*k),Math.round(b.height*k),String(f.name||'foto').replace(/\.[^.]*$/,'')+'.jpg');});}
+
+// ---------- PDF ----------
+function pegarLib(){if(S.lib)return Promise.resolve(S.lib);
+  return new Promise(function(ok,no){var t=root.setTimeout(function(){no(new Error('lib'));},15000);
+    S.esperaLib.push(function(l,e){root.clearTimeout(t);l?ok(l):no(new Error(e||'lib'));});
+    if(S.esperaLib.length===1&&!post({type:'insta-pdf-lib'}))no(new Error('lib'));});}
+function receberLib(l,erro){if(l){S.lib=l;}var q=S.esperaLib;S.esperaLib=[];q.forEach(function(f){f(l||null,erro);});}
+function abrirPdf(item,vez){
+  return pegarLib().then(function(lib){return item.file.arrayBuffer().then(function(b){
+    return lib.getDocument({data:new Uint8Array(b),isEvalSupported:false,useSystemFonts:true,disableFontFace:false}).promise;});
+  }).then(function(pdf){item.total=pdf.numPages;var n=Math.min(pdf.numPages,MAX_PAG),base=String(item.file.name||'arquivo').replace(/\.pdf$/i,'');
+    function passo(i){if(vez!==S.vez||i>n){try{pdf.destroy();}catch(_){}return;}
+      item.msg='Preparando a página '+i+' de '+n+'…';pintar();
+      return pdf.getPage(i).then(function(p){var v=p.getViewport({scale:1}),k=Math.min(3,1600/Math.max(1,Math.min(v.width,v.height)));
+        k=Math.min(k,3200/Math.max(v.width,v.height));v=p.getViewport({scale:k});
+        var c=doc.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);
+        return p.render({canvasContext:c.getContext('2d'),viewport:v,background:'#fff'}).promise.then(function(){
+          return paraJpg(c,c.width,c.height,base+' - página '+i+'.jpg',.92);}).then(function(f){c.width=c.height=1;p.cleanup();if(vez!==S.vez)return;
+            item.pags.push({file:f,url:root.URL.createObjectURL(f),on:i<=MAX_ENVIO,n:i});});
+      }).then(function(){return passo(i+1);});}
+    return passo(1);
+  }).then(function(){item.msg='';item.pronto=true;}).catch(function(e){item.pags.forEach(function(p){root.URL.revokeObjectURL(p.url);});item.pags=[];
+    item.erro=/password/i.test(String(e&&e.name)+String(e&&e.message))?'Este PDF tem senha. Tire a senha e escolha de novo.':
+      (e&&e.message==='lib')?'O painel não achou o leitor de PDF neste computador. Reinstale pelo link do instalador.':'Não consegui abrir este PDF. Ele pode estar danificado.';
+    log('PDF nao abriu: '+String(e&&(e.name||e.message)).slice(0,60));});}
+
+// ---------- escolher ----------
+function soltarUrls(){S.arqs.forEach(function(a){if(a.url)root.URL.revokeObjectURL(a.url);a.pags.forEach(function(p){root.URL.revokeObjectURL(p.url);});});}
+function esquecer(){S.vez++;soltarUrls();S.arqs=[];S.aviso='';S.fim='';}
+function receber(lista){lista=Array.from(lista||[]);if(!lista.length)return;
+  if(S.fim)esquecer();
+  if(!S.arqs.length)S.rota=root.location.pathname;
+  S.aviso='';S.aba='arquivo';var vez=S.vez,fila=Promise.resolve(),nat=aceitaPdf();
+  lista.forEach(function(f){var a={file:f,tipo:tipo(f),pags:[],url:'',erro:'',msg:'',pronto:false,total:0};S.arqs.push(a);
+    if(a.tipo==='pdf'&&nat){a.pronto=true;a.nativo=true;}
+    else if(a.tipo==='pdf'){a.msg='Abrindo o PDF…';fila=fila.then(function(){if(vez===S.vez)return abrirPdf(a,vez).then(pintar);});}
+    else if(a.tipo==='foto'){a.msg='Preparando a foto…';fila=fila.then(function(){return foto(f).then(function(g){if(vez!==S.vez)return;a.file=g;a.url=root.URL.createObjectURL(g);a.msg='';a.pronto=true;},
+      function(){a.msg='';a.erro=/hei[cf]$/i.test(f.name)?'Foto do iPhone (HEIC) não abre aqui. Mande em JPG.':'Não consegui abrir esta foto.';}).then(pintar);});}
+    else if(a.tipo==='video'){a.pronto=true;if(f.size>25*1024*1024)a.nota='Vídeo grande ('+tam(f.size)+'): pode demorar ou o Instagram recusar.';}
+    else if(a.tipo==='audio'){var i=campoArquivo();if(i&&aceita(i,f)&&(i.getAttribute('accept')||'').trim())a.pronto=true;else a.erro='O Instagram não recebe este áudio por aqui. Grave pelo microfone da conversa.';}
+    else a.erro=/\.(docx?|xlsx?|pptx?|odt|ods)$/i.test(f.name)?'O Instagram não recebe este tipo. Salve como PDF e escolha de novo.':'O Instagram não recebe este tipo de arquivo.';});
+  mostrar();}
+function tam(b){return b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1).replace('.',',')+' MB';}
+function escolhidos(){var r=[];S.arqs.forEach(function(a){if(a.erro)return;if(a.pags.length)a.pags.forEach(function(p){if(p.on)r.push(p.file);});else if(a.pronto)r.push(a.file);});return r;}
+function preparando(){return S.arqs.some(function(a){return !a.erro&&!a.pronto;});}
+
+// ---------- por na conversa ----------
+function espera(ms){return new Promise(function(ok){root.setTimeout(ok,ms);});}
+function apareceu(antes,inp){var fim=Date.now()+4000;return (function ver(){
+  if(marcas()>antes)return Promise.resolve(true);
+  if(Date.now()>fim)return Promise.resolve(false);return espera(150).then(ver);})();}
+function porCampo(inp,fs){if(inp.multiple||fs.length===1){inp.files=transferir(fs).files;inp.dispatchEvent(new root.Event('input',{bubbles:true}));inp.dispatchEvent(new root.Event('change',{bubbles:true}));return Promise.resolve();}
+  return fs.reduce(function(p,f){return p.then(function(){var i=campoArquivo()||inp;i.files=transferir([f]).files;i.dispatchEvent(new root.Event('change',{bubbles:true}));return espera(700);});},Promise.resolve());}
+function porColar(c,fs){c.focus();c.dispatchEvent(new root.ClipboardEvent('paste',{clipboardData:transferir(fs),bubbles:true,cancelable:true}));return Promise.resolve();}
+function colocar(modo){
+  var fs=escolhidos(),c=campo();if(S.ocupado||!fs.length)return;
+  if(!c){S.aviso='Abra a conversa da cliente primeiro.';return pintar();}
+  if(S.rota!==root.location.pathname){S.rota=root.location.pathname;S.aviso='Você trocou de conversa. Confira se é esta mesmo e clique de novo.';return pintar();}
+  if(fs.length>MAX_ENVIO){S.aviso='Escolha até '+MAX_ENVIO+' por vez.';return pintar();}
+  var inp=campoArquivo();if(inp&&!fs.every(function(f){return aceita(inp,f);}))inp=null;
+  var jeito=modo||(inp?'campo':'colar'),antes=marcas();if(jeito==='campo'&&!inp)jeito='colar';
+  S.ocupado=true;S.aviso='';pintar();
+  (jeito==='campo'?porCampo(inp,fs):porColar(c,fs)).then(function(){return apareceu(antes,inp);}).catch(function(){return false;}).then(function(ok){
+    S.ocupado=false;S.fim=ok?'ok':'duvida';S.jeito=jeito;
+    var q=campoArquivo();log(fs.length+' arquivo(s) por '+jeito+', '+(ok?'apareceu':'nao confirmei')+'; aceita='+(q?(q.getAttribute('accept')||'(vazio)').slice(0,160)+(q.multiple?' varios':' um'):'sem campo'));
+    if(ok){esquecer();fechar();aviso('Pronto. Confira na conversa e aperte Enviar.');c=campo();if(c)c.focus();}else pintar();});}
+
+// ---------- atalhos ----------
+function lista(){try{return rapido().itens?rapido().itens():[];}catch(_){return [];}}
+function norm(t){t=String(t||'').toLowerCase();try{t=t.normalize('NFD').replace(/[\u0300-\u036f]/g,'');}catch(_){}return t;}
+function editar(o){S.aba='atalhos';S.edit={antes:o.antes||'',n:o.n||'',m:o.m||'',erro:'',copia:!!o.copia};S.confirma='';mostrar();
+  var i=S.sh.querySelector(S.edit.n&&!S.edit.m?'textarea':'[data-nome]');if(i){i.focus();if(i.select&&!S.edit.antes)i.select();}}
+function pedir(o){if(S.pend)return;var id=String(Date.now());o.id=id;S.pend={id:id,excluir:o.type==='insta-atalho-excluir',nome:o.nome};
+  if(!post(o)){S.pend=null;return falhou('Isto só funciona dentro do painel.');}
+  root.setTimeout(function(){if(S.pend&&S.pend.id===id){S.pend=null;falhou('O painel não respondeu. Tente de novo.');}},6000);pintar();}
+function falhou(m){if(S.edit)S.edit.erro=m;else S.avisoAt=m;pintar();}
+function salvar(){var e=S.edit;if(!e||S.pend)return;var n=e.n.replace(/[\r\n|]+/g,' ').replace(/^[\s\/#]+/,'').trim(),m=e.m.trim();
+  if(!n)return falhou('Dê um nome para o atalho.');if(!m)return falhou('Escreva o texto do atalho.');
+  if(m.length>4000)return falhou('Texto muito grande (até 4.000 letras).');
+  if(lista().some(function(x){return x.o==='Instagram'&&norm(x.n)===norm(n)&&norm(x.n)!==norm(e.antes);}))return falhou('Já existe um atalho /'+n+'. Use outro nome.');
+  e.erro='';pedir({type:'insta-atalho-salvar',antes:e.antes,nome:n,texto:m});}
+function resposta(o){if(!S.pend||!o||String(o.id)!==S.pend.id)return;var p=S.pend;S.pend=null;
+  if(!o.ok)return falhou('Não salvou: '+String(o.erro||'tente de novo'));
+  S.edit=null;S.confirma='';S.busca='';S.avisoAt=p.excluir?'Atalho /'+p.nome+' excluído.':'Salvo. Na conversa, digite /'+p.nome+'.';pintar();}
+function usar(it){var c=campo();if(!c){S.avisoAt='Abra a conversa da cliente primeiro.';return pintar();}fechar();rapido().apply(it.m);}
+function doCampo(){var c=campo();if(!c)return '';return String(c.value||c.innerText||'').replace(/\n{3,}/g,'\n\n').trim();}
+
+// ---------- tela ----------
+var CSS=':host{all:initial}*{box-sizing:border-box;font-family:"Segoe UI Variable Text","Segoe UI",Arial,sans-serif}'+
+'.p{position:fixed;z-index:2147483644;display:flex;flex-direction:column;width:392px;max-width:calc(100vw - 16px);max-height:min(620px,calc(100vh - 24px));background:#fff;color:#263548;border:1px solid #c3d2e1;border-radius:16px;box-shadow:0 18px 48px rgba(23,43,70,.26);overflow:hidden;font-size:13px;line-height:1.4}'+
+'.t{display:flex;align-items:center;gap:4px;padding:10px 10px 0 12px;border-bottom:1px solid #dfe8f1;flex:none}'+
+'.t button{height:36px;padding:0 12px;border:0;border-bottom:2px solid transparent;background:none;color:#5d7186;font-size:13px;font-weight:600;cursor:pointer}.t button[aria-selected=true]{color:#172b46;border-bottom-color:#315d88}'+
+'.t .x{margin-left:auto;width:32px;padding:0;font-size:18px;font-weight:400;border-radius:8px;height:30px}.t .x:hover{background:#eaf0f6}'+
+'.c{padding:12px;overflow-y:auto;flex:1;min-height:0}.r{padding:10px 12px;border-top:1px solid #dfe8f1;display:flex;gap:8px;align-items:center;flex:none}'+
+'input,textarea{width:100%;border:1px solid #c3d2e1;border-radius:9px;padding:8px 10px;font-size:13px;color:#263548;background:#fff;outline:none}textarea{min-height:128px;resize:vertical;line-height:1.45}input:focus,textarea:focus{border-color:#315d88;box-shadow:0 0 0 3px rgba(49,93,136,.16)}'+
+'label{display:block;font-size:12px;font-weight:600;color:#44617f;margin:10px 0 4px}label:first-child{margin-top:0}'+
+'.b{height:34px;padding:0 14px;border-radius:9px;border:1px solid #c3d2e1;background:#fff;color:#315d88;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}.b:hover{background:#eaf0f6}.b.f{background:#315d88;border-color:#315d88;color:#fff}.b.f:hover{background:#172b46}.b:disabled{opacity:.5;cursor:default}.b.g{flex:1}'+
+'.b.v{color:#a3262f;border-color:#e4bfc2}.b.v:hover{background:#fbeeef}.b.k{height:26px;padding:0 9px;font-size:12px;border-radius:7px}'+
+'button:focus-visible{outline:2px solid #315d88;outline-offset:1px}'+
+'.i{display:flex;align-items:center;gap:6px;border-radius:10px;padding:2px 4px 2px 0}.i:hover{background:#f1f5f9}.i .u{flex:1;min-width:0;border:0;background:none;text-align:left;padding:7px 8px;cursor:pointer;color:inherit}.i b{display:block;color:#315d88;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.i span{display:block;color:#5d7186;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'+
+'h4{margin:14px 0 4px;font-size:12px;font-weight:600;color:#5d7186}h4:first-child{margin-top:0}.d{color:#5d7186;font-size:12px;margin:6px 0 0}.e{color:#a3262f;font-size:12.5px;font-weight:600;margin:8px 0 0}.o{color:#24693e;font-size:12.5px;font-weight:600;margin:0 0 8px}'+
+'.z{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;padding:26px 16px;border:1.5px dashed #9db4ca;border-radius:12px;background:#f5f8fb;color:#263548;cursor:pointer;text-align:center;font-size:13px}.z:hover{background:#eaf0f6}.z b{font-size:14px;color:#172b46}'+
+'.a{margin-bottom:12px}.a .n{display:flex;gap:8px;align-items:center}.a .n span{flex:1;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'+
+'.m{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}.pg{position:relative;padding:0;border:2px solid #dfe8f1;border-radius:9px;overflow:hidden;background:#fff;cursor:pointer;aspect-ratio:3/4}.pg img{width:100%;height:100%;object-fit:contain;display:block;opacity:.45}.pg[aria-pressed=true]{border-color:#315d88}.pg[aria-pressed=true] img{opacity:1}'+
+'.pg i{position:absolute;left:5px;bottom:5px;font-style:normal;font-size:11px;font-weight:600;padding:1px 6px;border-radius:6px;background:rgba(23,43,70,.82);color:#fff}.pg em{position:absolute;right:5px;top:5px;width:18px;height:18px;border-radius:50%;background:#315d88;color:#fff;font:700 11px/18px "Segoe UI",sans-serif;text-align:center}.pg[aria-pressed=false] em{display:none}'+
+'.q{max-width:100%;max-height:170px;border-radius:9px;margin-top:8px;display:block}.s{position:fixed;inset:12px;z-index:2147483643;border:3px dashed #315d88;border-radius:18px;background:rgba(234,240,246,.9);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:600;color:#172b46;pointer-events:none}'+
+'.w{position:fixed;left:50%;top:76px;transform:translateX(-50%);z-index:2147483646;background:#172b46;color:#fff;border-radius:12px;padding:10px 16px;font-size:13px;font-weight:600;box-shadow:0 10px 28px rgba(23,43,70,.3)}';
+function montar(){if(S.host&&S.host.isConnected)return;if(!doc.body)return;
+  if(!S.host){S.host=doc.createElement('div');S.host.id='painelInstaFerr';S.sh=S.host.attachShadow({mode:'open'});
+    try{var cs=new root.CSSStyleSheet();cs.replaceSync(CSS);S.sh.adoptedStyleSheets=[cs];}catch(_){S.sh.appendChild(el('style',{txt:CSS}));}
+    ['keydown','keyup','keypress','paste','input','beforeinput'].forEach(function(n){S.host.addEventListener(n,function(e){if(n==='keydown'&&e.key==='Escape'){fechar();}e.stopPropagation();});});}
+  doc.body.appendChild(S.host);}
+function aviso(m){montar();var w=el('div',{'class':'w',role:'status',txt:m});S.sh.appendChild(w);root.setTimeout(function(){w.remove();},4500);}
+function mostrar(){montar();pintar();}
+function fechar(){S.aba='';S.edit=null;S.confirma='';S.avisoAt='';S.busca='';if(S.arqs.length)esquecer();pintar();}
+function abrir(aba){if(S.aba===aba)return fechar();S.aba=aba;S.edit=null;S.confirma='';S.avisoAt='';mostrar();}
+function lugar(p){var b=doc.getElementById('painelFone'),r=b&&b.getBoundingClientRect(),w=Math.min(392,root.innerWidth-16);
+  if(!r||!r.width){p.style.right='12px';p.style.top='56px';return;}
+  p.style.left=Math.max(8,Math.min(r.right-w,root.innerWidth-w-8))+'px';
+  if(r.top<root.innerHeight/2){p.style.top=(r.bottom+8)+'px';p.style.maxHeight=Math.min(620,root.innerHeight-r.bottom-20)+'px';}
+  else{p.style.bottom=(root.innerHeight-r.top+8)+'px';p.style.maxHeight=Math.min(620,r.top-20)+'px';}}
+function pintar(){if(!S.sh)return;var v=S.sh.querySelector('.p'),rol=v&&v.querySelector('.c')?v.querySelector('.c').scrollTop:0;if(v)v.remove();if(!S.aba)return;
+  var p=el('div',{'class':'p',role:'dialog','aria-label':'Ferramentas do Instagram'});
+  function aba(id,t){return el('button',{role:'tab','aria-selected':S.aba===id?'true':'false',txt:t,on:{click:function(){if(S.aba!==id){S.aba=id;S.edit=null;S.avisoAt='';pintar();}}}});}
+  p.appendChild(el('div',{'class':'t',role:'tablist'},[aba('atalhos','Atalhos'),aba('arquivo','Arquivo'),el('button',{'class':'x','aria-label':'Fechar',txt:'×',on:{click:fechar}})]));
+  var c=el('div',{'class':'c'}),r=el('div',{'class':'r'});
+  if(S.aba==='arquivo')telaArquivo(c,r);else if(S.edit)telaEditar(c,r);else telaLista(c,r);
+  p.appendChild(c);if(r.firstChild)p.appendChild(r);lugar(p);S.sh.appendChild(p);c.scrollTop=rol;}
+function telaLista(c,r){
+  if(S.avisoAt)c.appendChild(el('p',{'class':'o',txt:S.avisoAt}));
+  var cx=el('div'),b=el('input',{type:'search',placeholder:'Procurar atalho','aria-label':'Procurar atalho',val:S.busca,on:{input:function(){S.busca=b.value;itens();}}});
+  c.appendChild(b);c.appendChild(cx);
+  function linha(it){var meu=it.o==='Instagram';
+    if(S.confirma===it.n&&meu)return el('div',{'class':'i'},[el('span',{style:'flex:1;padding:9px 8px',txt:'Excluir /'+it.n+'?'}),
+      el('button',{'class':'b k v',txt:'Excluir',disabled:!!S.pend,on:{click:function(e){if(e.isTrusted)pedir({type:'insta-atalho-excluir',nome:it.n});}}}),el('button',{'class':'b k',txt:'Manter',on:{click:function(){S.confirma='';itens();}}})]);
+    return el('div',{'class':'i'},[el('button',{'class':'u',title:'Colocar na conversa',on:{click:function(){usar(it);}}},[el('b',{txt:'/'+it.n}),el('span',{txt:(rapido().expand?rapido().expand(it.m):it.m).replace(/\s+/g,' ')})]),
+      meu?el('button',{'class':'b k',txt:'Editar',on:{click:function(){editar({antes:it.n,n:it.n,m:it.r});}}}):el('button',{'class':'b k',title:'Criar uma versão só do Instagram, sem mexer na barra de baixo',txt:'Adaptar',on:{click:function(){editar({n:it.n,m:it.r,copia:true});}}}),
+      meu?el('button',{'class':'b k v',txt:'Excluir',on:{click:function(){S.confirma=it.n;itens();}}}):null]);}
+  function itens(){limpar(cx);var q=norm(S.busca.replace(/^\//,'')),t=lista().filter(function(x){return !q||norm(x.n).indexOf(q)>=0||norm(x.m).indexOf(q)>=0;});
+    var a=t.filter(function(x){return x.o==='Instagram';}),d=t.filter(function(x){return x.o!=='Instagram';});
+    cx.appendChild(el('h4',{style:'margin-top:12px',txt:'Só do Instagram'}));
+    if(a.length)a.forEach(function(x){cx.appendChild(linha(x));});else cx.appendChild(el('p',{'class':'d',txt:q?'Nenhum com esse nome.':'Você ainda não criou nenhum. Clique em Novo atalho.'}));
+    if(d.length){cx.appendChild(el('h4',{txt:'Da barra de baixo'}));d.forEach(function(x){cx.appendChild(linha(x));});}}
+  itens();
+  r.appendChild(el('button',{'class':'b f g',txt:'Novo atalho',on:{click:function(){editar({});}}}));
+  if(doCampo())r.appendChild(el('button',{'class':'b',txt:'Salvar o que escrevi',title:'Cria um atalho com o texto que está no campo da conversa',on:{click:function(){editar({m:doCampo()});}}}));}
+function telaEditar(c,r){var e=S.edit,n=el('input',{'data-nome':true,maxlength:'40',placeholder:'Ex.: endereco',val:e.n,on:{input:function(){e.n=n.value;},keydown:function(k){if(k.key==='Enter'){k.preventDefault();m.focus();}}}}),
+    m=el('textarea',{maxlength:'4000',placeholder:'O texto que entra na conversa',val:e.m,on:{input:function(){e.m=m.value;}}});
+  c.appendChild(el('label',{txt:'Nome (você digita / e este nome)'}));c.appendChild(n);
+  c.appendChild(el('label',{txt:'Texto'}));c.appendChild(m);
+  var v=el('div',{style:'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap'});
+  [['{saudação}','Bom dia / Boa tarde'],['{atendente}','Quem atende'],['{salão}','Nome do salão']].forEach(function(x){v.appendChild(el('button',{'class':'b k',title:'Coloca '+x[0]+' no texto',txt:'+ '+x[1],on:{click:function(){
+    var a=m.selectionStart,b=m.selectionEnd;m.value=m.value.slice(0,a)+x[0]+m.value.slice(b);e.m=m.value;m.focus();m.selectionStart=m.selectionEnd=a+x[0].length;}}}));});
+  c.appendChild(v);c.appendChild(el('p',{'class':'d',txt:'No Instagram os emojis são retirados do texto, como já acontece hoje.'}));
+  if(e.erro)c.appendChild(el('p',{'class':'e',role:'alert',txt:e.erro}));
+  r.appendChild(el('button',{'class':'b f g',txt:S.pend?'Salvando…':'Salvar atalho',disabled:!!S.pend,on:{click:function(k){if(k.isTrusted)salvar();}}}));
+  r.appendChild(el('button',{'class':'b',txt:'Voltar',on:{click:function(){S.edit=null;pintar();}}}));}
+function telaArquivo(c,r){
+  var inp=el('input',{type:'file',multiple:true,accept:'image/*,video/*,audio/*,.pdf,application/pdf',style:'display:none','data-escolher':true,on:{change:function(){receber(inp.files);}}});c.appendChild(inp);
+  if(!S.arqs.length){c.appendChild(el('button',{'class':'z',on:{click:function(){inp.click();}}},[el('b',{txt:'Escolher arquivo'}),el('span',{txt:'Foto, vídeo ou PDF'})]));
+    c.appendChild(el('p',{'class':'d',txt:'O Instagram não recebe PDF na conversa. O painel transforma cada página em foto, e a cliente vê tudo sem baixar nada.'}));
+    c.appendChild(el('p',{'class':'d',txt:'Também dá para arrastar o PDF e soltar em cima da conversa.'}));return;}
+  S.arqs.forEach(function(a){var d=el('div',{'class':'a'},[el('div',{'class':'n'},[el('span',{txt:a.file.name,title:a.file.name}),el('button',{'class':'b k',txt:'Tirar',disabled:S.ocupado,on:{click:function(){if(a.url)root.URL.revokeObjectURL(a.url);a.pags.forEach(function(p){root.URL.revokeObjectURL(p.url);});
+      if(S.arqs.length===1)esquecer();else S.arqs.splice(S.arqs.indexOf(a),1);pintar();}}})])]);
+    if(a.erro)d.appendChild(el('p',{'class':'e',txt:a.erro}));if(a.msg)d.appendChild(el('p',{'class':'d',role:'status',txt:a.msg}));if(a.nota)d.appendChild(el('p',{'class':'d',txt:a.nota}));
+    if(a.url)d.appendChild(el('img',{'class':'q',src:a.url,alt:''}));
+    if(a.pags.length){var g=el('div',{'class':'m'});a.pags.forEach(function(p){g.appendChild(el('button',{'class':'pg','aria-pressed':p.on?'true':'false','aria-label':'Página '+p.n,on:{click:function(){p.on=!p.on;S.aviso='';pintar();}}},[el('img',{src:p.url,alt:''}),el('i',{txt:String(p.n)}),el('em',{txt:'✓'})]));});d.appendChild(g);
+      if(a.total>MAX_PAG)d.appendChild(el('p',{'class':'d',txt:'O PDF tem '+a.total+' páginas; aqui estão as '+MAX_PAG+' primeiras.'}));}
+    c.appendChild(d);});
+  if(S.fim==='duvida'){c.appendChild(el('p',{'class':'e',role:'alert',txt:'Não consegui confirmar. Olhe se o arquivo apareceu na conversa.'}));
+    r.appendChild(el('button',{'class':'b f g',txt:'Apareceu',on:{click:function(){esquecer();fechar();}}}));
+    r.appendChild(el('button',{'class':'b',txt:'Não apareceu, tentar de novo',on:{click:function(){var j=S.jeito==='campo'?'colar':'campo';S.fim='';colocar(j);}}}));return;}
+  if(S.aviso)c.appendChild(el('p',{'class':'e',role:'alert',txt:S.aviso}));
+  var n=escolhidos().length,pr=preparando();
+  r.appendChild(el('button',{'class':'b f g','data-colocar':true,disabled:!n||pr||S.ocupado,txt:S.ocupado?'Colocando…':pr?'Preparando…':n>1?'Colocar '+n+' na conversa':'Colocar na conversa',on:{click:function(e){if(e.isTrusted)colocar();}}}));
+  r.appendChild(el('button',{'class':'b',txt:'Mais um',disabled:S.ocupado,on:{click:function(){inp.click();}}}));}
+
+// ---------- botoes na etiqueta (a mesma de Agenda e Historico) ----------
+function botoes(){var b=doc.getElementById('painelFone');if(!b||b.querySelector('[data-painel-atalhos]'))return;
+  [['atalhos','Atalhos','Usar, criar e editar os atalhos do Instagram (ou digite / na conversa)'],['arquivo','Arquivo','Mandar foto, vídeo ou PDF nesta conversa']].forEach(function(x,i){
+    var k=el('button',{type:'button',title:x[2],txt:x[1],style:'order:'+(5+i),on:{click:function(e){e.preventDefault();e.stopPropagation();abrir(x[0]);}}});k.setAttribute('data-painel-'+x[0],'');b.appendChild(k);});}
+
+// ---------- arrastar: o Instagram ja recebe foto e video; o painel pega so quando tem PDF ----------
+function temPdf(d){return !!d&&Array.from(d.items||[]).some(function(i){return i.kind==='file'&&i.type==='application/pdf';});}
+function sombra(on){var s=S.sh&&S.sh.querySelector('.s');if(on&&!s){montar();S.sh.appendChild(el('div',{'class':'s',txt:'Solte aqui para mandar no Instagram'}));}else if(!on&&s)s.remove();}
+function meu(e){return temPdf(e.dataTransfer)&&!!campo()&&!aceitaPdf();}
+['dragenter','dragover'].forEach(function(n){root.addEventListener(n,function(e){if(!meu(e))return;e.preventDefault();e.stopImmediatePropagation();e.dataTransfer.dropEffect='copy';sombra(true);root.clearTimeout(S.tS);S.tS=root.setTimeout(function(){sombra(false);},600);},true);});
+root.addEventListener('drop',function(e){if(!meu(e))return;e.preventDefault();e.stopImmediatePropagation();sombra(false);receber(e.dataTransfer.files);},true);
+
+root.__painelInstaFerr={abrir:function(a){S.aba='';abrir(a);},novo:function(n){editar({n:n||''});},resposta:resposta,lib:receberLib,mudou:function(){if(S.aba==='atalhos'&&!S.edit&&!S.pend)pintar();},_t:{tipo:tipo,aceita:aceita}};
+root.setInterval(function(){if(doc.hidden)return;try{botoes();}catch(_){}},1500);
+if(doc.body)try{botoes();}catch(_){}
+})(typeof window==='undefined'?null:window);
+'@
+$script:painelPacote['insta-ferramentas.ps1'] = @'
+# 28/12: Instagram do painel: criar/editar/excluir atalhos dentro da conversa e mandar PDF (paginas viram foto).
+# A pagina so pede; quem grava respostas-instagram.txt e o painel (com copia em Versoes anteriores). INSTAGRAM_FERRAMENTAS=nao desliga.
+$script:instaPontes = New-Object System.Collections.Generic.List[object]
+# As contas da barra do Instagram nao tinham quem ouvisse a pagina: Agenda, Historico e atalhos ficavam sem resposta.
+function Connect-InstaPonte($core) {
+    if (-not $core) { return }
+    foreach ($c in $script:instaPontes.ToArray()) { if ([object]::ReferenceEquals($c, $core)) { return } }
+    $script:instaPontes.Add($core)
+    $core.add_WebMessageReceived({ param($ws, $we) Handle-InstaWebMessage $we $ws })
+}
+function Get-InstaPdfLibJs {
+    if ($script:instaPdfLibJs) { return $script:instaPdfLibJs }
+    $dir = Join-Path $appDir 'lib\documentos'
+    $a = [IO.File]::ReadAllText((Join-Path $dir 'pdf.min.js'), [Text.Encoding]::UTF8)
+    $b = [IO.File]::ReadAllText((Join-Path $dir 'pdf.worker.min.js'), [Text.Encoding]::UTF8)
+    # Cada biblioteca roda numa caixa propria (nao se mistura com a pagina); o leitor roda na propria pagina, sem abrir outro arquivo.
+    $cx = { param($x) "(function(){var module={exports:{}},exports=module.exports,define;`n" + $x + "`nreturn module.exports;})()" }
+    $script:instaPdfLibJs = ';(function(w){try{if(!w.pdfjsWorker)w.pdfjsWorker=' + (& $cx $b) + ';var l=' + (& $cx $a) + ';w.__painelInstaFerr&&w.__painelInstaFerr.lib(l);}catch(e){w.__painelInstaFerr&&w.__painelInstaFerr.lib(null,"lib");}})(window);'
+    return $script:instaPdfLibJs
+}
+function Set-InstaAtalho([string]$antes, [string]$nome, [string]$texto, [switch]$Excluir) {
+    $limpa = { param($x) ((([string]$x) -replace '[\r\n|]+', ' ') -replace '^[\s/#]+', '').Trim() }
+    $nome = & $limpa $nome
+    if (-not $nome) { throw 'falta o nome' }
+    if ($nome.Length -gt 60) { throw 'nome muito grande' }
+    $texto = ($texto -replace "\r\n?", "`n").Trim()
+    if (-not $Excluir -and -not $texto) { throw 'falta o texto' }
+    $itens = New-Object System.Collections.Generic.List[object]
+    foreach ($a in @(Get-Acoes $acoesInstaFile)) { if ($a) { $itens.Add([pscustomobject]@{ nome = [string]$a.nome; msg = [string]$a.msg }) } }
+    $alvo = if ($Excluir) { $nome } else { $antes }
+    $k = -1
+    if ($alvo) { for ($i = 0; $i -lt $itens.Count; $i++) { if ([string]$itens[$i].nome -eq $alvo) { $k = $i; break } } }
+    if ($Excluir) {
+        if ($k -lt 0) { throw 'esse atalho não existe mais' }
+        $itens.RemoveAt($k)
+    } else {
+        for ($i = 0; $i -lt $itens.Count; $i++) { if ($i -ne $k -and [string]$itens[$i].nome -eq $nome) { throw 'já existe um atalho com esse nome' } }
+        if ($k -ge 0) { $itens[$k].nome = $nome; $itens[$k].msg = $texto } else { $itens.Add([pscustomobject]@{ nome = $nome; msg = $texto }) }
+    }
+    Save-AcoesVersao $acoesInstaFile 'antes de mudar pelo Instagram'
+    Save-AcoesArquivo $acoesInstaFile $itens -Instagram
+}
+function Receive-InstaFerramenta($o, $ws) {
+    try { $u = [uri][string]$ws.Source; if ($u.Scheme -ne 'https' -or $u.Host -notmatch '(^|\.)instagram\.com$') { return } } catch { return }
+    if ([string]$o.type -eq 'insta-pdf-lib') {
+        try { [void]$ws.ExecuteScriptAsync((Get-InstaPdfLibJs)) }
+        catch { PLog ('Instagram ferramentas: leitor de PDF nao carregou: ' + $_.Exception.Message); try { [void]$ws.ExecuteScriptAsync('window.__painelInstaFerr&&window.__painelInstaFerr.lib(null,"lib")') } catch { } }
+        return
+    }
+    $r = @{ id = [string]$o.id; ok = $true; erro = '' }
+    try {
+        if ([string]$o.type -eq 'insta-atalho-excluir') { Set-InstaAtalho '' ([string]$o.nome) '' -Excluir }
+        elseif ([string]$o.type -eq 'insta-atalho-salvar') { Set-InstaAtalho ([string]$o.antes) ([string]$o.nome) ([string]$o.texto) }
+        else { return }
+        PLog ('Instagram ferramentas: ' + [string]$o.type)
+    } catch { $r.ok = $false; $r.erro = $_.Exception.Message; PLog ('Instagram ferramentas: nao gravou: ' + $_.Exception.Message) }
+    try { [void]$ws.ExecuteScriptAsync('window.__painelInstaFerr&&window.__painelInstaFerr.resposta(' + (ConvertTo-Json $r -Compress) + ')') } catch { }
+}
+$script:instaFerramentas = $true
+'@
 $script:painelPacote['quemfaz-painel.html'] = @'
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -46251,7 +46570,8 @@ function Send-PainelClientes([string]$js) {
 function Handle-InstaWebMessage($we, $ws) {
     try {
         $raw = $we.TryGetWebMessageAsString(); if (-not $raw -or $raw.Length -gt 20000) { return }
-        $t = [string]($raw | ConvertFrom-Json).type
+        $im = $raw | ConvertFrom-Json; $t = [string]$im.type
+        if ($script:instaFerramentas -and $t -in @('insta-atalho-salvar','insta-atalho-excluir','insta-pdf-lib')) { Receive-InstaFerramenta $im $ws; return }
         if ($t -notin @('prever-agenda','prever-agenda-ir','historico-cliente','historico-zelo-abrir','historico-acao','log')) { return }
         if (-not ($script:painelInstaCores | Where-Object { [object]::ReferenceEquals($_, $ws) })) { $script:painelInstaCores.Add($ws); while ($script:painelInstaCores.Count -gt 4) { $script:painelInstaCores.RemoveAt(0) } }
         Handle-WebMessage $we $ws
@@ -47187,8 +47507,8 @@ $script:instagramAcaoFile = (Get-PainelTexto 'atalhos-instagram.js')
 function Get-InstagramRespostasJson {
     $l = New-Object System.Collections.Generic.List[object]
     $ex = { param($t) try { Expand-AcaoTexto ([string]$t) -SemCliente } catch { [string]$t } }
-    try { foreach ($a in (Get-Acoes $acoesInstaFile)) { $l.Add(@{ n = [string]$a.nome; m = (& $ex $a.msg); o = 'Instagram' }) } } catch { }
-    try { foreach ($a in (Get-Acoes)) { $l.Add(@{ n = [string]$a.nome; m = (& $ex $a.msg); o = 'Painel' }) } } catch { }
+    try { foreach ($a in (Get-Acoes $acoesInstaFile)) { $l.Add(@{ n = [string]$a.nome; m = (& $ex $a.msg); r = [string]$a.msg; o = 'Instagram' }) } } catch { }
+    try { foreach ($a in (Get-Acoes)) { $l.Add(@{ n = [string]$a.nome; m = (& $ex $a.msg); r = [string]$a.msg; o = 'Painel' }) } } catch { }
     if ($l.Count -eq 0) { return '[]' }
     return (ConvertTo-Json -InputObject @($l.ToArray()) -Compress -Depth 3)
 }
@@ -47208,7 +47528,7 @@ function Get-InstaPainelJs {
     return $script:instaPainelJs
 }
 function Get-InstagramAtalhosJs {
-    return $script:instagramAcaoFile + "`n;try{window.__painelInstaQuick&&window.__painelInstaQuick.setItems(" + (Get-InstagramRespostasJson) + ")}catch(e){}" + (Get-InstaPainelJs)
+    return $script:instagramAcaoFile + "`n;try{window.__painelInstaQuick&&window.__painelInstaQuick.setItems(" + (Get-InstagramRespostasJson) + ")}catch(e){}" + (Get-InstaPainelJs) + $(if ($script:instaFerramentas) { "`n;" + (Get-PainelTexto 'insta-ferramentas.js') } else { '' })
 }
 function Update-InstagramRespostas {
     $js = "try{window.__painelInstaQuick&&window.__painelInstaQuick.setItems(" + (Get-InstagramRespostasJson) + ")}catch(e){}"
@@ -47226,6 +47546,9 @@ function Update-InstagramRespostas {
         } catch { }
     }
 }
+# 28/12: criar atalhos e mandar arquivos dentro do Instagram (insta-ferramentas.*), nas duas versoes. INSTAGRAM_FERRAMENTAS=nao desliga.
+$script:instaFerramentas = $false
+if ((Cfg 'INSTAGRAM_FERRAMENTAS' 'sim') -match '^(?i)s') { try { . (Get-PainelArquivo 'insta-ferramentas.ps1') } catch { PLog ('Ferramentas do Instagram nao carregaram: ' + $_.Exception.Message) } }
 function Get-InstagramWeb {
     if ($script:socialBrowsers -and $script:socialBrowsers['instagram']) { return $script:socialBrowsers['instagram'].Web }
     if ($script:socialViews -and $script:socialViews['instagram']) { return $script:socialViews['instagram'] }
