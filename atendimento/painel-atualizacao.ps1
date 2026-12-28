@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1631'
+$script:painelVersao = '2026.12.28.1639'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -28798,7 +28798,7 @@ $script:painelPacote['resumo-huggy.js'] = @'
       if(!m||!['cliente','atendente'].includes(m.role))return false;
       var text=String(m.text||'').trim().slice(0,1500),id=String(m.id||'').slice(0,80);if(!text||!id||seen.has(id))return false;
       if(picked.length>=80||total+text.length>24000)return true;
-      seen.add(id);total+=text.length;picked.unshift({id:id,role:m.role,text:text,at:m.at});return false;
+      seen.add(id);total+=text.length;var o={id:id,role:m.role,text:text,at:m.at};if(m.dia)o.dia=m.dia;if(m.fim)o.fim=true;picked.unshift(o);return false;
     });return picked;
   }
   function resultMatches(a,b){return !!a&&!!b&&a.conversation===b.conversation&&a.signature===b.signature;}
@@ -28821,12 +28821,28 @@ $script:painelPacote['resumo-huggy.js'] = @'
       if(n===boundary)break;
     }return null;
   }
+  // Dia de cada linha (28/12): "Hoje - 16:19" escondido no balao, ou o separador do dia. Sem isso, "amanha" de ontem viraria outro dia.
+  var RX_DIA=/^(hoje|ontem|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?|domingo|segunda|ter[cç]a|quarta|quinta|sexta|s[aá]bado)(?:-feira)?(?:[^0-9]{0,12}\d{1,2}:\d{2})?$/i,DS=['dom','seg','ter','qua','qui','sex','sab'];
+  function diaTexto(t){
+    var m=RX_DIA.exec(String(t||'').trim());if(!m)return null;var k=m[1].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),d=new Date();d.setHours(12,0,0,0);
+    if(k==='hoje')return d;if(k==='ontem'){d.setDate(d.getDate()-1);return d;}
+    var n=/^(\d+)\/(\d+)(?:\/(\d+))?$/.exec(k);if(n){var y=n[3]?+n[3]:d.getFullYear();if(y<100)y+=2000;var x=new Date(y,+n[2]-1,+n[1],12);if(!n[3]&&x>d)x.setFullYear(y-1);return x;}
+    d.setDate(d.getDate()-((d.getDay()-DS.indexOf(k.slice(0,3))+7)%7||7));return d;}
+  function dias(list){
+    var r=new Map(),atual=null;if(!list)return r;
+    Array.from(list.querySelectorAll('.PCAFNJ')).forEach(function(row){
+      var sys=row.querySelector('.TGl9LV'),d=null;
+      if(sys||!row.querySelector('.Jrexs9')){var t=((sys||row).innerText||(sys||row).textContent||'').trim();d=t.length<40&&!/\d:\d/.test(t)?diaTexto(t):null;if(d)atual=d;return;}
+      var sp=row.querySelectorAll('span');for(var i=sp.length-1;i>=0&&!d;i--){var s=(sp[i].textContent||'').trim();if(s.length<30&&/\d:\d\d$/.test(s))d=diaTexto(s);}
+      if(d)atual=d;if(atual)r.set(row,atual);});
+    return r;}
+  api.dias=dias;api.diaTexto=diaTexto;
   // Adaptador da estrutura observada no diagnostico local da Huggy.
   function collectNative(scope){
     var list=scope.querySelector('#chatPanelMessagesList');if(!list)return null;
-    var rows=Array.from(list.querySelectorAll('.PCAFNJ')),found=[],unknown=0,duplicates=new Map(),listRect=list.getBoundingClientRect();
+    var rows=Array.from(list.querySelectorAll('.PCAFNJ')),found=[],unknown=0,duplicates=new Map(),listRect=list.getBoundingClientRect(),porDia=dias(list),fim=false;
     rows.forEach(function(row){
-      if(row.querySelector('.TGl9LV'))return;
+      var sys=row.querySelector('.TGl9LV');if(sys){if(/\b(finalizou|encerrou)\b|\b(finalizad[oa]|encerrad[oa])\b/i.test(sys.textContent||''))fim=true;return;}
       var bubble=row.querySelector('.Jrexs9'),wrap=row.querySelector('.H0yO4C')||(bubble&&bubble.parentElement),body=wrap&&(wrap.querySelector('.GKtkud')||bubble);
       if(!wrap||!body||!bubble)return;
       var rect=bubble.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
@@ -28847,7 +28863,7 @@ $script:painelPacote['resumo-huggy.js'] = @'
       }
       if(!role){unknown++;return;}
       var stamp=wrap.querySelector('.vc2xNq'),key=signature([{role:role,text:message,time:stamp?(stamp.innerText||stamp.textContent):''}]),occurrence=(duplicates.get(key)||0)+1;duplicates.set(key,occurrence);
-      found.push({id:'native-'+key+'-'+occurrence,role:role,text:message,at:wrap.getAttribute('data-timestamp')||wrap.querySelector('time[datetime]')?.getAttribute('datetime')});
+      found.push({id:'native-'+key+'-'+occurrence,role:role,text:message,at:wrap.getAttribute('data-timestamp')||wrap.querySelector('time[datetime]')?.getAttribute('datetime'),dia:porDia.get(row),fim:fim});fim=false;
     });
     return rows.length?{messages:prepareMessages(found),scope:scope,unknown:unknown}:null;
   }
@@ -35766,22 +35782,41 @@ function curto(n){n=String(n||'').replace(/\s*\([^)]*\)\s*$/,'').trim();var p=n.
 
 // ---------------- leitura da mensagem da cliente ----------------
 var NAO_NOMES=/^(ela|ele|voce|vc|voces|vcs|a|o|as|os|minha|meu|minhas|meus|quem|qualquer|alguem|alguma|uma|um|mais|vcs|voces|vocês|amiga|filha|mae|mãe|irma|irmã|esposo|marido|horario|horário|urgencia|urgência|desconto|pix|cartao|cartão|isso|ela?s?|todas|todos|duas|dois|tres|três)$/i;
+// 28/12: a data vale colada no resto ("29/12às 15:30"), com espaco, traco, mes por extenso ou so "dia 29/". Data escrita ganha de "hoje".
+var MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'],SEMN=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+function limpar(texto){
+  return (' '+norm(texto).replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g,'').replace(/1[ºo°] de /g,'1 de ').replace(/primeiro de /g,'1 de ')
+    .replace(/(\bdia \d{1,2})[.\-](\d{1,2})(?!\d|:\d| ?h)/g,'$1/$2').replace(/[,.;!?()"'*_~|\[\]\u2013\u2014\u2018-\u201d\u2026]/g,' ')
+    .replace(/\b(\d{1,2}) ?(?:\/ ?|de |do )(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\b/g,function(_,d,m){return d+'/'+(MESES.indexOf(m.slice(0,3))+1);})
+    .replace(/\b(dia \d{1,2}) do (\d{1,2})(?!\d|:\d| ?h)/g,'$1/$2')
+    .replace(/(^|[^\d\/])(\d{1,2}) ?\/ ?(\d{1,2})(?!\d|:\d| ?h(?:s|rs|oras?)?\b|h\d)(?: ?\/ ?(\d{4}|\d{2})(?!\d|:\d|h))?[\/:\-]*/g,function(_,a,d,m,y){return a+' '+d+'/'+m+(y?'/'+y:'')+' ';})
+    .replace(/(\d{1,2})(?::|h)(\d{2})(?!\d) ?(?:horas?\b|hrs?\b|hs\b|h\b|min\b|minutos\b)?-?/g,'$1:$2 ').replace(/\s+/g,' ')+' ').replace(/\s+/g,' ');}
+var DIA_TXT='(?:dia )?\\d{1,2}\\/\\d{1,2}(?:\\/\\d{2,4})?|dia \\d{1,2}|hoje|amanha|(?:'+SEMN.join('|')+')(?:[- ]feira)?',
+    RE_NAO1=new RegExp(' ('+DIA_TXT+') (?:eu |ja |infelizmente )?nao (?:posso|consigo|vou poder|vou conseguir|da)(?= )','g'),
+    RE_NAO2=new RegExp(' nao (?:posso|consigo|vou poder|vou conseguir)(?: ir| mais)?(?: no| na| para| pra)? ('+DIA_TXT+')(?= )','g');
+function diaDe(t,base){
+  var m,d;function soma(n){var x=new Date(base);x.setDate(x.getDate()+n);return ddmmaaaa(x);}
+  if((m=/ (\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /.exec(t))){var y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):base.getFullYear();d=new Date(y,+m[2]-1,+m[1],12);
+    if(d.getDate()===+m[1]&&d.getMonth()===+m[2]-1){if(!m[3]&&d<base)d.setFullYear(y+1);return ddmmaaaa(d);}}
+  if((m=/(?<! bom)(?<! meio) dias? ?(\d{1,2})(?!\d|:| ?h(?:s|rs|oras?)?\b)/.exec(t))){d=new Date(base.getFullYear(),base.getMonth(),+m[1],12);if(d.getDate()!==+m[1]||d<base)d=new Date(base.getFullYear(),base.getMonth()+1,+m[1],12);if(d.getDate()===+m[1])return ddmmaaaa(d);}
+  if(/ depois de amanha /.test(t))return soma(2);if(/ amanha /.test(t))return soma(1);if(/ hoje /.test(t))return soma(0);
+  for(var i=0;i<7;i++)if(new RegExp(' '+SEMN[i]+'(?:-feira| feira| fera)? ').test(t)){
+    if(/ (?:semana que vem|proxima semana) /.test(t))return soma(7-(base.getDay()+6)%7+(i+6)%7);
+    var n=(i-base.getDay()+7)%7;return soma(!n&&new RegExp(' proxim[ao] '+SEMN[i]+'| '+SEMN[i]+'(?:-feira| feira)? que vem ').test(t)?7:n);}
+  return '';}
 function lerPedido(texto,ref){
-  var t=' '+norm(texto).replace(/[,.;!?()]/g,' ').replace(/\s+/g,' ')+' ',out={dia:'',hora:'',nomes:[],forte:false},base=ref||hojeMeio(),m;
-  function soma(d){var x=new Date(base);x.setDate(x.getDate()+d);return ddmmaaaa(x);}
-  if(/ depois de amanha /.test(t))out.dia=soma(2);else if(/ amanha /.test(t))out.dia=soma(1);else if(/ hoje /.test(t))out.dia=soma(0);
-  if(!out.dia&&(m=/ (?:dia )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))? /.exec(t))){var y=m[3]?(m[3].length===2?2000+ +m[3]:+m[3]):base.getFullYear(),d=new Date(y,+m[2]-1,+m[1],12);
-    if(d.getDate()===+m[1]&&d.getMonth()===+m[2]-1){if(!m[3]&&d<base)d.setFullYear(y+1);out.dia=ddmmaaaa(d);}}
-  if(!out.dia){var sem=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];for(var i=0;i<7;i++){if(new RegExp(' (?:(?:na|no|proxima|proximo|essa|esse|nesta|neste|nessa|nesse) )?'+sem[i]+'(?:-feira| feira| fera)? ').test(t)){out.dia=soma((i-base.getDay()+7)%7);break;}}}
-  if(!out.dia&&(m=/ dia (\d{1,2}) /.exec(t))){var dd=new Date(base.getFullYear(),base.getMonth(),+m[1],12);if(dd.getDate()===+m[1]){if(dd<base)dd=new Date(base.getFullYear(),base.getMonth()+1,+m[1],12);if(dd.getDate()===+m[1])out.dia=ddmmaaaa(dd);}}
-  // "quarta dia 22" sem mes: o dia da semana confere com o numero? (so ajuda; o numero manda)
-  var tt=t.replace(/ \d{1,2}\/\d{1,2}(?:\/\d{2,4})? /g,' ');
-  if((m=/ (?:as|às|a partir das|depois das|pras|para as|por volta das|umas) (\d{1,2})(?:[:h](\d{2}))?(?: ?(?:h|hs|hrs|horas?))? /.exec(tt))||(m=/ (\d{1,2})(?::(\d{2})| ?(?:h|hs|hrs|horas?)(?:(\d{2}))?) /.exec(tt))){
-    var h=+m[1],mm=+(m[2]||m[3]||0);if(h>=6&&h<=22&&mm<60)out.hora=pad(h)+':'+pad(mm);else if(h>=1&&h<=5&&/ (?:da |de )?tarde /.test(t)&&mm<60)out.hora=pad(h+12)+':'+pad(mm);}
+  var base=ref||hojeMeio(),t=limpar(texto),out={dia:'',hora:'',nomes:[],forte:false,nao:[]},m;
+  function recusa(_,q){var x=diaDe(' '+q+' ',base);if(x)out.nao.push(x);return ' ';}
+  t=t.replace(RE_NAO1,recusa).replace(RE_NAO2,recusa).replace(/\s+/g,' ');
+  out.dia=diaDe(t,base);
+  var tt=t.replace(/ \d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?= )/g,' ').replace(/ dias? ?\d{1,2}(?=[ \/])/g,' ');
+  if((m=/ (?:as|a partir das|depois das|pras|para as|por volta das|umas) ?(\d{1,2})(?:[:h](\d{2}))?(?: ?(?:h|hs|hrs|horas?))?(?=[ \/\-]|as )/.exec(tt))||(m=/ (\d{1,2})(?::(\d{2})| ?(?:h|hs|hrs|horas?)(?:(\d{2}))?)(?=[ \/\-])/.exec(tt))){
+    var h=+m[1],mm=+(m[2]||m[3]||0),as=!/^ \d/.test(m[0]);if(h>=6&&h<=22&&mm<60)out.hora=pad(h)+':'+pad(mm);else if(h>=1&&h<=5&&mm<60&&(/ (?:da |de )?tarde /.test(t.replace(/ boa tarde /g,' '))||(as&&!/ (?:da|de) (?:manha|madrugada) /.test(t))))out.hora=pad(h+12)+':'+pad(mm);}
+  else if(/ (?:ao |as |no )?meio[ -]dia /.test(t))out.hora='12:00';
   // profissional: "com Lahini", "com a Lahini", "pela Lahini", "a Lahini tem"
   var orig=' '+String(texto||'').replace(/[,.;!?()]/g,' ').replace(/\s+/g,' ')+' ',re=/ (?:com|c\/|pela|pelo|na agenda da|na agenda do) (?:a |o )?([A-Za-zÀ-ÿ]{3,})(?: ([A-ZÀ-Ý][a-zà-ÿ]{2,}))? /g,r;
   while((r=re.exec(orig))){if(!NAO_NOMES.test(r[1])&&!/^(hora|dia|ela|voce|você|desconto|urgencia|agenda)/i.test(r[1]))out.nomes.push(r[1]+(r[2]?' '+r[2]:''));}
-  var semF=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];if(out.dia&&/\d{1,2}\/\d{1,2}| dia \d/.test(t)){for(var w=0;w<7;w++){if(new RegExp(' '+semF[w]+'(?:-feira| feira)? ').test(t)){var dw=deBr(out.dia);if(dw&&dw.getDay()!==w)out.semanaDiferente=SEM[w];break;}}}
+  var semF=SEMN;if(out.dia&&/\d{1,2}\/\d{1,2}| dia \d/.test(t)){for(var w=0;w<7;w++){if(new RegExp(' '+semF[w]+'(?:-feira| feira)? ').test(t)){var dw=deBr(out.dia);if(dw&&dw.getDay()!==w)out.semanaDiferente=SEM[w];break;}}}
   out.forte=/agend|marc|horari|vaga|disponiv|encaix|remarc|tem como|consegue|teria|livre/.test(t)||out.nomes.length>0;
   out.ok=!!(out.hora&&(out.dia||out.forte))||!!(out.dia&&out.forte&&(out.nomes.length||/agend|marc|horari|vaga|encaix/.test(t)));
   return out;
@@ -35823,7 +35858,7 @@ function cssPill(){if(doc.getElementById('painelPreverCss'))return;var s=doc.cre
  '.painelPrevPill:hover{filter:brightness(1.08)}.painelPrevPill i{font-style:normal;background:#fff;border-radius:999px;padding:0 7px;font-size:11px}.painelPrevPill i.ok{color:#2c7a4f}.painelPrevPill i.no{color:#b23a4e}.painelPrevPill i.sp{color:#315d88}';
  doc.head.appendChild(s);}
 function rotuloDia(dia){var d=deBr(dia);return d?SEM3[d.getDay()]+' '+dia.slice(0,5):dia;}
-function textoPill(p,r){var a=['📅 '+(p.nomes[0]?primeiroNome(p.nomes[0])+' · ':'')+(p.dia?rotuloDia(p.dia):'hoje')+(p.hora?' · '+p.hora:'')];
+function textoPill(p,r){var a=['📅 '+(p.nomes[0]?primeiroNome(p.nomes[0])+' · ':'')+(p.dia?rotuloDia(p.dia):'qual dia?')+(p.hora?' · '+p.hora:'')];
   var tag='';if(r==='lendo')tag='<i class="sp">lendo…</i>';else if(r&&r.ok){var pd=r.profs.find(function(x){return x.key===r.entendi.pedida;}),liv=r.profs.filter(function(x){return x.status==='livre'&&setorCasa(r.entendi.setor,x.setor)&&x.key!==r.entendi.pedida;}).length;
     if(pd&&p.hora)tag='<i class="'+(pd.status==='livre'?'ok':'no')+'">'+(pd.status==='livre'?'livre':pd.status==='ocupada'?'ocupada':pd.status==='fora'?'fora do horário':'conferir')+'</i>';
     if(p.hora&&r.entendi.setor)tag+=' · '+liv+' livre'+(liv===1?'':'s');}
@@ -35831,12 +35866,13 @@ function textoPill(p,r){var a=['📅 '+(p.nomes[0]?primeiroNome(p.nomes[0])+' ·
 var ultimoAuto='';
 function varrer(){if(root.__painelInsta)return;
   if(doc.hidden)return;cssPill();
-  var bs=baloesCliente(),tel=telefone();
+  var bs=baloesCliente(),tel=telefone(),dias=null;try{dias=root.__painelSummary.dias(doc.querySelector('#chatPanelMessagesList'));}catch(_){}
   bs.forEach(function(b,i){
-    var chave=tel+'|'+b.texto;var p=lerPedido(b.texto);if(!p.ok)return;
+    var ref=dias&&dias.get(b.row)||undefined;
+    var chave=tel+'|'+b.texto;var p=lerPedido(b.texto,ref);if(!p.ok)return;
     var pill=b.wrap.querySelector(':scope > .painelPrevPill');
     if(!pill){pill=doc.createElement('button');pill.type='button';pill.className='painelPrevPill';pill.title='Ver a agenda da Zelo para este pedido';
-      pill.addEventListener('click',function(e){if(!e.isTrusted)return;e.preventDefault();e.stopPropagation();abrir(b.texto,lerPedido(b.texto));});b.wrap.appendChild(pill);}
+      pill.addEventListener('click',function(e){if(!e.isTrusted)return;e.preventDefault();e.stopPropagation();abrir(b.texto,lerPedido(b.texto,ref));});b.wrap.appendChild(pill);}
     var html=textoPill(p,cachePill[chave]);if(pill.__h!==html){pill.innerHTML=html;pill.__h=html;}
     // Le sozinho so o pedido mais recente (uma consulta por mensagem), para a pilula ja dizer livre/ocupada.
     // Durante o "Confirmar todos" espera o lote acabar; o clique na pilula continua lendo na hora.
@@ -38315,32 +38351,46 @@ function deIso(s){var m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(s||'');return m?new Dat
 var RE_PRECO=/\b(quanto|valor|valores|preco|precos|custa|custam|tabela|orcamento)\b/,
     RE_HORA=/\b(horarios?|vagas?|agendar|agenda|agendamento|marcar|marca|encaixe|encaixar|disponivel|disponibilidade|remarcar|atende|tem como|consegue)\b/,
     RE_ESCOLHA=/^(pode ser|pode marcar|pode agendar|pode confirmar|pode sim|fechado|combinado|quero esse|quero essa|esse mesmo|fico com|vou querer|prefiro|perfeito|isso|sim|ok|marca (pra|para) mim|confirma)\b/,
+    RE_FECHOU=/\b(agendei|marquei|reservei|agendad[oa] com sucesso|(agendamento|horario) (foi |esta |ficou )?(agendado|marcado|confirmado|realizado)|ficou (agendad[oa]|marcad[oa]))\b/,
     RE_OFERTA=/\b\d{1,2}\s?(h|hs|hrs|horas)\b|\b\d{1,2}:\d{2}\b|\bposso (marcar|agendar|confirmar)\b/;
 var APELIDOS={'design de sobrancelha':['design'],'coloracao':['tintura','retoque de raiz'],'depilacao a laser':['laser'],'mega hair':['mega']};
 function temPalavra(n,k){return new RegExp('(^|[^a-z0-9])'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'([^a-z0-9]|$)').test(n);}
-// Etapa pela mensagem mais recente da cliente que diz alguma coisa (ate 4 para tras).
+// So o atendimento atual: depois do ultimo "finalizou" e sem conversa de mais de 7 dias atras.
+function atuais(msgs){
+  var i=msgs.length-1,u=null;for(;i>=0;i--){var m=msgs[i];if(m.dia){if(!u)u=m.dia;if(u-m.dia>7*86400000)break;}if(m.fim){i--;break;}}
+  var l=msgs.slice(i+1);return l.some(function(m){return m.role==='cliente';})?l:msgs.slice(-12);}
+// Etapa pela mensagem mais recente da cliente que diz alguma coisa, ate o ultimo horario fechado.
 function etapaDe(msgs,ler,temFuturo){
-  var vistas=0;
-  for(var i=msgs.length-1;i>=0&&vistas<4;i--){var m=msgs[i];if(m.role!=='cliente')continue;vistas++;
+  var vistas=0;msgs=atuais(msgs);
+  for(var i=msgs.length-1;i>=0&&vistas<12;i--){var m=msgs[i];if(m.role==='atendente'&&vistas&&RE_FECHOU.test(norm(m.text)))break;if(m.role!=='cliente')continue;vistas++;
     var n=norm(m.text),oferta=false,convite=false;
     for(var j=i-1;j>=0&&j>=i-4;j--)if(msgs[j].role==='atendente'){var at=norm(msgs[j].text);oferta=RE_OFERTA.test(at);convite=!oferta&&RE_HORA.test(at);break;}
     if(RE_PRECO.test(n))return 'preco';
     if(oferta&&(RE_ESCOLHA.test(n)||(/\d/.test(n)&&n.length<40)))return 'escolha';
-    var p=null;try{p=ler&&ler(m.text);}catch(_){}
+    var p=null;try{p=ler&&ler(m.text,m.dia);}catch(_){}
     if(convite&&((p&&p.dia)||RE_ESCOLHA.test(n)||periodoDe(n)))return 'horario';
     if(RE_HORA.test(n)||(p&&p.ok))return temFuturo&&!(p&&p.ok)&&!/\b(agendar|marcar|vaga|encaix|remarcar)/.test(n)?'agendada':'horario';}
   return temFuturo?'agendada':'';
 }
 function periodoDe(n){if(/\b(de|pela|na|da) manha\b|\bcedo\b/.test(n))return 'manha';if(/\b(de|a|pela|da) tarde\b|\bdepois do almoco\b/.test(n)&&!/\bboa tarde\b/.test(n))return 'tarde';if(/\b(de|a|pela|da) noite\b|\bdepois do trabalho\b/.test(n)&&!/\bboa noite\b/.test(n))return 'noite';return '';}
-// Pedido juntando as ultimas mensagens da cliente: vale sempre o que ela disse por ultimo.
+// Pedido juntando a conversa toda deste atendimento (28/12): cada dado vale pela ultima vez que foi dito. "Amanha" conta do dia da mensagem.
+// Se ela aceitou ("pode ser") ou so respondeu a hora, o dia e o que a atendente ofereceu logo antes.
 function pedidoDe(msgs,ler,servicosDe){
-  var out={dia:'',hora:'',nomes:[],per:'',servico:null},cl=msgs.filter(function(m){return m.role==='cliente';}).slice(-8);
-  for(var i=cl.length-1;i>=0;i--){var p=null;try{p=ler&&ler(cl[i].text);}catch(_){}
-    if(p){if(!out.dia&&p.dia)out.dia=p.dia;if(!out.hora&&p.hora&&(p.ok||p.dia||p.forte))out.hora=p.hora;if(!out.nomes.length&&p.nomes&&p.nomes.length)out.nomes=p.nomes.slice(0,2);}
-    if(!out.per)out.per=periodoDe(norm(cl[i].text));
-    if(!out.servico){var s=servicosDe(cl[i].text);if(s.length)out.servico=s[0];}}
-  if(!out.servico){var at=msgs.filter(function(m){return m.role==='atendente';}).slice(-3);for(var k=at.length-1;k>=0&&!out.servico;k--){var t=servicosDe(at[k].text);if(t.length===1)out.servico=t[0];}}
-  var d=deBr(out.dia);if(d&&d<new Date(hojeMeio()-43200000))out.dia='';
+  var out={dia:'',hora:'',nomes:[],per:'',servico:null},l=atuais(msgs),nao={},semHora=false,lp=function(t,d){try{return ler&&ler(t,d)||null;}catch(_){return null;}},hoje=new Date(hojeMeio()-43200000);
+  function vale(d){var x=deBr(d);return !!x&&x>=hoje&&!nao[d];}
+  for(var i=l.length-1;i>=0;i--){var m=l[i];if(m.role!=='cliente')continue;
+    var n=norm(m.text),at='',j;for(j=i-1;j>=0&&j>=i-6&&!at;j--)if(l[j].role==='atendente')at=l[j].text;
+    var so=/^(?:dia )?(\d{1,2})\W*$/.exec(n),na=norm(at),p=lp(so&&/\b(dia|data)\b/.test(na)&&!RE_OFERTA.test(na)?'dia '+so[1]:m.text,m.dia);
+    if(p){(p.nao||[]).forEach(function(d){nao[d]=1;});
+      if(!out.dia&&p.dia&&vale(p.dia))out.dia=p.dia;
+      if(!out.hora&&!semHora&&p.hora&&(p.ok||p.dia||p.forte||n.length<40))out.hora=p.hora;
+      if(!out.nomes.length&&p.nomes&&p.nomes.length)out.nomes=p.nomes.slice(0,2);}
+    if(!out.dia&&RE_OFERTA.test(na)&&(RE_ESCOLHA.test(n)||(/\d/.test(n)&&n.length<40))){var o=lp(at.replace(/[^.,;!?\n]*\bn[aã]o (?:temos|tenho|tem)\b[^.,;!?\n]*/gi,' '),l[j+1].dia);if(o&&o.dia&&vale(o.dia))out.dia=o.dia;}
+    // Aceitou a oferta sem dizer a hora: vale a hora oferecida se foi uma so; com varias, falta ela escolher (a hora antiga nao serve mais).
+    if(!out.hora&&!semHora&&RE_ESCOLHA.test(n)&&RE_OFERTA.test(na)){var hs=na.match(/\b\d{1,2}(?::\d{2}| ?h(?:s|rs|oras)?\b(?: ?\d{2}\b)?|h\d{2})/g)||[],of=hs.length===1&&lp(' as '+hs[0]+' ',m.dia);if(of&&of.hora)out.hora=of.hora;else if(hs.length>1)semHora=true;}
+    if(!out.per)out.per=periodoDe(n);
+    if(!out.servico){var s=servicosDe(m.text);if(s.length)out.servico=s[0];}}
+  if(!out.servico){var ats=l.filter(function(m){return m.role==='atendente';}).slice(-3);for(var k=ats.length-1;k>=0&&!out.servico;k--){var t=servicosDe(ats[k].text);if(t.length===1)out.servico=t[0];}}
   return out;}
 // Lista de servicos: as palavras do precos-huggy.js mais os nomes do Catalogo. Preco so vem do que o salao cadastrou.
 function montarServicos(base,combos,precos){
@@ -38605,7 +38655,7 @@ function refazerServicos(p){var a=root.__painelPrecosApi||{};servicos=montarServ
 refazerServicos([]);
 root.__painelContexto={regras:regras,precos:function(l){try{precosLidos=true;refazerServicos(Array.isArray(l)?l:[]);marca='';if(visto&&aberta)passo();}catch(e){log('preços: '+String(e&&e.message||e).slice(0,120));}},// Radar (22/12): resumo da conversa aberta, sem o texto. So o que a CLIENTE citou.
   atual:function(){if(!visto)return null;ler();if(!conv)return null;var cl=conv.msgs.filter(function(m){return m.role==='cliente';}),sv='',i;
-    for(i=cl.length-1;i>=0&&i>=cl.length-8&&!sv;i--){var a=achar(cl[i].text);if(a.length)sv=a[0].nome;}
+    for(i=cl.length-1;i>=0&&i>=cl.length-12&&!sv;i--){var a=achar(cl[i].text);if(a.length)sv=a[0].nome;}
     return {id:conv.id,nome:conv.nome,tel:conv.tel,etapa:conv.etapa,serv:sv,ult:cl.length?cl[cl.length-1].id:'',futuro:conv.fut.length>0};},
   quemFaz:function(ver,z,aj){try{var G=root.__painelQuemFazRegras;if(!G)return;var b=G.montar(JSON.parse(z),JSON.parse(aj||'{}'));b.memo={};qfB=b;qfVer=String(ver||'');if(visto&&aberta)passo();}catch(e){log('quem faz o quê: '+String(e&&e.message||e).slice(0,120));}},
   abrir:function(){if(visto&&!aberta){aberta=true;montar();passo();}},
