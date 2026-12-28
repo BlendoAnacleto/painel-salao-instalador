@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1444'
+$script:painelVersao = '2026.12.28.1602'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -38396,6 +38396,9 @@ function tc(t){t=String(t||'').trim();if(!t||t!==t.toUpperCase())return t;return
 function iniciais(n){var p=String(n||'').trim().split(/\s+/);return ((p[0]||'').charAt(0)+(p.length>1?p[p.length-1].charAt(0):'')).toUpperCase()||'?';}
 function horaFala(h){return (+h.slice(0,2))+'h'+(h.slice(3)!=='00'?h.slice(3):'');}
 function diaNome(br){var d=deBr(br);if(!d)return '';var n=Math.round((d-hojeMeio())/86400000);return n===0?'hoje':n===1?'amanhã':SEM[d.getDay()]+', '+br.slice(0,5);}
+function diaFala(br){var n=diaNome(br);return n.replace(', ',' (')+(/,/.test(n)?')':'');}
+// Quem tem horario livre; quem esta com o dia vazio (pode ser folga) so entra se nao houver outra pessoa.
+function comHora(l){var a=(l||[]).filter(function(o){return o.hs.length&&!o.vazia;});return a.length?a:(l||[]).filter(function(o){return o.hs.length;});}
 function isoBr(i){return i.split('-').reverse().join('/');}
 function valorTxt(p){p=String(p||'').replace(/R\$\s+/g,'R$\u00a0');return p?(/partir/i.test(p)?p.charAt(0).toUpperCase()+p.slice(1):'A partir de '+p):'';}
 function valorPuro(p){return String(p||'').replace(/^\s*a\s+partir\s+de\s*/i,'');}
@@ -38573,8 +38576,7 @@ function clique(e){
   if(a==='reagenda'){agenda(q,true);return desenhar();}
   if(a==='verdia')return root.__painelPrever&&root.__painelPrever.abrir({texto:q.servico?q.servico.nome:'',dia:q.dia,hora:q.hora,nomes:q.nomes});
   if(a==='slot'){var x=(conv.opc||[]).find(function(o){return o.key===k;});if(!x)return;conv.pick={id:x.id,key:x.key,name:x.name,dur:x.dur,dia:conv.dia,hora:b.dataset.h,serv:q.servico?q.servico.nome:''};conv.manual=conv.etapa='escolha';return desenhar();}
-  if(a==='opcoes'){var l=(conv.opc||[]).filter(function(o){return o.hs.length&&!o.vazia;});if(!l.length)l=(conv.opc||[]).filter(function(o){return o.hs.length;});
-    var lista=function(v,u){return v.length>1?v.slice(0,-1).join(', ')+' '+u+' '+v[v.length-1]:v[0];},d=diaNome(conv.dia).replace(', ',' (')+(/,/.test(diaNome(conv.dia))?')':'');
+  if(a==='opcoes'){var l=comHora(conv.opc),lista=function(v,u){return v.length>1?v.slice(0,-1).join(', ')+' '+u+' '+v[v.length-1]:v[0];},d=diaFala(conv.dia);
     return escrever((q.servico?'Para '+q.servico.nome.toLowerCase()+', ':'')+d+' temos: '+l.slice(0,3).map(function(o){return nomeP(o.name).split(' ')[0]+' às '+lista(o.hs.map(horaFala),'ou');}).join('; ')+'. Qual fica melhor para você?');}
   if(a==='abrirzelo'){var p=conv.conf;if(!p)return;conv.pick=p;p.foi='Abrindo o Novo Agendamento na Zelo…';conv.manual=conv.etapa='escolha';
     post({type:'historico-acao',acao:'agendar',id:'agendar',dados:{nome:nomeCliente(),telefone:conv.tel,servico:p.serv,dia:p.dia.split('/').reverse().join('-'),hora:p.hora,obs:'',profissional:{id:p.id,name:p.name}}});return desenhar();}
@@ -38605,7 +38607,19 @@ root.__painelContexto={regras:regras,precos:function(l){try{precosLidos=true;ref
     for(i=cl.length-1;i>=0&&i>=cl.length-8&&!sv;i--){var a=achar(cl[i].text);if(a.length)sv=a[0].nome;}
     return {id:conv.id,nome:conv.nome,tel:conv.tel,etapa:conv.etapa,serv:sv,ult:cl.length?cl[cl.length-1].id:'',futuro:conv.fut.length>0};},
   quemFaz:function(ver,z,aj){try{var G=root.__painelQuemFazRegras;if(!G)return;var b=G.montar(JSON.parse(z),JSON.parse(aj||'{}'));b.memo={};qfB=b;qfVer=String(ver||'');if(visto&&aberta)passo();}catch(e){log('quem faz o quê: '+String(e&&e.message||e).slice(0,120));}},
-  abrir:function(){if(visto&&!aberta){aberta=true;montar();passo();}}};
+  abrir:function(){if(visto&&!aberta){aberta=true;montar();passo();}},
+  // Robozinho (28/12): o que ele precisa da conversa aberta. O texto fica so na memoria da pagina.
+  robo:function(){if(!visto)return null;pedirPrecos();ler();if(!conv)return null;var q=pedido(),api=root.__painelPrecosApi,cl=conv.msgs.filter(function(m){return m.role==='cliente';}),val='',per='',it=itensCliente();
+    try{var pp=api&&api.perguntaPendente(cl.slice(-2).map(function(m){return m.text;}).join(' '));per=pp&&pp.pergunta||'';}catch(_){}
+    if(q.servico&&q.servico.preco)try{val=api.mensagemValor([{label:q.servico.nome,valor:valorPuro(q.servico.preco)}]);}catch(_){val=q.servico.nome+': '+valorTxt(q.servico.preco)+'.';}
+    return {id:conv.id,nome:conv.nome,tel:conv.tel,msgs:conv.msgs,etapa:conv.etapa,q:q,valor:val,pergunta:per,precosLidos:precosLidos,ult:cl.length?cl[cl.length-1].id:'',
+      fut:conv.fut.map(function(x){return {dia:isoBr(x.dia),hora:x.hora,servico:tc(x.servico),prof:nomeP(x.profissional).split(' ')[0]};}),pref:preferencias(it).prof};},
+  // hora = a que ela escreveu e a Agenda rapida nao usou no pedido: so reordena o que ja foi lido.
+  // Horarios livres do pedido: a mesma leitura da coluna (guardada 10 min), sem consulta a mais na Zelo.
+  roboAgenda:function(q,hora){var a=agenda(q);if(hora)q=Object.assign({},q,{hora:hora});var d=new Date(),faz=fazDe(listaFaz(q.servico));if(!a.r)return a.erro?{erro:a.erro}:{lendo:true};
+    if(!faz&&!a.r.entendi.setor&&!a.r.entendi.pedida)return {erro:'Não sei qual setor faz este serviço.'};
+    return {em:a.r.lidoEm||a.em,opc:comHora(opcoes(a.r,q,d.getHours()*60+d.getMinutes(),faz)).map(function(o){return {key:o.key,nome:nomeP(o.name).split(' ')[0],hs:o.hs,exato:o.exato,pedida:o.pedida,vazia:o.vazia};})};},
+  falas:{dia:diaFala,hora:horaFala}};
 root.addEventListener('resize',function(){if(!visto)return;clearTimeout(reservar.r);reservar.r=setTimeout(function(){var s=root.innerWidth;if(s!==reservar.w){reservar.w=s;reservar(false);}},300);});
 setInterval(function(){try{passo();}catch(e){if(!passo.__e){passo.__e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}},1500);
 })(typeof window==='undefined'?null:window);
@@ -45307,6 +45321,7 @@ function Invoke-PainelMensagem($we, $ws) {
                 }
             }
             { $_ -like 'saude-*' } { if (Get-Command Receive-SaudeMensagem -ErrorAction SilentlyContinue) { Receive-SaudeMensagem $o $ws } }
+            { $_ -like 'robo-*' } { if (Get-Command Receive-RoboMensagem -ErrorAction SilentlyContinue) { Receive-RoboMensagem $o $ws } }
             { $_ -like 'gestor-*' } { if (Get-Command Receive-GestorMensagem -ErrorAction SilentlyContinue) { Receive-GestorMensagem $o $ws } }
             { $_ -like 'metas-*' } { if (Get-Command Receive-MetasMensagem -ErrorAction SilentlyContinue) { Receive-MetasMensagem $o $ws } }
             { $_ -like 'quemfaz-*' } { if (Get-Command Receive-QuemFazMensagem -ErrorAction SilentlyContinue) { Receive-QuemFazMensagem $o $ws } }
@@ -45733,6 +45748,16 @@ if ($precosBalao -or $ctxOn) {
 if ($ctxOn) {
     if ($script:qfLigado) { try { $script:summaryJs += "`n" + $(if ($script:painelAtendimento) { "window.__painelQuemFazSo=true;`n" }) + (Get-PainelTexto 'quemfaz-regras.js') } catch { } }
     try { $script:summaryJs += "`nwindow.__painelContextoCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + (Get-PainelTexto 'contexto-huggy.js') } catch { try { PLog ('Atendimento inteligente: nao carregou ' + $_.Exception.Message) } catch { } }
+}
+# Robozinho (28/12/2026): observa como o dono atende (so contagens, no PC) e sugere a resposta com o que o Atendimento Inteligente
+# ja leu. So envia com o clique dele. So na Gestao e so com o Atendimento Inteligente ligado. ROBOZINHO=nao desliga.
+if ($ctxOn -and -not $script:painelAtendimento -and (Cfg 'ROBOZINHO' 'sim') -match '^(?i)s') {
+    try {
+        . (Get-PainelArquivo 'robozinho-painel.ps1')
+        $roboBase = "`nwindow.__painelRoboCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + (Get-PainelTexto 'robozinho-corpo.js') + "`n"
+        $script:summaryJs += $roboBase + (Get-RoboNotasJs) + "`n" + (Get-PainelTexto 'robozinho-huggy.js')
+        $script:dayExportJs += $roboBase + (Get-PainelTexto 'robozinho-zelo.js')
+    } catch { try { PLog ('Robozinho: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 $script:silentNoticesJs = (Get-PainelTexto 'silenciar-notificacoes.js')
 # Mover-painel (cadeado): as posicoes ficam FORA do perfil (sobrevivem a um reset) e sao
