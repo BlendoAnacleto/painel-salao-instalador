@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1708'
+$script:painelVersao = '2026.12.28.1709'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -8044,6 +8044,25 @@ $script:painelPacote['captura-agendamento.js'] = @'
   }
   api.mountButton=mountButton;watchHeader();
   root.__painelCapturarAgendamento=start;
+  // Formulario aberto em dados simples, para o robozinho conferir (28/12). So le.
+  root.__painelFormularioZelo=function(){
+    var ags=agendamentoDoEditor();if(!ags)return null;var bean=editorOnde.bean,el=editorOnde.el,rows=ags.map(rowFromAgendamento);rows.forEach(function(r){if(!r.nome)r.nome=rows[0].nome;});conferirComTela(rows);
+    var hs=Array.from(el.querySelectorAll('input')).filter(visivel).map(function(i){return tidy(i.value);}).filter(function(v){return /^([01]\d|2[0-3]):[0-5]\d$/.test(v);}),pares=hs.length===rows.length*2;
+    function mn(h){var m=/(?:^|[T\s])([01]\d|2[0-3]):([0-5]\d)/.exec(h&&typeof h.format==='function'?quando(h).hora:String(h||''));return m?+m[1]*60+ +m[2]:NaN;}
+    return {el:el,novo:bean.id==null&&ags.every(function(a){return a.id==null;}),itens:ags.map(function(a,i){
+      var r=rows[i],c=a.cliente||bean.cliente||{},p=a.profissional||{},s=a.servico||(Array.isArray(a.servicos)&&a.servicos[0]&&(a.servicos[0].servico||a.servicos[0]))||{},ini=mn(r.hora),fim=pares?mn(hs[i*2+1]):NaN;
+      if(!Number.isFinite(fim))fim=[a.horaFinal,a.horaFim,a.horaFinalFormatado,a.dataHoraFinal,a.dataHoraFim].map(function(v){return v instanceof Date?mn(quando(v).hora):mn(v);}).find(function(v){return Number.isFinite(v);});
+      if(!Number.isFinite(fim)){var d=+(a.duracao||s.duracao||s.tempo||s.duracaoMinutos);fim=d>0&&d<=720?ini+d:NaN;}
+      return {agId:a.id!=null?String(a.id):'',cliente:r.nome,clienteId:c.id!=null?String(c.id):'',tel:String(c.celular||c.telefone||c.fone||''),servico:r.procedimento,prof:r.profissional,profId:p.id!=null?String(p.id):'',dia:dateInfo(r.data)?r.data:'',ini:ini,fim:fim,encaixe:a.encaixe===true||bean.encaixe===true};})};};
+  // 28/12: o formulario novo aberto, mesmo vazio: dia, hora e o que ja foi escolhido. So leitura.
+  root.__painelFormularioZeloCru=function(){
+    if(!root.angular)return null;var antes=editorOnde,els=document.querySelectorAll('md-dialog,form,[ng-controller],[data-ng-controller],md-card-content');
+    for(var i=0;i<els.length;i++){if(!visivel(els[i])||!els[i].querySelector('input'))continue;var s=null;try{s=root.angular.element(els[i]).scope();}catch(_){}
+      for(var d=0;s&&d<12;s=s.$parent,d++){var b=s.bean;if(!b||!Array.isArray(b.agendamentos))continue;
+        var a=b.agendamentos[0]||{},sv=a.servico||(Array.isArray(a.servicos)&&a.servicos[0])||null,cl=a.cliente||b.cliente,el=els[i].closest('md-dialog,form')||els[i],r=rowFromAgendamento(a);
+        try{if(!r.data||!r.hora){var q=quando(a.dataHora||b.dataHora||b.data);r.data=r.data||q.data;r.hora=r.hora||q.hora;}editorOnde={el:el,bean:b};conferirComTela([r]);}catch(_){}editorOnde=antes;
+        return {el:el,novo:b.id==null&&b.agendamentos.every(function(x){return !x||x.id==null;}),dia:r.data,hora:r.hora,tem:{cliente:!!(cl&&(cl.id!=null||cl.nome)),servico:!!(sv&&(sv.id!=null||sv.nome||sv.servico)),profissional:!!(a.profissional&&(a.profissional.id!=null||a.profissional.nome))}};}}
+    return null;};
   // 20/12: abre a revisao da imagem com dados prontos (vindo do Historico da Huggy).
   root.__painelCapturaEditor=function(d){try{if(editor){editor.remove();editor=null;}}catch(_){}showEditor(d);};
 })(typeof window==='undefined'?null:window);
@@ -21724,6 +21743,10 @@ function vigiarTroca(ped,o,chave){var t=setInterval(async function(){var pend=tr
 async function agendarGuiado(o,inj){
   var d=o.dados||{},aviso=function(t){post({type:'historico-zelo-aviso',texto:t});};
   try{
+    // 28/12: com um agendamento aberto e ja preenchido, nao sai da tela (perderia o que ele digitou).
+    var fa=null;try{fa=root.__painelFormularioZelo&&root.__painelFormularioZelo();}catch(_){}
+    if(fa&&fa.el&&fa.el.getClientRects().length)throw Error('Há um agendamento aberto na Zelo. Salve ou feche e tente de novo.');
+    root.__painelAgendarPronto={dados:d,em:Date.now()};
     var aberto=false;
     if(inj){var $st=null;try{$st=inj.get('$state');}catch(_){}
       var ss=$st?estados(inj):[];
@@ -21742,8 +21765,8 @@ function cartaoAgendar(d,aberto){try{var old=doc.getElementById('painelCartaoAge
   function e(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   var dia=String(d.dia||'').split('-').reverse().join('/'),linhas=[['Cliente',d.nome],['Telefone',d.telefone],['Serviço',d.servico],['Profissional',d.profissional&&d.profissional.name],['Dia',dia],['Horário',d.hora]];if(d.obs)linhas.push(['Observação',d.obs]);
   el.innerHTML='<div style="background:#315d88;color:#fff;padding:9px 14px;font-weight:700">📅 Agendar na Zelo</div><div style="padding:8px 14px">'+linhas.filter(function(l){return l[1];}).map(function(l){return '<div style="display:flex;align-items:center;gap:8px;padding:4px 0;border-bottom:1px solid #e3ebf2"><span style="width:80px;color:#687889;font-size:12px">'+l[0]+'</span><b style="flex:1">'+e(l[1])+'</b><button type="button" data-v="'+e(l[1])+'" style="font:600 11px Segoe UI Variable Text,Segoe UI;border:1px solid #c1d2e3;border-radius:7px;background:#fff;color:#315d88;cursor:pointer;padding:2px 7px">Copiar</button></div>';}).join('')+
-    '<div style="font-size:12px;color:#445668;margin-top:6px">'+(aberto?'Preencha o Novo Agendamento com estes dados e clique em Salvar.':'Clique no horário livre da coluna destacada, preencha com estes dados e salve.')+'</div></div><div style="text-align:right;padding:0 12px 10px"><button type="button" data-x style="font:600 13px Segoe UI Variable Text,Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Fechar</button></div>';
-  doc.body.appendChild(el);el.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.hasAttribute('data-x')){el.remove();return;}try{root.navigator.clipboard.writeText(b.dataset.v);b.textContent='✓';setTimeout(function(){b.textContent='Copiar';},1200);}catch(_){}});
+    '<div style="font-size:12px;color:#445668;margin-top:6px">'+(aberto?'Preencha o Novo Agendamento com estes dados e clique em Salvar.':'Clique no horário livre da coluna destacada, preencha com estes dados e salve.')+'</div>'+(root.__painelRoboPrepara?'<div data-st role="status" style="margin-top:6px;font-weight:600;color:#1f4e7a">'+(aberto?'':'Clique no horário livre. Eu preencho o resto.')+'</div>':'')+'</div><div style="text-align:right;padding:0 12px 10px">'+(root.__painelRoboPrepara?'<button type="button" data-pre style="font:600 13px Segoe UI Variable Text,Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #1f4e7a;background:#1f4e7a;color:#fff;cursor:pointer;margin-right:8px">Preencher</button>':'')+'<button type="button" data-x style="font:600 13px Segoe UI Variable Text,Segoe UI;padding:6px 12px;border-radius:8px;border:1px solid #adc0d3;background:#fff;color:#315d88;cursor:pointer">Fechar</button></div>';
+  doc.body.appendChild(el);el.addEventListener('click',function(ev){var b=ev.target.closest('button');if(!b)return;if(b.hasAttribute('data-x')){el.remove();root.__painelAgendarPronto=null;return;}if(b.hasAttribute('data-pre')){root.__painelRoboPrepara&&root.__painelRoboPrepara.preencher();return;}try{root.navigator.clipboard.writeText(b.dataset.v);b.textContent='✓';setTimeout(function(){b.textContent='Copiar';},1200);}catch(_){}});
   setTimeout(function(){if(el.isConnected)el.remove();},900000);}catch(_){}}
 // ---------- abrir comanda / ficha na Zelo (melhor esforco) ----------
 function estados(inj){try{return inj.get('$state').get().filter(function(s){return s&&s.name;});}catch(_){return [];}}
@@ -38669,7 +38692,7 @@ root.__painelContexto={regras:regras,precos:function(l){try{precosLidos=true;ref
   // Horarios livres do pedido: a mesma leitura da coluna (guardada 10 min), sem consulta a mais na Zelo.
   roboAgenda:function(q,hora){var a=agenda(q);if(hora)q=Object.assign({},q,{hora:hora});var d=new Date(),faz=fazDe(listaFaz(q.servico));if(!a.r)return a.erro?{erro:a.erro}:{lendo:true};
     if(!faz&&!a.r.entendi.setor&&!a.r.entendi.pedida)return {erro:'Não sei qual setor faz este serviço.'};
-    return {em:a.r.lidoEm||a.em,opc:comHora(opcoes(a.r,q,d.getHours()*60+d.getMinutes(),faz)).map(function(o){return {key:o.key,nome:nomeP(o.name).split(' ')[0],hs:o.hs,exato:o.exato,pedida:o.pedida,vazia:o.vazia};})};},
+    return {em:a.r.lidoEm||a.em,opc:comHora(opcoes(a.r,q,d.getHours()*60+d.getMinutes(),faz)).map(function(o){return {key:o.key,id:o.id,prof:o.name,nome:nomeP(o.name).split(' ')[0],hs:o.hs,exato:o.exato,pedida:o.pedida,vazia:o.vazia};})};},
   falas:{dia:diaFala,hora:horaFala}};
 root.addEventListener('resize',function(){if(!visto)return;clearTimeout(reservar.r);reservar.r=setTimeout(function(){var s=root.innerWidth;if(s!==reservar.w){reservar.w=s;reservar(false);}},300);});
 setInterval(function(){try{passo();}catch(e){if(!passo.__e){passo.__e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}},1500);
@@ -45807,7 +45830,7 @@ if ($ctxOn -and -not $script:painelAtendimento -and (Cfg 'ROBOZINHO' 'sim') -mat
         . (Get-PainelArquivo 'robozinho-painel.ps1')
         $roboBase = "`nwindow.__painelRoboCfg={lado:'" + $(if ($huggyRight) { 'esquerda' } else { 'direita' }) + "'};`n" + (Get-PainelTexto 'robozinho-corpo.js') + "`n"
         $script:summaryJs += $roboBase + (Get-RoboNotasJs) + "`n" + (Get-PainelTexto 'robozinho-huggy.js')
-        $script:dayExportJs += $roboBase + (Get-PainelTexto 'robozinho-zelo.js')
+        $script:dayExportJs += $roboBase + (Get-PainelTexto 'robozinho-zelo.js') + "`n" + (Get-PainelTexto 'robozinho-guarda.js') + "`n" + (Get-PainelTexto 'robozinho-prepara.js')
     } catch { try { PLog ('Robozinho: nao carregou ' + $_.Exception.Message) } catch { } }
 }
 $script:silentNoticesJs = (Get-PainelTexto 'silenciar-notificacoes.js')
