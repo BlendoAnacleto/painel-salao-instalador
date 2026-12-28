@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1709'
+$script:painelVersao = '2026.12.28.1746'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -45501,7 +45501,8 @@ function Invoke-PainelMensagem($we, $ws) {
                     $cut = { param($v, $n) $t = [string]$v; if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
                     $dadosA = @{ nome = (& $cut $o.dados.nome 120); telefone = ([string]$o.dados.telefone -replace '[^0-9() +-]',''); servico = (& $cut $o.dados.servico 200); dia = ([string]$o.dados.dia -replace '[^0-9-]',''); hora = ([string]$o.dados.hora -replace '[^0-9:]',''); obs = (& $cut $o.dados.obs 300); profissional = @{ id = ([string]$o.dados.profissional.id -replace '[^0-9A-Za-z-]',''); name = (& $cut $o.dados.profissional.name 80) } }
                     $argA = @{ dados = $dadosA; acao = $acA; id = ([string]$o.id -replace '[^0-9A-Za-z-]',''); clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); dia = ([string]$o.dia -replace '[^0-9-]',''); hora = ([string]$o.hora -replace '[^0-9:]',''); novo = $novoA; itens = $itA } | ConvertTo-Json -Compress -Depth 5
-                    $zAc = if ($acA -in @('imagem','trocar','agendar')) { Show-PainelZeloAcao } else { Show-PainelZeloAcao -Quieto }
+                    $zAc = $null; if ($acA -eq 'agendar' -and (Get-Command Get-RoboZeloPreparar -ErrorAction SilentlyContinue)) { $zAc = Get-RoboZeloPreparar }
+                    $zAc = if ($zAc) { $zAc } elseif ($acA -in @('imagem','trocar','agendar')) { Show-PainelZeloAcao } else { Show-PainelZeloAcao -Quieto }
                     if (-not $script:historicoZeloJs) { $script:historicoZeloJs = (Get-PainelTexto 'historico-zelo.js') }
                     PLog ('Historico: acao ' + $acA)
                     [void]$zAc.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")

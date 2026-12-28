@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1706'
+$script:painelVersao = '2026.12.28.1744'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -47812,6 +47812,19 @@ function Get-RoboNotasJs {
     if (-not $t) { return '' }
     return 'window.__painelRoboNotas=' + (ConvertTo-Json -InputObject ([string]$t) -Compress) + ';'
 }
+# 28/12: janelas avulsas da Zelo abertas e na tela (minimizada vira bolinha e nao conta).
+function Get-RoboAvulsas {
+    foreach ($x in @($script:flutJanelas)) {
+        try { if ($x -and $x.Perfil -eq 'wv-zelo' -and $x.Web -and $x.Web.CoreWebView2 -and -not $x.Form.IsDisposed -and $x.Form.Visible -and [string]$x.Form.WindowState -ne 'Minimized') { $x } } catch { }
+    }
+}
+# Preparar o agendamento: se ele esta com a avulsa aberta e com a conta dentro, e nela que abre.
+function Get-RoboZeloPreparar {
+    foreach ($x in @(Get-RoboAvulsas)) {
+        try { $u = [uri][string]$x.Web.CoreWebView2.Source; if ($u.Host -like '*zelo.tec.br' -and ($u.AbsolutePath + $u.Fragment) -notmatch '(?i)bemvindo|login' -and -not ($script:zeloVencida -and [object]::ReferenceEquals($script:zeloVencida, $x.Web.CoreWebView2) -and ((Get-Date) - $script:zeloVencidaEm).TotalSeconds -lt 120)) { Show-FlutRestaurar $x | Out-Null; return $x.Web } } catch { }
+    }
+    return $null
+}
 function Receive-RoboMensagem($o, $ws) {
     try {
         $hv = if ($script:wvHuggy) { $script:wvHuggy.CoreWebView2 } else { $null }
@@ -47829,6 +47842,9 @@ function Receive-RoboMensagem($o, $ws) {
             # A Huggy comecou a ler a agenda: se a Zelo estiver na tela, ele voa ate la.
             'robo-zelo' {
                 if (-not $daHuggy) { return }
+                $avs = @(Get-RoboAvulsas)
+                foreach ($x in $avs) { [void]$x.Web.CoreWebView2.ExecuteScriptAsync('window.__painelRoboZelo&&window.__painelRoboZelo.mostrar(' + (ConvertTo-Json -InputObject @{ estado = [string]$o.estado; fala = [string]$o.fala; avulsa = $true } -Compress) + ')') }
+                if ($avs.Count) { return }
                 $z = $script:wvZelo
                 if (-not ($z -and $z.CoreWebView2 -and $z.Visible -and $z.Width -gt 260) -or [string]$script:telaModo -eq 'huggy') { return }
                 $js = ConvertTo-Json -InputObject @{ estado = [string]$o.estado; fala = [string]$o.fala } -Compress
@@ -47837,7 +47853,9 @@ function Receive-RoboMensagem($o, $ws) {
             }
             # So a Zelo na tela (a Huggy continua trabalhando atras): ele aparece la com o aviso de agora.
             'robo-fica' {
-                if (-not $daHuggy -or [string]$script:telaModo -ne 'zelo') { return }
+                if (-not $daHuggy) { return }
+                foreach ($x in @(Get-RoboAvulsas)) { [void]$x.Web.CoreWebView2.ExecuteScriptAsync('window.__painelRoboZelo&&window.__painelRoboZelo.ficar(' + (ConvertTo-Json -InputObject @{ fala = [string]$o.fala; avulsa = $true } -Compress) + ')') }
+                if ([string]$script:telaModo -ne 'zelo') { return }
                 $z = $script:wvZelo
                 if (-not ($z -and $z.CoreWebView2 -and $z.Visible)) { return }
                 [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboZelo&&window.__painelRoboZelo.ficar(' + (ConvertTo-Json -InputObject @{ fala = [string]$o.fala } -Compress) + ')')
@@ -47845,11 +47863,11 @@ function Receive-RoboMensagem($o, $ws) {
             # O pedido da conversa aberta, para conferir o formulario da Zelo. Nao e gravado.
             'robo-pedido' {
                 if (-not $daHuggy) { return }
-                $z = Get-PainelZeloAtiva
-                if (-not ($z -and $z.CoreWebView2)) { return }
+                $zs = @(@($script:wvZelo) + @(@($script:flutJanelas) | Where-Object { $_ -and $_.Perfil -eq 'wv-zelo' -and -not $_.Form.IsDisposed } | ForEach-Object { $_.Web }) | Where-Object { $_ -and $_.CoreWebView2 })
+                if (-not $zs.Count) { return }
                 $corta = { param($v, $n) $t = [string]$v; if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
                 $js = ConvertTo-Json -InputObject @{ nome = (& $corta $o.nome 120); tel = ([string]$o.tel -replace '[^0-9]', ''); dia = ([string]$o.dia -replace '[^0-9/]', ''); hora = ([string]$o.hora -replace '[^0-9:]', ''); servico = (& $corta $o.servico 120); pausa = [bool]$o.pausa } -Compress
-                [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboGuarda&&window.__painelRoboGuarda.pedido(' + $js + ')')
+                foreach ($z in $zs) { try { [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboGuarda&&window.__painelRoboGuarda.pedido(' + $js + ')') } catch { } }
             }
             'robo-zelo-ev' {
                 if ($daHuggy -or (Test-PainelOrigemCliente $ws)) { return }
@@ -47873,7 +47891,7 @@ var RE_AG=/\/api\/agendamentos?(?:\/[^?]*)?(?:\?|$)/i,RE_FORA=/horarios|confirma
 function marcou(m,u,s){return /^(POST|PUT)$/i.test(m||'')&&RE_AG.test(u||'')&&!RE_FORA.test(u)&&s>=200&&s<300;}
 if(typeof module!=='undefined'&&module.exports)module.exports={marcou:marcou};
 if(!root||!root.document||root.top!==root||root.__painelRoboZelo||!root.__painelRoboCorpo||!/zelo/i.test(root.location.hostname||''))return;
-var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,fica=0,mandou={};
+var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,fica=0,mandou={},av=false,PA='painelRoboAvulsa',pos=null,dito='',mudo=null,lendo=0;
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function avisa(ev,v){var k=ev+(v||'');if(Date.now()-(mandou[k]||0)<3000)return;mandou[k]=Date.now();post({type:'robo-zelo-ev',ev:ev,v:v||''});}
 function diaAberto(){try{var a=doc.querySelector('.datetimepicker td.day.active'),o=a&&root.angular.element(a).scope().dateObject;if(!o||o.utcDateValue==null)return '';var d=new Date(o.utcDateValue);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear();}catch(_){return '';}}
@@ -47883,22 +47901,38 @@ try{var X=root.XMLHttpRequest.prototype,op=X.open,sd=X.send;X.open=function(m,u)
   X.send=function(){var x=this,r=x.__robo;if(r&&Date.now()-clicou<6000&&/^(POST|PUT)$/i.test(r[0]||'')&&RE_AG.test(r[1])&&!RE_FORA.test(r[1]))x.addEventListener('load',function(){if(marcou(r[0],r[1],x.status))avisa('marcou');});return sd.apply(this,arguments);};}catch(_){}
 function montar(){
   host=doc.createElement('div');host.id='painelRoboZelo';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147482000;pointer-events:none';var ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
-  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.62,posicao:function(){return {x:lado()?24:root.innerWidth-corpo.w-24,y:root.innerHeight*.3};},aoMover:function(p){if(fala)fala.style.transform='translate('+Math.round(lado()?p.x+p.w+4:p.x-fala.offsetWidth-4)+'px,'+Math.round(p.y+24)+'px)';}});
-  var st=doc.createElement('style');st.textContent='*{pointer-events:none!important}.f{position:fixed;left:0;top:0;max-width:240px;padding:10px 14px;border-radius:16px;font:600 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#14263a;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.95);box-shadow:0 12px 30px rgba(23,43,70,.22)}.f small{display:block;font-size:12.500px;color:#26415c}';
-  ui.appendChild(st);fala=doc.createElement('div');fala.className='f';ui.appendChild(fala);}
+  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:av?.5:.62,botao:av,posicao:function(){return av?{x:18,y:root.innerHeight-corpo.h-18}:{x:lado()?24:root.innerWidth-corpo.w-24,y:root.innerHeight*.3};},aoMover:function(p){if(fala&&av){var fx=p.x+p.w+fala.offsetWidth+8<root.innerWidth?p.x+p.w+4:p.x-fala.offsetWidth-4;fala.style.transform='translate('+Math.round(Math.max(6,fx))+'px,'+Math.round(Math.max(6,Math.min(p.y+18,root.innerHeight-fala.offsetHeight-6)))+'px)';}else if(fala)fala.style.transform='translate('+Math.round(lado()?p.x+p.w+4:p.x-fala.offsetWidth-4)+'px,'+Math.round(p.y+24)+'px)';}});
+  var st=doc.createElement('style');st.textContent='*{pointer-events:none!important}'+(av?'button.robo,button.robo *{pointer-events:auto!important}button.robo:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}':'')+'.f{position:fixed;left:0;top:0;max-width:240px;padding:10px 14px;border-radius:16px;font:600 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#14263a;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.95);box-shadow:0 12px 30px rgba(23,43,70,.22)}.f small{display:block;font-size:12.500px;color:#26415c}';
+  ui.appendChild(st);fala=doc.createElement('div');fala.className='f';ui.appendChild(fala);if(av)soltar();}
+// Janela avulsa: ele mora nela, no canto de baixo. Arraste para mudar de lugar; clique mostra ou esconde a fala; dois cliques devolvem ao canto.
+function soltar(){
+  host.removeAttribute('aria-hidden');fala.setAttribute('role','status');fala.style.display='none';
+  try{pos=JSON.parse(root.localStorage.getItem(PA)||'null');}catch(_){}
+  function prende(mao){corpo.prender(pos?{x:pos.x*(root.innerWidth-corpo.w),y:pos.y*(root.innerHeight-corpo.h),mao:mao}:null);}prende();
+  var el=corpo.el,g=null;el.addEventListener('pointerdown',function(e){var p=corpo.lugar();if(e.button||!p)return;g={x:e.clientX-p.x,y:e.clientY-p.y,cx:e.clientX,cy:e.clientY};el.setPointerCapture(e.pointerId);});
+  el.addEventListener('pointermove',function(e){if(!g||!g.foi&&Math.hypot(e.clientX-g.cx,e.clientY-g.cy)<5)return;g.foi=true;pos={x:Math.max(0,Math.min(1,(e.clientX-g.x)/Math.max(1,root.innerWidth-corpo.w))),y:Math.max(0,Math.min(1,(e.clientY-g.y)/Math.max(1,root.innerHeight-corpo.h)))};prende(true);});
+  function solta(){if(g&&g.foi){soltar.t=Date.now();prende();guarda();}g=null;}el.addEventListener('pointerup',solta);el.addEventListener('pointercancel',solta);
+  function guarda(){try{pos?root.localStorage.setItem(PA,JSON.stringify(pos)):root.localStorage.removeItem(PA);}catch(_){}}
+  el.addEventListener('click',function(){if(Date.now()-(soltar.t||0)<300)return;mudo=fala.style.display==='none'?false:true;dizer();});
+  el.addEventListener('dblclick',function(){pos=null;prende();guarda();});root.addEventListener('resize',function(){prende();});
+  // Com um formulario aberto, quem aparece e o que confere: nunca os dois.
+  setInterval(function(){var v=!root.__painelRoboGuardaVer;if(!host.isConnected)doc.body.appendChild(host);corpo.mostrar(v);if(!v)fala.style.display='none';else if(!lendo)dizer();},500);}
+function dizer(){if(root.__painelRoboGuardaVer)return;var t=Date.now()-fica<9000&&dito||'De olho na agenda.',nada=/^(De olho|Pausado)/.test(t);if(dizer.t!==t){dizer.t=t;if(!nada){mudo=null;corpo.girar();}fala.textContent=t;}
+  corpo.luz(/^Pausado/.test(t)?'pausa':nada?'ler':'pede');fala.style.display=(mudo===null?nada:mudo)?'none':'';}
 function lado(){return (root.__painelRoboCfg||{}).lado!=='esquerda';} // Huggy a esquerda: ele entra pela esquerda da Zelo
 function mostrar(o){
-  if(doc.hidden||!doc.body||root.__painelRoboGuardaVer)return; // conferindo um formulario: ja esta na tela
+  if(doc.hidden||!doc.body||root.__painelRoboGuardaVer)return;if(o.avulsa&&!host)av=true;lendo=1; // conferindo um formulario: ja esta na tela
   if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
   fala.innerHTML='<small></small><span></span>';fala.firstChild.textContent=String(o.estado||'').slice(0,40);fala.lastChild.textContent=String(o.fala||'').slice(0,120);fala.style.display='';
-  corpo.mostrar(true);corpo.sair('');corpo.luz('ler');fica=0;
+  corpo.mostrar(true);corpo.sair('');corpo.luz('ler');if(!av)fica=0;
   // O feixe passa pela agenda, coluna por coluna. E so o desenho: os horarios vem da leitura do painel.
   var n=0,w=root.innerWidth,ag=doc.querySelector('canvas')||doc.body,b=ag.getBoundingClientRect(),x0=Math.max(b.left,lado()?corpo.w+60:20),x1=Math.min(b.right,lado()?w-20:w-corpo.w-60),y0=Math.max(b.top,90),y1=Math.min(b.bottom,root.innerHeight-60),c=(x1-x0)/4;
   clearInterval(mostrar.t);function col(){var i=n++%4,l=x0+c*(lado()?i:3-i)+6;corpo.alvo(x1-x0>160&&y1-y0>120?function(){return {left:l,right:l+c-12,top:y0+20,bottom:y1-20,width:c-12,height:y1-y0-40};}:null);}col();mostrar.t=setInterval(col,700);
-  clearTimeout(some);some=setTimeout(function(){clearInterval(mostrar.t);corpo.alvo(null);fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},Math.min(8000,Math.max(1500,+o.ms||2400)));}
+  clearTimeout(some);some=setTimeout(function(){clearInterval(mostrar.t);corpo.alvo(null);lendo=0;if(av){dizer.t='';dizer();return;}fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},Math.min(8000,Math.max(1500,+o.ms||2400)));}
 // So a Zelo na tela: ele fica aqui com o aviso da Huggy. Sem noticia por 9 s (a Huggy voltou), vai embora.
 function ficar(o){
-  if(doc.hidden||!doc.body||root.__painelRoboGuardaVer)return;if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
+  if(doc.hidden||!doc.body||root.__painelRoboGuardaVer)return;if(o.avulsa&&!host)av=true;if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
+  if(av){fica=Date.now();dito=String(o.fala||'').slice(0,120);if(!lendo)dizer();return;}
   if(!fica){clearInterval(mostrar.t);corpo.alvo(null);corpo.mostrar(true);corpo.sair('');}
   fica=Date.now();fala.textContent=String(o.fala||'').slice(0,120);fala.style.display='';
   clearTimeout(some);some=setTimeout(function(){fica=0;fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},9000);}
@@ -48042,10 +48076,10 @@ function analisar(){
   res.p.forEach(function(p){vistos[p.t]=1;});ultForm=f;}
 // O formulario fechou: se ele clicou em Salvar e a Zelo gravou depois disso, aprende com o que foi salvo.
 function fechou(){
-  if(!clicouSalvar||!ultForm)return;var f=ultForm,t0=clicouSalvar,ach=res&&res.p||[],pas=passa;clicouSalvar=0;ultForm=null;
+  if(!clicouSalvar||!ultForm)return;L=lerNotas();var f=ultForm,t0=clicouSalvar,ach=res&&res.p||[],pas=passa;clicouSalvar=0;ultForm=null;
   function gravou(){return (+root.localStorage.getItem('painelZeloAgendaMudou')||0)>=t0-50;}
   (function espera(n){if(!gravou()){if(n<8)setTimeout(function(){espera(n+1);},500);return;}
-    aprender(L,f.itens);var agora={};ach.forEach(function(p){agora[p.t]=1;});
+    L=lerNotas();aprender(L,f.itens);var agora={};ach.forEach(function(p){agora[p.t]=1;});
     if(pas===f.sig)ach.forEach(function(p){if(p.g==='erro'){L.x[p.t]=(L.x[p.t]||0)+1;L.c[p.t]=0;}});
     Object.keys(vistos).forEach(function(t){if(!agora[t])L.c[t]=(L.c[t]||0)+1;}); // avisou e ele corrigiu
     gravar(CH,L);
@@ -48109,6 +48143,8 @@ function clique(e){if(!e.isTrusted)return;var b=e.target.closest&&e.target.close
   if(r==='menor'||r==='maior'){O.menor=r==='menor';gravar(CO,O);}
   desenhar();}
 
+// A outra janela da Zelo (a de dentro ou a avulsa) aprendeu ou mudou uma opcao.
+root.addEventListener('storage',function(e){if(e.key===CH)L=lerNotas();if(e.key===CO)O=lerObj(CO);});
 function passo(){try{if(doc.hidden)return;analisar();desenhar();if(!form)folga(function(){try{olharTela();}catch(_){}});}catch(e){if(!passo.e){passo.e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}}
 // Depois de mexer (clique ou digitacao) confere em 350 ms; parado, so a cada 2 s enquanto o formulario esta aberto.
 function mexeu(e){if(e.target&&e.target.id==='painelRoboGuarda')return;clearTimeout(agT);agT=setTimeout(passo,350);}
@@ -50534,7 +50570,8 @@ function Invoke-PainelMensagem($we, $ws) {
                     $cut = { param($v, $n) $t = [string]$v; if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
                     $dadosA = @{ nome = (& $cut $o.dados.nome 120); telefone = ([string]$o.dados.telefone -replace '[^0-9() +-]',''); servico = (& $cut $o.dados.servico 200); dia = ([string]$o.dados.dia -replace '[^0-9-]',''); hora = ([string]$o.dados.hora -replace '[^0-9:]',''); obs = (& $cut $o.dados.obs 300); profissional = @{ id = ([string]$o.dados.profissional.id -replace '[^0-9A-Za-z-]',''); name = (& $cut $o.dados.profissional.name 80) } }
                     $argA = @{ dados = $dadosA; acao = $acA; id = ([string]$o.id -replace '[^0-9A-Za-z-]',''); clienteId = ([string]$o.clienteId -replace '[^0-9A-Za-z-]',''); dia = ([string]$o.dia -replace '[^0-9-]',''); hora = ([string]$o.hora -replace '[^0-9:]',''); novo = $novoA; itens = $itA } | ConvertTo-Json -Compress -Depth 5
-                    $zAc = if ($acA -in @('imagem','trocar','agendar')) { Show-PainelZeloAcao } else { Show-PainelZeloAcao -Quieto }
+                    $zAc = $null; if ($acA -eq 'agendar' -and (Get-Command Get-RoboZeloPreparar -ErrorAction SilentlyContinue)) { $zAc = Get-RoboZeloPreparar }
+                    $zAc = if ($zAc) { $zAc } elseif ($acA -in @('imagem','trocar','agendar')) { Show-PainelZeloAcao } else { Show-PainelZeloAcao -Quieto }
                     if (-not $script:historicoZeloJs) { $script:historicoZeloJs = (Get-PainelTexto 'historico-zelo.js') }
                     PLog ('Historico: acao ' + $acA)
                     [void]$zAc.CoreWebView2.ExecuteScriptAsync($script:historicoZeloJs + "`n;window.__painelHistoricoZelo&&window.__painelHistoricoZelo($argA);")
