@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.27.1435'
+$script:painelVersao = '2026.12.28.1444'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -13104,6 +13104,11 @@ async function confirmarUm(selected,cs,request,target){
     Registra uma vez so os NOMES dos campos devolvidos (sem dado de cliente). */
  var po=pr&&typeof pr==='object'?(pr.content&&typeof pr.content==='object'&&!Array.isArray(pr.content)?pr.content:pr):null;
  try{if(!root.__painelPostCampos){root.__painelPostCampos=1;log('Resposta do POST de confirmar: campos '+(po?Object.keys(po).slice(0,30).join(','):'(vazia)'));}}catch(_){}
+ /* 28/12: a resposta do POST vem como o HORARIO (campos id, descricaoStatus, agendamentos[...]). Se ela ja mostra o agendamento confirmado, nao le a lista de novo (poupa 1 consulta por cliente). */
+ try{var agsP=po&&Array.isArray(po.agendamentos)?po.agendamentos:[],agP=agsP.find(function(x){return x&&String(x.id)===String(selected.id);})||null;
+  if(!root.__painelPostCampos2){root.__painelPostCampos2=1;log('Resposta do POST: status="'+String(po&&po.descricaoStatus||'').slice(0,30)+'" id igual='+(po&&String(po.id)===String(selected.id))+' agendamentos='+agsP.length+(agP?' campos do agendamento: '+Object.keys(agP).slice(0,25).join(',')+' confirmado='+agP.agendamentoConfirmado:' (sem o agendamento)'));}
+  if(agP&&agP.agendamentoConfirmado===true){log('Confirmado via API: agendamento '+selected.id+' (conferido na resposta)');marcarNaGrade(selected.id);marcarDia(selected.id);return true;}
+ }catch(_){}
  if(po&&String(po.id)===String(selected.id)&&po.agendamentoConfirmado===true){log('Confirmado via API: agendamento '+selected.id+' (conferido na resposta)');marcarNaGrade(selected.id);marcarDia(selected.id);return true;}
  var dl=await horarios(cli,{date:'',phone:request.phone});ultimaLista=dl;dl.forEach(function(r){if(r.agendamentoConfirmado===true)marcarDia(r.id);});var depois=dl.find(function(r){return String(r.id)===String(selected.id);})||null;
  if(!depois||depois.agendamentoConfirmado!==true){log('Aviso: depois do POST agendamentoConfirmado='+(depois&&depois.agendamentoConfirmado));throw Error('A Zelo não mostrou o agendamento como confirmado. Confira na tela.');}
@@ -44610,6 +44615,8 @@ $huggyTpl = @'
         r.nomeOk=pelaLinha(topo)||!!(q&&q.nome&&pelaLinha(q.nome));
         /* 22/12 tarde: o topo as vezes mostra so o tempo ("42m"). Depois de 2,5 s aceita o nome da linha se o telefone do topo ja trocou. */
         var porTempo=false;if(!r.nomeOk&&/^\d{1,3}\s*[smhd]/i.test(topo)&&!(q&&q.nome)&&Date.now()-t0>2500){var clT=digits(clientLocal());if(validNum(clT)&&clT!==foneAntes){r.nomeOk=true;porTempo=true;}}
+        /* 28/12: nome sem letras ("." ou so emoji) nunca passava na conferencia e gastava 14 s. Aceita se o topo mostra exatamente o mesmo nome e o telefone trocou. */
+        if(!r.nomeOk&&!/[a-z]{2}/i.test(nomeSimples(x.nome||''))&&String(x.nome||'').trim()&&topo===String(x.nome).trim()&&Date.now()-t0>800){var clS=digits(clientLocal());if(validNum(clS)&&clS!==foneAntes){r.nomeOk=true;porTempo=true;}}
         if(!r.nomeOk){r.topoVisto=topo;continue;}
         r.topo=porTempo?x.nome:pelaLinha(topo)?topo:q.nome;
         var lista=document.querySelector('#chatPanelMessagesList');if(!lista||!lista.childElementCount)continue;
@@ -44798,7 +44805,7 @@ $huggyTpl = @'
     var feitos=envioFeitos(),chave=nomeSimples(nome)+'|'+modo;if(feitos.k.indexOf(chave)>=0){envioLog('ja enviada hoje para '+nome.slice(0,30));return false;}
     var h=headerNameEl(),topo=h?(h.innerText||h.textContent||'').trim():'';
     /* 22/12 tarde: topo so com o tempo ("42m"): vale a conversa que o painel acabou de abrir, se o telefone do topo nao mudou. */
-    var aqui=function(){var hx=headerNameEl(),tx=hx?(hx.innerText||hx.textContent||'').trim():'';if(mesmoNome(tx,nome))return true;var u=window.__painelUltAberta;/* 22/12 noite: mesma conversa que o painel abriu (nome dela e telefone do topo iguais) vale mesmo se o topo mudou o texto. */ return !!u&&mesmoNome(u.nome,nome)&&!!u.fone&&digits(clientLocal())===u.fone;};
+    var aqui=function(){var hx=headerNameEl(),tx=hx?(hx.innerText||hx.textContent||'').trim():'';if(tx===nome||mesmoNome(tx,nome))return true;var u=window.__painelUltAberta;/* 22/12 noite: mesma conversa que o painel abriu (nome dela e telefone do topo iguais) vale mesmo se o topo mudou o texto. */ return !!u&&(String(u.nome||'').trim()===nome||mesmoNome(u.nome,nome))&&!!u.fone&&digits(clientLocal())===u.fone;};
     if(!aqui()){
       // Esta em outra conversa: so troca se nao houver rascunho sendo digitado.
       var campo=document.querySelector('#chatPanel textarea,#chatPanel [contenteditable="true"]');
