@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1601'
+$script:painelVersao = '2026.12.28.1630'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -25898,6 +25898,7 @@ function publishAlerts(observed,attention,now){
   }
  }
  const payload={type:'painel-alertas',queue:queueTotal(),sample:waits.length,queueLive:inQueue,allObserved:allObserved.length,average:waits.length?Math.round(waits.reduce((a,b)=>a+b,0)/waits.length):null,responseSample:response.length,responseAverage:response.length?Math.round(response.reduce((a,b)=>a+b,0)/response.length):null,delayed:waits.filter(age=>age>=30).length,complaints:live.filter(a=>a.kind==='complaint').length,bookings,promises:live.filter(a=>a.kind==='promise').length,agents,unanswered,remarks,cards,waiting:waitingList(live,inQueue,now),audible:audible.slice(0,160)};
+ api.esperando=payload.waiting||[]; // o robozinho avisa quem espera com a mesma lista da faixa
  const signature=JSON.stringify(payload);
  if(signature===alertSnapshotSignature&&now-alertSnapshotAt<15000)return;
  alertSnapshotSignature=signature;alertSnapshotAt=now;
@@ -47400,6 +47401,8 @@ $script:painelPacote['robozinho-huggy.js'] = @'
      se olhou o historico, quantos dias viu na Zelo, se marcou antes de avisar). Guarda so contagens, NUNCA o texto.
    - Sugere: usa o que o Atendimento Inteligente ja leu (etapa, servico, dia, horarios livres). Nao faz consulta a mais na Zelo.
    - So usa um habito depois que voce confirma. So envia com o SEU clique em Enviar, na mesma conversa. Nao grava na Zelo.
+   - Nunca some (pedido dele em 28/12): da para diminuir o balao, nao para esconder o robozinho.
+   - Avisa o tempo todo: quem espera resposta (mesma lista da faixa Esperando), quem ele reservou e falta marcar na Zelo, e os retornos.
    - Retornos: lembra (nome e telefone, ate 22 h, neste computador) quem recebeu horario ou preco e nao respondeu.
    Contagens em localStorage painelRobo e em robozinho.json no PC (robozinho-painel.ps1). */
 (function(root){
@@ -47489,19 +47492,30 @@ function sugerir(c,e){
   if(!l.length)return ok((s?'Para '+sn+', ':'')+quando+' não tenho horário livre. Posso ver outro dia para você?','Nada livre nesse dia.');
   if(c.etapa==='escolha'&&!q.hora)return ok('Perfeito! Qual dos horários você prefere?','Ela aceitou, mas não disse qual horário.');
   var of=q.hora&&daOferta(c.oferta,q.hora,l),ex=q.hora&&(of&&of.exato?of:l.find(function(o){return o.exato&&o.pedida;})||(!l.some(function(o){return o.pedida;})&&(l.find(function(o){return o.exato&&norm(o.nome)===norm(c.pref);})||l.find(function(o){return o.exato;}))))||null,x=l.some(function(o){return o.vazia;})?{aviso:'Alguém está com o dia todo vazio. Confira se trabalha nesse dia.'}:null;
-  if(ex&&c.etapa==='escolha')return ok('Perfeito! Vou reservar '+c.dia(q.dia)+' às '+hora(q.hora,e)+(s?', '+sn:'')+' com '+ex.nome+', e já te confirmo.','Ela escolheu. O horário segue livre.',{aviso:'Falta você marcar na Zelo. Eu não marco.'});
+  if(ex&&c.etapa==='escolha')return ok('Perfeito! Vou reservar '+c.dia(q.dia)+' às '+hora(q.hora,e)+(s?', '+sn:'')+' com '+ex.nome+', e já te confirmo.','Ela escolheu. O horário segue livre.',{aviso:'Falta você marcar na Zelo. Eu não marco.',tipo:'escolha',marca:c.dia(q.dia)+' às '+hora(q.hora,e)+(s?', '+sn:'')+' com '+ex.nome});
   if(ex)return ok('Tenho sim! '+maiuscula(c.dia(q.dia))+' às '+hora(q.hora,e)+(s?', '+sn:'')+' com '+ex.nome+'. Posso reservar para você?','O horário que ela pediu está livre.',x);
   var g=escolher(l,Math.min(+e.nh||2,5),c.pref);
   return ok((q.hora?'Às '+hora(q.hora,e)+' não tenho'+(s?' para '+sn:'')+', mas ':s?'Para '+sn+', ':'')+quando+' tenho '+junta(g.map(function(o){return o.nome+' às '+junta(o.hs.map(function(h){return hora(h,e);}),'ou');}),'e')+'.'+(e.perg==='nao'?'':' Qual fica melhor para você?'),q.hora?'A hora pedida está ocupada. Achei as mais perto.':'Achei horário livre.',x);}
+/* Avisos, do mais importante para o menos. o={marcar,espera,retornos,habitos,aberta}. Cada um: {k,id,t,b:[[acao,rotulo]]} */
+function tempo(m){return m==null?'':m<1?' agora':m<60?' há '+m+'\u00a0min':m<1440?' há '+Math.floor(m/60)+'\u00a0h':' há '+Math.floor(m/1440)+(m<2880?' dia':' dias');}
+function avisos(o){var l=[];
+  (o.marcar||[]).forEach(function(x){l.push({k:'marcar',id:x.id,t:'Falta marcar na Zelo: '+(x.n||'cliente')+', '+x.o,b:[['marquei','Já marquei'],['espera','Abrir']]});});
+  var es=(o.espera||[]).filter(function(x){return x&&x.id&&String(x.id)!==String(o.aberta||'');}),dl=function(x){return RE_DELICADO.test(norm(x.text));};
+  es.filter(dl).concat(es.filter(function(x){return !dl(x);})).forEach(function(x){l.push({k:'espera',id:String(x.id),t:(x.name||'Uma cliente')+(dl(x)?' parece estar reclamando':' espera resposta')+tempo(x.age),b:[['espera','Abrir']]});});
+  (o.retornos||[]).forEach(function(x){l.push({k:'retorno',id:x.id,t:(x.n||'Uma cliente')+' não respondeu à sua oferta',b:[['abre','Abrir']]});});
+  if(o.habitos)l.push({k:'habito',id:'',t:o.habitos===1?'Aprendi um hábito seu. Está certo?':'Aprendi '+o.habitos+' hábitos seus. Estão certos?',b:[['aprendi','Conferir']]});
+  return l;}
 // O que ele escreveu e o mesmo que eu sugeri? (acento, espaco e emoji nao contam)
 function igual(a,b){function f(t){return norm(t).replace(/[^a-z0-9]+/g,'');}return f(a)===f(b);}
-var regras={novas:novas,observar:observar,habitos:habitos,estilo:estilo,sugerir:sugerir,escolher:escolher,igual:igual,horas:horas,hm:hm,daOferta:daOferta,saudacao:saudacao,conta:conta};
+var regras={novas:novas,observar:observar,habitos:habitos,estilo:estilo,sugerir:sugerir,escolher:escolher,igual:igual,avisos:avisos,horas:horas,hm:hm,daOferta:daOferta,saudacao:saudacao,conta:conta};
 if(typeof module!=='undefined'&&module.exports)module.exports=regras;
 if(!root||!root.document||root.top!==root||root.__painelRobo||!root.__painelRoboCorpo)return;
 
 /* ---------- ligacao com a pagina ---------- */
-var doc=root.document,cfg=root.__painelRoboCfg||{},CH='painelRobo',CR='painelRoboRetornos',CV='painelRoboVista',H1=3600000;
-var host=null,ui=null,corpo=null,caixa=null,N=lerNotas(),V=lerObj(CV),conv=null,sug=null,tela='',ultimo='',enviando=false,dica='',dicaT=0,naZelo=0,foiZelo='',seq=novaSeq(''),digitou=null,visto='',msgsVistas=null,pend=null,alvoEl=null,ultMsg='',lido=0,colando=null;
+var doc=root.document,cfg=root.__painelRoboCfg||{},CH='painelRobo',CR='painelRoboRetornos',CV='painelRoboVista',CM='painelRoboMarcar',H1=3600000;
+var host=null,ui=null,corpo=null,caixa=null,mini=false,N=lerNotas(),V=lerObj(CV),conv=null,sug=null,tela='',ultimo='',enviando=false,dica='',dicaT=0,naZelo=0,foiZelo='',seq=novaSeq(''),digitou=null,visto='',msgsVistas=null,pend=null,alvoEl=null,ultMsg='',lido=0,vistos=null,dispensada='',ficaEm=0;
+// Quem ja tinha escondido na primeira versao: ele volta sozinho.
+if(V.some!==undefined){delete V.some;V.fecha=false;gravar(CV,V);}
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function log(m){post({type:'log',msg:'Robozinho: '+m});}
 function lerObj(k){try{var o=JSON.parse(root.localStorage.getItem(k)||'{}');return o&&typeof o==='object'?o:{};}catch(_){return {};}}
@@ -47525,18 +47539,24 @@ function achatar(t){return String(t||'').replace(/\s+/g,'');}
 function retornos(){var o=lerObj(CR),m=false;Object.keys(o).forEach(function(k){if(Date.now()-(o[k].cli||0)>22*H1){delete o[k];m=true;}});if(m)gravar(CR,o);return o;}
 function listaRetornos(){var o=retornos();return Object.keys(o).filter(function(k){return Date.now()-o[k].ts>=2*H1;}).map(function(k){return Object.assign({id:k},o[k]);}).sort(function(a,b){return a.ts-b.ts;});}
 
+// Horario que ele prometeu reservar e ainda nao marcou na Zelo (nome e horario, 24 h, so neste computador).
+function faltaMarcar(){var o=lerObj(CM),m=false;Object.keys(o).forEach(function(k){if(Date.now()-o[k].ts>24*H1){delete o[k];m=true;}});if(m)gravar(CM,o);return o;}
+function marcado(id){var o=faltaMarcar();if(o[id]){delete o[id];gravar(CM,o);}}
+function meusAvisos(){var o=faltaMarcar(),p=root.__painelPendencias;return avisos({marcar:Object.keys(o).map(function(k){return Object.assign({id:k},o[k]);}),espera:p&&p.esperando,retornos:listaRetornos().filter(function(x){return !conv||x.id!==conv.id;}),habitos:habitos(N).filter(function(x){return !x.conf;}).length,aberta:conv?conv.id:''});}
+
 /* ---------- observar ---------- */
 doc.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing)saindo(e);},true);
 doc.addEventListener('click',function(e){var b=e.isTrusted&&e.target&&e.target.closest&&e.target.closest('#chatPanel button,#chatPanel [role="button"]');if(b)saindo(e,true);},true);
 // Mensagem saindo: guarda na memoria so ate o balao aparecer na conversa.
 function saindo(e,botao){if(!e.isTrusted||lote()||!conv)return;var ed=editor(),t=valor(ed);if(!t||(!botao&&e.target!==ed&&!(ed&&ed.contains(e.target))))return;digitou={conv:ctxId(),t:t,ts:Date.now(),robo:enviando};}
 function enviada(){ // o balao dele apareceu: conta o jeito
-  var d=digitou,c=conv;digitou=null;var s=pend&&pend.conv===d.conv?pend:sug&&sug.txt&&sug.conv===d.conv?{conv:d.conv,txt:sug.txt,tipo:sug.tipo}:null,et=c.etapa,hs=horas(d.t);
+  var d=digitou,c=conv;digitou=null;var s=pend&&pend.conv===d.conv?pend:sug&&sug.txt&&sug.conv===d.conv?{conv:d.conv,txt:sug.txt,tipo:sug.tipo,marca:sug.marca}:null,et=c.etapa,hs=horas(d.t);
   if(d.robo){N.ok++;N.n++;}
   else{
     if(s&&s.txt){if(igual(s.txt,d.t))N.ok++;else N.mud++;}
     observar(N,d.t,{nome:pnome(c.nome),etapa:hs.length?'horario':et,primeira:c.primeira});
     if(hs.length&&et==='horario'){conta(N,'hist',seq.hist?'sim':'nao');var nd=Object.keys(seq.dias).length;if(nd)conta(N,'dias',Math.min(nd,7));}}
+  if(s&&s.marca&&!seq.marcou&&(d.robo||/reserv|marc|agend|confirm/.test(norm(d.t)))){var fm=faltaMarcar();fm[d.conv]={n:String(c.nome||'').slice(0,60),o:s.marca,ts:Date.now()};gravar(CM,fm);}
   if(et==='escolha'){if(seq.marcou)conta(N,'marca','antes');else seq.avisou=Date.now();}
   if(seq.t){N.tempos.push(Math.round((Date.now()-seq.t)/60000));N.tempos=N.tempos.slice(-60);}
   var o=retornos();if(s&&s.tipo==='retorno'||et==='escolha')delete o[d.conv];else{var k=hs.length&&et==='horario'?'horario':/r\$\s?\d/i.test(d.t)&&et==='preco'?'preco':'';if(k&&!c.fut.length)o[d.conv]={n:String(c.nome||'').slice(0,60),t:c.tel||'',k:k,ts:Date.now(),cli:c.cliTs||Date.now()};else delete o[d.conv];}gravar(CR,o);
@@ -47544,7 +47564,7 @@ function enviada(){ // o balao dele apareceu: conta o jeito
 function doZelo(ev,v){ // avisos do robozinho da Zelo, so de cliques seus la
   if(!conv||lote())return;if(ev==='dia'&&/^\d\d\/\d\d\/\d{4}$/.test(v||'')){seq.dias[v]=1;return;}
   if(ev==='ficha'){seq.hist=true;return;}
-  if(ev==='marcou'){if(seq.avisou&&Date.now()-seq.avisou<900000){conta(N,'marca','depois');seq.avisou=0;}else seq.marcou=true;guardar();diz('Vi que você marcou na Zelo.');}}
+  if(ev==='marcou'){if(seq.avisou&&Date.now()-seq.avisou<900000){conta(N,'marca','depois');seq.avisou=0;}else seq.marcou=true;marcado(conv.id);guardar();diz('Vi que você marcou na Zelo.');}}
 
 /* ---------- um passo por segundo e meio ---------- */
 function analisar(){
@@ -47573,7 +47593,7 @@ function analisar(){
   var chave=[c.id,c.ult,ultMsg,r&&(r.txt||r.nota||r.lendo)].join('|');
   if(r&&r.zelo&&foiZelo!==c.id+c.ult+q.dia){foiZelo=c.id+c.ult+q.dia;post({type:'robo-zelo',estado:'Na Zelo',fala:r.lendo});}
   if(r){r.conv=c.id;r.ult=ultMsg;r.chave=chave;}
-  if(r&&(r.txt||r.nota)&&visto!==chave){visto=chave;dica='';if(corpo&&r.txt)corpo.girar();}
+  if(r&&(r.txt||r.nota)&&visto!==chave){visto=chave;dica='';if(tela==='avisos')tela='';if(corpo&&r.txt)corpo.girar();}
   if(r&&r.tipo==='retorno')alvoEl=b; // fica junto da oferta que ela nao respondeu
   sug=r;}
 function diz(t,ms){dica=t;clearTimeout(dicaT);dicaT=setTimeout(function(){dica='';desenhar();},ms||6000);desenhar();}
@@ -47588,7 +47608,7 @@ async function usar(enviar){
   enviando=true;corpo.jeito('digita');desenhar();var ok=false;
   try{
     ok=await root.__painelQuickAction.run({text:s.txt,autoSend:false,expectedId:s.conv});
-    if(ok&&!enviar){pend={conv:s.conv,txt:s.txt,tipo:s.tipo};diz('Deixei no campo. Mude o que quiser e envie.');}
+    if(ok&&!enviar){pend={conv:s.conv,txt:s.txt,tipo:s.tipo,marca:s.marca};diz('Deixei no campo. Mude o que quiser e envie.');}
     if(ok&&enviar){
       await espera(250);var ed=doc.activeElement,meu=function(){return ed&&ed.isConnected&&ed===doc.activeElement&&ctxId()===s.conv&&achatar(valor(ed))===achatar(s.txt);},vazio=function(){return !ed||!ed.isConnected||!valor(ed);};
       for(var i=0;i<3&&meu();i++){post({type:'huggy-enter'});var t0=Date.now();while(Date.now()-t0<1800&&!vazio())await espera(100);}
@@ -47602,23 +47622,25 @@ function css(){return '.fala{position:fixed;left:0;top:0;width:300px;max-height:
  '.tp{display:flex;align-items:center;gap:8px;font-size:12.500px;font-weight:600;color:#26415c}.tp i{width:9px;height:9px;border-radius:50%;background:var(--cor,#2bb8dc);flex:none}.tp span{flex:1}p{margin:3px 0 0}.t{font-weight:600}.txt{margin-top:9px;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #cfdce8;white-space:pre-wrap;overflow-wrap:anywhere}.av{color:#7a5312;font-size:13px;margin-top:8px}'+
  '.cs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.cs span{padding:2px 9px;border-radius:8px;background:#172b46;color:#fff;font-size:12.500px}.cs b{font-weight:600}.cs em{font-style:normal;color:#b9cde2}'+
  'button{font:inherit;color:inherit;cursor:pointer}.ac{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.b{min-height:36px;padding:6px 13px;border:1px solid #8ca3ba;border-radius:9px;background:#fff;font-weight:600}.b:hover{border-color:#1f4e7a}.b.p{background:#1f4e7a;border-color:#1f4e7a;color:#fff}.b.p:hover{background:#172b46}.b:disabled{opacity:.55;cursor:default}.lk{border:0;background:none;padding:2px 0;color:#1f4e7a;font-size:13px;text-decoration:underline;text-underline-offset:3px}.pe{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}'+
- 'ul{list-style:none;margin:8px 0 0;padding:0}li{padding:9px 0;border-top:1px solid #cfdce8}li small{display:block;color:#41566c;font-size:12.500px}li .ac{margin-top:6px}li .b{min-height:30px;padding:3px 11px;font-size:13px}.volta{position:fixed;bottom:150px;width:34px;height:40px;border:1px solid #cfdce8;background:rgba(255,255,255,.85);border-radius:10px;font-size:18px;padding:0;color:#1f4e7a}';}
-function rodape(){var r=listaRetornos().length,h=habitos(N).filter(function(x){return !x.conf;}).length;return '<div class="pe"><button type="button" class="lk" data-r="aprendi">O que aprendi'+(h?' ('+h+' para conferir)':'')+'</button>'+(r?'<button type="button" class="lk" data-r="retornos">Retornos ('+r+')</button>':'')+'<button type="button" class="lk" data-r="pausa">'+(V.pausa?'Continuar':'Pausar')+'</button><button type="button" class="lk" data-r="some">Esconder</button></div>';}
+ 'ul{list-style:none;margin:8px 0 0;padding:0}li{padding:9px 0;border-top:1px solid #cfdce8}li small{display:block;color:#41566c;font-size:12.500px}li .ac{margin-top:6px}li .b{min-height:30px;padding:3px 11px;font-size:13px}.fala.mini{width:auto;max-width:236px;padding:0;overflow:hidden}.mini button{display:flex;gap:9px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:9px 13px;font-size:13.500px;font-weight:600}.mini i{width:9px;height:9px;border-radius:50%;background:var(--cor);flex:none}';}
+function rodape(){var av=meusAvisos().length,r=listaRetornos().length,h=habitos(N).filter(function(x){return !x.conf;}).length;return '<div class="pe">'+(av?'<button type="button" class="lk" data-r="avisos">Avisos ('+av+')</button>':'')+'<button type="button" class="lk" data-r="aprendi">O que aprendi'+(h?' ('+h+' para conferir)':'')+'</button>'+(r?'<button type="button" class="lk" data-r="retornos">Retornos ('+r+')</button>':'')+'<button type="button" class="lk" data-r="pausa">'+(V.pausa?'Continuar':'Pausar')+'</button><button type="button" class="lk" data-r="menor">Diminuir</button></div>';}
 function telaAprendi(){var h=habitos(N),v=N.tempos.length>=5?N.tempos.slice().sort(function(a,b){return a-b;})[N.tempos.length>>1]:null;
   return '<p class="t">'+(N.n?'Vi '+N.n+(N.n===1?' resposta sua':' respostas suas'):'Ainda não vi nenhuma resposta sua')+(N.ok+N.mud?'. Das minhas, você usou '+N.ok+' e mudou '+N.mud:'')+(v!==null?'. Você costuma responder em '+(v<1?'menos de 1':v)+' min':'')+'.</p>'+
     (h.length?'<ul>'+h.map(function(x){return '<li>'+esc(x.frase)+'<small>'+x.n+' de '+x.t+(x.conf==='sim'?' · confirmado':x.conf==='nao'?' · não é regra':'')+'</small><div class="ac"><button type="button" class="b'+(x.conf===''?' p':'')+'" data-r="sim" data-k="'+x.k+'"'+(x.conf==='sim'?' disabled':'')+'>É assim</button><button type="button" class="b" data-r="nao" data-k="'+x.k+'"'+(x.conf==='nao'?' disabled':'')+'>Não é regra</button></div></li>';}).join('')+'</ul>':'<p>Um hábito aparece aqui depois de 5 respostas parecidas. Só uso o que você confirmar.</p>')+
     '<div class="ac"><button type="button" class="b" data-r="volta">Voltar</button>'+(N.n?'<button type="button" class="b" data-r="zera">'+(tela==='zera'?'Apagar mesmo':'Esquecer tudo')+'</button>':'')+'</div>';}
+function listaAvisos(l,max){return '<ul>'+l.slice(0,max).map(function(x){return '<li>'+esc(x.t)+'<div class="ac">'+x.b.map(function(b,i){return '<button type="button" class="b'+(i?'':' p')+'" data-r="'+b[0]+'" data-k="'+esc(x.id)+'">'+b[1]+'</button>';}).join('')+'</div></li>';}).join('')+'</ul>'+(l.length>max?'<p>E mais '+(l.length-max)+'.</p>':'');}
 function telaRetornos(){var l=listaRetornos();return '<p class="t">Sem resposta à sua oferta</p>'+(l.length?'<ul>'+l.slice(0,8).map(function(x){var h=Math.floor((Date.now()-x.ts)/H1);return '<li>'+esc(x.n||'Cliente')+'<small>'+(x.k==='preco'?'Recebeu o preço':'Recebeu horários')+' há '+h+' h</small><div class="ac"><button type="button" class="b" data-r="abre" data-k="'+esc(x.id)+'">Abrir conversa</button><button type="button" class="b" data-r="tira" data-k="'+esc(x.id)+'">Tirar</button></div></li>';}).join('')+'</ul>':'<p>Ninguém esperando retorno agora.</p>')+'<div class="ac"><button type="button" class="b" data-r="volta">Voltar</button></div>';}
 function conteudo(){
   var s=sug,cor='ler',est='De olho',h='',tp;
   if(tela==='aprendi'||tela==='zera'){est='O que aprendi com você';h=telaAprendi();}
   else if(tela==='retornos'){est='Retornos';h=telaRetornos();}
+  else if(tela==='avisos'){var la=meusAvisos();est='Seus avisos';cor='pede';h=(la.length?listaAvisos(la,8):'<p class="t">Tudo em dia.</p>')+'<div class="ac"><button type="button" class="b" data-r="volta">Voltar</button></div>';}
   else if(V.pausa){est='Pausado';cor='pausa';h='<p class="t">Parei de olhar e de sugerir.</p>'+rodape();}
   else if(lote()){est='Esperando';cor='pausa';h='<p class="t">O lote está rodando. Volto quando terminar.</p>';}
   else if(enviando){est='Escrevendo';h='<p class="t">Colocando a resposta no campo.</p>';}
   else if(dica){est='Observando você';cor='bom';h='<p class="t">'+esc(dica)+'</p>'+rodape();}
-  else if(!conv){h='<p class="t">Abra uma conversa que eu analiso.</p>'+rodape();}
-  else if(!s||s.chave===conv.dispensa||(s.txt&&(pend||valor(editor())))){est='Observando você';h='<p class="t">'+(pend?'Sua vez. Vou ver o que você muda.':s&&s.chave===conv.dispensa?'Essa é sua. Vou olhar como você responde.':valor(editor())?'Você está escrevendo. Só estou olhando.':'Nada para responder agora.')+'</p>'+rodape();}
+  else if(!conv){var l0=meusAvisos();h=(l0.length?listaAvisos(l0,3):'<p class="t">Tudo em dia. Abra uma conversa que eu analiso.</p>')+rodape();}
+  else if(!s||s.chave===conv.dispensa||(s.txt&&(pend||valor(editor())))){est='Observando você';h='<p class="t">'+(pend?'Sua vez. Vou ver o que você muda.':s&&s.chave===conv.dispensa?'Essa é sua. Vou olhar como você responde.':valor(editor())?'Você está escrevendo. Só estou olhando.':'Nada para responder nesta conversa.')+'</p>'+(pend||valor(editor())?'':listaAvisos(meusAvisos(),2))+rodape();}
   else{
     h=s.lendo?'<p class="t">'+esc(s.lendo)+'</p>':s.nota?'<p class="t">'+esc(s.nota)+'</p>':'<p class="t">'+esc(s.titulo)+'</p>';est=s.lendo?'Analisando':s.nota?'Com você':'Posso enviar?';cor=s.lendo?'ler':'pede';
     if(s.chips&&s.chips.length)h+='<div class="cs">'+s.chips.map(function(x){return '<span><em>'+esc(x[0])+'</em> <b>'+esc(x[1])+'</b></span>';}).join('')+'</div>';
@@ -47627,18 +47649,26 @@ function conteudo(){
   if(corpo)corpo.luz(cor);tp={ler:'#2bb8dc',pede:'#e39a3b',bom:'#2fa36b',pausa:'#8fa9c1'}[cor];
   return '<div class="tp" style="--cor:'+tp+'"><i></i><span>'+esc(est)+'</span></div><div role="status">'+h+'</div>';}
 function desenhar(){
-  if(!caixa)return;var some=!!V.some;corpo.mostrar(!some);ui.querySelector('.volta').style.display=some?'':'none';
-  if(some){var ar=area();if(ar)ui.querySelector('.volta').style.left=ar.right-40+'px';caixa.hidden=true;return;}
-  // Sem nada para dizer, o balao some sozinho: so o robozinho flutua. Um clique nele mostra.
-  var util=tela||dica||enviando||V.pausa||(sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())),ver=!naZelo&&(V.fecha?!!tela||enviando:!!util)||V.aberto&&!naZelo;
+  if(!caixa)return;
+  // O balao tem dois tamanhos: aberto (resposta pronta, avisos) e uma linha. Ele e a linha ficam sempre na tela.
+  var util=tela||dica||enviando||V.pausa||(sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())),ver=!naZelo,grande=V.fecha?!!tela||enviando:!!util||!!V.aberto;
   corpo.alvo(alvoEl&&!V.pausa&&!tela&&!lote()&&conv&&sug&&sug.chave!==conv.dispensa&&!naZelo?mirar:null);
   if(!ver){caixa.hidden=true;return;}
-  var h=conteudo();if(h!==ultimo){var at=ui.activeElement,k=at&&at.dataset?at.dataset.r+'|'+(at.dataset.k||''):'';ultimo=h;caixa.innerHTML=h;if(k){var f=Array.prototype.find.call(caixa.querySelectorAll('[data-r]'),function(x){return x.dataset.r+'|'+(x.dataset.k||'')===k;});if(f)f.focus({preventScroll:true});}}
+  if(mini===grande){mini=!grande;caixa.classList.toggle('mini',mini);}
+  var h=mini?linha():conteudo();if(h!==ultimo){var at=ui.activeElement,k=at&&at.dataset?at.dataset.r+'|'+(at.dataset.k||''):'';ultimo=h;caixa.innerHTML=h;if(k){var f=Array.prototype.find.call(caixa.querySelectorAll('[data-r]'),function(x){return x.dataset.r+'|'+(x.dataset.k||'')===k;});if(f)f.focus({preventScroll:true});}}
   caixa.hidden=false;falar(corpo.lugar());}
+// Uma linha: o mais importante de agora.
+function linha(){
+  var l=meusAvisos(),s=sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())?sug:null,cor='#2bb8dc',t='De olho. Tudo em dia.';
+  if(V.pausa){t='Pausado';cor='#8fa9c1';}else if(lote()){t='Esperando o lote terminar';cor='#8fa9c1';}
+  else if(dica)t=dica;else if(s&&s.txt){t='Resposta pronta. '+s.titulo;cor='#e39a3b';}else if(s&&s.lendo)t=s.lendo;else if(s&&s.nota){t=s.nota;cor='#e39a3b';}
+  else if(l.length){t=l[0].t+(l.length>1?' (+'+(l.length-1)+')':'');cor='#e39a3b';}
+  corpo.luz(cor==='#e39a3b'?'pede':cor==='#8fa9c1'?'pausa':'ler');
+  return '<button type="button" data-r="maior" style="--cor:'+cor+'"><i></i><span role="status">'+esc(t)+'</span></button>';}
 function area(){var l=doc.querySelector('#chatPanelMessagesList')||doc.querySelector('#chatPanel'),r=l&&l.getBoundingClientRect();return r&&r.width>200&&r.height>120?r:null;}
 function mirar(){if(!alvoEl||!alvoEl.isConnected)return null;var r=alvoEl.getBoundingClientRect(),a=area();if(!a||r.bottom<a.top+10||r.top>a.bottom-10)return null;var t=Math.max(r.top,a.top),b=Math.min(r.bottom,a.bottom);return {left:r.left,right:r.right,top:t,bottom:b,width:r.width,height:b-t};}
 // Fica ao lado da ultima mensagem dela, sem cobrir o texto nem o campo de resposta. Sem alvo, flutua no canto de cima.
-function posicao(){var a=area();if(!a)return null;var m=alvoEl&&!V.pausa?mirar():null,x=a.right-corpo.w-14,y=a.top+18;if(m){x=Math.min(x,m.right+26);y=m.top+m.height/2-corpo.h*.45;if(m.right+10>x)y=m.top-corpo.h-8;}
+function posicao(){var a=area();if(!a)return {x:root.innerWidth-corpo.w-(cfg.lado==='esquerda'?24:324),y:root.innerHeight*.4};var m=alvoEl&&!V.pausa?mirar():null,x=a.right-corpo.w-14,y=a.top+18;if(m){x=Math.min(x,m.right+26);y=m.top+m.height/2-corpo.h*.45;if(m.right+10>x)y=m.top-corpo.h-8;}
   return {x:Math.max(a.left+4,x),y:Math.max(a.top+6,Math.min(y,a.bottom-corpo.h-8))};}
 function falar(p){if(!p||!caixa||caixa.hidden)return;var w=caixa.offsetWidth,h=caixa.offsetHeight,a=area()||{left:0,right:root.innerWidth,top:0,bottom:root.innerHeight},m=mirar(),x,y;
   // Primeiro ao lado do robozinho; sem espaco, em cima ou embaixo dele. Nunca em cima da mensagem dela.
@@ -47652,7 +47682,6 @@ function montar(){
   host=doc.createElement('div');host.id='painelRobo';host.style.cssText='position:fixed!important;left:0;top:0;width:0;height:0;margin:0!important;z-index:2147483000';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
   corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.62,botao:true,posicao:posicao,aoMover:falar});
   var st=doc.createElement('style');st.textContent=css();ui.appendChild(st);caixa=doc.createElement('div');caixa.className='fala';caixa.hidden=true;ui.appendChild(caixa);
-  var v=doc.createElement('button');v.type='button';v.className='volta';v.dataset.r='mostra';v.title='Mostrar o robozinho';v.setAttribute('aria-label',v.title);v.textContent='‹';v.style.display='none';ui.appendChild(v);
   if(V.pos)corpo.prender({x:V.pos.x*(root.innerWidth-corpo.w),y:V.pos.y*(root.innerHeight-corpo.h)});
   ui.addEventListener('click',clique);['keydown','keyup','keypress'].forEach(function(t){ui.addEventListener(t,function(e){if(!e.altKey&&!e.ctrlKey)e.stopPropagation();});});
   // Arrastar prende onde soltar; dois cliques soltam para ele voltar a voar.
@@ -47660,30 +47689,35 @@ function montar(){
   el.addEventListener('pointermove',function(e){if(!g||!g.foi&&Math.hypot(e.clientX-g.cx,e.clientY-g.cy)<5)return;g.foi=true;corpo.prender({x:e.clientX-g.x,y:e.clientY-g.y,mao:true});});
   function solta(){if(g&&g.foi){var q=corpo.preso();V.pos={x:Math.max(0,Math.min(1,q.x/Math.max(1,root.innerWidth-corpo.w))),y:Math.max(0,Math.min(1,q.y/Math.max(1,root.innerHeight-corpo.h)))};corpo.prender({x:q.x,y:q.y});gravar(CV,V);montar.arrastou=Date.now();}g=null;}
   el.addEventListener('pointerup',solta);el.addEventListener('pointercancel',solta);
-  el.addEventListener('click',function(e){if(Date.now()-(montar.arrastou||0)<300)return;if(e.detail===2){V.pos=null;V.aberto=true;V.fecha=false;corpo.prender(null);corpo.girar();}else if(e.detail<2){if(caixa.hidden){V.aberto=true;V.fecha=false;}else{V.aberto=false;V.fecha=true;tela='';}}gravar(CV,V);desenhar();});
+  el.addEventListener('click',function(e){if(Date.now()-(montar.arrastou||0)<300)return;if(e.detail===2){V.pos=null;V.aberto=true;V.fecha=false;corpo.prender(null);corpo.girar();}else if(e.detail<2){if(mini){V.aberto=true;V.fecha=false;}else{V.aberto=false;V.fecha=true;tela='';}}gravar(CV,V);desenhar();});
   if(corpo.calmo())log('o Windows esta com as animacoes desligadas: ele aparece parado');}
 function clique(e){
   if(!e.isTrusted)return;var b=e.target.closest&&e.target.closest('[data-r]');if(!b)return;var r=b.dataset.r,k=b.dataset.k;
   if(r==='envia')return usar(true);if(r==='campo')return usar(false);
   if(r==='eu'){if(conv&&sug){conv.dispensa=sug.chave;dispensada=sug.chave;N.rec++;guardar();}return desenhar();}
-  if(r==='aprendi'||r==='retornos')tela=r;if(r==='volta')tela='';
+  if(r==='aprendi'||r==='retornos'||r==='avisos')tela=r;if(r==='volta')tela='';
   if(r==='zera'){if(tela==='zera'){N=novas();guardar();tela='';diz('Esqueci tudo. Começo de novo.');}else tela='zera';}
   if(r==='pausa'){V.pausa=!V.pausa;gravar(CV,V);passo();}
-  if(r==='some'||r==='mostra'){V.some=r==='some';gravar(CV,V);}
+  if(r==='menor'||r==='maior'){V.fecha=r==='menor';V.aberto=!V.fecha;tela='';gravar(CV,V);if(r==='maior'&&!(sug&&conv&&sug.chave!==conv.dispensa)&&meusAvisos().length)tela='avisos';}
+  if(r==='marquei')marcado(k);
+  if(r==='espera'){if(valor(editor()))diz('Você tem um rascunho nesta conversa. Envie ou apague antes de abrir outra.');else if(root.__painelPendencias&&root.__painelPendencias.openAlertConversation){tela='';root.__painelPendencias.openAlertConversation(k);}}
   if(r==='sim'||r==='nao'){var h=habitos(N).find(function(x){return x.k===k;});if(h){N.conf[k]={v:h.v,r:r};guardar();}}
   if(r==='tira'){var o=retornos();delete o[k];gravar(CR,o);}
   if(r==='abre'){var x=retornos()[k];if(x&&root.__painelSinais)root.__painelSinais.abrir({conv:k,nome:x.n,tel:x.t});else if(x)diz('Procure por '+(x.n||x.t)+' na lista da Huggy.');tela='';}
   desenhar();}
-var dispensada='';
 function passo(){
-  if(doc.hidden||!doc.body)return;if(!root.__painelContexto||!doc.querySelector('#chatPanel,#chatPanelMessagesList'))return;
+  if(doc.hidden||!doc.body)return;if(!root.__painelContexto||!host&&!doc.querySelector('#chatPanel,#chatPanelMessagesList,[data-test="chatitem"]'))return;
   if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
   if(!enviando)analisar();if(conv)conv.dispensa=dispensada;
-  if(naZelo&&Date.now()-naZelo>1800&&!(sug&&sug.lendo&&Date.now()-naZelo<12000)){naZelo=0;corpo.sair('');}
-  desenhar();}
+  // Aviso novo: ele da uma volta e acende, uma vez por aviso.
+  var l=V.pausa||lote()?[]:meusAvisos(),n={};l.forEach(function(x){n[x.k+x.id]=1;});if(vistos&&l.some(function(x){return !vistos[x.k+x.id];}))corpo.girar();vistos=n;
+  // So a Zelo na tela: ele fica la, com a mesma linha (o painel decide pela tela de agora).
+  if(Date.now()-ficaEm>3900){ficaEm=Date.now();var sp=doc.createElement('div');sp.innerHTML=linha();post({type:'robo-fica',fala:sp.textContent});}
+  desenhar();
+}
 root.__painelRobo={regras:regras,zelo:function(ev,v){try{doZelo(String(ev),v);}catch(_){}},
   // O painel avisa se a Zelo esta na tela: so entao ele voa ate la enquanto a agenda e lida.
-  naZelo:function(sim){if(!sim||!corpo||V.some||V.pausa||V.pos)return;naZelo=Date.now();corpo.sair(cfg.lado==='esquerda'?'esquerda':'direita');desenhar();}};
+  naZelo:function(sim){if(!sim||!corpo||V.pausa||V.pos)return;naZelo=Date.now();corpo.sair(cfg.lado==='esquerda'?'esquerda':'direita');desenhar();setTimeout(function(){naZelo=0;corpo.sair('');desenhar();},2300);}};
 root.addEventListener('resize',function(){if(corpo&&V.pos)corpo.prender({x:V.pos.x*(root.innerWidth-corpo.w),y:V.pos.y*(root.innerHeight-corpo.h)});});
 setInterval(function(){try{passo();}catch(e){if(!passo.e){passo.e=1;log('erro: '+String(e&&e.message||e).slice(0,160));}}},1500);
 })(typeof window==='undefined'?null:window);
@@ -47722,6 +47756,13 @@ function Receive-RoboMensagem($o, $ws) {
                 [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboZelo&&window.__painelRoboZelo.mostrar(' + $js + ')')
                 [void]$hv.ExecuteScriptAsync('window.__painelRobo&&window.__painelRobo.naZelo(true)')
             }
+            # So a Zelo na tela (a Huggy continua trabalhando atras): ele aparece la com o aviso de agora.
+            'robo-fica' {
+                if (-not $daHuggy -or [string]$script:telaModo -ne 'zelo') { return }
+                $z = $script:wvZelo
+                if (-not ($z -and $z.CoreWebView2 -and $z.Visible)) { return }
+                [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboZelo&&window.__painelRoboZelo.ficar(' + (ConvertTo-Json -InputObject @{ fala = [string]$o.fala } -Compress) + ')')
+            }
             'robo-zelo-ev' {
                 if ($daHuggy -or (Test-PainelOrigemCliente $ws)) { return }
                 $ev = [string]$o.ev; $v = [string]$o.v
@@ -47744,7 +47785,7 @@ var RE_AG=/\/api\/agendamentos?(?:\/[^?]*)?(?:\?|$)/i,RE_FORA=/horarios|confirma
 function marcou(m,u,s){return /^(POST|PUT)$/i.test(m||'')&&RE_AG.test(u||'')&&!RE_FORA.test(u)&&s>=200&&s<300;}
 if(typeof module!=='undefined'&&module.exports)module.exports={marcou:marcou};
 if(!root||!root.document||root.top!==root||root.__painelRoboZelo||!root.__painelRoboCorpo||!/zelo/i.test(root.location.hostname||''))return;
-var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,mandou={};
+var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,fica=0,mandou={};
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function avisa(ev,v){var k=ev+(v||'');if(Date.now()-(mandou[k]||0)<3000)return;mandou[k]=Date.now();post({type:'robo-zelo-ev',ev:ev,v:v||''});}
 function diaAberto(){try{var a=doc.querySelector('.datetimepicker td.day.active'),o=a&&root.angular.element(a).scope().dateObject;if(!o||o.utcDateValue==null)return '';var d=new Date(o.utcDateValue);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear();}catch(_){return '';}}
@@ -47761,12 +47802,18 @@ function lado(){return (root.__painelRoboCfg||{}).lado!=='esquerda';} // Huggy a
 function mostrar(o){
   if(doc.hidden||!doc.body)return;if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
   fala.innerHTML='<small></small><span></span>';fala.firstChild.textContent=String(o.estado||'').slice(0,40);fala.lastChild.textContent=String(o.fala||'').slice(0,120);fala.style.display='';
-  corpo.mostrar(true);corpo.sair('');corpo.luz('ler');
+  corpo.mostrar(true);corpo.sair('');corpo.luz('ler');fica=0;
   // O feixe passa pela agenda, coluna por coluna. E so o desenho: os horarios vem da leitura do painel.
   var n=0,w=root.innerWidth,ag=doc.querySelector('canvas')||doc.body,b=ag.getBoundingClientRect(),x0=Math.max(b.left,lado()?corpo.w+60:20),x1=Math.min(b.right,lado()?w-20:w-corpo.w-60),y0=Math.max(b.top,90),y1=Math.min(b.bottom,root.innerHeight-60),c=(x1-x0)/4;
   clearInterval(mostrar.t);function col(){var i=n++%4,l=x0+c*(lado()?i:3-i)+6;corpo.alvo(x1-x0>160&&y1-y0>120?function(){return {left:l,right:l+c-12,top:y0+20,bottom:y1-20,width:c-12,height:y1-y0-40};}:null);}col();mostrar.t=setInterval(col,700);
   clearTimeout(some);some=setTimeout(function(){clearInterval(mostrar.t);corpo.alvo(null);fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},Math.min(8000,Math.max(1500,+o.ms||2400)));}
-root.__painelRoboZelo={mostrar:mostrar};
+// So a Zelo na tela: ele fica aqui com o aviso da Huggy. Sem noticia por 9 s (a Huggy voltou), vai embora.
+function ficar(o){
+  if(doc.hidden||!doc.body)return;if(!host)montar();else if(!host.isConnected)doc.body.appendChild(host);
+  if(!fica){clearInterval(mostrar.t);corpo.alvo(null);corpo.mostrar(true);corpo.sair('');}
+  fica=Date.now();fala.textContent=String(o.fala||'').slice(0,120);fala.style.display='';
+  clearTimeout(some);some=setTimeout(function(){fica=0;fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},9000);}
+root.__painelRoboZelo={mostrar:mostrar,ficar:ficar};
 })(typeof window==='undefined'?null:window);
 
 '@

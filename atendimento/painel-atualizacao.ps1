@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.1602'
+$script:painelVersao = '2026.12.28.1631'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -25898,6 +25898,7 @@ function publishAlerts(observed,attention,now){
   }
  }
  const payload={type:'painel-alertas',queue:queueTotal(),sample:waits.length,queueLive:inQueue,allObserved:allObserved.length,average:waits.length?Math.round(waits.reduce((a,b)=>a+b,0)/waits.length):null,responseSample:response.length,responseAverage:response.length?Math.round(response.reduce((a,b)=>a+b,0)/response.length):null,delayed:waits.filter(age=>age>=30).length,complaints:live.filter(a=>a.kind==='complaint').length,bookings,promises:live.filter(a=>a.kind==='promise').length,agents,unanswered,remarks,cards,waiting:waitingList(live,inQueue,now),audible:audible.slice(0,160)};
+ api.esperando=payload.waiting||[]; // o robozinho avisa quem espera com a mesma lista da faixa
  const signature=JSON.stringify(payload);
  if(signature===alertSnapshotSignature&&now-alertSnapshotAt<15000)return;
  alertSnapshotSignature=signature;alertSnapshotAt=now;
