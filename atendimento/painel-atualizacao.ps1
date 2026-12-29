@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.29.1551'
+$script:painelVersao = '2026.12.29.1631'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -43919,7 +43919,7 @@ function graca(v){try{if(v!==undefined)root.localStorage.setItem(KG,v?'1':'0');r
 function artista(o){
   var ult='',frase='',saco=[],eraCanto=null,prox=Date.now()+15000+Math.random()*10000,somLog='',n0={fez:0,digitando:0,ocupado:0};
   function tira(l){if(eraCanto!==l){eraCanto=l;saco=[];}if(!saco.length)saco=l.filter(function(x){return x!==ult;});return saco.splice(Math.floor(Math.random()*saco.length),1)[0];}
-  function agora(n,t,calado){var c=o.canto(),l=c?GC:GT;if(!n||c&&l.indexOf(n)<0&&n!=='lupa'){n=tira(l);if(t===''&&n==='soneca')n=tira(l);}var ms=n==='esconde'||n==='pisca'?3700:n==='lupa'?2600:5200;if(o.corpo.fazendo())o.corpo.brincar('');if(!o.corpo.brincar(n,ms))return false;ult=n;prox=Math.max(prox,Date.now()+30000);n0.fez++;if(calado)calar();else{var se=efeito(n);n0.som=se;if(se!==somLog&&o.log){somLog=se;o.log("som das brincadeiras: "+se);}}if(t===undefined&&GR[n])t=frase=sorteia(GR[n],frase);if(t&&o.diz)o.diz(t,ms+800);return true;}
+  function agora(n,t,calado){var c=o.canto(),l=c?GC:GT;if(!n||c&&l.indexOf(n)<0&&n!=='lupa'){n=tira(l);if(t===''&&n==='soneca')n=tira(l);}var ms=n==='esconde'||n==='pisca'?3700:n==='lupa'?2600:5200;if(o.corpo.fazendo())o.corpo.brincar('');if(!o.corpo.brincar(n,ms))return false;ult=n;prox=Math.max(prox,Date.now()+30000);n0.fez++;if(calado)calar();else{var se=efeito(n);n0.som=se;if(SOM&&se!==somLog&&o.log){somLog=se;o.log("som das brincadeiras: "+se);}}if(t===undefined&&GR[n])t=frase=sorteia(GR[n],frase);if(t&&o.diz)o.diz(t,ms+800);return true;}
   var tm=root.setInterval(function(){if(Date.now()<prox||doc.hidden||!graca())return;if(Date.now()-tecla<5000){n0.digitando++;return;}var p=o.pode();if(!p||o.corpo.fazendo()){n0.ocupado++;return;}prox=Date.now()+(p===2?40000+Math.random()*40000:60000+Math.random()*50000);agora('',p===2?undefined:'');},3000);
   return {agora:agora,
     // Reacao a um aviso ou acerto: um numero curto; com as brincadeiras paradas, so a volta de sempre.
@@ -43928,12 +43928,13 @@ function artista(o){
 /* ---------- efeitos sonoros das brincadeiras (29/12/2026) ----------
    Feitos na hora com Web Audio: sem arquivo e sem internet. Calado com "Tirar o som", com o microfone gravando ou com um audio tocando.
    Os alertas (robo-som) sao outros e tocam pelo painel. */
-var KS='painelRoboMudo',actx=null,saida=null,dormeT=0,micros=[],VOL=1.2,
+// 29/12, 16:25: ele pediu para tirar o som do robo. SOM=false cala tudo (brincadeiras e alertas) e esconde o alto-falante.
+var SOM=false,KS='painelRoboMudo',actx=null,saida=null,dormeT=0,micros=[],VOL=1.2,
   // Reforco de cada som, para todos soarem com a mesma altura (medido em t/sons.cjs). O limite no fim segura os picos sem estourar.
   FORCA={danca:2.4,disco:2.4,lua:2.6,robo:5.1,pula:3.8,oculos:3.6,soneca:9,tchau:3.8,beijo:6.5,coracao:3.0,festa:2.4,guitarra:1.7,malabares:5.1,secador:8.9,espirro:5.1,polichinelo:3.4,piao:3.9,foguete:3.9,macarena:2.6,lupa:5.5,esconde:6.2,pisca:9};
 function limite(a){var w=a.createWaveShaper(),c=new Float32Array(2049);for(var i=0;i<2049;i++)c[i]=Math.tanh((i/1024-1)*8)*.95;w.curve=c;var g=a.createGain();g.gain.value=.125;g.connect(w);w.connect(a.destination);return g;}
-function mudo(v){try{if(v!==undefined)root.localStorage.setItem(KS,v?'1':'0');return root.localStorage.getItem(KS)==='1';}catch(_){return false;}}
-try{var md=root.navigator.mediaDevices;if(md&&md.getUserMedia){var gum=md.getUserMedia.bind(md);md.getUserMedia=function(c){return gum(c).then(function(s){micros=micros.filter(viva);micros.push(s);return s;});};}}catch(_){}
+function mudo(v){if(!SOM)return true;try{if(v!==undefined)root.localStorage.setItem(KS,v?'1':'0');return root.localStorage.getItem(KS)==='1';}catch(_){return false;}}
+try{var md=root.navigator.mediaDevices;if(SOM&&md&&md.getUserMedia){var gum=md.getUserMedia.bind(md);md.getUserMedia=function(c){return gum(c).then(function(s){micros=micros.filter(viva);micros.push(s);return s;});};}}catch(_){}
 function viva(s){return s.getAudioTracks().some(function(t){return t.readyState==='live';});}
 function ocupado(){return micros.some(viva)||Array.prototype.some.call(doc.querySelectorAll('audio,video'),function(m){return !m.paused&&!m.ended&&!m.muted;});}
 function hz(m){return 440*Math.pow(2,(m-69)/12);}
@@ -43988,7 +43989,7 @@ function barra(o){
   function solta(){if(g&&g.foi){fim=Date.now();o.guardar(y);}g=null;}b.addEventListener('pointerup',solta);b.addEventListener('pointercancel',solta);
   b.addEventListener('click',function(e){if(e.isTrusted&&Date.now()-fim>=300)o.clicar();});root.addEventListener('resize',por);por();
   return {el:b,ver:function(oculto,alerta){b.classList.toggle('fora',oculto);b.classList.toggle('tem',oculto&&!!alerta);var t=oculto?'Mostrar o robozinho':'Ocultar o robozinho';if(b.title!==t){b.title=t;b.setAttribute('aria-label',t);}},mostrar:function(s){b.style.display=s?'':'none';}};}
-root.__painelRoboCorpo={barra:barra,criar:criar,artista:artista,graca:graca,mudo:mudo,efeito:efeito,calar:calar,partitura:partitura,limite:limite,forca:function(n){return VOL*(FORCA[n]||1);}};
+root.__painelRoboCorpo={barra:barra,criar:criar,artista:artista,graca:graca,som:SOM,mudo:mudo,efeito:efeito,calar:calar,partitura:partitura,limite:limite,forca:function(n){return VOL*(FORCA[n]||1);}};
 })(typeof window==='undefined'?null:window);
 
 '@
@@ -44178,7 +44179,7 @@ function reage(n,calado){if(!corpo||V.oculto)return;if(art)art.reage(n,calado);e
 // Sons curtos, tocados pelo painel (robozinho-painel.ps1): chama = precisa de voce; pronto = resposta pronta; feito = enviado ou marcado.
 var somEm={},chamados={},somVisto='';
 // Devolve true se tocou: ai a reacao dele vai calada, para os dois sons nao se misturarem. Se nao tocou, ela vai com o som dela.
-function som(n){if(V.mudo||V.oculto||V.pausa||lote())return false;if(Date.now()-(somEm[n]||0)<(n==='chama'?20000:5000))return false;somEm[n]=Date.now();post({type:'robo-som',n:n});return true;}
+function som(n){if(!root.__painelRoboCorpo.som||V.mudo||V.oculto||V.pausa||lote())return false;if(Date.now()-(somEm[n]||0)<(n==='chama'?20000:5000))return false;somEm[n]=Date.now();post({type:'robo-som',n:n});return true;}
 function piar(t,ms){if(V.canto&&!cantoAberto)return;piada=t;clearTimeout(piadaT);piadaT=setTimeout(function(){piada='';piadaG=false;desenhar();},ms||6000);desenhar();}
 function meusAvisos(){return daRonda().map(function(x){return {k:'ronda',id:x.k,t:x.t,b:[['rondaver','Ver na agenda'],['rondaok','Já vi']]};}).concat(outrosAvisos());}
 function outrosAvisos(){var o=faltaMarcar(),p=root.__painelPendencias;return avisos({marcar:Object.keys(o).map(function(k){return Object.assign({id:k},o[k]);}),espera:p&&p.esperando,retornos:listaRetornos().filter(function(x){return !conv||x.id!==conv.id;}),habitos:habitos(N).filter(function(x){return !x.conf;}).length,aberta:conv?conv.id:''});}
@@ -44318,7 +44319,7 @@ function conteudo(){
   if(corpo)corpo.luz(cor);tp={ler:'#2bb8dc',pede:'#e39a3b',bom:'#2fa36b',pausa:'#8fa9c1'}[cor];
   return '<div class="tp" style="--cor:'+tp+'"><i></i><span>'+esc(est)+'</span>'+botaoSom()+'</div><div role="status">'+h+'</div>';}
 // Alto-falante no canto da fala, sempre a vista: um clique tira ou liga todos os sons dele.
-function botaoSom(){var t=V.mudo?'Ligar o som':'Tirar o som';return '<button type="button" class="sm" data-r="som" title="'+t+'" aria-label="'+t+'"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500V14.500H7.500L12 18.500V5.500L7.500 9.500Z" fill="currentColor"/>'+(V.mudo?'<path d="M16 9.500L21 14.500M21 9.500L16 14.500"/>':'<path d="M15.500 9Q17.500 12 15.500 15M18.500 6.500Q22 12 18.500 17.500"/>')+'</svg></button>';}
+function botaoSom(){if(!root.__painelRoboCorpo.som)return '';var t=V.mudo?'Ligar o som':'Tirar o som';return '<button type="button" class="sm" data-r="som" title="'+t+'" aria-label="'+t+'"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500V14.500H7.500L12 18.500V5.500L7.500 9.500Z" fill="currentColor"/>'+(V.mudo?'<path d="M16 9.500L21 14.500M21 9.500L16 14.500"/>':'<path d="M15.500 9Q17.500 12 15.500 15M18.500 6.500Q22 12 18.500 17.500"/>')+'</svg></button>';}
 function telaPropor(){var x=prop,n=pnome(x.name)||'Uma cliente',t=String(x.text||'').trim();if(t.length>110)t=t.slice(0,109)+'…';
   return '<p class="t">'+esc(n)+' está na fila'+tempo(x.age)+'. Posso iniciar o atendimento?</p>'+(t?'<div class="txt">'+esc(t)+'</div>':'')+'<p>Vou abrir a conversa, ler tudo e te mostrar a mensagem. Só inicio e envio com o seu sim.</p><div class="ac"><button type="button" class="b p" data-r="inicia">Pode abrir</button><button type="button" class="b" data-r="depois">Agora não</button></div>'+(naFila?'<p class="je">Depois dela, '+(naFila===1?'mais 1 na fila.':'mais '+naFila+' na fila.')+'</p>':'');}
 function desenhar(){
@@ -44404,7 +44405,7 @@ function passo(){
   // Aviso novo: ele da uma volta e acende, uma vez por aviso.
   var l=V.pausa||lote()?[]:meusAvisos(),n={};l.forEach(function(x){n[x.k+x.id]=1;});if(vistos&&l.some(function(x){return !vistos[x.k+x.id];})){reage('tchau',som('chama'));}vistos=n;
   // Meia em meia hora, uma linha no registro: quantas vezes brincou e o que segurou.
-  if(!passo.c)passo.c=Date.now();if(art&&Date.now()-passo.c>1800000){passo.c=Date.now();var cb=art.conta();log('brincadeiras em 30 min: '+cb.fez+'; esperou digitar '+cb.digitando+'x, ocupado '+cb.ocupado+'x'+(V.oculto?'; oculto na barrinha':V.canto?'; no cantinho':'')+(root.__painelRoboCorpo.graca()?'':'; paradas por ele')+(V.mudo?'; sem som':''));}
+  if(!passo.c)passo.c=Date.now();if(art&&Date.now()-passo.c>1800000){passo.c=Date.now();var cb=art.conta();log('brincadeiras em 30 min: '+cb.fez+'; esperou digitar '+cb.digitando+'x, ocupado '+cb.ocupado+'x'+(V.oculto?'; oculto na barrinha':V.canto?'; no cantinho':'')+(root.__painelRoboCorpo.graca()?'':'; paradas por ele')+(root.__painelRoboCorpo.som&&V.mudo?'; sem som':''));}
   // O pedido da conversa aberta vai para o robozinho da Zelo conferir o formulario (fica so na memoria da pagina).
   var qz=conv&&conv.q||{},pz={type:'robo-pedido',nome:conv?String(conv.nome||''):'',tel:conv?String(conv.tel||''):'',dia:qz.dia||'',hora:qz.hora||'',servico:qz.servico?qz.servico.nome:'',pausa:!!V.pausa,canto:!!V.canto,graca:root.__painelRoboCorpo.graca(),oculto:!!V.oculto,mudo:!!V.mudo},kz=JSON.stringify(pz);
   if(kz!==passo.pz||Date.now()-(passo.pzEm||0)>60000){passo.pz=kz;passo.pzEm=Date.now();post(pz);}
