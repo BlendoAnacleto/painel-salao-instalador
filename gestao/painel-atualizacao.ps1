@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.28.2051'
+$script:painelVersao = '2026.12.29.0933'
 $script:painelEdicao = 'gestao'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -48120,7 +48120,7 @@ function falar(p){if(!p||!caixa||caixa.hidden)return;var w=caixa.offsetWidth,h=c
   caixa.style.transform='translate('+Math.round(x)+'px,'+Math.round(Math.max(6,y))+'px)';}
 function montar(){
   host=doc.createElement('div');host.id='painelRobo';host.style.cssText='position:fixed!important;left:0;top:0;width:0;height:0;margin:0!important;z-index:2147483000';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
-  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.62,botao:true,posicao:posicao,aoMover:falar});
+  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.42,botao:true,posicao:posicao,aoMover:falar});
   var st=doc.createElement('style');st.textContent=css();ui.appendChild(st);caixa=doc.createElement('div');caixa.className='fala';caixa.hidden=true;ui.appendChild(caixa);
   if(V.pos)corpo.prender({x:V.pos.x*(root.innerWidth-corpo.w),y:V.pos.y*(root.innerHeight-corpo.h)});
   ui.addEventListener('click',clique);['keydown','keyup','keypress'].forEach(function(t){ui.addEventListener(t,function(e){if(!e.altKey&&!e.ctrlKey)e.stopPropagation();});});
@@ -48319,7 +48319,7 @@ try{var X=root.XMLHttpRequest.prototype,op=X.open,sd=X.send;X.open=function(m,u)
   X.send=function(){var x=this,r=x.__robo;if(r&&Date.now()-clicou<6000&&/^(POST|PUT)$/i.test(r[0]||'')&&RE_AG.test(r[1])&&!RE_FORA.test(r[1]))x.addEventListener('load',function(){if(marcou(r[0],r[1],x.status))avisa('marcou');});return sd.apply(this,arguments);};}catch(_){}
 function montar(){
   host=doc.createElement('div');host.id='painelRoboZelo';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147482000;pointer-events:none';var ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
-  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:av?.5:.62,botao:av,posicao:function(){return av?{x:18,y:root.innerHeight-corpo.h-18}:{x:lado()?24:root.innerWidth-corpo.w-24,y:root.innerHeight*.3};},aoMover:function(p){if(fala&&av){var fx=p.x+p.w+fala.offsetWidth+8<root.innerWidth?p.x+p.w+4:p.x-fala.offsetWidth-4;fala.style.transform='translate('+Math.round(Math.max(6,fx))+'px,'+Math.round(Math.max(6,Math.min(p.y+18,root.innerHeight-fala.offsetHeight-6)))+'px)';}else if(fala)fala.style.transform='translate('+Math.round(lado()?p.x+p.w+4:p.x-fala.offsetWidth-4)+'px,'+Math.round(p.y+24)+'px)';}});
+  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:av?.36:.42,botao:av,posicao:function(){return av?{x:18,y:root.innerHeight-corpo.h-18}:{x:lado()?24:root.innerWidth-corpo.w-24,y:root.innerHeight*.3};},aoMover:function(p){if(fala&&av){var fx=p.x+p.w+fala.offsetWidth+8<root.innerWidth?p.x+p.w+4:p.x-fala.offsetWidth-4;fala.style.transform='translate('+Math.round(Math.max(6,fx))+'px,'+Math.round(Math.max(6,Math.min(p.y+18,root.innerHeight-fala.offsetHeight-6)))+'px)';}else if(fala)fala.style.transform='translate('+Math.round(lado()?p.x+p.w+4:p.x-fala.offsetWidth-4)+'px,'+Math.round(p.y+24)+'px)';}});
   var st=doc.createElement('style');st.textContent='*{pointer-events:none!important}'+(av?'button.robo,button.robo *{pointer-events:auto!important}button.robo:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}':'')+'.f{position:fixed;left:0;top:0;max-width:240px;padding:10px 14px;border-radius:16px;font:600 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#14263a;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.95);box-shadow:0 12px 30px rgba(23,43,70,.22)}.f small{display:block;font-size:12.500px;color:#26415c}';
   ui.appendChild(st);fala=doc.createElement('div');fala.className='f';ui.appendChild(fala);if(av)soltar();}
 // Janela avulsa: ele mora nela, no canto de baixo. Arraste para mudar de lugar; clique mostra ou esconde a fala; dois cliques devolvem ao canto.
@@ -48544,7 +48544,7 @@ function css(){return '.robo{pointer-events:none!important}.fala{position:fixed;
  '.tp{display:flex;align-items:center;gap:8px;font-size:12.500px;font-weight:600;color:#26415c}.tp i{width:9px;height:9px;border-radius:50%;background:var(--cor);flex:none}ul{list-style:none;margin:6px 0 0;padding:0}li{padding:7px 0;border-top:1px solid #cfdce8}li:first-child{border-top:0}li b{font-weight:600}li small{display:block;margin-top:2px;font-size:13px;color:#1f4e7a}p{margin:5px 0 0}.ps{color:#41566c;font-size:12.500px}'+
  'button{font:inherit;color:inherit;cursor:pointer}.ac{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}.b{min-height:36px;padding:6px 13px;border:1px solid #8ca3ba;border-radius:9px;background:#fff;font-weight:600}.b:hover{border-color:#1f4e7a}.b.p{background:#1f4e7a;border-color:#1f4e7a;color:#fff}.lk{border:0;background:none;padding:2px 0;color:#1f4e7a;font-size:13px;text-decoration:underline;text-underline-offset:3px}.pe{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px}.um{display:flex;gap:9px;align-items:baseline;border:0;background:none;padding:0;text-align:left;font-size:13.500px;font-weight:600}.um i{width:9px;height:9px;border-radius:50%;background:var(--cor);flex:none}:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}';}
 function montar(){host=doc.createElement('div');host.id='painelRoboGuarda';host.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147483100';ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
-  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.5,posicao:function(){var l=lugar();return l?l.robo:null;},aoMover:function(){}});
+  corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.36,posicao:function(){var l=lugar();return l?l.robo:null;},aoMover:function(){}});
   var st=doc.createElement('style');st.textContent=css();ui.appendChild(st);caixa=doc.createElement('div');caixa.className='fala';caixa.setAttribute('role','status');ui.appendChild(caixa);
   ui.addEventListener('click',clique);}
 // Fica no canto que menos cobre os campos e botoes do formulario (e a miniatura).
