@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.29.1135'
+$script:painelVersao = '2026.12.29.1148'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -43788,14 +43788,14 @@ $script:painelPacote['robozinho-corpo.js'] = @'
 if(!root||!root.document||root.top!==root||root.__painelRoboCorpo)return;
 var doc=root.document,L=150,A=200,EC=.62,VE=72*EC,CORES={ler:'#2bb8dc',pede:'#e39a3b',bom:'#2fa36b',pausa:'#8fa9c1'};
 function entre(v,a,b){return Math.max(a,Math.min(v,Math.max(a,b)));}
-function braco(d,x){return '<g class="'+d+'" style="transform:translate('+x+'px,100px)"><g class="g"><path d="M0 0Q3 17 0 33" stroke="#c3d3e2" stroke-width="13"/><path d="M-1 1Q1 17-2 32" stroke="#fff" stroke-width="7"/><circle cy="40" r="9" fill="#1f4e7a"/><path d="M-6 45L-7 53M0 47V56M6 45L7 53" stroke="#1f4e7a" stroke-width="5"/></g></g>';}
+function braco(d,x){return '<g class="'+d+'" style="transform:translate('+x+'px,100px)"><g class="g"><path d="M0 0Q3 17 0 33" stroke="#c3d3e2" stroke-width="13"/><path d="M-1 1Q1 17-2 32" stroke="#fff" stroke-width="7"/><circle cy="40" r="9" fill="#1f4e7a"/><path d="M-6 45L-7 53M0 47V56M6 45L7 53" stroke="#1f4e7a" stroke-width="5"/>'+(d==='bd'?'<g class="lupa"><path d="M0 44V54" stroke="#7a5312" stroke-width="6"/><circle cy="67" r="13" fill="#d9f3fb" fill-opacity=".75" stroke="#172b46" stroke-width="4"/></g>':'')+'</g></g>';}
 var SVG='<svg viewBox="0 0 150 200" aria-hidden="true"><defs><radialGradient id="rc" cx=".36" cy=".24" r=".9"><stop offset="0" stop-color="#fff"/><stop offset=".55" stop-color="#edf3f8"/><stop offset="1" stop-color="#a9bfd4"/></radialGradient><linearGradient id="rv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26466c"/><stop offset="1" stop-color="#0e1d31"/></linearGradient><linearGradient id="rf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8fbff"/><stop offset=".4" stop-color="#3cc6e8"/><stop offset="1" stop-color="#3cc6e8" stop-opacity="0"/></linearGradient></defs>'+
  '<g class="jato"><path d="M51 172H67L59 199Z" fill="url(#rf)"/><path d="M83 172H99L91 199Z" fill="url(#rf)"/></g>'+
  '<g class="pernas"><path d="M61 138V160M89 138V160" stroke="#8fa9c1" stroke-width="11" stroke-linecap="round"/><rect x="46" y="156" width="26" height="17" rx="8" fill="#1f4e7a"/><rect x="78" y="156" width="26" height="17" rx="8" fill="#1f4e7a"/></g>'+
  '<g fill="none" stroke-linecap="round">'+braco('be',43)+braco('bd',107)+'</g>'+
  '<rect x="66" y="80" width="18" height="14" rx="5" fill="#8fa9c1"/><path d="M50 90H100Q110 91 109 103L104 132Q101 146 87 146H63Q49 146 46 132L41 103Q40 91 50 90Z" fill="url(#rc)"/><rect x="58" y="102" width="34" height="24" rx="8" fill="url(#rv)"/><circle class="luz" cx="75" cy="114" r="6"/><path d="M56 136H94" stroke="#a9bfd4" stroke-width="2" stroke-linecap="round"/>'+
  '<g class="cabeca"><path d="M75 20V9" stroke="#8fa9c1" stroke-width="4" stroke-linecap="round"/><circle class="luz" cx="75" cy="7" r="6"/><rect x="20" y="40" width="13" height="25" rx="6" fill="#1f4e7a"/><rect x="117" y="40" width="13" height="25" rx="6" fill="#1f4e7a"/><rect x="27" y="18" width="96" height="66" rx="29" fill="url(#rc)"/><rect x="37" y="29" width="76" height="45" rx="20" fill="url(#rv)"/><path d="M47 37Q60 31 78 33" stroke="#fff" stroke-opacity=".35" stroke-width="3" fill="none" stroke-linecap="round"/>'+
- '<g class="olhos"><ellipse class="olho" cx="61" cy="50" rx="6.500" ry="8.500" fill="#7fe6fa"/><ellipse class="olho" cx="89" cy="50" rx="6.500" ry="8.500" fill="#7fe6fa"/><path d="M69 63Q75 68 81 63" stroke="#7fe6fa" stroke-width="2.600" fill="none" stroke-linecap="round"/></g></g></svg>';
+ '<g class="olhos"><ellipse class="olho" cx="61" cy="50" rx="6.500" ry="8.500" fill="#7fe6fa"/><ellipse class="olho" cx="89" cy="50" rx="6.500" ry="8.500" fill="#7fe6fa"/><path d="M69 63Q75 68 81 63" stroke="#7fe6fa" stroke-width="2.600" fill="none" stroke-linecap="round"/></g><g class="oculos"><path d="M36 43H114" stroke="#0b0f16" stroke-width="5"/><path d="M42 42H72V51Q70 62 57 62T42 51ZM78 42H108V51Q106 62 93 62T78 51Z" fill="#0b0f16"/><path d="M48 47L55 47M84 47L91 47" stroke="#fff" stroke-opacity=".7" stroke-width="3"/></g></g></svg><span class="notas" aria-hidden="true"><b>♪</b><b>♫</b><b>♪</b></span>';
 function css(e){return ':host{all:initial}*{box-sizing:border-box}'+
  '.robo{position:fixed;left:0;top:0;width:'+L*e+'px;height:'+A*e+'px;padding:0;border:0;background:none;will-change:transform;touch-action:none;perspective:700px;z-index:3}button.robo{cursor:grab}button.robo:active{cursor:grabbing}'+
  '.robo svg{display:block;width:100%;height:100%;overflow:visible}.flutua,.giro{display:block;width:100%;height:100%}.flutua{animation:flutua 3.200s ease-in-out infinite}.giro.gira{animation:gira 1.300s cubic-bezier(.3,0,.2,1)}'+
@@ -43805,10 +43805,26 @@ function css(e){return ':host{all:initial}*{box-sizing:border-box}'+
  '.jato{transform-origin:75px 172px;animation:jato .640s steps(4) infinite}.pernas{transform-origin:75px 140px;transition:transform .3s}.cabeca{transform-origin:75px 82px;transition:transform .35s}.olhos,.g{transition:transform .35s}.be .g{transform:rotate(16deg)}.bd .g{transform:rotate(-16deg)}'+
  '.luz{fill:var(--luz,#2bb8dc);animation:pulsa 1.600s steps(6) infinite}.olho{transform-box:fill-box;transform-origin:center;animation:pisca 4.200s infinite}.digita .bd .g{animation:digita .240s steps(3) infinite alternate}.acena .bd .g{transform:rotate(-140deg)}'+
  '@keyframes flutua{0%,100%{transform:translateY(-6px) rotate(-2deg)}50%{transform:translateY(6px) rotate(2deg)}}@keyframes gira{to{transform:rotateY(720deg)}}@keyframes jato{0%,100%{transform:scaleY(1);opacity:.85}50%{transform:scaleY(1.350);opacity:.55}}@keyframes pulsa{0%,100%{opacity:1}50%{opacity:.35}}@keyframes pisca{0%,93%,100%{transform:scaleY(1)}96%{transform:scaleY(.1)}}@keyframes digita{from{transform:rotate(-46deg)}to{transform:rotate(-66deg)}}@keyframes espia{0%,60%,100%{transform:none}80%{transform:translateX(calc(var(--d,-1)*4px))}}@keyframes chama{0%,100%{transform:none}50%{transform:translateX(calc(var(--d,-1)*9px))}}'+
+ /* Brincadeiras: uma classe at-... por alguns segundos, so animacao CSS. */
+ '.lupa,.oculos,.notas{display:none}.at-lupa .lupa,.at-oculos .oculos{display:block}.notas{position:absolute;left:0;top:0;width:100%;height:0;pointer-events:none}.notas b{position:absolute;left:8%;top:0;font:700 '+Math.max(13,Math.round(30*e))+'px "Segoe UI Symbol","Segoe UI",sans-serif;color:#1f4e7a;opacity:0;animation:nota 1.800s ease-out infinite}.notas b+b{left:78%;color:#c9628a;animation-delay:.6s}.notas b+b+b{left:44%;color:#e39a3b;animation-delay:1.200s}.at-danca .notas,.at-robo .notas,.at-disco .notas,.at-lua .notas{display:block}'+
+ '.at-danca .flutua{animation:danca .900s ease-in-out infinite}.at-danca .cabeca{animation:bate .450s ease-in-out infinite alternate}.at-danca .pernas{animation:pernas .450s ease-in-out infinite alternate}.at-danca .be .g{animation:sobe .900s ease-in-out infinite}.at-danca .bd .g{animation:desce .900s ease-in-out infinite}'+
+ '.at-disco .flutua{animation:quadril .700s ease-in-out infinite}.at-disco .bd .g{animation:aponta 1.400s cubic-bezier(.5,0,.2,1) infinite}.at-disco .be .g{transform:rotate(58deg)}.at-disco .pernas{animation:pernas .700s ease-in-out infinite alternate}'+
+ '.at-lua .flutua{animation:lua 4.800s ease-in-out infinite}.at-lua .pernas{animation:pernas .320s ease-in-out infinite alternate}.at-lua .cabeca{animation:bate .640s ease-in-out infinite alternate}'+
+ '.at-robo .flutua{animation:dura 2.400s steps(1) infinite}.at-robo .be .g{animation:durae 2.400s steps(1) infinite}.at-robo .bd .g{animation:durad 2.400s steps(1) infinite}.at-robo .cabeca{animation:durac 2.400s steps(1) infinite}'+
+ '.at-pula .flutua{transform-origin:50% 100%;animation:pula .800s cubic-bezier(.3,0,.4,1) infinite}.at-pula .be .g{transform:rotate(140deg)}.at-pula .bd .g{transform:rotate(-140deg)}'+
+ '.at-oculos .oculos{animation:poe .700s cubic-bezier(.2,.8,.3,1.200)}.at-oculos .cabeca{animation:bate .700s ease-in-out infinite alternate}.at-oculos .bd .g{transform:rotate(-140deg)}'+
+ '.at-lupa .cabeca{animation:procura 1.600s ease-in-out infinite}.at-lupa .olhos{animation:olha 1.600s ease-in-out infinite}.at-lupa .bd .g{animation:mostra 1.600s ease-in-out infinite}'+
+ '.at-soneca .olho{animation:none;transform:scaleY(.12)}.at-soneca .cabeca{animation:cabeceia 2.800s ease-in-out infinite}.at-soneca .jato{opacity:.3}'+
+ '.espia .notas{top:'+20*EC+'px}.espia .at-esconde .flutua{animation:esconde 3.600s ease-in-out}.espia .at-pisca .olho{animation:piscada 1.200s 3}.espia .at-oculos .flutua,.espia .at-danca .flutua,.espia .at-lupa .flutua{animation:chama 1.200s ease-in-out infinite}.espia .at-danca .notas b{left:20%}'+
+ '@keyframes nota{0%{opacity:0;transform:none}25%{opacity:1}100%{opacity:0;transform:translate(6px,-34px) rotate(18deg)}}@keyframes danca{0%,100%{transform:translateX(-7px) rotate(-9deg)}25%,75%{transform:translateY(-5px)}50%{transform:translateX(7px) rotate(9deg)}}@keyframes bate{from{transform:rotate(-8deg)}to{transform:rotate(8deg)}}@keyframes pernas{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}@keyframes sobe{0%,100%{transform:rotate(135deg)}50%{transform:rotate(30deg)}}@keyframes desce{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(-135deg)}}'+
+ '@keyframes quadril{0%,100%{transform:translateX(-4px) rotate(5deg)}50%{transform:translateX(4px) rotate(-5deg)}}@keyframes aponta{0%,100%{transform:rotate(-150deg)}50%{transform:rotate(38deg)}}@keyframes lua{0%,100%{transform:none}45%{transform:translateX(-34px) rotate(7deg)}55%{transform:translateX(-34px) rotate(-7deg)}}'+
+ '@keyframes dura{0%{transform:rotate(-6deg)}25%{transform:none}50%{transform:rotate(6deg)}75%{transform:translateY(-4px)}}@keyframes durae{0%{transform:rotate(90deg)}25%{transform:rotate(160deg)}50%{transform:rotate(0)}75%{transform:rotate(90deg)}}@keyframes durad{0%{transform:rotate(0)}25%{transform:rotate(-90deg)}50%{transform:rotate(-160deg)}75%{transform:rotate(-90deg)}}@keyframes durac{0%{transform:rotate(10deg)}25%{transform:none}50%{transform:rotate(-10deg)}75%{transform:none}}'+
+ '@keyframes pula{0%,100%{transform:scale(1.080,.9)}45%{transform:translateY(-22px) scale(.96,1.050)}}@keyframes poe{from{transform:translateY(-46px);opacity:0}to{transform:none;opacity:1}}@keyframes procura{0%,100%{transform:rotate(-9deg)}50%{transform:rotate(9deg)}}@keyframes olha{0%,100%{transform:translate(-7px,3px)}50%{transform:translate(7px,3px)}}@keyframes mostra{0%,100%{transform:rotate(-60deg)}50%{transform:rotate(-95deg)}}@keyframes cabeceia{0%,100%{transform:rotate(4deg)}60%{transform:rotate(16deg)}75%{transform:rotate(-2deg)}}'+
+ '@keyframes esconde{0%,100%{transform:none}25%,60%{transform:translateX(calc(var(--d,-1)*-52px))}75%{transform:translateX(calc(var(--d,-1)*10px))}}@keyframes piscada{0%,60%,100%{transform:scaleY(1)}30%{transform:scaleY(.08)}}'+
  '.dorme *{animation-play-state:paused!important}@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}';}
 /* o = {ui, escala, botao, posicao():{x,y}|null, aoMover(p,assentou)} */
 function criar(o){
-  var e=o.escala||.62,w=L*e,h=A*e,calmo=root.matchMedia('(prefers-reduced-motion:reduce)'),cx=doc.createElement('div'),p=null,alvo=null,espia=null,preso=null,quadro=0,antes=0,passeio={x:0,y:0},vx=0,fora='';
+  var e=o.escala||.62,w=L*e,h=A*e,calmo=root.matchMedia('(prefers-reduced-motion:reduce)'),cx=doc.createElement('div'),p=null,alvo=null,espia=null,preso=null,quadro=0,antes=0,passeio={x:0,y:0},vx=0,fora='',ato='',atoT=0;
   cx.innerHTML='<style>'+css(e)+'</style><div class="mira"></div><'+(o.botao?'button type="button" aria-label="Robozinho: mostrar ou esconder a fala"':'div')+' class="robo"><span class="flutua"><span class="giro">'+SVG+'</span></span></'+(o.botao?'button':'div')+'>';
   o.ui.appendChild(cx);
   var $=function(s){return cx.querySelector(s);},el=$('.robo'),giro=$('.giro'),mira=$('.mira'),olhos=$('.olhos'),cab=$('.cabeca'),per=$('.pernas'),be=$('.be .g'),bd=$('.bd .g');
@@ -43842,11 +43858,33 @@ function criar(o){
   doc.addEventListener('visibilitychange',function(){cx.classList.toggle('dorme',doc.hidden);if(!doc.hidden)ligar();});
   return {el:el,raiz:cx,w:w,h:h,alvo:function(f){if(alvo!==f){alvo=f;sig='';ligar();}},luz:function(n){cx.style.setProperty('--luz',CORES[n]||CORES.ler);cx.classList.toggle('chama',n==='pede');},
     jeito:function(n){el.classList.toggle('digita',n==='digita');el.classList.toggle('acena',n==='acena');},girar:function(){if(!calmo.matches&&!espia)giro.classList.add('gira');},
+    // Uma brincadeira por vez. Devolve false se nao deu (animacoes desligadas no Windows ou ja fazendo outra).
+    brincar:function(n,ms){if(calmo.matches||ato&&n)return false;root.clearTimeout(atoT);if(ato)el.classList.remove('at-'+ato);ato=n||'';if(!ato)return true;el.classList.add('at-'+ato);atoT=root.setTimeout(function(){el.classList.remove('at-'+ato);ato='';},ms||5200);return true;},
+    fazendo:function(){return ato;},
     // c = {lado:'direita'|'esquerda', y:0 a 1} encosta na borda; null volta ao normal.
     canto:function(c){if(JSON.stringify(c||null)===JSON.stringify(espia))return;espia=c?{lado:c.lado,y:c.y}:null;cx.classList.toggle('espia',!!espia);cx.style.setProperty('--d',espia&&espia.lado==='esquerda'?1:-1);sig='';ligar();},
     sair:function(lado){fora=lado||'';sig='';ligar();},prender:function(q){preso=q;sig='';ligar();},preso:function(){return preso;},
     lugar:function(){return p;},mostrar:function(s){cx.hidden=!s;cx.style.display=s?'':'none';if(s){sig='';ligar();}},calmo:function(){return calmo.matches;},fim:function(){root.clearInterval(vigia);root.clearInterval(anda);cx.remove();}};}
-root.__painelRoboCorpo={criar:criar};
+/* ---------- brincadeiras (29/12/2026) ----------
+   So quando nao ha nada para fazer e ele parou de digitar: a primeira em 1 a 2 min, depois uma a cada 3 a 6 min.
+   o = {corpo, pode():0 nao|1 so o movimento|2 com frase, diz(texto,ms), canto():bool} */
+var KG='painelRoboGraca',tecla=0,GR={
+  danca:['Pausa para o passinho!','Ninguém está olhando, né?','Essa coreografia eu aprendi com o secador.','Solta o som!'],
+  disco:['Os embalos do salão.','Hoje a pista é minha.'],
+  lua:['Olha o moonwalk!','Deslizando igual escova progressiva.'],
+  robo:['Dança do robô. Essa eu domino.','Bip bop. Bip bop.'],
+  pula:['Acordei com a bateria em 110%!','Aquecendo para o próximo atendimento.'],
+  oculos:['Modo estrela: ligado.','Pronto para a foto do antes e depois.'],
+  soneca:['Só descansando os olhos…','Zzz… oi! Estava acordado, juro.']},GC=['esconde','pisca','oculos','danca'];
+doc.addEventListener('keydown',function(){tecla=Date.now();},{capture:true,passive:true});
+function sorteia(l,menos){var q=l.filter(function(x){return x!==menos;});return (q.length?q:l)[Math.floor(Math.random()*(q.length||l.length))];}
+function graca(v){try{if(v!==undefined)root.localStorage.setItem(KG,v?'1':'0');return root.localStorage.getItem(KG)!=='0';}catch(_){return true;}}
+function artista(o){
+  var ult='',frase='',prox=Date.now()+60000+Math.random()*60000;
+  function agora(n,t){var c=o.canto(),l=c?GC:Object.keys(GR);if(!n||c&&l.indexOf(n)<0&&n!=='lupa')n=sorteia(l,ult);var ms=n==='esconde'||n==='pisca'?3700:n==='lupa'?2600:5200;if(o.corpo.fazendo())o.corpo.brincar('');if(!o.corpo.brincar(n,ms))return false;ult=n;if(t===undefined&&GR[n])t=frase=sorteia(GR[n],frase);if(t&&o.diz)o.diz(t,ms+800);return true;}
+  var tm=root.setInterval(function(){if(Date.now()<prox)return;if(doc.hidden||!graca()||Date.now()-tecla<8000){prox=Date.now()+15000;return;}var p=o.pode();if(!p){prox=Date.now()+15000;return;}prox=Date.now()+180000+Math.random()*180000;agora('',p===2?undefined:'');},4000);
+  return {agora:agora,fim:function(){root.clearInterval(tm);}};}
+root.__painelRoboCorpo={criar:criar,artista:artista,graca:graca};
 })(typeof window==='undefined'?null:window);
 
 '@
@@ -43980,7 +44018,7 @@ if(!root||!root.document||root.top!==root||root.__painelRobo||!root.__painelRobo
 
 /* ---------- ligacao com a pagina ---------- */
 var doc=root.document,cfg=root.__painelRoboCfg||{},CH='painelRobo',CR='painelRoboRetornos',CV='painelRoboVista',CM='painelRoboMarcar',H1=3600000;
-var host=null,ui=null,corpo=null,caixa=null,mini=false,cantoAberto=false,N=lerNotas(),V=lerObj(CV),conv=null,sug=null,tela='',ultimo='',enviando=false,dica='',dicaT=0,naZelo=0,foiZelo='',seq=novaSeq(''),digitou=null,visto='',msgsVistas=null,pend=null,alvoEl=null,ultMsg='',lido=0,vistos=null,dispensada='',prepDepois='',ficaEm=0,base=null,prop=null,propEm=0,naFila=0,adiadas={},abrindo=null,ini=null,mexeuEm=Date.now();
+var host=null,ui=null,corpo=null,caixa=null,mini=false,cantoAberto=false,N=lerNotas(),V=lerObj(CV),conv=null,sug=null,tela='',ultimo='',enviando=false,dica='',dicaT=0,naZelo=0,foiZelo='',seq=novaSeq(''),digitou=null,visto='',msgsVistas=null,pend=null,alvoEl=null,ultMsg='',lido=0,vistos=null,dispensada='',prepDepois='',ficaEm=0,base=null,prop=null,propEm=0,naFila=0,adiadas={},abrindo=null,ini=null,art=null,piada='',piadaT=0,piadaG=false,dicaE='',R={},rPed=0,rOk=0,CJ='painelRoboRonda',mexeuEm=Date.now();
 // Quem ja tinha escondido na primeira versao: ele volta sozinho.
 if(V.some!==undefined){delete V.some;V.fecha=false;gravar(CV,V);}
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
@@ -44014,7 +44052,27 @@ function faltaMarcar(){var o=lerObj(CM),m=false;Object.keys(o).forEach(function(
 function marcado(id){var o=faltaMarcar();if(o[id]){delete o[id];gravar(CM,o);}}
 // Abre a Zelo no horario, com os dados ao lado. Quem salva e ele.
 function preparar(id){var x=faltaMarcar()[id];if(!x||!x.p)return;post({type:'historico-acao',acao:'agendar',id:'agendar',dados:{nome:x.n,telefone:x.t||'',servico:x.p.servico,dia:x.p.dia.split('/').reverse().join('-'),hora:x.p.hora,obs:'',profissional:{id:x.p.id,name:x.p.name}}});tela='';diz('Abrindo na Zelo. Confira e salve lá.');}
-function meusAvisos(){var o=faltaMarcar(),p=root.__painelPendencias;return avisos({marcar:Object.keys(o).map(function(k){return Object.assign({id:k},o[k]);}),espera:p&&p.esperando,retornos:listaRetornos().filter(function(x){return !conv||x.id!==conv.id;}),habitos:habitos(N).filter(function(x){return !x.conf;}).length,aberta:conv?conv.id:''});}
+/* ---------- ronda: o robozinho da Zelo olha as agendas ja lidas e manda o que achou (fica so na memoria da pagina) ----------
+   R[dia] = {iso,nome,n,em,rec,p:[{k,t,hora,id,name}]}. "Ja vi" guarda so um numero de conferencia, por 3 dias. */
+function vistosR(){var o=lerObj(CJ),m=false;Object.keys(o).forEach(function(k){if(Date.now()-o[k]>72*H1){delete o[k];m=true;}});if(m)gravar(CJ,o);return o;}
+function daRonda(){var v=vistosR(),l=[],h=new Date(),hoje=h.getFullYear()+'-'+String(h.getMonth()+1).padStart(2,'0')+'-'+String(h.getDate()).padStart(2,'0');Object.keys(R).sort().forEach(function(d){if(d<hoje){delete R[d];return;}R[d].p.forEach(function(x){if(!v[x.k])l.push(Object.assign({dia:d},x));});});return l;}
+function receberRonda(j){try{
+  var o=JSON.parse(j),novo=false;(Array.isArray(o.dias)?o.dias:[]).slice(0,4).forEach(function(d){if(!d||!/^\d{4}-\d\d-\d\d$/.test(d.iso)||!Array.isArray(d.p)||R[d.iso]&&R[d.iso].em>+d.em)return;R[d.iso]={iso:d.iso,nome:String(d.nome||''),n:+d.n||0,em:+d.em||0,rec:Date.now(),p:d.p.slice(0,8).map(function(x){return {k:String(x.k),t:String(x.t).slice(0,200),hora:String(x.hora||''),id:String(x.id||''),name:String(x.name||'').slice(0,80)};})};novo=true;});
+  // Ronda dele mesmo, sem erro: conta em uma linha, no maximo a cada 45 min.
+  if(novo&&!o.pedida&&!rPed&&art&&root.__painelRoboCorpo.graca()&&!daRonda().length&&Date.now()-rOk>45*60000&&podeBrincar()===2){rOk=Date.now();art.agora('danca','Olhei '+falaDias(Object.keys(R).map(function(k){return R[k];}))+' e não achei erro. Dancinha!');}
+  if(novo)desenhar();}catch(_){}}
+function falaDias(l){return l.sort(function(a,b){return a.iso<b.iso?-1:1;}).map(function(d){return d.nome+' ('+d.n+(d.n===1?' horário':' horários')+')';}).join(' e ');}
+function pedirRonda(){
+  if(rPed)return;var t0=rPed=Date.now();tela='';post({type:'robo-ronda-pede'});diz('Deixa eu ver…',2600,'Olhando a agenda');if(art)art.agora('lupa','');
+  setTimeout(function(){rPed=0;var l=Object.keys(R).map(function(k){return R[k];}).filter(function(d){return d.rec>=t0;}),er=daRonda(),vel=l.filter(function(d){return Date.now()-d.em>30*60000;})[0];
+    if(!l.length)return diz('Ainda não tenho a agenda lida. Abra o dia na Zelo e me peça de novo.',9000,'Olhando a agenda');
+    if(er.length){dica='';tela='avisos';if(corpo)corpo.girar();return desenhar();}
+    rOk=Date.now();diz('Olhei '+falaDias(l)+' e não achei erro'+(l.some(function(d){return d.p.length;})?' além do que você já viu':'')+'.'+(vel?' Essa leitura tem '+Math.round((Date.now()-vel.em)/60000)+' min.':' Merece dancinha!'),9000,'Agenda conferida');if(art&&!vel)art.agora('danca','');},2600);}
+// 0 = tem coisa para fazer; 1 = so o movimento (ha um convite na fala); 2 = pode falar.
+function podeBrincar(){if(naZelo||V.pausa||lote()||enviando||abrindo||tela||dica||pend||cantoAberto||rPed||valor(editor())||sug&&conv&&sug.chave!==conv.dispensa&&(sug.txt||sug.lendo))return 0;return prop?(Date.now()-propEm>60000?1:0):2;}
+function piar(t,ms){if(V.canto&&!cantoAberto)return;piada=t;clearTimeout(piadaT);piadaT=setTimeout(function(){piada='';piadaG=false;desenhar();},ms||6000);desenhar();}
+function meusAvisos(){return daRonda().map(function(x){return {k:'ronda',id:x.k,t:x.t,b:[['rondaver','Ver na agenda'],['rondaok','Já vi']]};}).concat(outrosAvisos());}
+function outrosAvisos(){var o=faltaMarcar(),p=root.__painelPendencias;return avisos({marcar:Object.keys(o).map(function(k){return Object.assign({id:k},o[k]);}),espera:p&&p.esperando,retornos:listaRetornos().filter(function(x){return !conv||x.id!==conv.id;}),habitos:habitos(N).filter(function(x){return !x.conf;}).length,aberta:conv?conv.id:''});}
 
 /* ---------- observar ---------- */
 doc.addEventListener('keydown',function(e){if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing)saindo(e);},true);
@@ -44037,7 +44095,7 @@ function enviada(){ // o balao dele apareceu: conta o jeito
 function doZelo(ev,v){ // avisos do robozinho da Zelo, so de cliques seus la
   if(!conv||lote())return;if(ev==='dia'&&/^\d\d\/\d\d\/\d{4}$/.test(v||'')){seq.dias[v]=1;return;}
   if(ev==='ficha'){seq.hist=true;return;}
-  if(ev==='marcou'){if(seq.avisou&&Date.now()-seq.avisou<900000){conta(N,'marca','depois');seq.avisou=0;}else seq.marcou=true;marcado(conv.id);guardar();diz('Vi que você marcou na Zelo.');}}
+  if(ev==='marcou'){if(seq.avisou&&Date.now()-seq.avisou<900000){conta(N,'marca','depois');seq.avisou=0;}else seq.marcou=true;marcado(conv.id);guardar();diz('Vi que você marcou na Zelo. Boa!');if(art&&root.__painelRoboCorpo.graca())art.agora('pula','');}}
 
 /* ---------- um passo por segundo e meio ---------- */
 function analisar(){
@@ -44070,7 +44128,7 @@ function analisar(){
   if(r&&(r.txt||r.nota)&&visto!==chave){visto=chave;dica='';if(tela==='avisos')tela='';if(corpo&&r.txt)corpo.girar();}
   if(r&&r.tipo==='retorno')alvoEl=b; // fica junto da oferta que ela nao respondeu
   sug=r;}
-function diz(t,ms){dica=t;clearTimeout(dicaT);dicaT=setTimeout(function(){dica='';desenhar();},ms||6000);desenhar();}
+function diz(t,ms,est){dica=t;dicaE=est||'Observando você';clearTimeout(dicaT);dicaT=setTimeout(function(){dica='';desenhar();},ms||6000);desenhar();}
 
 /* ---------- iniciativa: propoe, e so age com o sim ---------- */
 ['pointerdown','keydown','wheel'].forEach(function(t){doc.addEventListener(t,function(e){if(!e.isTrusted)return;mexeuEm=Date.now();if(t==='pointerdown'&&V.canto&&cantoAberto&&host&&e.composedPath().indexOf(host)<0){cantoAberto=false;tela='';desenhar();}},{capture:true,passive:true});});
@@ -44120,7 +44178,8 @@ function css(){return '.fala{position:fixed;left:0;top:0;width:300px;max-height:
  '.cs{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.cs span{padding:2px 9px;border-radius:8px;background:#172b46;color:#fff;font-size:12.500px}.cs b{font-weight:600}.cs em{font-style:normal;color:#b9cde2}'+
  'button{font:inherit;color:inherit;cursor:pointer}.ac{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}.b{min-height:36px;padding:6px 13px;border:1px solid #8ca3ba;border-radius:9px;background:#fff;font-weight:600}.b:hover{border-color:#1f4e7a}.b.p{background:#1f4e7a;border-color:#1f4e7a;color:#fff}.b.p:hover{background:#172b46}.b:disabled{opacity:.55;cursor:default}.lk{border:0;background:none;padding:2px 0;color:#1f4e7a;font-size:13px;text-decoration:underline;text-underline-offset:3px}.pe{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:10px}:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}'+
  'ul{list-style:none;margin:8px 0 0;padding:0}li{padding:9px 0;border-top:1px solid #cfdce8}li small{display:block;color:#41566c;font-size:12.500px}li .ac{margin-top:6px}li .b{min-height:30px;padding:3px 11px;font-size:13px}.fala.mini{width:auto;max-width:236px;padding:0;overflow:hidden}.mini button{display:flex;gap:9px;align-items:baseline;width:100%;text-align:left;border:0;background:none;padding:9px 13px;font-size:13.500px;font-weight:600}.mini i{width:9px;height:9px;border-radius:50%;background:var(--cor);flex:none}';}
-function rodape(){var av=meusAvisos().length,r=listaRetornos().length,h=habitos(N).filter(function(x){return !x.conf;}).length;return '<div class="pe">'+(av?'<button type="button" class="lk" data-r="avisos">Avisos ('+av+')</button>':'')+'<button type="button" class="lk" data-r="aprendi">O que aprendi'+(h?' ('+h+' para conferir)':'')+'</button>'+(r?'<button type="button" class="lk" data-r="retornos">Retornos ('+r+')</button>':'')+'<button type="button" class="lk" data-r="pausa">'+(V.pausa?'Continuar':'Pausar')+'</button><button type="button" class="lk" data-r="menor">Diminuir</button><button type="button" class="lk" data-r="canto">'+(V.canto?'Sair do cantinho':'Ficar no cantinho')+'</button></div>';}
+function rodape(curto){ // com resposta pronta, sem os convites: a fala fica menor
+  var av=meusAvisos().length,r=listaRetornos().length,h=habitos(N).filter(function(x){return !x.conf;}).length;return '<div class="pe">'+(av?'<button type="button" class="lk" data-r="avisos">Avisos ('+av+')</button>':'')+'<button type="button" class="lk" data-r="aprendi">O que aprendi'+(h?' ('+h+' para conferir)':'')+'</button>'+(r?'<button type="button" class="lk" data-r="retornos">Retornos ('+r+')</button>':'')+'<button type="button" class="lk" data-r="pausa">'+(V.pausa?'Continuar':'Pausar')+'</button><button type="button" class="lk" data-r="menor">Diminuir</button><button type="button" class="lk" data-r="canto">'+(V.canto?'Sair do cantinho':'Ficar no cantinho')+'</button>'+(curto?'':'<button type="button" class="lk" data-r="ronda">Olhar a agenda</button><button type="button" class="lk" data-r="danca">'+(root.__painelRoboCorpo.graca()?'Dançar':'Voltar a brincar')+'</button>')+'</div>';}
 function telaAprendi(){var h=habitos(N),v=N.tempos.length>=5?N.tempos.slice().sort(function(a,b){return a-b;})[N.tempos.length>>1]:null;
   return (base?'<p>Aqui eu sigo o jeito que aprendi na Gestão: '+esc(jeito(base)||'ainda sem hábitos')+'. Um hábito seu só entra quando você confirmar.</p>':'')+'<p class="t">'+(N.n?'Vi '+N.n+(N.n===1?' resposta sua':' respostas suas'):'Ainda não vi nenhuma resposta sua')+(N.ok+N.mud?'. Das minhas, você usou '+N.ok+' e mudou '+N.mud:'')+(v!==null?'. Você costuma responder em '+(v<1?'menos de 1':v)+' min':'')+'.</p>'+
     (h.length?'<ul>'+h.map(function(x){return '<li>'+esc(x.frase)+'<small>'+x.n+' de '+x.t+(x.conf==='sim'?' · confirmado':x.conf==='nao'?' · não é regra':'')+'</small><div class="ac"><button type="button" class="b'+(x.conf===''?' p':'')+'" data-r="sim" data-k="'+x.k+'"'+(x.conf==='sim'?' disabled':'')+'>É assim</button><button type="button" class="b" data-r="nao" data-k="'+x.k+'"'+(x.conf==='nao'?' disabled':'')+'>Não é regra</button></div></li>';}).join('')+'</ul>':'<p>Um hábito aparece aqui depois de 5 respostas parecidas. '+(base?'':'Já uso o que aprendi, menos o que você marcar como “Não é regra”.')+'</p>')+
@@ -44135,9 +44194,10 @@ function conteudo(){
   else if(V.pausa){est='Pausado';cor='pausa';h='<p class="t">Parei de olhar e de sugerir.</p>'+rodape();}
   else if(lote()){est='Esperando';cor='pausa';h='<p class="t">O lote está rodando. Volto quando terminar.</p>';}
   else if(enviando){est='Escrevendo';h='<p class="t">Colocando a resposta no campo.</p>';}
-  else if(dica){est='Observando você';cor='bom';h='<p class="t">'+esc(dica)+'</p>'+rodape();}
+  else if(dica){est=dicaE;cor='bom';h='<p class="t">'+esc(dica)+'</p>'+rodape();}
   else if(abrindo){est='Abrindo';h='<p class="t">Abrindo a conversa de '+esc(abrindo.n)+' para ler e montar a resposta.</p>';}
   else if(prop){est='Posso atender?';cor='pede';h=telaPropor()+rodape();}
+  else if(piada&&!(s&&s.chave!==conv.dispensa)){est='Recreio';cor='bom';h='<p class="t">'+esc(piada)+'</p>'+(piadaG?'<div class="ac"><button type="button" class="b" data-r="semgraca">Parar as brincadeiras</button></div>':'')+rodape();}
   else if(!conv){var l0=meusAvisos();h=(l0.length?listaAvisos(l0,3):'<p class="t">Tudo em dia. Abra uma conversa que eu analiso.</p>')+rodape();}
   else if(!s||s.chave===conv.dispensa||(s.txt&&(pend||valor(editor())))){est='Observando você';h='<p class="t">'+(pend?'Sua vez. Vou ver o que você muda.':s&&s.chave===conv.dispensa?'Essa é sua. Vou olhar como você responde.':valor(editor())?'Você está escrevendo. Só estou olhando.':ini&&ini.conv===conv.id&&Date.now()-ini.ts<60000?(Date.now()-ini.ts<8000?'Lendo a conversa de '+esc(ini.n)+'.':'Li a conversa de '+esc(ini.n)+' e não tenho uma resposta segura. Essa é com você.'):'Nada para responder nesta conversa.')+'</p>'+(pend||valor(editor())?'':listaAvisos(meusAvisos(),2))+rodape();}
   else{
@@ -44145,7 +44205,7 @@ function conteudo(){
     if(s.chips&&s.chips.length&&!s.pr)h+='<div class="cs">'+s.chips.map(function(x){return '<span><em>'+esc(x[0])+'</em> <b>'+esc(x[1])+'</b></span>';}).join('')+'</div>';
     if(s.txt&&s.fechada)h+='<div class="txt">'+esc(s.txt)+'</div><p class="av">Esta conversa não tem o botão Iniciar atendimento. Pode estar encerrada ou com outra pessoa.</p><div class="ac"><button type="button" class="b" data-r="eu">Entendi</button></div>';
     else if(s.txt)h+=(s.nova?'<p class="vou">Vou iniciar o atendimento'+(pnome(conv.nome)?' de '+esc(pnome(conv.nome)):'')+' e mandar:</p>':'')+'<div class="txt">'+esc(s.txt)+'</div>'+(s.nova&&jeito(estilo(N,base))?'<p class="je">Do jeito que aprendi: '+esc(jeito(estilo(N,base)))+'.</p>':'')+(s.aviso?'<p class="av">'+esc(s.aviso)+'</p>':'')+'<div class="ac">'+(s.pr?'<button type="button" class="b p" data-r="enviaz">'+(s.nova?'Pode, e prepare na Zelo':'Enviar e preparar na Zelo')+'</button>':'')+'<button type="button" class="b'+(s.pr?'':' p')+'" data-r="envia">'+(s.pr?'Só enviar':s.nova?'Pode iniciar e enviar':'Enviar')+'</button><button type="button" class="b" data-r="campo">Pôr no campo</button><button type="button" class="b" data-r="eu">Eu respondo</button></div>';
-    h+=rodape();}
+    h+=rodape(!!s.txt);}
   if(corpo)corpo.luz(cor);tp={ler:'#2bb8dc',pede:'#e39a3b',bom:'#2fa36b',pausa:'#8fa9c1'}[cor];
   return '<div class="tp" style="--cor:'+tp+'"><i></i><span>'+esc(est)+'</span></div><div role="status">'+h+'</div>';}
 function telaPropor(){var x=prop,n=pnome(x.name)||'Uma cliente',t=String(x.text||'').trim();if(t.length>110)t=t.slice(0,109)+'…';
@@ -44153,7 +44213,7 @@ function telaPropor(){var x=prop,n=pnome(x.name)||'Uma cliente',t=String(x.text|
 function desenhar(){
   if(!caixa)return;
   // O balao tem dois tamanhos: aberto (resposta pronta, avisos) e uma linha. Ele e a linha ficam sempre na tela.
-  var util=tela||dica||enviando||abrindo||prop||V.pausa||(sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())),ver=!naZelo,grande=V.canto?cantoAberto||enviando||!!abrindo:V.fecha?!!tela||enviando||!!abrindo:!!util||!!V.aberto;
+  var util=tela||dica||enviando||abrindo||prop||V.pausa||(sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())),ver=!naZelo,grande=V.canto?cantoAberto||enviando||!!abrindo:piadaG?true:V.fecha?!!tela||enviando||!!abrindo:!!util||!!V.aberto;
   corpo.alvo(alvoEl&&!V.pausa&&!tela&&!lote()&&conv&&sug&&sug.chave!==conv.dispensa&&!naZelo?mirar:null);
   if(!ver){caixa.hidden=true;return;}
   if(V.canto&&!grande){linha();caixa.hidden=true;return;} // no cantinho, so o olho avisa; o clique abre a fala
@@ -44161,12 +44221,13 @@ function desenhar(){
   caixa.classList.toggle('larga',!mini&&!!(sug&&sug.pr));var h=mini?linha():conteudo();if(h!==ultimo){var at=ui.activeElement,k=at&&at.dataset?at.dataset.r+'|'+(at.dataset.k||''):'';ultimo=h;caixa.innerHTML=h;if(k){var f=Array.prototype.find.call(caixa.querySelectorAll('[data-r]'),function(x){return x.dataset.r+'|'+(x.dataset.k||'')===k;});if(f)f.focus({preventScroll:true});}}
   caixa.hidden=false;falar(corpo.lugar());}
 // Uma linha: o mais importante de agora.
-function linha(){
+function linha(fica){
   var l=meusAvisos(),s=sug&&conv&&sug.chave!==conv.dispensa&&!pend&&!valor(editor())?sug:null,cor='#2bb8dc',t='De olho. Tudo em dia.';
   if(V.pausa){t='Pausado';cor='#8fa9c1';}else if(lote()){t='Esperando o lote terminar';cor='#8fa9c1';}
   else if(dica)t=dica;else if(abrindo)t='Abrindo a conversa de '+abrindo.n;else if(prop){t='Posso atender '+(pnome(prop.name)||'quem está na fila')+'?';cor='#e39a3b';}else if(s&&s.txt){t=(s.nova?'Posso iniciar? ':'Resposta pronta. ')+s.titulo;cor='#e39a3b';}else if(s&&s.lendo)t=s.lendo;else if(s&&s.nota){t=s.nota;cor='#e39a3b';}
+  else if(piada&&!fica){t=piada;cor='#2fa36b';}
   else if(l.length){t=l[0].t+(l.length>1?' (+'+(l.length-1)+')':'');cor='#e39a3b';}
-  corpo.luz(cor==='#e39a3b'?'pede':cor==='#8fa9c1'?'pausa':'ler');
+  corpo.luz(cor==='#e39a3b'?'pede':cor==='#8fa9c1'?'pausa':cor==='#2fa36b'?'bom':'ler');
   return '<button type="button" data-r="maior" style="--cor:'+cor+'"><i></i><span role="status">'+esc(t)+'</span></button>';}
 function area(){var l=doc.querySelector('#chatPanelMessagesList')||doc.querySelector('#chatPanel'),r=l&&l.getBoundingClientRect();return r&&r.width>200&&r.height>120?r:null;}
 function mirar(){if(!alvoEl||!alvoEl.isConnected)return null;var r=alvoEl.getBoundingClientRect(),a=area();if(!a||r.bottom<a.top+10||r.top>a.bottom-10)return null;var t=Math.max(r.top,a.top),b=Math.min(r.bottom,a.bottom);return {left:r.left,right:r.right,top:t,bottom:b,width:r.width,height:b-t};}
@@ -44186,7 +44247,7 @@ function montar(){
   corpo=root.__painelRoboCorpo.criar({ui:ui,escala:.42,botao:true,posicao:posicao,aoMover:falar});
   var st=doc.createElement('style');st.textContent=css();ui.appendChild(st);caixa=doc.createElement('div');caixa.className='fala';caixa.hidden=true;ui.appendChild(caixa);
   if(V.pos)corpo.prender({x:V.pos.x*(root.innerWidth-corpo.w),y:V.pos.y*(root.innerHeight-corpo.h)});
-  corpo.canto(V.canto);
+  corpo.canto(V.canto);art=root.__painelRoboCorpo.artista({corpo:corpo,pode:podeBrincar,diz:piar,canto:function(){return !!V.canto;}});
   ui.addEventListener('click',clique);['keydown','keyup','keypress'].forEach(function(t){ui.addEventListener(t,function(e){if(!e.altKey&&!e.ctrlKey)e.stopPropagation();});});
   // Arrastar prende onde soltar; dois cliques soltam para ele voltar a voar.
   var g=null,el=corpo.el;el.addEventListener('pointerdown',function(e){var p=corpo.lugar();if(e.button||!p)return;g={x:e.clientX-p.x,y:e.clientY-p.y,cx:e.clientX,cy:e.clientY};el.setPointerCapture(e.pointerId);});
@@ -44207,6 +44268,10 @@ function clique(e){
   if(r==='pausa'){V.pausa=!V.pausa;gravar(CV,V);passo();}
   if(r==='canto'){V.canto=V.canto?null:{lado:'direita',y:.82};cantoAberto=false;tela='';if(!V.canto){V.aberto=false;V.fecha=false;}gravar(CV,V);corpo.canto(V.canto);passo();}
   if(r==='menor'&&V.canto){cantoAberto=false;tela='';}else if(r==='menor'||r==='maior'){V.fecha=r==='menor';V.aberto=!V.fecha;tela='';gravar(CV,V);if(r==='maior'&&!(sug&&conv&&sug.chave!==conv.dispensa)&&meusAvisos().length)tela='avisos';}
+  if(r==='ronda')return pedirRonda();
+  if(r==='danca'||r==='semgraca'){tela='';dica='';var ja=root.__painelRoboCorpo.graca();root.__painelRoboCorpo.graca(r==='danca');if(r==='semgraca'){corpo.brincar('');piada='';piadaG=false;passo();return diz('Tudo bem, parei. Para eu voltar, clique em “Voltar a brincar”.');}piadaG=true;if(!art.agora())diz('O Windows está com as animações desligadas, então não consigo dançar.');if(!ja)passo();}
+  if(r==='rondaok'){var vr=vistosR();vr[k]=Date.now();gravar(CJ,vr);if(tela==='avisos'&&!meusAvisos().length)tela='';}
+  if(r==='rondaver'){var xr=daRonda().find(function(x){return x.k===k;});if(xr)post({type:'prever-agenda-ir',dia:xr.dia,hora:xr.hora,id:xr.id,key:'',name:xr.name});}
   if(r==='marquei')marcado(k);
   if(r==='espera'){if(valor(editor()))diz('Você tem um rascunho nesta conversa. Envie ou apague antes de abrir outra.');else if(root.__painelPendencias&&root.__painelPendencias.openAlertConversation){tela='';root.__painelPendencias.openAlertConversation(k);}}
   if(r==='sim'||r==='nao'){var h=habitos(N).find(function(x){return x.k===k;});if(h){N.conf[k]={v:h.v,r:r};guardar();}}
@@ -44221,13 +44286,13 @@ function passo(){
   // Aviso novo: ele da uma volta e acende, uma vez por aviso.
   var l=V.pausa||lote()?[]:meusAvisos(),n={};l.forEach(function(x){n[x.k+x.id]=1;});if(vistos&&l.some(function(x){return !vistos[x.k+x.id];}))corpo.girar();vistos=n;
   // O pedido da conversa aberta vai para o robozinho da Zelo conferir o formulario (fica so na memoria da pagina).
-  var qz=conv&&conv.q||{},pz={type:'robo-pedido',nome:conv?String(conv.nome||''):'',tel:conv?String(conv.tel||''):'',dia:qz.dia||'',hora:qz.hora||'',servico:qz.servico?qz.servico.nome:'',pausa:!!V.pausa,canto:!!V.canto},kz=JSON.stringify(pz);
+  var qz=conv&&conv.q||{},pz={type:'robo-pedido',nome:conv?String(conv.nome||''):'',tel:conv?String(conv.tel||''):'',dia:qz.dia||'',hora:qz.hora||'',servico:qz.servico?qz.servico.nome:'',pausa:!!V.pausa,canto:!!V.canto,graca:root.__painelRoboCorpo.graca()},kz=JSON.stringify(pz);
   if(kz!==passo.pz||Date.now()-(passo.pzEm||0)>60000){passo.pz=kz;passo.pzEm=Date.now();post(pz);}
   // So a Zelo na tela: ele fica la, com a mesma linha (o painel decide pela tela de agora).
-  if(Date.now()-ficaEm>3900){ficaEm=Date.now();var sp=doc.createElement('div');sp.innerHTML=linha();post({type:'robo-fica',fala:sp.textContent});}
+  if(Date.now()-ficaEm>3900){ficaEm=Date.now();var sp=doc.createElement('div');sp.innerHTML=linha(true);post({type:'robo-fica',fala:sp.textContent});}
   desenhar();
 }
-root.__painelRobo={regras:regras,base:receberBase,zelo:function(ev,v){try{doZelo(String(ev),v);}catch(_){}},
+root.__painelRobo={regras:regras,ronda:receberRonda,base:receberBase,zelo:function(ev,v){try{doZelo(String(ev),v);}catch(_){}},
   // O painel avisa se a Zelo esta na tela: so entao ele voa ate la enquanto a agenda e lida.
   naZelo:function(sim){if(!sim||!corpo||V.pausa||V.pos||V.canto)return;naZelo=Date.now();corpo.sair(cfg.lado==='esquerda'?'esquerda':'direita');desenhar();setTimeout(function(){naZelo=0;corpo.sair('');desenhar();},2300);}};
 root.addEventListener('resize',function(){if(corpo&&V.pos)soltarPos();});
@@ -44334,8 +44399,18 @@ function Receive-RoboMensagem($o, $ws) {
                 $zs = @(@($script:wvZelo) + @(@($script:flutJanelas) | Where-Object { $_ -and $_.Perfil -eq 'wv-zelo' -and -not $_.Form.IsDisposed } | ForEach-Object { $_.Web }) | Where-Object { $_ -and $_.CoreWebView2 })
                 if (-not $zs.Count) { return }
                 $corta = { param($v, $n) $t = [string]$v; if ($t.Length -gt $n) { $t.Substring(0, $n) } else { $t } }
-                $js = ConvertTo-Json -InputObject @{ nome = (& $corta $o.nome 120); tel = ([string]$o.tel -replace '[^0-9]', ''); dia = ([string]$o.dia -replace '[^0-9/]', ''); hora = ([string]$o.hora -replace '[^0-9:]', ''); servico = (& $corta $o.servico 120); pausa = [bool]$o.pausa; canto = [bool]$o.canto } -Compress
+                $js = ConvertTo-Json -InputObject @{ nome = (& $corta $o.nome 120); tel = ([string]$o.tel -replace '[^0-9]', ''); dia = ([string]$o.dia -replace '[^0-9/]', ''); hora = ([string]$o.hora -replace '[^0-9:]', ''); servico = (& $corta $o.servico 120); pausa = [bool]$o.pausa; canto = [bool]$o.canto; graca = ($null -eq $o.graca -or [bool]$o.graca) } -Compress
                 foreach ($z in $zs) { try { [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboGuarda&&window.__painelRoboGuarda.pedido(' + $js + ')') } catch { } }
+            }
+            # Ronda: a Huggy pede, cada Zelo aberta responde com o que achou nas agendas ja lidas. Nao e gravado.
+            'robo-ronda-pede' {
+                if (-not $daHuggy) { return }
+                foreach ($z in @(@($script:wvZelo) + @(@($script:flutJanelas) | Where-Object { $_ -and $_.Perfil -eq 'wv-zelo' -and -not $_.Form.IsDisposed } | ForEach-Object { $_.Web }) | Where-Object { $_ -and $_.CoreWebView2 })) { try { [void]$z.CoreWebView2.ExecuteScriptAsync('window.__painelRoboGuarda&&window.__painelRoboGuarda.ronda(true)') } catch { } }
+            }
+            'robo-ronda' {
+                $j = [string]$o.json
+                if ($daHuggy -or (Test-PainelOrigemCliente $ws) -or $j.Length -gt 20000 -or -not $j.StartsWith('{')) { return }
+                [void]$hv.ExecuteScriptAsync('window.__painelRobo&&window.__painelRobo.ronda(' + (ConvertTo-Json -InputObject $j -Compress) + ')')
             }
             'robo-base-manda' {
                 if ($script:painelAtendimento -or (-not $daHuggy -and (Test-PainelOrigemCliente $ws)) -or $daHuggy -ne ([string]$o.parte -eq 'huggy')) { return }
@@ -44376,7 +44451,7 @@ var RE_AG=/\/api\/agendamentos?(?:\/[^?]*)?(?:\?|$)/i,RE_FORA=/horarios|confirma
 function marcou(m,u,s){return /^(POST|PUT)$/i.test(m||'')&&RE_AG.test(u||'')&&!RE_FORA.test(u)&&s>=200&&s<300;}
 if(typeof module!=='undefined'&&module.exports)module.exports={marcou:marcou};
 if(!root||!root.document||root.top!==root||root.__painelRoboZelo||!root.__painelRoboCorpo||!/zelo/i.test(root.location.hostname||''))return;
-var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,fica=0,mandou={},av=false,PA='painelRoboAvulsa',PC='painelRoboCanto',pos=null,dito='',mudo=null,lendo=0;
+var doc=root.document,clicou=0,dia='',ficha='',corpo=null,host=null,fala=null,some=0,fica=0,mandou={},av=false,PA='painelRoboAvulsa',PC='painelRoboCanto',pos=null,dito='',mudo=null,lendo=0,piada='',piadaT=0;
 function post(o){try{root.chrome.webview.postMessage(JSON.stringify(o));}catch(_){}}
 function avisa(ev,v){var k=ev+(v||'');if(Date.now()-(mandou[k]||0)<3000)return;mandou[k]=Date.now();post({type:'robo-zelo-ev',ev:ev,v:v||''});}
 function diaAberto(){try{var a=doc.querySelector('.datetimepicker td.day.active'),o=a&&root.angular.element(a).scope().dateObject;if(!o||o.utcDateValue==null)return '';var d=new Date(o.utcDateValue);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear();}catch(_){return '';}}
@@ -44390,7 +44465,9 @@ function montar(){
   host=doc.createElement('div');host.id='painelRoboZelo';host.setAttribute('aria-hidden','true');host.style.cssText='position:fixed;left:0;top:0;width:0;height:0;z-index:2147482000;pointer-events:none';var ui=host.attachShadow({mode:'open'});doc.body.appendChild(host);
   corpo=root.__painelRoboCorpo.criar({ui:ui,escala:av?.36:.42,botao:av,posicao:function(){return av?{x:18,y:root.innerHeight-corpo.h-18}:{x:lado()?24:root.innerWidth-corpo.w-24,y:root.innerHeight*.3};},aoMover:function(p){if(fala&&av){var fx=p.x+p.w+fala.offsetWidth+8<root.innerWidth?p.x+p.w+4:p.x-fala.offsetWidth-4;fala.style.transform='translate('+Math.round(Math.max(6,fx))+'px,'+Math.round(Math.max(6,Math.min(p.y+18,root.innerHeight-fala.offsetHeight-6)))+'px)';}else if(fala)fala.style.transform='translate('+Math.round(lado()?p.x+p.w+4:p.x-fala.offsetWidth-4)+'px,'+Math.round(p.y+24)+'px)';}});
   var st=doc.createElement('style');st.textContent='*{pointer-events:none!important}'+(av?'button.robo,button.robo *{pointer-events:auto!important}button.robo:focus-visible{outline:2px solid #e39a3b;outline-offset:2px}':'')+'.f{position:fixed;left:0;top:0;max-width:240px;padding:10px 14px;border-radius:16px;font:600 14px/1.4 "Segoe UI Variable Text","Segoe UI",sans-serif;color:#14263a;background:rgba(255,255,255,.72);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.95);box-shadow:0 12px 30px rgba(23,43,70,.22)}.f small{display:block;font-size:12.500px;color:#26415c}';
-  ui.appendChild(st);fala=doc.createElement('div');fala.className='f';ui.appendChild(fala);corpo.canto(canto());if(av)soltar();}
+  ui.appendChild(st);fala=doc.createElement('div');fala.className='f';ui.appendChild(fala);corpo.canto(canto());
+  root.__painelRoboCorpo.artista({corpo:corpo,canto:function(){return !!canto();},diz:function(t,ms){if(canto())return;piada=t;clearTimeout(piadaT);piadaT=setTimeout(function(){piada='';dizer.t='';if(av)dizer();},ms);if(av)dizer();else fala.textContent=t;},
+    pode:function(){return root.__painelRoboGuardaVer||lendo||!av&&!fica||av&&mudo===false||!/^(|De olho.*)$/.test(Date.now()-fica<9000&&(av?dito:fala.textContent)||'')?0:2;}});if(av)soltar();}
 // Janela avulsa: ele mora nela, no canto de baixo. Arraste para mudar de lugar; clique mostra ou esconde a fala; dois cliques devolvem ao canto.
 function soltar(){
   host.removeAttribute('aria-hidden');fala.setAttribute('role','status');fala.style.display='none';
@@ -44404,7 +44481,7 @@ function soltar(){
   el.addEventListener('dblclick',function(){if(canto())return;pos=null;prende();guarda();});root.addEventListener('resize',function(){prende();});
   // Com um formulario aberto, quem aparece e o que confere: nunca os dois.
   setInterval(function(){var v=!root.__painelRoboGuardaVer;if(!host.isConnected)doc.body.appendChild(host);corpo.canto(canto());corpo.mostrar(v);if(!v)fala.style.display='none';else if(!lendo)dizer();},500);}
-function dizer(){if(root.__painelRoboGuardaVer)return;var t=Date.now()-fica<9000&&dito||'De olho na agenda.',nada=/^(De olho|Pausado)/.test(t);if(dizer.t!==t){dizer.t=t;if(!nada){mudo=null;corpo.girar();}fala.textContent=t;}
+function dizer(){if(root.__painelRoboGuardaVer)return;if(piada&&!canto()){fala.textContent=piada;fala.style.display='';corpo.luz('bom');dizer.t='';return;}var t=Date.now()-fica<9000&&dito||'De olho na agenda.',nada=/^(De olho|Pausado)/.test(t);if(dizer.t!==t){dizer.t=t;if(!nada){mudo=null;corpo.girar();}fala.textContent=t;}
   corpo.luz(/^Pausado/.test(t)?'pausa':nada?'ler':'pede');fala.style.display=(mudo===null?nada||!!canto():mudo)?'none':'';}
 function lado(){return (root.__painelRoboCfg||{}).lado!=='esquerda';} // Huggy a esquerda: ele entra pela esquerda da Zelo
 function mostrar(o){
@@ -44422,7 +44499,7 @@ function ficar(o){
   if(av){fica=Date.now();dito=String(o.fala||'').slice(0,120);if(!lendo)dizer();return;}
   if(!fica){clearInterval(mostrar.t);corpo.alvo(null);corpo.mostrar(true);corpo.sair('');}
   var cn=canto();corpo.canto(cn);
-  fica=Date.now();fala.textContent=String(o.fala||'').slice(0,120);fala.style.display=cn?'none':'';if(cn)corpo.luz(/^(De olho|Pausado)/.test(fala.textContent)?'ler':'pede');
+  fica=Date.now();fala.textContent=piada||String(o.fala||'').slice(0,120);fala.style.display=cn?'none':'';if(cn)corpo.luz(/^(De olho|Pausado)/.test(fala.textContent)?'ler':'pede');
   clearTimeout(some);some=setTimeout(function(){fica=0;fala.style.display='none';corpo.sair(lado()?'esquerda':'direita');some=setTimeout(function(){corpo.mostrar(false);},1200);},9000);}
 root.__painelRoboZelo={mostrar:mostrar,ficar:ficar,canto:canto};
 })(typeof window==='undefined'?null:window);
@@ -44558,7 +44635,7 @@ function agenda(dia){
   var iso=dia.split('/').reverse().join('-'),a=tela[dia],p=cp(),b=null;try{b=p&&p.cache&&p.cache(iso)||null;}catch(_){}
   var u=a&&(!b||a.em>=b.em)?a:b,V=root.__painelVerificarAgenda;if(!u||!u.profs||!V)return null;var m=memo[dia];
   if(!m||m.em!==u.em){var r=V.registros(new Map([[dia,u.profs]]));m=memo[dia]={em:u.em,regs:r.regs,bloqs:r.bloqueios};}
-  return {regs:m.regs.concat(memo['+'+dia]||[]),bloqs:m.bloqs,min:Math.floor((Date.now()-u.em)/60000)};}
+  return {regs:m.regs.concat((memo['+'+dia]||[]).filter(function(r){return r.em>u.em;})),bloqs:m.bloqs,em:u.em,min:Math.floor((Date.now()-u.em)/60000)};}
 function lerForm(){try{var f=root.__painelFormularioZelo&&root.__painelFormularioZelo();return f&&f.itens.length&&vis(f.el)?f:null;}catch(e){if(!lerForm.e){lerForm.e=1;log('formulario: '+String(e&&e.message||e).slice(0,120));}return null;}}
 function assina(f){return f.itens.map(function(i){return [norm(i.cliente),norm(i.servico),norm(i.prof),i.dia,i.ini,i.fim,!!i.encaixe].join('|');}).join('#');}
 function analisar(){
@@ -44579,7 +44656,7 @@ function fechou(){
     Object.keys(vistos).forEach(function(t){if(!agora[t])L.c[t]=(L.c[t]||0)+1;}); // avisou e ele corrigiu
     gravar(CH,L);mandarBase();
     // O que acabou de entrar vale para o proximo, mesmo antes de a agenda ser lida de novo.
-    f.itens.forEach(function(i){if(!i.dia||!i.prof)return;(memo['+'+i.dia]=memo['+'+i.dia]||[]).push({dia:i.dia,ini:i.ini,fim:i.fim,hora:hhmm(i.ini),cliente:i.cliente,clienteId:i.clienteId,telefone:'',servico:i.servico,profId:i.profId,profKey:i.profId,profissional:i.prof,setor:'',agId:'',id:'novo'+Date.now(),dur:i.fim-i.ini,encaixe:i.encaixe});});
+    f.itens.forEach(function(i){if(!i.dia||!i.prof)return;(memo['+'+i.dia]=memo['+'+i.dia]||[]).push({em:Date.now(),dia:i.dia,ini:i.ini,fim:i.fim,hora:hhmm(i.ini),cliente:i.cliente,clienteId:i.clienteId,telefone:'',servico:i.servico,profId:i.profId,profKey:i.profId,profissional:i.prof,setor:'',agId:'',id:'novo'+Date.now(),dur:i.fim-i.ini,encaixe:i.encaixe});});
     if(f.novo)post({type:'robo-zelo-ev',ev:'marcou',v:''});diz(f.novo?'Vi que você marcou. Anotei como você fez.':'Vi a mudança. Anotei como você fez.');})(0);}
 function diz(t){dica=t;clearTimeout(dicaT);dicaT=setTimeout(function(){dica='';desenhar();},5000);desenhar();}
 
@@ -44594,6 +44671,26 @@ function alerta(){
   if(!k){if(alr.on)post({type:'robo-alerta-fim'});alr={k:'',em:0,on:false};return;}
   if(k!==alr.k){alr={k:k,em:Date.now(),on:alr.on};setTimeout(alerta,1300);return;}
   if(Date.now()-alr.em<1200)return;alr.on=true;post({type:'robo-alerta',k:k.slice(0,300),t:ps[0].txt+(ps.length>1?' (+'+(ps.length-1)+')':'')});}
+
+/* ---------- ronda: olha as agendas ja lidas (hoje, amanha e o dia da tela) com as regras de Verificar agenda ----------
+   Sem consulta a Zelo. So os erros criticos, e so do que ainda nao passou. Vai para o robozinho da Huggy contar. */
+var rondaS='',rondaEm=0;
+function hashR(t){var h=5381;for(var i=0;i<t.length;i++)h=(h*33^t.charCodeAt(i))>>>0;return h.toString(36);}
+function textoRonda(p){var r=p._regs,a=r[0],b=r[1],c=function(x){return cap(String(x.cliente||'cliente').split(' ')[0]);},s=serv(a.servico),q=pnome(a.profissional),h=fala(a.ini);
+  return {c1:c(a)+' está com '+s+' '+r.length+' vezes às '+h+', com '+q+'.',c2:c(a)+' está com '+s+' às '+h+' com mais de uma profissional: '+lista(r.map(function(x){return pnome(x.profissional);}).filter(function(x,i,l){return l.indexOf(x)===i;}),'e')+'.',c10:b?q+' está com '+c(a)+' até '+fala(a.fim)+' e '+c(b)+' começa às '+fala(b.ini)+'.':'',c13:c(a)+' às '+h+' está num horário bloqueado de '+q+'.',c6:cap(s)+' de '+c(a)+' às '+h+' está com '+q+', que é de outro setor.',c14:cap(s)+' de '+c(a)+' às '+h+' está com '+(a.dur||0)+' min.'}[p.tipo]||p.detalhe+'.';}
+function rondaDias(agora){
+  var V=root.__painelVerificarAgenda,hoje=brDe(agora),am=brDe(new Date(agora.getFullYear(),agora.getMonth(),agora.getDate()+1)),m=agora.getHours()*60+agora.getMinutes(),iso=function(d){return d.split('/').reverse().join('-');},ds=[hoje,am],t=diaAberto(),out=[];
+  if(!V)return out;if(t&&ds.indexOf(t)<0&&iso(t)>iso(hoje))ds.push(t);
+  ds.forEach(function(d){var a=agenda(d);if(!a||!a.regs.length)return;var nome=d===hoje?'hoje':d===am?'amanhã':d.slice(0,5);
+    var ps=V.verificar(a.regs,{regras:lerObj('painelVerificarRegras'),listas:lerObj('painelVerificarListas'),hoje:hoje,bloqueios:a.bloqs}).problemas.filter(function(p){return p.grav==='erro'&&(d!==hoje||p._regs.some(function(r){return (Number.isFinite(r.fim)?r.fim:r.ini+30)>m;}));});
+    out.push({iso:iso(d),nome:nome,n:a.regs.length,em:a.em,p:ps.slice(0,8).map(function(p){var x=cap(nome)+': '+textoRonda(p),r=p._regs[0];return {k:hashR(iso(d)+x),t:x,hora:hhmm(r.ini),id:String(r.profId||''),name:String(r.profissional||'')};})});});
+  return out;}
+function ronda(pedida){
+  try{if(!pedida&&(form||O.pausa))return;if(pedida){telaEm=0;olharTela();}
+    var l=rondaDias(new Date()).filter(function(d){return pedida||Date.now()-d.em<30*60000;});if(!l.length)return;
+    var s=JSON.stringify(l.map(function(d){return [d.iso,d.n,d.p.map(function(p){return p.k;})];}));if(!pedida&&s===rondaS&&Date.now()-rondaEm<45*60000)return;rondaS=s;rondaEm=Date.now();
+    post({type:'robo-ronda',json:JSON.stringify({pedida:!!pedida,dias:l})});}catch(e){if(!ronda.e){ronda.e=1;log('ronda: '+String(e&&e.message||e).slice(0,160));}}}
+setTimeout(function(){folga(ronda.bind(null,false));setInterval(function(){folga(ronda.bind(null,false));},300000);},50000);
 
 /* ---------- segurar o Salvar ---------- */
 function rotulo(b){return ((b.value&&b.tagName==='INPUT'?b.value:b.textContent)||'')+' '+(b.getAttribute('aria-label')||'');}
@@ -44658,7 +44755,7 @@ function passo(){try{if(doc.hidden)return;analisar();desenhar();alerta();if(!for
 function mexeu(e){if(e.target&&e.target.id==='painelRoboGuarda')return;clearTimeout(agT);agT=setTimeout(passo,350);}
 ['click','input','change','keyup'].forEach(function(t){doc.addEventListener(t,mexeu,{capture:true,passive:true});});
 setInterval(function(){if(form||doc.querySelector('md-dialog')||/agendamento/i.test(root.location.hash||''))passo();else if(!form&&!doc.hidden)folga(function(){try{olharTela();}catch(_){}});},2000);
-root.__painelRoboGuarda={regras:regras,base:function(j){try{BASE=limparBase(JSON.parse(j));}catch(_){}},avisar:diz,pedido:function(o){if(o&&o.canto!==undefined)try{var c=JSON.parse(root.localStorage.getItem('painelRoboCanto')||'{}')||{};if(!!c.on!==!!o.canto){c.on=o.canto?1:0;root.localStorage.setItem('painelRoboCanto',JSON.stringify(c));}}catch(_){}if(o&&o.pausa!==undefined&&!!o.pausa!==!!O.pausa){O.pausa=!!o.pausa;gravar(CO,O);}pedido=o&&o.nome?{nome:String(o.nome),tel:String(o.tel||''),dia:String(o.dia||''),hora:String(o.hora||''),servico:String(o.servico||''),em:Date.now()}:null;}};
+root.__painelRoboGuarda={regras:regras,ronda:ronda,base:function(j){try{BASE=limparBase(JSON.parse(j));}catch(_){}},avisar:diz,pedido:function(o){if(o&&o.graca!==undefined&&root.__painelRoboCorpo.graca()!==!!o.graca)root.__painelRoboCorpo.graca(!!o.graca);if(o&&o.canto!==undefined)try{var c=JSON.parse(root.localStorage.getItem('painelRoboCanto')||'{}')||{};if(!!c.on!==!!o.canto){c.on=o.canto?1:0;root.localStorage.setItem('painelRoboCanto',JSON.stringify(c));}}catch(_){}if(o&&o.pausa!==undefined&&!!o.pausa!==!!O.pausa){O.pausa=!!o.pausa;gravar(CO,O);}pedido=o&&o.nome?{nome:String(o.nome),tel:String(o.tel||''),dia:String(o.dia||''),hora:String(o.hora||''),servico:String(o.servico||''),em:Date.now()}:null;}};
 })(typeof window==='undefined'?null:window);
 
 '@
