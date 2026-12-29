@@ -8,7 +8,7 @@
 # =====================================================================================
 $script:painelPacoteDir = $null
 $script:painelPacote = @{}
-$script:painelVersao = '2026.12.29.1631'
+$script:painelVersao = '2026.12.29.2016'
 $script:painelEdicao = 'atendimento'
 $script:painelPacote['abas-painel.ps1'] = @'
 . (Get-PainelArquivo 'notificacoes-painel.ps1')
@@ -47946,6 +47946,8 @@ try {
     # 40 + 4 x 5 = 60 no salao. Volta sozinho ao acabar e cai no primeiro erro ou lentidao (central-zelo.js). ZELO_LIMITE_LOTE=0 desliga.
     $zlo = 0
     if (-not $script:painelAtendimento) { $zlo = 40; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_LOTE' '40'), [ref]$zlo); $zlo = [int][Math]::Min($zlo, $zl + 10 - 5 * ($zpc - 1)); if ($zlo -le $zlpc) { $zlo = 0 } }
+    # 29/12 (ele escolheu no cartao): no Painel de Atendimento, so durante o Confirmar todos, o PC vai a ZELO_LIMITE_LOTE_EQUIPE (15); volta a 5 sozinho e cai no primeiro erro ou lentidao (central-zelo.js). 0 desliga.
+    else { $zlo = 15; [void][int]::TryParse([string](Cfg 'ZELO_LIMITE_LOTE_EQUIPE' '15'), [ref]$zlo); if ($zlo -le $zlpc) { $zlo = 0 } }
     $zoff = if ((Cfg 'ZELO_AUTOMACOES' 'sim') -match '^(?i)n') { 'true' } else { 'false' }
     $zpre = if ((Cfg 'ZELO_PRECARGA' 'nao') -match '^(?i)s') { 'true' } else { 'false' }
     $script:porteiroCfgJs = 'window.__painelZeloCfg={lim:' + $zl + ',par:' + $zp + ',off:' + $zoff + ',precarga:' + $zpre + ',medir:' + $(if ($script:medirDesempenho) { 'true' } else { 'false' }) + ',limpc:' + $zlpc + ',limlote:' + $zlo + '};'
